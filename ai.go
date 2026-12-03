@@ -438,7 +438,7 @@ func (a *app) snapshot(scope int) string {
 		}
 	}
 	sheet := func(d *model.Document) {
-		fmt.Fprintf(&b, "画布「%s」（结构：%s）\n", d.Title, d.Structure.Label())
+		fmt.Fprintf(&b, "画布「%s」（结构：%s）\n", d.Name(), d.Structure.Label())
 		write(d.Root, 0)
 		if len(d.Floating) > 0 {
 			b.WriteString("自由主题（不在树上）：\n")

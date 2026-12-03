@@ -61,7 +61,7 @@ func (f *File) Outline(limit int) string {
 		if full {
 			break
 		}
-		fmt.Fprintf(&b, "## 画布：%s\n", d.Title)
+		fmt.Fprintf(&b, "## 画布：%s\n", d.Name())
 		d.Walk(func(n, _ *Node, depth int) bool {
 			if b.Len() > limit*3 { // runes are up to 3 bytes here
 				full = true

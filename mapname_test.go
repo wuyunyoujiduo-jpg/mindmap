@@ -26,3 +26,43 @@ func TestMapNameFollowsTheTypingToItsEnd(t *testing.T) {
 		t.Fatalf("typed again later, renamed to %q", mapName(a.path))
 	}
 }
+
+// A canvas is called as its central topic while its name is the app's
+// (画布 N, 画布1 as other apps write it) or was the topic's; a name given
+// by hand stays.
+func TestCanvasNameFollowsItsTopic(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.addSheet()
+	d := a.doc
+	a.commitEdit()
+	retitle := func(title string) {
+		a.mutate("title:"+d.Root.ID, func() { d.Root.Title = title })
+	}
+	retitle("临促员")
+	if d.Name() != "临促员" {
+		t.Fatalf("called %q", d.Name())
+	}
+	a.mutate("", func() { d.Title = "画布1" })
+	if d.Name() != "临促员" {
+		t.Fatalf("画布1 called %q", d.Name())
+	}
+	// Named as its topic was: renamed with it.
+	a.renameSheet(d.ID, "临促员")
+	retitle("临促员招聘\n第二行")
+	if d.Title != "临促员招聘" {
+		t.Fatalf("named %q after its topic", d.Title)
+	}
+	// Long, cut short on its tab, whole under the pointer.
+	retitle("临促员招聘与培训的全流程安排及每周复盘")
+	tt.Frame()
+	if tt.HasText("临促员招聘与培训的全流程安排及每周复盘") == false {
+		t.Fatal("the long name is not on the tab")
+	}
+	snapshot(t, tt, "sheet-long-name")
+	// By hand: stays.
+	a.renameSheet(d.ID, "招聘")
+	retitle("别的")
+	if d.Name() != "招聘" {
+		t.Fatalf("a name given by hand became %q", d.Name())
+	}
+}

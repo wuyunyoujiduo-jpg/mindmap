@@ -284,7 +284,7 @@ func (a *app) growPlaceLabel(path, node string) (string, bool) {
 	}
 	if d.Root.ID == node {
 		if len(f.Sheets) > 1 && d != f.Sheets[0] {
-			return mapName(path) + " › " + cmpOr(d.Title, d.Root.Title), true
+			return mapName(path) + " › " + d.Name(), true
 		}
 		return mapName(path), true
 	}

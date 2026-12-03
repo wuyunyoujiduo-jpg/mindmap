@@ -87,7 +87,7 @@ func (a *app) timelineView(c *ui.Context) {
 			g = tn.Parents[1]
 		}
 		if len(a.file.Sheets) > 1 {
-			g = tn.Sheet.Title + " › " + g
+			g = tn.Sheet.Name() + " › " + g
 		}
 		if _, ok := groups[g]; !ok {
 			order = append(order, g)

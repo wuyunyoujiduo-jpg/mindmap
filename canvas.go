@@ -756,7 +756,7 @@ func (a *app) removeSheet(id string) {
 	}
 	path := a.path
 	a.deleteSheet(id)
-	a.tellUndo("已删除画布「"+d.Title+"」", func() {
+	a.tellUndo("已删除画布「"+d.Name()+"」", func() {
 		f := a.mapFile(path)
 		if f == nil {
 			return
@@ -776,15 +776,22 @@ func (a *app) removeSheet(id string) {
 
 func (a *app) sheetName(id string) string {
 	if d, _ := a.file.Sheet(id); d != nil {
-		return d.Title
+		return d.Name()
 	}
 	return ""
 }
 
+// sheetTabWidth is the most a canvas's tab gives its name, some twelve
+// characters of 13 points; sheetTabRunes the length that may pass it.
+const (
+	sheetTabWidth = 168
+	sheetTabRunes = 12
+)
+
 func (a *app) sheetTab(c *ui.Context, d *model.Document) {
 	t := c.Theme()
 	active := d == a.doc
-	tab := ui.Row(c).Padding(5, 14).Radius(radiusPill).Cursor(ui.CursorPointer).Label(d.Title).
+	tab := ui.Row(c).Padding(5, 14).Radius(radiusPill).Cursor(ui.CursorPointer).Label(d.Name()).
 		Background(t.Text.Alpha(0)).Transition(easeLook)
 	if active {
 		tab.Background(chosen(t))
@@ -811,7 +818,7 @@ func (a *app) sheetTab(c *ui.Context, d *model.Document) {
 		a.showSheet(d.ID)
 	}
 	if tab.DoubleClicked() {
-		a.renamingSheet, a.sheetTitle = d.ID, d.Title
+		a.renamingSheet, a.sheetTitle = d.ID, d.Name()
 	}
 	_, i := a.file.Sheet(d.ID)
 	id := d.ID
@@ -835,8 +842,14 @@ func (a *app) sheetTab(c *ui.Context, d *model.Document) {
 		}
 
 	})
+	name := d.Name()
+	if utf8.RuneCountInString(name) > sheetTabRunes {
+		tab.Tooltip(name) // cut short on the tab (below): whole here
+	}
 	tab.Children(func() {
-		text := ui.Text(c, d.Title).FontSize(13).NoWrap()
+		// A canvas named after a long central topic is cut short, the
+		// row of tabs staying a row of names to tell apart.
+		text := ui.Text(c, name).FontSize(13).SingleLine().MaxWidth(sheetTabWidth).Ellipsis("…")
 		if !active {
 			text.TextColor(t.TextMuted)
 		}

@@ -421,7 +421,7 @@ func (a *app) paletteFind() []paletteItem {
 				path, sheet, id := f.Path, d.ID, d.Root.ID
 				where := mapName(path)
 				if len(file.Sheets) > 1 {
-					where += " · " + d.Title
+					where += " · " + d.Name()
 				}
 				items = append(items, paletteItem{"导图", d.Root.Title, where, func() { place(path, sheet, id) }, nil})
 			}
@@ -469,7 +469,7 @@ func (a *app) nodeItems(path string, f *model.File, q string, limit int, act fun
 			}
 			where := mapName(path)
 			if len(f.Sheets) > 1 {
-				where += " · " + d.Title
+				where += " · " + d.Name()
 			}
 			if p := d.Path(n.ID); len(p) > 1 {
 				where += " · " + p[len(p)-2].Title

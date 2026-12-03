@@ -100,7 +100,7 @@ func (a *app) overviewView(c *ui.Context) {
 						}
 						name := b.Title
 						if len(a.file.Sheets) > 1 {
-							name = d.Title + " › " + name
+							name = d.Name() + " › " + name
 						}
 						id, sheet := b.ID, d.ID
 						row := ui.Row(c.Key(b.ID)).Gap(12).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(name)

@@ -276,7 +276,7 @@ func (a *app) taskCard(c *ui.Context, tn model.TaskNode, showStatus bool) {
 			where = where[1:] // the root says little
 		}
 		if len(a.file.Sheets) > 1 && tn.Sheet != nil {
-			where = append([]string{tn.Sheet.Title}, where...)
+			where = append([]string{tn.Sheet.Name()}, where...)
 		}
 		if len(where) > 0 {
 			ui.Text(c, strings.Join(where, " › ")).FontSize(11).TextColor(t.TextMuted).SingleLine()

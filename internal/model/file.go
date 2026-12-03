@@ -2,7 +2,9 @@ package model
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -285,5 +287,56 @@ func (f *File) AllTags() []string {
 func (f *File) Walk(fn func(n *Node)) {
 	for _, d := range f.Sheets {
 		d.Walk(func(n, _ *Node, _ int) bool { fn(n); return true })
+	}
+}
+
+// A canvas's name is its central topic's while the canvas has the name
+// the app gave it ("画布 2", "画布1" as other apps write it): the tabs
+// read 临促员, not 画布 1 (the user's). A name given by hand stays.
+var givenSheetTitle = regexp.MustCompile(`^画布\s*\d+$`)
+
+// Name is the canvas's name as shown: its title, or, while that is the
+// app's own, its central topic's first line.
+func (d *Document) Name() string {
+	title := strings.TrimSpace(d.Title)
+	if title != "" && !givenSheetTitle.MatchString(title) {
+		return d.Title
+	}
+	if d.Root != nil {
+		if line, _, _ := strings.Cut(strings.TrimSpace(d.Root.Title), "\n"); strings.TrimSpace(line) != "" {
+			return strings.TrimSpace(line)
+		}
+	}
+	return d.Title
+}
+
+// SheetRoots are the canvases' central topics as they are, by canvas, to
+// tell after a change which of them it renamed (FollowRoots).
+func (f *File) SheetRoots() map[string]string {
+	out := make(map[string]string, len(f.Sheets))
+	for _, d := range f.Sheets {
+		if d.Root != nil {
+			out[d.ID] = d.Root.Title
+		}
+	}
+	return out
+}
+
+// FollowRoots renames, after a change, each canvas named as its central
+// topic was (before, of SheetRoots) to what the topic is called now: a
+// canvas named after its topic stays so.
+func (f *File) FollowRoots(before map[string]string) {
+	first := func(s string) string {
+		line, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
+		return strings.TrimSpace(line)
+	}
+	for _, d := range f.Sheets {
+		was, ok := before[d.ID]
+		if !ok || d.Root == nil || d.Root.Title == was || first(was) == "" {
+			continue
+		}
+		if now := first(d.Root.Title); now != "" && strings.TrimSpace(d.Title) == first(was) {
+			d.Title = now
+		}
 	}
 }

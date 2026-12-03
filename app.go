@@ -1095,7 +1095,9 @@ func (a *app) mutate(key string, fn func()) {
 	}
 	a.lastEdit = key
 	sums := a.summarized()
+	roots := a.file.SheetRoots()
 	fn()
+	a.file.FollowRoots(roots) // a canvas named after its central topic stays so
 	a.dirty = true
 	a.changed = a.now()
 	a.edits++
@@ -1178,7 +1180,7 @@ func (a *app) startEdit(id string) {
 		return
 	}
 	a.selected, a.editing, a.editText, a.editFocus, a.editW, a.editComposing = id, id, n.Title, false, 0, false
-	if n.Title == "新主题" || n.Title == "新导图" || strings.HasPrefix(n.Title, "新导图 ") {
+	if n.Title == "新主题" || n.Title == "中心主题" || n.Title == "新导图" || strings.HasPrefix(n.Title, "新导图 ") {
 		a.editText = "" // a title given for now: typing starts it afresh, the old one kept if none is typed
 	}
 	a.reveal = true

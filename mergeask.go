@@ -332,7 +332,7 @@ func clashWhere(f *model.File, c model.Clash) string {
 		title := "一张画布"
 		if f != nil {
 			if d, _ := f.Sheet(c.Sheet); d != nil {
-				title = "画布「" + d.Title + "」"
+				title = "画布「" + d.Name() + "」"
 			}
 		}
 		return title + "的" + field
@@ -352,7 +352,7 @@ func clashUnder(f *model.File, c model.Clash) string {
 	}
 	var parts []string
 	if len(f.Sheets) > 1 {
-		parts = append(parts, "画布「"+d.Title+"」")
+		parts = append(parts, "画布「"+d.Name()+"」")
 	}
 	path := d.Path(c.Node)
 	for _, n := range path[:max(0, len(path)-1)] {

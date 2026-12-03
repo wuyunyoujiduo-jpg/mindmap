@@ -349,7 +349,7 @@ func (a *app) diaHead(c *ui.Context, f *diaFile) {
 				n := a.file.Node(o.Node)
 				label := n.Title
 				if d := a.file.SheetOf(o.Node); d != nil && len(a.file.Sheets) > 1 {
-					label += "  ·  " + d.Title
+					label += "  ·  " + d.Name()
 				}
 				if m.Item(label).Checked(o.Node == f.Node).Chosen() && o.Node != f.Node {
 					id := o.Node
@@ -463,7 +463,7 @@ func (a *app) diaHome(c *ui.Context) {
 					for _, f := range sets {
 						sub := whenLabel(f.Drawn, a.now())
 						if d := a.file.SheetOf(f.Node); d != nil && len(a.file.Sheets) > 1 {
-							sub = d.Title + " · " + sub
+							sub = d.Name() + " · " + sub
 						}
 						if a.quizDue(f) {
 							sub = "该再考了 · " + sub
@@ -1719,7 +1719,7 @@ func (a *app) mapDiasSection(c *ui.Context) {
 			n := a.file.Node(f.Node)
 			sub := ""
 			if d := a.file.SheetOf(f.Node); d != nil && len(a.file.Sheets) > 1 {
-				sub = d.Title
+				sub = d.Name()
 			}
 			if diaRow(c, "set:"+f.Node, n.Title, sub, false).Label("图解 " + n.Title).Clicked() {
 				id := f.Node
