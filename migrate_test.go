@@ -112,15 +112,21 @@ func TestMapNameFollowsTopic(t *testing.T) {
 	if mapName(a.path) != "发布计划" {
 		t.Fatalf("named %q", mapName(a.path))
 	}
-	// Taken: numbered, and still following.
+	// Once: the topic renamed, the name stays (the user's: 202612 is
+	// that month's map, whatever its center is called later).
+	retitle("十二月迭代")
+	if mapName(a.path) != "发布计划" {
+		t.Fatalf("renamed again, to %q", mapName(a.path))
+	}
+	// Taken: numbered.
 	a.newMap()
 	retitle("发布计划")
 	if mapName(a.path) != "发布计划 2" {
 		t.Fatalf("named %q", mapName(a.path))
 	}
 	retitle("发布计划：二期")
-	if mapName(a.path) != "发布计划：二期" {
-		t.Fatalf("named %q", mapName(a.path))
+	if mapName(a.path) != "发布计划 2" {
+		t.Fatalf("renamed again, to %q", mapName(a.path))
 	}
 	// Renamed by hand: the name stays.
 	a.rename(a.path, "我的名字")

@@ -427,6 +427,7 @@ type app struct {
 	pluginCancel  context.CancelFunc
 	pluginGet     pluginGetter
 	nameTitle     string // the central topic the open map's name was given after
+	nameLive      bool   // the name given after a title still being typed, which it follows to its end (followTitle)
 	dirID         fileID
 	recordingKey  string // the shortcut being recorded, by its label
 	// What kept a screenshot from being taken, said in the app's window,
@@ -718,7 +719,7 @@ func (a *app) open(path string) error {
 		a.setFolderOpen(dir, true)
 	}
 	a.treeReveal = path
-	a.nameTitle = rootTitle(f)
+	a.nameTitle, a.nameLive = rootTitle(f), false
 	a.conflict = false
 	a.remember(path)
 	a.learnTags(f)
