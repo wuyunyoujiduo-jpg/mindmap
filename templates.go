@@ -212,7 +212,8 @@ func (a *app) templatesView(c *ui.Context) {
 			ui.Grid(c).Columns(2).Gap(10).Children(func() {
 				for _, tp := range a.templates() {
 					card := ui.Column(c.Key(tp.name+tp.path)).Padding(14, 16).Gap(6).Radius(14).Background(t.Text.Alpha(0.04)).
-						Cursor(ui.CursorPointer).Label("模板 " + tp.name).Transition(easeLook)
+						Cursor(ui.CursorPointer).Label("模板 " + tp.name)
+					hoverLook(card)
 					if card.Hovered() {
 						card.Background(t.Text.Alpha(0.075))
 					}

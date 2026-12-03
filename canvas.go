@@ -804,7 +804,8 @@ func (a *app) sheetTab(c *ui.Context, d *model.Document) {
 	t := c.Theme()
 	active := d == a.doc
 	tab := ui.Row(c).Padding(5, 14).Radius(radiusPill).Cursor(ui.CursorPointer).Label(d.Name()).
-		Background(t.Text.Alpha(0)).Transition(easeLook)
+		Background(t.Text.Alpha(0))
+	hoverLook(tab)
 	if active {
 		tab.Background(chosen(t))
 	} else if tab.Hovered() {

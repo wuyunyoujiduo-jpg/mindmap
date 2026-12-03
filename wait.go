@@ -77,7 +77,8 @@ func busyKey(c *ui.Context, text, tip string, busy, enabled, primary bool) ui.El
 	t := c.Theme()
 	shown := waitShown(c, "key:"+text, busy)
 	b := ui.Box(c.Key("busy:"+text)).Height(30).Padding(0, 14).Radius(radiusPill).Center().Shrink(0).
-		Label(text).Tooltip(tip).Transition(easeLook)
+		Label(text).Tooltip(tip)
+	hoverLook(b)
 	ink := t.Text
 	switch {
 	case primary && (enabled || busy):
@@ -190,7 +191,7 @@ func (a *app) jobsView(c *ui.Context) {
 		for _, j := range cards {
 			card := lifted(ui.Row(c.Key("job:"+j.key)).Padding(12, 14, 12, 12).Gap(12).Radius(16).AlignItems(ui.Center).FillWidth().
 				Background(cardColor(t)).Label(j.title), t).
-				Transition(ui.ElementTransition{Duration: motionSlow, Ease: easeDetent, Enter: &ui.Motion{Y: 24, Scale: 0.96},
+				Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 24, Scale: 0.96},
 					Exit: &ui.Motion{Scale: 0.96}, ExitDuration: motionQuick})
 			hover := card.Hovered()
 			if j.open != nil {
@@ -363,7 +364,7 @@ func toastLook(c *ui.Context) {
 		for _, one := range toasts {
 			toast := ui.ToastBase(c, one)
 			lifted(toast.Root.Row().Gap(10).Padding(7, 14, 7, 8).Radius(14).AlignItems(ui.Center).Background(cardColor(t)), t)
-			toast.Root.Transition(ui.ElementTransition{Duration: motionSlow, Ease: easeDetent, Enter: &ui.Motion{Y: 10, Scale: 0.97},
+			toast.Root.Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 10, Scale: 0.97},
 				Exit: &ui.Motion{Scale: 0.97}, ExitDuration: motionMedium})
 			toast.Root.Children(func() {
 				tile := ui.Box(c).Size(24, 24).Radius(8).Center().Shrink(0)
@@ -375,7 +376,8 @@ func toastLook(c *ui.Context) {
 				ui.Text(c, one.Title).FontSize(textSmall).MaxWidth(420).MaxLines(2)
 				if one.Action != "" {
 					act := toast.ActionButton().Height(26).Padding(0, 10).Radius(radiusSmall).Center().Cursor(ui.CursorPointer).
-						Background(t.Accent.Alpha(0.1)).Transition(easeLook)
+						Background(t.Accent.Alpha(0.1))
+					hoverLook(act)
 					if act.Hovered() {
 						act.Background(t.Accent.Alpha(0.18))
 					}

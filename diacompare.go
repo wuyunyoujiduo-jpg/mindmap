@@ -221,7 +221,8 @@ func (a *app) diaCompare(c *ui.Context, f *diaFile) {
 // compared by, in muted type.
 func (a *app) compareDimCell(c *ui.Context, dim string, dimmed bool) {
 	t := c.Theme()
-	b := ui.Box(c.Key("dim")).Width(compareDim).Shrink(0).Padding(11, 14).Transition(easeLook)
+	b := ui.Box(c.Key("dim")).Width(compareDim).Shrink(0).Padding(11, 14)
+	hoverLook(b)
 	if dimmed {
 		b.Opacity(0.25)
 	}
@@ -243,7 +244,8 @@ func (a *app) compareCellView(c *ui.Context, f *diaFile, lit *diaLit, changed ma
 	asked := quiz && col == a.dia.cover-1 && !cell.Gap && !r.Same
 	covered := asked && !a.dia.open[row+1]
 	el := ui.Box(c.Key(pick)).Grow(1).Basis(0).MinWidth(0).Padding(11, 14).Radius(radiusSmall).Label(r.Dim+"："+tb.Options[col]).
-		Background(t.Text.Alpha(0)).InsetShadow(0, 0, 0, 1.5, t.Accent.Alpha(0)).Transition(easeLook)
+		Background(t.Text.Alpha(0)).InsetShadow(0, 0, 0, 1.5, t.Accent.Alpha(0))
+	hoverLook(el)
 	if !a.diaBare && (!quiz || covered) {
 		if el.Cursor(ui.CursorPointer); el.Hovered() {
 			el.Background(blockFill(t))
@@ -299,7 +301,8 @@ func (a *app) leanKey(c *ui.Context, f *diaFile, option string, card bool) {
 	t := c.Theme()
 	on := f.Lean == option
 	el := ui.Row(c.Key("lean:" + option)).Gap(7).AlignItems(ui.Center).Radius(radiusSmall).Label("倾向 " + option).
-		Background(t.Text.Alpha(0)).Transition(easeLook)
+		Background(t.Text.Alpha(0))
+	hoverLook(el)
 	if card {
 		el.Height(28).Padding(0, 10).Shrink(0)
 	} else {
@@ -378,7 +381,8 @@ func (a *app) compareWays(c *ui.Context, f *diaFile) {
 	}
 	chip := func(k, text string) ui.Element {
 		b := ui.Box(c.Key(k)).Height(30).Padding(0, 12).Radius(radiusPill).Center().Shrink(0).Cursor(ui.CursorPointer).Label(text).
-			Background(t.Text.Alpha(0.05)).Transition(easeLook)
+			Background(t.Text.Alpha(0.05))
+		hoverLook(b)
 		if b.Hovered() {
 			b.Background(t.Text.Alpha(0.09))
 		}
@@ -471,7 +475,8 @@ func (a *app) compareWays(c *ui.Context, f *diaFile) {
 			ui.Spacer(c)
 			if same := tb.Sames(); same > 0 {
 				b := ui.Box(c.Key("diff")).Height(30).Padding(0, 12).Radius(radiusPill).Center().Shrink(0).Cursor(ui.CursorPointer).
-					Label("只看有差别的").Tooltip(fmt.Sprintf("收起每个方案都一样的 %d 行", same)).Transition(easeLook)
+					Label("只看有差别的").Tooltip(fmt.Sprintf("收起每个方案都一样的 %d 行", same))
+				hoverLook(b)
 				ink := ink2(t)
 				if a.dia.diff {
 					b.Tooltip("每一行都看")

@@ -102,7 +102,8 @@ func kubaiIconOf(c *ui.Context, name string, size float32, on, quiet bool) ui.El
 func kubaiKey(c *ui.Context, name, label, tip string, open, quiet bool) ui.Element {
 	t := c.Theme()
 	b := ui.Box(c.Key("key:"+label)).Size(keyHeight, keyHeight).Radius(radiusPill).Center().Cursor(ui.CursorPointer).
-		Label(label).Tooltip(tip).Background(t.Text.Alpha(0)).Transition(easeLook)
+		Label(label).Tooltip(tip).Background(t.Text.Alpha(0))
+	hoverLook(b)
 	hot := b.Hovered()
 	switch {
 	case open:

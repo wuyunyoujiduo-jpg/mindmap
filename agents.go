@@ -276,7 +276,8 @@ func (a *app) agentRow(c *ui.Context, it agentItem, now time.Time) {
 		ui.Text(c, e.At.Local().Format("15:04")).FontSize(textCaption).TextColor(t.TextMuted).FontFeatures("tnum").NoWrap().Shrink(0).Margin(5, 0, 0).PassThrough()
 		// One key for all that can be done, as the pointer's other key.
 		more := ui.Box(c.Key("more")).Size(26, 26).Radius(radiusPill).Label("操作 " + e.Text).Tooltip("打开、删去…").Shrink(0).
-			Cursor(ui.CursorPointer).Background(t.Text.Alpha(0)).Transition(easeLook)
+			Cursor(ui.CursorPointer).Background(t.Text.Alpha(0))
+		hoverLook(more)
 		dots := t.TextMuted.Alpha(0.7)
 		if more.Hovered() {
 			more.Background(t.Text.Alpha(0.06))

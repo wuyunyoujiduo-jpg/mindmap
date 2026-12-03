@@ -39,7 +39,10 @@ by AI, and an AI assistant.
   is Apple's (`DESIGN.apple.md`, from awesome-design-md), the icons of
   places and lists are Kubai Icons (`kubai.go`, drawn by
   `tools/kubai/gen.mjs`), what moves takes transitions.dev's lengths
-  (`motion*` in `design.go`, and no other), and every list has its empty
+  (`motion*` in `design.go`, and no other), and since 0.108.20 Incipit's
+  ways (the user's choice): a spring for what moves (`springMove`,
+  `springPress`), under the pointer lit in 90 ms and faded in 200
+  (`hoverLook`; `easeLook` for what changes otherwise), and every list has its empty
   state (`emptyState`), what loads its `skeleton`, what was done its
   toast (`tell`; `tellUndo` where it can be taken back), and every wait
   its sign by `DESIGN.md`'s table (`wait.go`: `busyKey` on the key
@@ -89,7 +92,7 @@ by AI, and an AI assistant.
     the same [[, kept as a link of its Markdown, `noteLink`,
     `noteLinkOffers`; what is linked to says so in turn, `refIndex`:
     `wikilinks.go`),
-    floating forward of the page on a deep shadow (`floated`), so that
+    floating forward of the page, its edge drawn (`floated`), so that
     nothing moves. A tag on it says what the words are kept as, a thought
     or a task, and a click changes it (`barTask`: on 今天 a plain line is
     a task). It keeps a thought, a task
@@ -107,9 +110,10 @@ by AI, and an AI assistant.
     card on a block is white with a hairline (`paper`), a list is rows with a thin
     line under each (`listCardRow`, the tasks' rows), a field is a pale
     block that turns white in the accent's line when written in
-    (`captureBox`, `area`, `focusHalo`). Nothing has a shadow but what
-    floats over the page (`lifted`: the canvas's bars, popups, `modal`,
-    the bar open). Corners are small and alike (`radiusPill` is 9, not a
+    (`captureBox`, `area`, `focusHalo`). Nothing has a shadow; what
+    floats over the page has a line of 1 at its edge on white instead
+    (`lifted`, `floated`, `surfaceLine`: the canvas's bars, popups,
+    `modal`, the bar open), Incipit's, the user's choice at 0.108.20. Corners are small and alike (`radiusPill` is 9, not a
     pill). The key that acts is the accent, flat (`jewel`, `inkButton`,
     `accentButton`); other keys a shade (`key`, `textKey`); a track of tabs
     a pale block (`well`) with a white pill that slides to what is chosen
@@ -338,8 +342,11 @@ by AI, and an AI assistant.
     other key, so the ⋯ stays). At most one key stands on a card, and
     only when it is the next thing to do (放过去 by a place offered).
     A row of keys on every card was too much.
-  - What comes forward of the page is told by a shadow, not by a line
+  - What comes forward of the page was told by a shadow, not by a line
     round it: an outline over the page read as something in the way.
+    At 0.108.20 the user chose Incipit's flat edge (a line of 1 and no
+    shadow) for what floats, having seen it there: if it reads as in the
+    way again, it is `lifted`'s and `floated`'s to change back.
   - When the user says a thing is good but has one fault, mend the fault
     and leave the thing: the bar open was liked, and was rebuilt as one
     line for covering the page, and had to be put back.

@@ -328,7 +328,8 @@ func (a *app) weekAllDay(c *ui.Context, days []time.Time, allDay [][]weekTask) {
 				// The blank under them: a click writes a task of the day.
 				blank := ui.Box(c.Key("allday-blank")).FillWidth().Grow(1).MinHeight(22).Radius(radiusSmall).
 					Cursor(ui.CursorPointer).Label(fmt.Sprintf("新建全天任务 %d月%d日", d.Month(), d.Day())).
-					Tooltip("新建这天的全天任务").Background(t.Text.Alpha(0)).Transition(easeLook)
+					Tooltip("新建这天的全天任务").Background(t.Text.Alpha(0))
+				hoverLook(blank)
 				if blank.Hovered() {
 					blank.Background(t.Text.Alpha(0.04))
 				}
@@ -545,7 +546,8 @@ func (a *app) weekBlock(c *ui.Context, w weekTask, d time.Time) bool {
 	bg := t.Background.MixOklab(a.mapColor(it.path), strength)
 	b := ui.Column(c.Key(key)).Absolute().Top(top+1).Height(height).LeftPercent(left).WidthPercent(width).
 		Padding(3, 6).Radius(radiusSmall).Clip().Cursor(ui.CursorPointer).Background(bg).ZIndex(1).
-		BorderWidth(0, 0, 0, 3).BorderColor(a.mapColor(it.path)).Transition(easeLook)
+		BorderWidth(0, 0, 0, 3).BorderColor(a.mapColor(it.path))
+	hoverLook(b)
 	span := it.node.Task.Span()
 	if s := a.tasks.stretch; s != nil && s.key == it.key() && !w.ghost {
 		span = strings.TrimPrefix(it.node.Task.Time, "0") + "–" + strings.TrimPrefix(clockText(stretchTo(s.to, w.from)), "0")

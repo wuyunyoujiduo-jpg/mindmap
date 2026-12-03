@@ -238,7 +238,8 @@ func (a *app) lightboxView(c *ui.Context) {
 			ui.Textf(c, "%s · %d×%d", n.Title, shown.W, shown.H).FontSize(12).
 				TextColor(ui.RGBA(255, 255, 255, 0.8)).PassThrough()
 			key := ui.Box(c.Key("copy-large")).Padding(4, 10).Radius(radiusSmall).Cursor(ui.CursorPointer).
-				Label("复制图片").Tooltip("把这张图片复制到剪贴板").Background(ui.RGBA(255, 255, 255, 0.14)).Transition(easeLook)
+				Label("复制图片").Tooltip("把这张图片复制到剪贴板").Background(ui.RGBA(255, 255, 255, 0.14))
+			hoverLook(key)
 			if key.Hovered() {
 				key.Background(ui.RGBA(255, 255, 255, 0.24))
 			}

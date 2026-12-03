@@ -272,7 +272,8 @@ func iconButton(c *ui.Context, ic icon, label, tip string, size float32, enabled
 	// Round, as the keys of words are pills; it lights up under the
 	// pointer and gives when pressed.
 	b := ui.Box(c.Key(label)).Size(size, size).Radius(radiusPill).Label(label).Tooltip(tip).Shrink(0).
-		Background(t.Text.Alpha(0)).Transition(easeLook)
+		Background(t.Text.Alpha(0))
+	hoverLook(b)
 	col := t.Text
 	switch {
 	case !enabled:

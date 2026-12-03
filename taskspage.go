@@ -1326,7 +1326,8 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 							items := g.items
 							move := ui.Box(c.Key("postpone")).Height(24).Padding(0, 8).Radius(radiusSmall).Center().Cursor(ui.CursorPointer).Shrink(0).
 								Label("顺延到今天").Tooltip(fmt.Sprintf("把这 %d 件逾期的任务都改到今天", len(items))).
-								Background(t.Accent.Alpha(0)).Transition(easeLook)
+								Background(t.Accent.Alpha(0))
+							hoverLook(move)
 							if move.Hovered() {
 								move.Background(t.Accent.Alpha(0.09))
 							}
@@ -2123,7 +2124,8 @@ func (a *app) moveTaskTo(it taskItem) {
 func propChip(c *ui.Context, key, text, label string, on bool) ui.Element {
 	t := c.Theme()
 	b := ui.Box(c.Key(key)).Height(28).Padding(0, 12).Radius(radiusPill).Center().Cursor(ui.CursorPointer).Label(label).Shrink(0).
-		Background(t.Text.Alpha(0.05)).Transition(easeLook)
+		Background(t.Text.Alpha(0.05))
+	hoverLook(b)
 	switch {
 	case on:
 		b.Background(t.Accent.Alpha(0.14))
@@ -2284,7 +2286,8 @@ func (a *app) taskGhost(c *ui.Context, it taskItem, d time.Time) {
 	t := c.Theme()
 	chip := ui.Row(c.Key("again:"+it.path+"#"+it.node.ID+d.Format("0102"))).Padding(5, 8).Gap(6).Radius(radiusSmall).AlignItems(ui.Center).FillWidth().
 		Background(t.Text.Alpha(0)).Cursor(ui.CursorPointer).Label("到时再做 " + it.node.Title).
-		Tooltip(it.node.Task.Repeat.Label() + "：做完上一次，这一天再出现").Transition(easeLook)
+		Tooltip(it.node.Task.Repeat.Label() + "：做完上一次，这一天再出现")
+	hoverLook(chip)
 	if chip.Hovered() {
 		chip.Background(t.Text.Alpha(0.07))
 	}

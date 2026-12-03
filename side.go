@@ -53,7 +53,8 @@ const sideMaps = 6
 func sideRowTrail(c *ui.Context, key, name, count string, on bool, lead, trail func(hot bool)) ui.Element {
 	t := c.Theme()
 	row := ui.Row(c.Key(key)).Height(36).Padding(0, 10).Gap(10).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
-		Cursor(ui.CursorPointer).Label(name).Background(t.Text.Alpha(0)).Transition(easeLook)
+		Cursor(ui.CursorPointer).Label(name).Background(t.Text.Alpha(0))
+	hoverLook(row)
 	switch {
 	case on:
 		row.Background(t.Text.Alpha(0.07))
@@ -221,7 +222,8 @@ func (a *app) todaySide(c *ui.Context) {
 					return
 				}
 				key := ui.Box(c.Key("to-map")).Size(sideCountWide, sideCountTall).Radius(sideCountTall / 2).Center().Shrink(0).Cursor(ui.CursorPointer).
-					Label("打开导图 " + mapName(path)).Tooltip("打开这张导图").Background(th.Text.Alpha(0)).Transition(easeLook)
+					Label("打开导图 " + mapName(path)).Tooltip("打开这张导图").Background(th.Text.Alpha(0))
+				hoverLook(key)
 				ink := ink2(th)
 				if key.Hovered() {
 					key.Background(th.Accent.Alpha(0.14))

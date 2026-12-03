@@ -200,14 +200,14 @@ func (a *app) aiFloat(c *ui.Context) {
 			a.aiOpen = false
 		}
 		ui.Column(c.Key("ai-float")).Absolute().Left(0).Top(0).Right(0).Bottom(0).ZIndex(40).Background(cardColor(t)).Label("AI 窗口").
-			Transition(ui.ElementTransition{Duration: motionSlow, Ease: easeDetent, Enter: &ui.Motion{Y: 40}}).
+			Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 40}}).
 			Children(func() { a.aiPanel(c) })
 		return
 	}
 	w, h := c.Size()
 	lifted(ui.Column(c.Key("ai-float")).Absolute().Right(16).Bottom(16).Width(min(392, w-32)).Height(min(580, (h-toolbarHeight)*0.78)).
 		Radius(16).Clip().ZIndex(25).Background(cardColor(t)).Label("AI 窗口"), t).
-		Transition(ui.ElementTransition{Duration: motionFast, Ease: easeDetent, Enter: &ui.Motion{Y: 16, Scale: 0.96},
+		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 16, Scale: 0.96},
 			Exit: &ui.Motion{Y: 12, Scale: 0.96}, ExitDuration: motionQuick}).
 		Children(func() { a.aiPanel(c) })
 }
@@ -520,7 +520,8 @@ func (a *app) viewTabs(c *ui.Context, room float32) {
 		tab := func(key, name string, on bool) ui.Element {
 			more := opens
 			b := ui.Row(c.Key("view:"+key)).Height(28).Padding(0, pad).Gap(5).Radius(radiusPill).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(name).
-				Background(t.Text.Alpha(0)).Transition(easeLook)
+				Background(t.Text.Alpha(0))
+			hoverLook(b)
 			if !on && b.Hovered() {
 				b.Background(t.Text.Alpha(0.05))
 			}

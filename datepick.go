@@ -101,7 +101,8 @@ func (a *app) monthPick(c *ui.Context, chosen time.Time, cursor *time.Time) (day
 			ui.Text(c, fmt.Sprintf("%d年%d月", month.Year(), month.Month())).FontSize(textBody).FontWeight(700).FontFeatures("tnum").Grow(1)
 			if !sameDay(cur, now) {
 				back := ui.Box(c.Key("pick-today")).Height(24).Padding(0, 8).Radius(radiusSmall).Center().Cursor(ui.CursorPointer).Shrink(0).
-					Label("回到今天").Background(t.Accent.Alpha(0)).Transition(easeLook)
+					Label("回到今天").Background(t.Accent.Alpha(0))
+				hoverLook(back)
 				if back.Hovered() {
 					back.Background(t.Accent.Alpha(0.09))
 				}

@@ -73,7 +73,8 @@ func (a *app) mapTree(c *ui.Context) {
 		})
 		ui.Column(c.Key("tree-foot")).Padding(6, 8, 8).Gap(2).Shrink(0).Children(func() {
 			where := ui.Row(c.Key("folder-switch")).Height(30).Padding(0, 8).Gap(8).Radius(radiusSmall).AlignItems(ui.Center).FillWidth().
-				Cursor(ui.CursorPointer).Label("切换文件夹").Tooltip("导图所在的文件夹：" + a.dir).Background(t.Text.Alpha(0)).Transition(easeLook)
+				Cursor(ui.CursorPointer).Label("切换文件夹").Tooltip("导图所在的文件夹：" + a.dir).Background(t.Text.Alpha(0))
+			hoverLook(where)
 			if where.Hovered() {
 				where.Background(t.Text.Alpha(0.06))
 			}
@@ -111,7 +112,8 @@ func (a *app) treeFolder() string {
 func (a *app) treeRow(c *ui.Context, depth int, name, count, path string, on bool, ic icon, col ui.Color, click func(), menu func(m *ui.Menu)) ui.Element {
 	t := c.Theme()
 	row := ui.Row(c).Height(34).Padding(0, 4, 0, 10+float32(depth)*14).Gap(8).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
-		Cursor(ui.CursorPointer).Label(name).Background(t.Text.Alpha(0)).Transition(easeLook)
+		Cursor(ui.CursorPointer).Label(name).Background(t.Text.Alpha(0))
+	hoverLook(row)
 	hover := row.Hovered()
 	switch {
 	case on:

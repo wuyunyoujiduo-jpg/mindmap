@@ -143,7 +143,8 @@ func (a *app) offerChips(c *ui.Context, part string) (linkOffer, bool) {
 	}
 	for i, o := range offers {
 		chip := ui.Row(c.Key(i)).Height(26).Padding(0, 9).Gap(5).Radius(radiusSmall).AlignItems(ui.Center).Shrink(0).MaxWidth(260).
-			Cursor(ui.CursorPointer).Label("链接到 " + o.name).Tooltip(o.where + "：" + o.name).Background(t.Text.Alpha(0.05)).Transition(easeLook)
+			Cursor(ui.CursorPointer).Label("链接到 " + o.name).Tooltip(o.where + "：" + o.name).Background(t.Text.Alpha(0.05))
+		hoverLook(chip)
 		if chip.Hovered() {
 			chip.Background(t.Accent.Alpha(0.14))
 		}

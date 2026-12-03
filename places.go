@@ -130,7 +130,8 @@ func (a *app) placesTrack(c *ui.Context, now int) {
 		part := func(p int, name, tip string, click func()) {
 			on := p == now
 			b := ui.Box(c.Key("place:"+name)).Height(30).Padding(0, 16).Radius(radiusPill - 2).Center().Cursor(ui.CursorPointer).
-				Label(name).Tooltip(tip).Background(t.Text.Alpha(0)).Transition(easeLook)
+				Label(name).Tooltip(tip).Background(t.Text.Alpha(0))
+			hoverLook(b)
 			if !on && b.Hovered() {
 				b.Background(t.Text.Alpha(0.05))
 			}
@@ -279,7 +280,8 @@ func (a *app) projectsView(c *ui.Context) {
 	// into it, and its menu renames, moves and deletes it.
 	pill := func(key, name, count, path string, on bool) {
 		b := ui.Row(c.Key(key)).Height(32).Padding(0, 14).Gap(6).Radius(radiusPill).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-			Label(name).Shrink(0).Background(t.Text.Alpha(0.05)).Transition(easeLook)
+			Label(name).Shrink(0).Background(t.Text.Alpha(0.05))
+		hoverLook(b)
 		switch {
 		case path != "" && draggedOver(b):
 			b.Background(t.Accent.Alpha(0.18))
@@ -429,7 +431,8 @@ func (a *app) projectsView(c *ui.Context) {
 			}
 			ui.Row(c.Key("projects-foot")).Height(36).Gap(8).AlignItems(ui.Center).Shrink(0).FillWidth().Children(func() {
 				where := ui.Row(c.Key("folder-switch")).Height(30).Padding(0, 10).Gap(8).Radius(radiusPill).AlignItems(ui.Center).Shrink(1).MinWidth(0).
-					Cursor(ui.CursorPointer).Label("切换文件夹").Tooltip("导图所在的文件夹：" + a.dir).Background(t.Text.Alpha(0)).Transition(easeLook)
+					Cursor(ui.CursorPointer).Label("切换文件夹").Tooltip("导图所在的文件夹：" + a.dir).Background(t.Text.Alpha(0))
+				hoverLook(where)
 				if where.Hovered() {
 					where.Background(t.Text.Alpha(0.06))
 				}
@@ -674,7 +677,8 @@ func (a *app) projectsRail(c *ui.Context) {
 					shown++
 					path, col := fi.Path, a.mapColor(fi.Path)
 					row := ui.Row(c.Key("recent:"+path)).MinHeight(44).Padding(6, 8).Gap(10).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
-						Cursor(ui.CursorPointer).Label("打开 " + mapName(path)).Background(t.Text.Alpha(0)).Transition(easeLook)
+						Cursor(ui.CursorPointer).Label("打开 " + mapName(path)).Background(t.Text.Alpha(0))
+					hoverLook(row)
 					if row.Hovered() {
 						row.Background(t.Text.Alpha(0.05))
 					}
@@ -712,7 +716,8 @@ func (a *app) projectsRail(c *ui.Context) {
 				}
 				for _, it := range next {
 					row := ui.Row(c.Key("next:"+it.key())).MinHeight(44).Padding(6, 8).Gap(10).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
-						Cursor(ui.CursorPointer).Label("任务 " + it.node.Title).Background(t.Text.Alpha(0)).Transition(easeLook)
+						Cursor(ui.CursorPointer).Label("任务 " + it.node.Title).Background(t.Text.Alpha(0))
+					hoverLook(row)
 					if row.Hovered() {
 						row.Background(t.Text.Alpha(0.05))
 					}

@@ -594,7 +594,8 @@ func (a *app) lensBar(c *ui.Context) {
 			// it stay where they are whichever is chosen.
 			w, _ := a.measureText(c, 0, ui.Span{Text: l.name, Size: textCaption, Weight: 700})
 			b := ui.Box(c.Key("lens:"+l.id)).Padding(3, 8).MinWidth(float32(math.Ceil(float64(w))) + 17).Radius(radiusSmall).Center().
-				Cursor(ui.CursorPointer).Label("镜头：" + l.name).Tooltip(l.tip).Transition(easeLook)
+				Cursor(ui.CursorPointer).Label("镜头：" + l.name).Tooltip(l.tip)
+			hoverLook(b)
 			col := t.TextMuted
 			switch {
 			case on:

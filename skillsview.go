@@ -1424,7 +1424,8 @@ func (a *app) skillDetail(c *ui.Context, e *skills.Entry) {
 					a.later(func() { a.skillDisable(e) })
 				}
 				del := ui.Box(c.Key("del")).Height(28).Padding(0, 12).Radius(radiusPill).Center().Cursor(ui.CursorPointer).Label("删除 " + e.Name).
-					Background(t.Danger.Alpha(0)).Transition(easeLook)
+					Background(t.Danger.Alpha(0))
+				hoverLook(del)
 				if del.Hovered() {
 					del.Background(t.Danger.Alpha(0.09))
 				}

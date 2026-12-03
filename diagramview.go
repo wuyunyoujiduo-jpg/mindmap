@@ -340,7 +340,8 @@ func (a *app) diaHead(c *ui.Context, f *diaFile) {
 	}
 	ui.Row(c.Key("dia-head")).Height(40).Padding(0, 12, 4, 12).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
 		name := ui.Row(c.Key("dia-set")).Height(30).Padding(0, 8).Gap(5).Radius(radiusPill).AlignItems(ui.Center).Shrink(1).MinWidth(0).
-			Cursor(ui.CursorPointer).Label("这张导图的图解").Tooltip("换一组图解，或看这张导图画过的全部").Background(t.Text.Alpha(0)).Transition(easeLook)
+			Cursor(ui.CursorPointer).Label("这张导图的图解").Tooltip("换一组图解，或看这张导图画过的全部").Background(t.Text.Alpha(0))
+		hoverLook(name)
 		if name.Hovered() {
 			name.Background(t.Text.Alpha(0.06))
 		}
@@ -369,7 +370,8 @@ func (a *app) diaHead(c *ui.Context, f *diaFile) {
 		for _, k := range f.Kinds() {
 			on := a.dia.kind == k
 			tab := ui.Box(c.Key("kind:"+k)).Height(28).Padding(0, 10).Radius(radiusSmall).Center().Shrink(0).Cursor(ui.CursorPointer).
-				Label("图解的" + diaKinds[k]).Background(t.Text.Alpha(0)).Transition(easeLook)
+				Label("图解的" + diaKinds[k]).Background(t.Text.Alpha(0))
+			hoverLook(tab)
 			ink := t.Text.MixOklab(t.TextMuted, 0.6)
 			switch {
 			case on:
@@ -726,7 +728,8 @@ func (a *app) nounChip(c *ui.Context, f *diaFile, lit *diaLit) {
 func (a *app) diaNode(c *ui.Context, n diagram.Node, b diagram.Rect, z float32, flow bool, lit *diaLit, opacity float32, stale bool, ord int) {
 	t := c.Theme()
 	el := ui.Column(c.Key(n.ID)).Absolute().Left(b.X*z).Top(b.Y*z).Size(b.W*z, b.H*z).Center().Gap(1 * z).Radius(radiusPill * z).
-		Cursor(ui.CursorPointer).Label(n.Title).Opacity(opacity).Transition(easeLook)
+		Cursor(ui.CursorPointer).Label(n.Title).Opacity(opacity)
+	hoverLook(el)
 	if a.diaReveal == n.ID { // told or walked to, and maybe off the page
 		a.diaReveal = ""
 		el.ScrollIntoView()
@@ -966,7 +969,8 @@ func (a *app) diaTable(c *ui.Context, f *diaFile) {
 				for i, n := range tb.Notes {
 					pick := "note:" + strconv.Itoa(i+1)
 					row := ui.Row(c.Key(pick)).FillWidth().Padding(8).Radius(radiusRow).Cursor(ui.CursorPointer).Label(n.Text).
-						Background(t.Text.Alpha(0)).Transition(easeLook)
+						Background(t.Text.Alpha(0))
+					hoverLook(row)
 					switch {
 					case a.dia.pick == pick:
 						row.Background(t.Accent.Alpha(0.1))
@@ -1058,7 +1062,8 @@ func (a *app) diaWays(c *ui.Context, f *diaFile) {
 		}
 	}
 	chip := func(k, text string, on bool) ui.Element {
-		b := ui.Box(c.Key(k)).Height(30).Padding(0, 12).Radius(radiusPill).Center().Shrink(0).Cursor(ui.CursorPointer).Label(text).Transition(easeLook)
+		b := ui.Box(c.Key(k)).Height(30).Padding(0, 12).Radius(radiusPill).Center().Shrink(0).Cursor(ui.CursorPointer).Label(text)
+		hoverLook(b)
 		ink := ink2(t)
 		switch {
 		case on:
@@ -1903,7 +1908,8 @@ func (a *app) flowAsKeys(c *ui.Context, f *diaFile) {
 	steps := a.flowSteps(f)
 	tab := func(text, tip string, on bool, as int) {
 		b := ui.Box(c.Key("as:"+text)).Height(28).Padding(0, 10).Radius(6).Center().Cursor(ui.CursorPointer).Label("流程显示成" + text).Tooltip(tip).
-			Background(t.Text.Alpha(0)).Transition(easeLook)
+			Background(t.Text.Alpha(0))
+		hoverLook(b)
 		ink := t.TextMuted
 		switch {
 		case on:
@@ -1987,7 +1993,8 @@ func (a *app) diaSteps(c *ui.Context, f *diaFile) {
 			bg = t.Danger.Alpha(0.13)
 		}
 		b := ui.Box(c.Key(k)).Height(24).Padding(0, 8).Radius(radiusSmall).Center().Shrink(0).Cursor(ui.CursorPointer).Label(n.Title).
-			Background(bg).Border(1.5, t.Text.Alpha(0)).Opacity(dim(nodeLit(n.ID))).Transition(easeLook)
+			Background(bg).Border(1.5, t.Text.Alpha(0)).Opacity(dim(nodeLit(n.ID)))
+		hoverLook(b)
 		if a.dia.pick == n.ID || lit != nil && lit.cur[n.ID] {
 			b.Border(1.5, t.Accent)
 		}
@@ -2023,7 +2030,8 @@ func (a *app) diaSteps(c *ui.Context, f *diaFile) {
 						word = "回到"
 					}
 					ref := ui.Row(c.Key("to")).Height(24).Padding(0, 8).Gap(4).Radius(radiusSmall).AlignItems(ui.Center).Shrink(0).Cursor(ui.CursorPointer).
-						Label(fmt.Sprintf("%s第 %d 步", word, x.To)).Tooltip("看这一步").Background(t.Accent.Alpha(0.09)).Transition(easeLook)
+						Label(fmt.Sprintf("%s第 %d 步", word, x.To)).Tooltip("看这一步").Background(t.Accent.Alpha(0.09))
+					hoverLook(ref)
 					if ref.Hovered() {
 						ref.Background(t.Accent.Alpha(0.16))
 					}
@@ -2118,7 +2126,8 @@ func (a *app) diaSteps(c *ui.Context, f *diaFile) {
 func (a *app) diaStepBox(c *ui.Context, n diagram.Node, lit *diaLit, opacity float32, stale bool) {
 	t := c.Theme()
 	el := ui.Column(c.Key("box")).MinHeight(40).MinWidth(120).MaxWidth(360).Padding(8, 14).Gap(1).Radius(radiusPill).AlignSelf(ui.Start).
-		Justify(ui.Center).Cursor(ui.CursorPointer).Label(n.Title).Opacity(opacity).Transition(easeLook)
+		Justify(ui.Center).Cursor(ui.CursorPointer).Label(n.Title).Opacity(opacity)
+	hoverLook(el)
 	tint := float32(0.14)
 	if t.Dark {
 		tint = 0.24

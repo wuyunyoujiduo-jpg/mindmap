@@ -30,6 +30,9 @@ typography:
 rounded: { small: 7px, row: 8px, key: 9px, card: 12px }   # on the leaf; what else has a corner: Corners, below
 
 motion:   # transitions.dev's scale; design.go's motion* and easeDetent
+  hoverIn: 90ms   # under the pointer, lit (hoverLook, Incipit's)
+  hoverOut: 200ms # and faded back as it leaves
+  spring: "350ms, bounce 0.12"   # what moves or grows (springMove); a press 250ms, 0.2 (springPress)
   micro: 80ms
   quick: 150ms    # a color under the pointer, a press, what closes or goes
   fast: 250ms     # what opens from a key, tabs' pill, an icon's swap, a row to its place
@@ -58,7 +61,7 @@ these tokens.
 | Ink `#1d1d1f`, gray `#86868b`, parchment `#f5f5f7` | the same ink and gray; the ground a shade cooler |
 | Weights 400 and 600; 500 absent; headlines 600, not 700 | two weights, 400 and 700: asked for 600, Chinese is drawn regular; at 700 PingFang draws its Semibold, which is Apple's 600 |
 | Negative tracking on headlines, never on small text | page titles at -0.7; small names of parts +0.4 |
-| No shadow on cards, buttons or text | none on the leaf; only what floats over the page has one (two things drawn with the shadow's tool are not shadows: Lines, below) |
+| No shadow on cards, buttons or text | none at all since 0.108.20: what floats over the page has a line of 1 at its edge instead (`lifted`, `floated`, `modal`; Incipit's, the user's choice), and two things drawn with the shadow's tool are not shadows (Lines, below) |
 | No gradient as decoration | none in the UI (the icons' own shading is theirs) |
 | A press scales the control down | `press`, on every key |
 | Don't mix radii grammars | 7, 8, 9, 12 on the leaf and nothing between; what floats, pictures, tags and dots have their own (Corners, below) |
@@ -84,7 +87,7 @@ many versions and the user has seen so:
 - **A picture** shown whole in a page (a clip's, a video's, a slide's):
   10.
 - **What floats** has a corner by its size, larger than anything on the
-  leaf, which with its shadow tells it from the leaf: a popover and a
+  leaf, which with its edge tells it from the leaf: a popover and a
   toast 14, a job's card and the AI's window 16, a dialog 20 (`modal`).
 
 A new thing takes the corner of its kind; a corner not listed here is a
@@ -162,9 +165,15 @@ leaf has either.
 
 ## Motion
 
-Only the five lengths and the one curve above (from
-[transitions.dev](https://transitions.dev)), each for what it names. No
-other length in a file: `rg "time.Millisecond"` should find only
+Only the lengths and the curve above, each for what it names (five
+from [transitions.dev](https://transitions.dev), and since 0.108.20
+Incipit's, the user's choice after looking at it: what is under the
+pointer lights in 90 ms and fades back in 200, `hoverLook`, one length
+both ways having been slow to answer or quick to drop; what moves or
+changes its size goes on a spring that passes its place a little and
+settles, `springMove`, a row to its place, the tabs' pill, a panel coming
+in, and a press gives and springs back, `springPress`; colors glide,
+never spring). No other length in a file: `rg "time.Millisecond"` should find only
 `design.go`'s scale and what is not an animation. Tabs slide (tabs
 sliding), a toast rises and fades (MyGo's own), what opens from a key
 grows from 0.96 (modal), a panel slides in (panel reveal), an icon swaps

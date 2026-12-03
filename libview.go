@@ -1277,7 +1277,8 @@ func clipTagChip(c *ui.Context, tag string) (chip ui.Element, off bool) {
 		ui.Box(c).Size(size*0.45, size*0.45).Radius(999).Background(tagColor(tag)).Shrink(0).PassThrough()
 		ui.Text(c, "#"+tag).FontSize(size).TextColor(ink).NoWrap().PassThrough()
 		x := ui.Box(c.Key("off")).Size(16, 16).Radius(8).Center().Cursor(ui.CursorPointer).Label("去掉标签 " + tag).Tooltip("去掉这个标签").
-			Background(t.Text.Alpha(0)).Transition(easeLook)
+			Background(t.Text.Alpha(0))
+		hoverLook(x)
 		if x.Hovered() {
 			x.Background(t.Text.Alpha(0.1))
 		}
@@ -1367,7 +1368,8 @@ func filterChip(c *ui.Context, word string) bool {
 		Background(t.Accent.Alpha(0.12)).Label("条件 " + word).Children(func() {
 		ui.Text(c, word).FontSize(textSmall).FontWeight(700).TextColor(ink).NoWrap().MaxWidth(220).SingleLine()
 		x := ui.Box(c.Key("off")).Size(20, 20).Radius(6).Center().Cursor(ui.CursorPointer).Label("去掉 " + word).Tooltip("去掉这个条件").
-			Background(t.Accent.Alpha(0)).Transition(easeLook)
+			Background(t.Accent.Alpha(0))
+		hoverLook(x)
 		if x.Hovered() {
 			x.Background(t.Accent.Alpha(0.2))
 		}

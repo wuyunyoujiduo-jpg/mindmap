@@ -259,7 +259,7 @@ func (a *app) phoneBar(c *ui.Context) {
 	ui.Column(c.Key("phone-bar-room")).Padding(4, 12, 8).Gap(8).Shrink(0).FillWidth().Children(func() {
 		if a.barOpen {
 			card := ui.Column(c.Key("phone-bar-open")).Gap(8).FillWidth().
-				Transition(ui.ElementTransition{Duration: motionFast, Ease: easeDetent, Enter: &ui.Motion{Y: 12}})
+				Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 12}})
 			if card.PressedOutside() && text == "" {
 				a.barOpen = false
 			}
@@ -430,7 +430,7 @@ func (a *app) phoneCanvasFoot(c *ui.Context) {
 	}
 	lifted(ui.Row(c.Key("phone-node-bar")).Absolute().Left(12).Right(12).Bottom(16).Height(62).Padding(0, 4).Radius(16).
 		AlignItems(ui.Center).Background(cardColor(t)).Label("主题操作"), t).
-		Transition(ui.ElementTransition{Duration: motionFast, Ease: easeDetent, Enter: &ui.Motion{Y: 16}}).Children(func() {
+		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 16}}).Children(func() {
 		for _, k := range keys {
 			b := ui.Column(c.Key(k.name)).Grow(1).Basis(0).Height(54).Gap(3).Radius(12).Center().Cursor(ui.CursorPointer).Label(k.name)
 			if b.Clicked() {
@@ -584,7 +584,7 @@ func phonePage(c *ui.Context, key string, open *bool, fn func()) ui.Element {
 	}
 	t := c.Theme()
 	page := ui.Column(c.Key(key)).Absolute().Left(0).Top(0).Right(0).Bottom(0).ZIndex(40).Background(cardColor(t)).
-		Transition(ui.ElementTransition{Duration: motionSlow, Ease: easeDetent, Enter: &ui.Motion{X: 24}})
+		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{X: 24}})
 	if c.Shortcut(0, ui.KeyEscape) {
 		*open = false
 	}

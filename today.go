@@ -26,7 +26,7 @@ func softTag(c *ui.Context, text string) ui.Element {
 	t := c.Theme()
 	bg, ink := t.Accent.Alpha(0.1), t.Accent.MixOklab(t.Text, 0.25)
 	return ui.Box(c.Key("tag:"+text)).Height(24).Padding(0, 8).Radius(6).Center().Background(bg).Shrink(0).
-		Transition(ui.ElementTransition{Duration: motionFast, Ease: easeDetent, Enter: &ui.Motion{Scale: 0.85}}).Children(func() {
+		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Scale: 0.85}}).Children(func() {
 		ui.Text(c, text).FontSize(textSmall).TextColor(ink).NoWrap()
 	})
 }
@@ -577,7 +577,8 @@ func (a *app) waitingCard(c *ui.Context, w waitingItem, i int) {
 			ui.Spacer(c)
 			// One key for all that can be done, as the pointer's other key.
 			more := ui.Box(c.Key("more")).Size(28, 28).Radius(radiusPill).Label("操作 " + text).Tooltip("转成任务、放到导图、留在收集…").Shrink(0).
-				Cursor(ui.CursorPointer).Background(t.Text.Alpha(0)).Transition(easeLook)
+				Cursor(ui.CursorPointer).Background(t.Text.Alpha(0))
+			hoverLook(more)
 			ink := t.TextMuted.Alpha(0.7)
 			if more.Hovered() {
 				more.Background(t.Text.Alpha(0.06))
@@ -608,7 +609,7 @@ func (a *app) waitingCard(c *ui.Context, w waitingItem, i int) {
 		a.noteText(c, words, 15, 4)
 		if has {
 			ui.Row(c.Key("sugg")).Gap(8).AlignItems(ui.Center).FillWidth().Padding(8, 0, 0).
-				Transition(ui.ElementTransition{Duration: motionFast, Ease: easeDetent, Enter: &ui.Motion{Y: -6}}).Children(func() {
+				Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: -6}}).Children(func() {
 				// The place gives way, cut short, to the keys: a long one took
 				// the row and squeezed 放过去 into two lines, the user saw.
 				where := ui.Box(c.Key("where")).Height(24).Padding(0, 8).Radius(6).AlignItems(ui.Center).Background(t.Accent.Alpha(0.1)).
@@ -746,7 +747,8 @@ func (a *app) placeWaiting(w waitingItem) {
 func textKey(c *ui.Context, text, label, tip string) ui.Element {
 	t := c.Theme()
 	b := ui.Box(c.Key("textkey:"+label)).Height(28).Padding(0, 12).Radius(radiusPill).Center().Cursor(ui.CursorPointer).Label(label).Tooltip(tip).
-		Shrink(0).Background(t.Text.Alpha(0)).Transition(easeLook)
+		Shrink(0).Background(t.Text.Alpha(0))
+	hoverLook(b)
 	if b.Hovered() {
 		b.Background(t.Text.Alpha(0.06))
 	}
@@ -770,7 +772,8 @@ func sparkKeyBusy(c *ui.Context, text, tip string, busy bool) ui.Element {
 	t := c.Theme()
 	shown := waitShown(c, "key:"+text, busy)
 	b := ui.Row(c.Key("spark:"+text)).Height(28).Padding(0, 8).Gap(5).Radius(radiusPill).AlignItems(ui.Center).
-		Label(text).Tooltip(tip).Shrink(0).Background(t.Accent.Alpha(0)).Transition(easeLook)
+		Label(text).Tooltip(tip).Shrink(0).Background(t.Accent.Alpha(0))
+	hoverLook(b)
 	if !busy {
 		b.Cursor(ui.CursorPointer)
 		if b.Hovered() {

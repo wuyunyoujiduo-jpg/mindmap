@@ -40,8 +40,8 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 		box.Radius(radiusPill).Padding(2.5, 4.5, 2.5, 12.5).Gap(0).MinHeight(36).Justify(ui.Center)
 	}
 	if w.over {
-		// It floats: come forward from the line it was, over a deep shadow.
-		floated(box.NoShadow(), t).Transition(ui.ElementTransition{Duration: motionFast, Ease: easeDetent,
+		// It floats: come forward from the line it was, its edge drawn.
+		floated(box.NoShadow(), t).Transition(ui.ElementTransition{Animation: &springMove,
 			Enter: &ui.Motion{Y: -4, Scale: 0.97}})
 	}
 	box.Children(func() {
@@ -91,7 +91,8 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 		tools := func() {
 			tool := func(key, mark string, ic icon, tip string, click func()) {
 				b := ui.Box(c.Key(key)).Size(size, size).Radius(radiusPill).Center().Cursor(ui.CursorPointer).Label(key).Tooltip(tip).
-					Background(t.Text.Alpha(0)).Transition(easeLook)
+					Background(t.Text.Alpha(0))
+				hoverLook(b)
 				ink := t.TextMuted
 				if b.Hovered() {
 					b.Background(t.Text.Alpha(0.05))
