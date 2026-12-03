@@ -157,7 +157,8 @@ leaf has either.
   on a tab, it takes that tab's place, a line of the accent on the side
   it goes to saying so meanwhile, the tab dragged faint where it was;
   with 撤销 (`dropSheet`). 左移 and 右移 stay in its menu, a step at a
-  time; a new canvas is made at the row's end, where its + is.
+  time, and are the way on a phone, whose finger held on a tab opens
+  them; a new canvas is made at the row's end, where its + is.
 
 ## Motion
 

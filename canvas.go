@@ -754,9 +754,10 @@ func (a *app) removeSheet(id string) {
 	if d == nil || len(a.file.Sheets) <= 1 {
 		return
 	}
-	path := a.path
+	kept := a.pathHere()
 	a.deleteSheet(id)
 	a.tellUndo("已删除画布「"+d.Name()+"」", func() {
+		path := kept.now(a)
 		f := a.mapFile(path)
 		if f == nil {
 			return
@@ -822,7 +823,11 @@ func (a *app) sheetTab(c *ui.Context, d *model.Document) {
 	}
 	_, i := a.file.Sheet(d.ID)
 	id := d.ID
-	a.sheetTabDrag(tab, t.Accent, id, i)
+	if !narrowLayout {
+		// A phone's finger held on a tab drags whatever drags before it
+		// opens a menu: there the menu (and its 左移, 右移) is the way.
+		a.sheetTabDrag(tab, t.Accent, id, i)
+	}
 	tab.ContextMenu(func(m *ui.Menu) {
 		if m.Item("重命名").Chosen() {
 			a.renamingSheet, a.sheetTitle = id, a.sheetName(id)

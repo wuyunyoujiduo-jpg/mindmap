@@ -355,9 +355,9 @@ func (a *app) copyNodes(cut bool) {
 	a.plat.CopyText(a.clipText)
 	if cut {
 		a.deleteSelection()
-		a.tell("已剪切 " + itoa(len(nodes)) + " 个主题")
+		a.tell("已剪切 " + strconv.Itoa(len(nodes)) + " 个主题")
 	} else {
-		a.tell("已复制 " + itoa(len(nodes)) + " 个主题")
+		a.tell("已复制 " + strconv.Itoa(len(nodes)) + " 个主题")
 	}
 }
 
@@ -562,8 +562,6 @@ func (a *app) setCollapsedBelow(n *model.Node, collapsed bool) {
 		n.Collapsed = false
 	})
 }
-
-func itoa(n int) string { return strconv.Itoa(n) }
 
 // copyAsset copies a file of one assets folder to another, unless there.
 func copyAsset(from, to, name string) {

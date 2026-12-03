@@ -52,8 +52,21 @@ func mapMetaName(key string) string {
 }
 
 // loadMapMetas reads the analyses again when their folder changed: when
-// one was written, or the sync brought some.
+// one was written, or the sync brought some. The folder is looked at once
+// a tick (looked), not at each asking: 收集's wall asks at every frame,
+// and the search for every map at each letter typed. What the app writes
+// itself it reads at once (readMapMetas).
 func (a *app) loadMapMetas() {
+	at := a.looked()
+	if a.mapMetas != nil && a.mapMetaFor == a.dir && at == a.mapMetaLooked && !at.tick.IsZero() {
+		return
+	}
+	a.mapMetaLooked = at
+	a.readMapMetas()
+}
+
+// readMapMetas reads the analyses again if their folder changed, now.
+func (a *app) readMapMetas() {
 	dir := a.mapMetaDir()
 	mt := modTime(dir)
 	if a.mapMetas != nil && mt.Equal(a.mapMetaMod) && a.mapMetaFor == a.dir {
@@ -102,7 +115,7 @@ func (a *app) writeMapMeta(key string, an *model.Analysis) error {
 	if err := os.Rename(file+".tmp", file); err != nil {
 		return err
 	}
-	a.loadMapMetas()
+	a.readMapMetas()
 	a.mapMetas[key] = an
 	a.mapMetaVersion++
 	return nil
@@ -112,7 +125,7 @@ func (a *app) writeMapMeta(key string, an *model.Analysis) error {
 func (a *app) removeMapMeta(path string) {
 	key := a.mapKey(path)
 	if err := os.Remove(filepath.Join(a.mapMetaDir(), mapMetaName(key))); err == nil {
-		a.loadMapMetas()
+		a.readMapMetas()
 		delete(a.mapMetas, key)
 		a.mapMetaVersion++
 	}
@@ -371,7 +384,6 @@ type mapsSeen struct {
 	file    *model.File //
 	edits   int
 	changed time.Time
-	frame   int // the frame the analyses' folder was last looked at in, and one more
 	version int
 }
 
@@ -381,14 +393,11 @@ type mapsSeen struct {
 // look at the analyses' folder and a string of every map's path and time
 // each time, 29 ms a frame for 150 maps and 120 cards: now a count, moved
 // on by comparing what the app holds, with the folder looked at once a
-// frame and the files' paths and times gone through only when the folder
+// tick and the files' paths and times gone through only when the folder
 // of maps was scanned again.
 func (a *app) mapsState() string {
 	s := &a.collect.maps
-	if s.frame != a.vidFrame+1 { // the analyses, as written or brought by the sync
-		s.frame = a.vidFrame + 1
-		a.loadMapMetas()
-	}
+	a.loadMapMetas() // the analyses, as written or brought by the sync: once a tick
 	moved := s.version == 0 || s.dir != a.dir || s.metas != a.mapMetaVersion
 	var list *model.FileInfo
 	if len(a.files) > 0 {

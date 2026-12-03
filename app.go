@@ -293,7 +293,9 @@ type app struct {
 	mapMetas       map[string]*model.Analysis
 	mapMetaMod     time.Time
 	mapMetaFor     string
+	mapMetaLooked  lookedAt // when the analyses' folder was last looked at (loadMapMetas)
 	mapMetaVersion int
+	renames        []func(string) string // each rename or move of a map or a folder, from its path of before (pathAt)
 
 	// The 图解 of topics (diagram.go): the sets of every map, by their
 	// topic's ID, and what of one shows.
@@ -1537,11 +1539,13 @@ func (a *app) showSheet(id string) {
 	if a.editing != "" && a.doc != nil && a.doc.ID != id {
 		a.commitEdit()
 	}
-	if a.doc != nil && a.doc.ID != id {
+	if a.doc == nil || a.doc.ID != id {
 		// What was chosen of the canvas left, and a relation begun on it,
 		// are not of this one: the panel said one topic chosen of several,
-		// and a relation ended here joined a topic that is not here.
-		a.multi, a.relFrom, a.selRel = nil, "", ""
+		// and a relation ended here joined a topic that is not here. With
+		// no canvas before (the one shown deleted, a step of the history
+		// put back) they may be of one that is no more.
+		a.multi, a.relFrom, a.relTo, a.selRel = nil, "", nil, ""
 	}
 	a.doc = d
 	a.selected = a.cam().selected

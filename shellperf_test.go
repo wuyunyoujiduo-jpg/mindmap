@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 	"time"
 
@@ -74,6 +75,7 @@ func shellPages(a *app) []shellPage {
 		{"周", func() { a.openTasks(); a.tasks.view = tasksWeek }},
 		{"月", func() { a.openTasks(); a.tasks.view = tasksMonth }},
 		{"项目", func() { a.showProjects() }},
+		{"收集", func() { a.openLibrary() }}, // its wall asks for the maps' analyses at every frame
 	}
 }
 
@@ -512,5 +514,54 @@ func BenchmarkLunarOf(b *testing.B) {
 		for i := range 42 {
 			lunarOf(first.AddDate(0, 0, i))
 		}
+	}
+}
+
+var doneTitle = regexp.MustCompile(`^完成 \d{3}$`)
+
+// The list of what was done shows its first doneStep rows, and more at a
+// key: what is done only grows, and was a row each at every frame.
+func TestDoneListShownInSteps(t *testing.T) {
+	a, tt := newTestApp(t)
+	f := model.NewFile("做完的")
+	root := f.Sheets[0].Root
+	for k := range doneStep + 50 {
+		n := model.NewNode(fmt.Sprintf("完成 %03d", k))
+		n.SetStatus(model.StatusDone, testNow)
+		root.Children = append(root.Children, n)
+	}
+	if err := f.Save(filepath.Join(a.dir, model.FileName("做完的"))); err != nil {
+		t.Fatal(err)
+	}
+	a.refreshFiles()
+	a.openTasks()
+	a.tasks.view = tasksDone
+	tt.Frame()
+	tt.Frame()
+	rows := func() int { // the titles of this map's rows, each once (the test's map has a done task too)
+		seen := map[string]bool{}
+		for _, s := range tt.Texts() {
+			if doneTitle.MatchString(s) {
+				seen[s] = true
+			}
+		}
+		return len(seen)
+	}
+	if n := rows(); n != doneStep {
+		t.Fatalf("%d rows shown at first", n)
+	}
+	for range 40 { // down to the key, at the list's foot
+		if r, ok := tt.Find("再显示"); ok && r.Y < 700 {
+			break
+		}
+		tt.Scroll(640, 400, 0, 600)
+		tt.Frame()
+	}
+	if err := tt.Click("再显示"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	tt.Frame()
+	if n := rows(); n != doneStep+50 || tt.HasText("再显示") {
+		t.Fatalf("%d rows shown after 再显示", n)
 	}
 }

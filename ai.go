@@ -459,7 +459,7 @@ func (a *app) snapshot(scope int) string {
 		if n == nil {
 			n = a.doc.Root
 		}
-		fmt.Fprintf(&b, "画布「%s」中选中的主题及其下级：\n", a.doc.Title)
+		fmt.Fprintf(&b, "画布「%s」中选中的主题及其下级：\n", a.doc.Name())
 		write(n, 0)
 	default:
 		sheet(a.doc)

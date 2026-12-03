@@ -48,12 +48,18 @@ func (a *app) followTitle() {
 	}
 	title, name := rootTitle(a.file), mapName(a.path)
 	followed := a.nameTitle
-	a.nameTitle = title
 	// Still typed: the next save may follow the rest of it. A press of
 	// the pointer, Tab or Escape ends the typing (stepEnds), as a title
 	// written on the canvas is whole when kept (commitEdit).
 	typing := a.lastEdit == "title:"+a.file.Sheets[0].Root.ID
-	if title == "" || title == name {
+	if title == "" {
+		// Cleared while typed: the name still follows what is typed next,
+		// as the topic it was given after (it stayed the part typed).
+		a.nameLive = live && typing
+		return
+	}
+	a.nameTitle = title
+	if title == name {
 		a.nameLive = live && typing
 		return
 	}

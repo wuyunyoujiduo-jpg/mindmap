@@ -471,7 +471,7 @@ func (s *Server) listMaps() (string, error) {
 		}
 		var sheets []string
 		for _, d := range f.Sheets {
-			sheets = append(sheets, d.Title)
+			sheets = append(sheets, d.Name()) // as its tab reads
 		}
 		fmt.Fprintf(&b, "- %s — 中心主题「%s」；画布：%s；任务 %d（未完成 %d）\n", s.rel(p), f.Sheets[0].Root.Title,
 			strings.Join(sheets, "、"), total, open)
@@ -486,10 +486,10 @@ func readMap(name string, f *model.File, sheet string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n", name)
 	for _, d := range f.Sheets {
-		if sheet != "" && d.Title != sheet {
+		if sheet != "" && d.Name() != sheet && d.Title != sheet { // by the name the list gives, or the title of before
 			continue
 		}
-		fmt.Fprintf(&b, "\n## 画布：%s\n\n", d.Title)
+		fmt.Fprintf(&b, "\n## 画布：%s\n\n", d.Name())
 		var walk func(n *model.Node, depth int)
 		walk = func(n *model.Node, depth int) {
 			indent := strings.Repeat("  ", depth)

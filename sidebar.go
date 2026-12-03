@@ -247,8 +247,28 @@ func (a *app) moved(from, to string) {
 	}
 	a.moveMapMetas(follow) // and their analyses
 	a.moveDias(follow)     // and what was drawn of their topics
+	a.renames = append(a.renames, follow)
 	a.followed(follow)
 	a.refreshFiles()
+}
+
+// pathAt is a map's path as it was when kept, and where it is now
+// (now): a 撤销 kept on a toast followed no rename, and did nothing once
+// a new map was named after its topic, or a canvas's deletion or move
+// named it after another.
+type pathAt struct {
+	path  string
+	since int // how many renames there were then (app.renames)
+}
+
+func (a *app) pathHere() pathAt { return pathAt{a.path, len(a.renames)} }
+
+func (p pathAt) now(a *app) string {
+	path := p.path
+	for _, follow := range a.renames[min(p.since, len(a.renames)):] {
+		path = follow(path)
+	}
+	return path
 }
 
 // pathFollowers are told, with the way from a path of before to where it

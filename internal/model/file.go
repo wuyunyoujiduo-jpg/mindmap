@@ -203,7 +203,7 @@ func (f *File) DuplicateSheet(index int) *Document {
 			r.To = to
 		}
 	}
-	d.Title += " 副本"
+	d.Title = f.Sheets[index].Name() + " 副本" // as its tab reads, not 画布 N 副本
 	f.Sheets = slices.Insert(f.Sheets, index+1, d)
 	return d
 }
@@ -335,8 +335,16 @@ func (f *File) FollowRoots(before map[string]string) {
 		if !ok || d.Root == nil || d.Root.Title == was || first(was) == "" {
 			continue
 		}
-		if now := first(d.Root.Title); now != "" && strings.TrimSpace(d.Title) == first(was) {
+		if strings.TrimSpace(d.Title) != first(was) {
+			continue
+		}
+		if now := first(d.Root.Title); now != "" {
 			d.Title = now
+		} else {
+			// The topic cleared, to be typed anew: the canvas is named as
+			// the app names one, which follows its topic (Name), and not
+			// what it was called before, which stayed.
+			d.Title = f.NextSheetTitle()
 		}
 	}
 }

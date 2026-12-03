@@ -184,6 +184,3 @@ func (h *History) CanUndo() bool { return len(h.undo) > 0 }
 
 // CanRedo reports whether there is an undone change to redo.
 func (h *History) CanRedo() bool { return len(h.redo) > 0 }
-
-// Clear forgets every step, as when another file opens.
-func (h *History) Clear() { h.undo, h.redo = nil, nil }

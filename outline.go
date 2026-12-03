@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -566,7 +567,7 @@ func (a *app) outlinePaste(id string) {
 	})
 	last := nodes[len(nodes)-1]
 	a.outlineFocus, a.selected, a.multi = last.ID, last.ID, nil
-	a.tell("已粘贴 " + itoa(len(nodes)) + " 行")
+	a.tell("已粘贴 " + strconv.Itoa(len(nodes)) + " 行")
 }
 
 // branchColor is the color of the branch a node is on, as the map draws it.

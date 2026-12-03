@@ -50,6 +50,9 @@ type tasksState struct {
 	todayWas time.Time
 	add      string // the task being written
 	showDone bool
+	// doneShown is how many done tasks a list shows, when more than
+	// doneStep, and doneView the list it is of (doneRows).
+	doneShown, doneView int
 	// repeatOwn is the task whose repeat is being made up in its details.
 	repeatOwn string
 	items     []taskItem
@@ -86,6 +89,8 @@ type tasksState struct {
 	agentsRead    time.Time
 	agentsOf      tasksOf
 	agentRange    int
+	agentsFor     agentsOf // what agentsShown is of
+	agentsShown   int      // how many entries the page shows, when more than agentsStep
 	agentsSeenWas time.Time
 	// allMaps has the left column show every project with tasks, not the
 	// few starred and opened last.
@@ -1334,15 +1339,15 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 						}
 					})
 					if len(g.items) > 0 && !folded {
-						listCard(c, "rows").Children(func() {
-							for _, it := range g.items {
-								if view == tasksDone {
-									a.doneRow(c, it)
-								} else {
+						if view == tasksDone {
+							a.doneRows(c, "rows", view, g.items)
+						} else {
+							listCard(c, "rows").Children(func() {
+								for _, it := range g.items {
 									a.taskRow(c, it, g.danger)
 								}
-							}
-						})
+							})
+						}
 					}
 				})
 			}
@@ -1363,11 +1368,7 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 						ui.Text(c, word).FontSize(textSmall).TextColor(t.TextMuted)
 					})
 					if a.tasks.showDone {
-						listCard(c, "done-rows").Children(func() {
-							for _, it := range done {
-								a.doneRow(c, it)
-							}
-						})
+						a.doneRows(c, "done-rows", view, done)
 					}
 				})
 			}
@@ -1689,6 +1690,32 @@ func (a *app) taskRow(c *ui.Context, it taskItem, overdue bool) { a.taskRowAs(c,
 // that repeats, done a time and to do again, as done that time: ticked,
 // its words struck, and after them when it comes next, with its ↻. The
 // task itself is in its list, on that day, to tick.
+// doneStep is how many done tasks a list shows at first, and more at a
+// time: what is done only grows, and every row of it was built at every
+// frame (68 ms a frame for 2000).
+const doneStep = 100
+
+// doneRows are the rows of done tasks, the first of them, and the key to
+// show more.
+func (a *app) doneRows(c *ui.Context, key string, view int, items []taskItem) {
+	if a.tasks.doneView != view {
+		a.tasks.doneView, a.tasks.doneShown = view, 0
+	}
+	shown := min(len(items), max(a.tasks.doneShown, doneStep))
+	listCard(c, key).Children(func() {
+		for _, it := range items[:shown] {
+			a.doneRow(c, it)
+		}
+	})
+	if rest := len(items) - shown; rest > 0 {
+		ui.Column(c.Key(key+":more")).Padding(10, 0, 4).AlignItems(ui.Center).FillWidth().Children(func() {
+			if textKey(c, fmt.Sprintf("再显示 %d 条", min(rest, doneStep)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").Clicked() {
+				a.tasks.doneShown = shown + doneStep
+			}
+		})
+	}
+}
+
 func (a *app) doneRow(c *ui.Context, it taskItem) { a.taskRowAs(c, it, false, !it.done()) }
 
 // taskRowAs is taskRow; once shows a task that repeats as done a time.
@@ -2361,13 +2388,13 @@ func (a *app) ensureInbox() error {
 
 // taskListCounts are how many tasks each list of the page holds, open.
 func (a *app) taskListCounts(items []taskItem) map[int]string {
-	day := today(a.now())
+	day, inbox := today(a.now()), a.inboxPath()
 	n := map[int]int{}
 	for _, it := range items {
 		if it.done() {
 			continue
 		}
-		if it.path == a.inboxPath() {
+		if it.path == inbox {
 			n[tasksInbox]++
 		}
 		if !countsAsTask(it) {

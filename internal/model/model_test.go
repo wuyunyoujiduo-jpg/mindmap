@@ -196,7 +196,7 @@ func TestSheets(t *testing.T) {
 	child.Task = &Task{Status: StatusTodo}
 	child.Tags = []string{"t"}
 	c := f.DuplicateSheet(1)
-	if c.Title != "画布 2 副本" || c.Root.ID == b.Root.ID || c.Root.Children[0].ID == child.ID {
+	if c.Title != "中心主题 副本" || c.Root.ID == b.Root.ID || c.Root.Children[0].ID == child.ID {
 		t.Fatal("duplicate shares IDs")
 	}
 	if got := f.SheetOf(child.ID); got != b {
@@ -356,5 +356,21 @@ func TestCleanName(t *testing.T) {
 	}
 	if got := []rune(CleanName(strings.Repeat("长", 80))); len(got) != 60 {
 		t.Errorf("a long name is %d runes", len(got))
+	}
+}
+
+// A canvas named as its topic follows it through the topic cleared and
+// typed anew (it stayed called by the topic of before).
+func TestFollowRootsThroughCleared(t *testing.T) {
+	f := NewFile("项目")
+	d := f.Sheets[0]
+	d.Root.Title, d.Title = "临", "临"
+	for _, typed := range []string{"", "新名"} {
+		before := f.SheetRoots()
+		d.Root.Title = typed
+		f.FollowRoots(before)
+	}
+	if d.Name() != "新名" {
+		t.Fatalf("called %q (title %q)", d.Name(), d.Title)
 	}
 }

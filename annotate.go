@@ -129,8 +129,9 @@ func (a *app) addFloatingClip(id string, at model.Point) {
 // undo of the history, which these toasts had, took back whatever was
 // done last: another edit made meanwhile, or one of another map.
 func (a *app) undoTopic(note string, can func(f *model.File) bool, back func(f *model.File)) func() {
-	path := a.path
+	at := a.pathHere()
 	return func() {
+		path := at.now(a)
 		if f := a.mapFile(path); f == nil || !can(f) {
 			return
 		}
@@ -152,9 +153,9 @@ func (a *app) undoTopic(note string, can func(f *model.File) bool, back func(f *
 // changed: the history's undo, but only while that step is still the last
 // thing done to the map, and the map still the one shown.
 func (a *app) stepBack() func() {
-	path, edits := a.path, a.edits
+	at, edits := a.pathHere(), a.edits
 	return func() {
-		if a.path == path && a.edits == edits {
+		if a.path == at.now(a) && a.edits == edits {
 			a.undo()
 		}
 	}

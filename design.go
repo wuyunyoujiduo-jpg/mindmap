@@ -40,7 +40,6 @@ const (
 	textBody     = 14
 	textTitle    = 16
 	textHeadline = 20
-	textPage     = 22 // a large heading on a page (a page's own name is 26, pageHead)
 )
 
 // toolbarHeight is the top row's, which is the window's title bar, and a

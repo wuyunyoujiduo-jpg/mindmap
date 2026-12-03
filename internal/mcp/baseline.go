@@ -76,15 +76,6 @@ func ProjectOf(path string, f *model.File) string {
 	return ""
 }
 
-// projectDir is where a map's relative links are: its project folder on
-// this computer, or the map's own.
-func projectDir(path string, f *model.File) string {
-	if dir := ProjectOf(path, f); dir != "" {
-		return dir
-	}
-	return filepath.Dir(path)
-}
-
 // projectOf is ProjectOf for a session: with none known, the folder the
 // agent works in when it is the map's repository (File.Repo), which is
 // how the map was found on this computer (projectMap).

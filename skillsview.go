@@ -93,7 +93,7 @@ func (a *app) skillsMigrate() {
 	}
 	olds := []string{}
 	for _, o := range a.oldSkillsStores(home) {
-		if isDirPath(o) {
+		if isDir(o) {
 			olds = append(olds, o)
 		}
 	}
@@ -262,11 +262,6 @@ func (a *app) skillsActive() {
 			a.skillsRescan()
 		}
 	})
-}
-
-func isDirPath(p string) bool {
-	fi, err := os.Stat(p)
-	return err == nil && fi.IsDir()
 }
 
 // skillsNoticeTools learns the tools found; those not seen before are
@@ -614,7 +609,7 @@ func (a *app) skillsView(c *ui.Context) {
 		ui.Text(c, "技能只存一份，在 "+tildePath(a.skills.env.Store, a.skills.env.Home)+"：Codex 直接读，其他工具用链接。").
 			FontSize(textCaption).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0)
 		if textLink(c, revealWord(), revealWord()+"技能的目录").Clicked() {
-			if isDirPath(a.skills.env.Store) {
+			if isDir(a.skills.env.Store) {
 				a.plat.ShowInFolder(a.skills.env.Store)
 			} else {
 				a.tell("还没有收进来的技能")

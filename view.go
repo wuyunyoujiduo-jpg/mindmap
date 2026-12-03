@@ -493,7 +493,10 @@ func (a *app) viewTabs(c *ui.Context, room float32) {
 				// A phone shows no canvases' row for one: the second is made here.
 				m.Separator()
 				if m.Item("新建画布").Chosen() {
-					a.later(a.addSheet)
+					// On the map, where the new canvas's topic is written:
+					// from 大纲 or 看板 it was written in no field, and
+					// back went nowhere while it was.
+					a.later(func() { a.showView(viewMap); a.addSheet() })
 				}
 			}
 		}

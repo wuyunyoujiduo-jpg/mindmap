@@ -249,16 +249,6 @@ func (v *Vault) Unlocked() bool {
 	return len(v.keys) > 0
 }
 
-// Changed is when the password was last set.
-func (v *Vault) Changed() time.Time {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	if l := v.current(); l != nil {
-		return l.Changed
-	}
-	return time.Time{}
-}
-
 func newID() string {
 	const hex = "0123456789abcdef"
 	var b [3]byte

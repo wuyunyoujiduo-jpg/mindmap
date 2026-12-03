@@ -245,7 +245,7 @@ func (a *app) growPlace() (path, node string) {
 	files := a.recentFiles()
 	inbox := a.inboxPath()
 	slices.SortStableFunc(files, func(x, y model.FileInfo) int { // the inbox last
-		return btoi(x.Path == inbox) - btoi(y.Path == inbox)
+		return b2i(x.Path == inbox) - b2i(y.Path == inbox)
 	})
 	for _, fi := range files {
 		f := a.mapFile(fi.Path)
@@ -262,13 +262,6 @@ func (a *app) growPlace() (path, node string) {
 		return fi.Path, f.Sheets[0].Root.ID
 	}
 	return "", ""
-}
-
-func btoi(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // growPlaceLabel says a place as the field does: 「导图 › 主题」, the map

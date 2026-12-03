@@ -215,11 +215,8 @@ func (a *app) foundOf() (foundKey, bool) {
 	if a.lib == nil || a.paletteMode == paletteSkill || a.paletteMode == paletteAttach && strings.TrimSpace(a.paletteQuery) == "" {
 		return foundKey{}, false
 	}
-	a.taskItems() // looks at the maps' files, once a tick
-	if at := a.looked(); at != a.memo.metasLooked {
-		a.memo.metasLooked = at
-		a.loadMapMetas() // the analyses' folder, once a tick too
-	}
+	a.taskItems()    // looks at the maps' files, once a tick
+	a.loadMapMetas() // the analyses' folder, once a tick too
 	k := foundKey{query: a.paletteQuery, mode: a.paletteMode, edits: a.edits, maps: a.memo.maps, scans: a.memo.scans,
 		tasks: a.tasks.serial, lib: a.lib, version: a.lib.Version, metas: a.mapMetaVersion, dias: a.diaVersion,
 		doc: a.doc, selected: a.selected, attach: a.attachRef, libOpen: a.libOpen, day: today(a.now()),
@@ -602,11 +599,9 @@ type memo struct {
 	due      []taskItem
 	done     []taskItem
 	// What the palette and the bar found (foundIn), each of what was asked
-	// of it; metasLooked is when the analyses' folder was last looked at
-	// for them.
-	found       [2]found
-	finds       int // counts the searches, for the tests
-	metasLooked lookedAt
+	// of it.
+	found [2]found
+	finds int // counts the searches, for the tests
 	// The maps opened last first (recentFiles), of the folder as scanned
 	// and the list of those opened; sorted counts the sorts, for the tests.
 	sorted      int

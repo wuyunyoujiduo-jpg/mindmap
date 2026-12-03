@@ -1,8 +1,10 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Typed in a field, a pause is a save: a new map's name follows the
@@ -25,6 +27,22 @@ func TestMapNameFollowsTheTypingToItsEnd(t *testing.T) {
 	a.save()
 	if mapName(a.path) != "202701" {
 		t.Fatalf("typed again later, renamed to %q", mapName(a.path))
+	}
+}
+
+// Cleared while typed, the topic's name is still followed: the map is
+// called by what is typed after, not stuck on the part of before.
+func TestMapNameFollowsAfterTheTitleCleared(t *testing.T) {
+	a, _ := newTestApp(t)
+	a.newMap()
+	root := a.file.Sheets[0].Root
+	key := "title:" + root.ID
+	for _, typed := range []string{"新导", "", "2026"} {
+		a.mutate(key, func() { root.Title = typed })
+		a.save()
+	}
+	if mapName(a.path) != "2026" {
+		t.Fatalf("named %q", mapName(a.path))
 	}
 }
 
@@ -126,5 +144,74 @@ func TestCanvasTabDragged(t *testing.T) {
 	a.noticeUndo()
 	if got := order(); got[2] != "第三张" {
 		t.Fatalf("after 撤销: %q", got)
+	}
+}
+
+// On a phone a finger held on a canvas's tab opens its menu: the drag of
+// a desktop's tabs would take the long press first, and 复制 and 删除 had
+// no other way in there.
+func TestPhoneCanvasTabHeld(t *testing.T) {
+	was := onPhone
+	onPhone = true
+	defer func() { onPhone = was }()
+	a, tt := newTestApp(t)
+	tt.SetSize(390, 844)
+	for range 3 {
+		tt.Frame()
+	}
+	if len(a.file.Sheets) < 2 {
+		t.Fatal("the test's map has one canvas")
+	}
+	r, ok := tt.Find("迭代计划")
+	if !ok {
+		t.Fatalf("no tab: %q", tt.Texts())
+	}
+	tt.FingerDown(r.X+r.W/2, r.Y+r.H/2)
+	tt.Frame()
+	tt.Advance(900 * time.Millisecond)
+	tt.Frame()
+	if !slices.Contains(tt.Menu(), "删除画布") {
+		t.Fatalf("held, the tab's menu is %q", tt.Menu())
+	}
+}
+
+// The canvas shown deleted, what was chosen and begun on it goes with it:
+// a relation begun there was ended on the next canvas, from a topic that
+// was no more.
+func TestDeletedCanvasLeavesNothingBegun(t *testing.T) {
+	a, _ := newTestApp(t)
+	a.addSheet()
+	a.commitEdit()
+	d := a.doc
+	a.relFrom, a.selRel = d.Root.ID, "r"
+	a.multi = map[string]bool{d.Root.ID: true}
+	a.deleteSheet(d.ID)
+	if a.doc == d || a.relFrom != "" || a.selRel != "" || a.multi != nil {
+		t.Fatalf("left: relation from %q, %d chosen", a.relFrom, len(a.multi))
+	}
+}
+
+// 撤销 on a toast follows the map renamed meanwhile: a new map is named
+// after its first canvas's topic once the one before it is deleted, and
+// the deletion's 撤销 did nothing at the path of before.
+func TestUndoFollowsTheMapRenamed(t *testing.T) {
+	a, _ := newTestApp(t)
+	a.newMap()
+	first := a.doc.ID
+	a.addSheet()
+	a.commitEdit()
+	second := a.doc
+	a.mutate("", func() { second.Root.Title = "临促员" })
+	a.save()
+	was := a.path
+	a.removeSheet(first)
+	undo := a.noticeUndo
+	a.save()
+	if a.path == was {
+		t.Fatalf("not renamed: %q", mapName(a.path))
+	}
+	undo()
+	if d, at := a.file.Sheet(first); d == nil || at != 0 {
+		t.Fatalf("撤销 did not bring the canvas back (at %d) in %q", at, mapName(a.path))
 	}
 }

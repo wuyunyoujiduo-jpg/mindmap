@@ -119,6 +119,16 @@ func agentDay(day, today time.Time) string {
 	return s
 }
 
+// agentsStep is how many entries the page shows at first, and more at a
+// time.
+const agentsStep = 150
+
+// agentsOf is what the page's entries are of: a project, or a range.
+type agentsOf struct {
+	path string
+	rng  int
+}
+
 // agentsView is the list's page.
 func (a *app) agentsView(c *ui.Context) {
 	now := a.now()
@@ -171,6 +181,22 @@ func (a *app) agentsView(c *ui.Context) {
 		})
 		return
 	}
+	// The first agentsStep, and more at a key: a project's whole record,
+	// or a month of every project's, was a row each at every frame.
+	if of := (agentsOf{one, a.tasks.agentRange}); a.tasks.agentsFor != of {
+		a.tasks.agentsFor, a.tasks.agentsShown = of, 0
+	}
+	all := items
+	items = items[:min(len(items), max(a.tasks.agentsShown, agentsStep))]
+	defer func() {
+		if rest := len(all) - len(items); rest > 0 {
+			ui.Column(c.Key("agents-more")).Padding(12, 0, 4).AlignItems(ui.Center).FillWidth().Children(func() {
+				if textKey(c, fmt.Sprintf("再显示 %d 条", min(rest, agentsStep)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").Clicked() {
+					a.tasks.agentsShown = len(items) + agentsStep
+				}
+			})
+		}
+	}()
 	// By day, and in a day by project: a project's name once over what
 	// was reported on it.
 	for i := 0; i < len(items); {
