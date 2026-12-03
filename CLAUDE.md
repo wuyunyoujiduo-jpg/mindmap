@@ -768,4 +768,16 @@ by AI, and an AI assistant.
   settings' 恢复 (`restore.go`, `putBack`): the folder as the backup was,
   the sync's memory and the skills left, the folder of before backed up
   first, which 撤销 puts back.
+- 收集's editor (0.109, the user's, after Incipit's: 收集's was a box of
+  plain words): a clip's words and its note are edited as they show
+  (`cliprich.go`, `clipRich`), and kept as the same plain words
+  (`cliptext.go`: `parseClipText`, `clipTextOf`), never the rich text
+  editor's own Markdown, which escaped a_b and #标签 and joined lines;
+  words that would not come back the same, or hold a secret, are edited
+  plain as before (`richFits`), and a part selected is made a secret
+  from the bar (`markRich`). A [[ or a # offers at the caret, the
+  arrows, Enter and Escape theirs (`caretOffers`, `caretKey`); a
+  selection has its bar of formats (`formatBar`); 展开写 writes a 随记
+  or a page's words in a wide column (`clipWide`); `DESIGN.md`'s A
+  clip's words.
 - The user writes in Chinese; the app's texts are Chinese.

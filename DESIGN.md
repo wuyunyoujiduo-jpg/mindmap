@@ -345,6 +345,31 @@ asked for at its foot.
 What is done from any page (a screenshot, the AI, the search) has its
 key in the top row, not on one page's head.
 
+## A clip's words
+
+Draft: https://claude.ai/artifact/4H4am9FLAAA2uvxrbYrg4N (0.109, after
+Incipit's editor). A clip's words and its note are edited as they show
+(`clipRich`): in `inlineArea`'s look, nothing round them until the
+pointer is over them, white in the accent's line of 1 while written in,
+15 (14 the note) at a line of 1.5, as tall as the words between its
+lines' bounds. What floats by the caret is `lifted`, white, radius 9:
+
+- What a `[[` or a `#` offers (`caretOfferList`): a list 300 wide under
+  the caret, rows of 32 at radius 6, the one the arrows are on on the
+  accent's tint with its words in the accent, the kind faint at the
+  right, and one faint line of its keys at its foot. Escape puts it away
+  for that word.
+- The bar of formats (`formatBar`), over what is selected upward and
+  under it down: keys of 28 at radius 6, icons of 15 drawn as the
+  draft's (`drawWordIcon`), a key on the accent's tint while the
+  selection has it; the words' formats, a link, a hairline of 18, the
+  lines' formats, and 设为密码 in words last.
+- 展开写 (`clipWide`): the wall and the details give way to one column
+  680 wide at the page's middle, its head a row of 48 (‹ 收集, the kind,
+  when and 已保存, 收起 at the right) over a hairline; the title at 23
+  bold, the words at 17; the bar of formats always at the foot, 18 up,
+  with the count of the characters faint by it.
+
 ## 长成分支
 
 Built to the second draft of 长成分支 (`grow.go`). 收集 has no new view

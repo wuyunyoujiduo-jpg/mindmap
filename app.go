@@ -242,6 +242,7 @@ type app struct {
 	cardSource     string
 	noteEditing    string              // the node whose note the popover over the canvas edits
 	noteDocs       map[string]*noteDoc // the notes edited as rich text, by place
+	clipDocs       map[string]*clipDoc // the words of clips edited as rich text, by field (cliprich.go)
 	settingsTab    int
 	settingsHome   bool // a phone's settings show the list of their parts (phonesettings.go)
 	tourStep       int  // the step of the tour shown, 0 for none

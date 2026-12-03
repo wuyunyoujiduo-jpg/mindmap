@@ -51,6 +51,17 @@ const (
 	iconDown    // down: a chevron pointing down
 	iconUndo    // undo: an arrow curving back to the left
 	iconRedo    // redo: the same, to the right
+	// The keys of a clip's words (cliprich.go), after the draft's.
+	iconBold     // bold: a B of two bows
+	iconItalic   // italic: a slanted stroke, its serifs
+	iconStrike   // struck through: an S, a line across
+	iconCode     // code within words: < >
+	iconHeading  // a heading: an H
+	iconBullets  // a list: three lines, each led by a dot
+	iconTodo     // a list of things to do: a box, ticked
+	iconQuote    // a quotation: two commas, raised
+	iconExpand   // 展开写: two arrows out to the corners
+	iconCollapse // 收起: two arrows in from them
 )
 
 // glyph is an icon drawn in a box of the given side, as a piece of text.
@@ -257,11 +268,79 @@ func drawIcon(p *ui.Painter, r ui.Rect, s float32, ic icon, col ui.Color) {
 	case iconSearch:
 		p.StrokePath(new(ui.Path).Circle(cx-h*0.15, cy-h*0.15, h*0.55), w, col)
 		p.StrokePath(new(ui.Path).MoveTo(cx+h*0.25, cy+h*0.25).LineTo(cx+h*0.8, cy+h*0.8), w*1.1, col)
+	case iconBold, iconItalic, iconStrike, iconCode, iconHeading, iconBullets, iconTodo, iconQuote, iconExpand, iconCollapse:
+		drawWordIcon(p, cx, cy, h, w, ic, col)
 	case iconPencil:
 		body := new(ui.Path).MoveTo(cx-h*0.7, cy+h*0.7).LineTo(cx-h*0.6, cy+h*0.3).LineTo(cx+h*0.35, cy-h*0.65).
 			LineTo(cx+h*0.7, cy-h*0.3).LineTo(cx-h*0.25, cy+h*0.65).Close()
 		p.StrokePath(body, w*0.9, col)
 		p.StrokePath(new(ui.Path).MoveTo(cx+h*0.15, cy-h*0.45).LineTo(cx+h*0.5, cy-h*0.1), w*0.9, col)
+	}
+}
+
+// drawWordIcon draws the keys of words, in the draft's box of 24 (its
+// 4 to 20 as the other icons' 0.85 of h about the middle).
+func drawWordIcon(p *ui.Painter, cx, cy, h, w float32, ic icon, col ui.Color) {
+	k := h * 0.85 / 8
+	x := func(v float32) float32 { return cx + (v-12)*k }
+	y := func(v float32) float32 { return cy + (v-12)*k }
+	line := func(x1, y1, x2, y2 float32) { p.Line(x(x1), y(y1), x(x2), y(y2), w, col) }
+	poly := func(pts ...float32) {
+		path := new(ui.Path).MoveTo(x(pts[0]), y(pts[1]))
+		for i := 2; i+1 < len(pts); i += 2 {
+			path.LineTo(x(pts[i]), y(pts[i+1]))
+		}
+		p.StrokePath(path, w, col)
+	}
+	switch ic {
+	case iconBold: // two bows on a stem, as the draft's arcs
+		bow := func(top, bottom, right float32) {
+			r := (bottom - top) / 2
+			p.StrokePath(new(ui.Path).MoveTo(x(7), y(top)).LineTo(x(right), y(top)).
+				CubeTo(x(right+r*4/3), y(top), x(right+r*4/3), y(bottom), x(right), y(bottom)).LineTo(x(7), y(bottom)).Close(), w*1.1, col)
+		}
+		bow(5, 12, 13)
+		bow(12, 19, 14)
+	case iconItalic:
+		line(14, 5, 10, 19)
+		line(10, 5, 17, 5)
+		line(7, 19, 14, 19)
+	case iconStrike:
+		line(5, 12, 19, 12)
+		p.StrokePath(new(ui.Path).MoveTo(x(16), y(7.5)).CubeTo(x(15), y(6), x(13.6), y(5), x(12), y(5)).
+			CubeTo(x(9.5), y(5), x(8), y(6.4), x(8), y(8.2)), w, col)
+		p.StrokePath(new(ui.Path).MoveTo(x(8), y(16.5)).CubeTo(x(9), y(18), x(10.4), y(19), x(12), y(19)).
+			CubeTo(x(14.5), y(19), x(16), y(17.6), x(16), y(15.8)), w, col)
+	case iconCode:
+		poly(9, 8, 5, 12, 9, 16)
+		poly(15, 8, 19, 12, 15, 16)
+	case iconHeading:
+		line(6, 5, 6, 19)
+		line(18, 5, 18, 19)
+		line(6, 12, 18, 12)
+	case iconBullets:
+		for _, v := range []float32{7, 12, 17} {
+			line(9, v, 20, v)
+			p.FillPath(new(ui.Path).Circle(x(5), y(v), w*0.8), col)
+		}
+	case iconTodo:
+		p.StrokePath(roundedRect(x(4), y(4), 16*k, 16*k, 4*k), w, col)
+		poly(8.5, 12.5, 11, 15, 15.5, 10)
+	case iconQuote:
+		for _, d := range []float32{0, 7} {
+			p.StrokePath(new(ui.Path).MoveTo(x(7+d), y(7)).LineTo(x(11+d), y(7)).LineTo(x(11+d), y(11)).
+				CubeTo(x(11+d), y(14), x(9.5+d), y(16), x(7+d), y(17)), w, col)
+		}
+	case iconExpand:
+		poly(14, 4, 20, 4, 20, 10)
+		poly(10, 20, 4, 20, 4, 14)
+		line(20, 4, 13, 11)
+		line(4, 20, 11, 13)
+	case iconCollapse:
+		poly(4, 14, 10, 14, 10, 20)
+		poly(20, 10, 14, 10, 14, 4)
+		line(10, 14, 4, 20)
+		line(14, 10, 20, 4)
 	}
 }
 

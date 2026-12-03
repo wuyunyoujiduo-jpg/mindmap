@@ -20,6 +20,13 @@ func (a *app) libraryView(c *ui.Context) {
 		a.later(func() { a.dropClips(files) })
 	}
 	sel := l.Find(a.libSel)
+	if wide := l.Find(a.collect.wide); wide != nil && wide == sel && !narrowLayout && wideKind(wide) {
+		// The clip written in a wide column, in the place of the wall.
+		root.Children(func() { a.clipWide(c, wide) })
+		a.libraryDialogs(c)
+		return
+	}
+	a.collect.wide = ""
 	root.Children(func() {
 		// One calm column in the middle of the page; with a clip chosen, the
 		// list and, beside it, the clip, the page's height.
@@ -403,6 +410,8 @@ type collectState struct {
 	plugin pluginHere
 	// A branch of a map being grown of a tag's clips (grow.go).
 	grow growState
+	// The clip written in the wide column (clipWide), by its ID.
+	wide string
 }
 
 // wallOf is what the wall is narrowed to.
@@ -898,12 +907,15 @@ func (a *app) clipDetail(c *ui.Context, clip *library.Clip) {
 			clip.Starred = !clip.Starred
 			a.saveClip(clip)
 		}
+		if !narrowLayout && wideKind(clip) && iconButton(c, iconExpand, "展开写", "展开写：在宽栏里写", 28, true).Clicked() {
+			a.collect.wide = clip.ID
+		}
 		if iconButton(c, iconShare, "分享卡片", "生成分享卡片", 28, true).Clicked() {
 			a.openCard(clip)
 		}
 		iconButton(c, iconMore, "资料菜单", "更多", 28, true).Menu(func(m *ui.Menu) { a.clipMenu(m, clip) })
-		esc := !a.barOpen && a.videoBig == "" && c.Shortcut(0, ui.KeyEscape) // the video larger closes first
-		if esc && c.FocusTakesText() {                                       // out of the field first; the next closes
+		esc := !a.barOpen && a.videoBig == "" && !a.richOffering() && c.Shortcut(0, ui.KeyEscape) // the video larger closes first, the offers at the caret go first
+		if esc && c.FocusTakesText() {                                                            // out of the field first; the next closes
 			esc, a.escLeave = false, true
 		}
 		a.escRest(c)
@@ -928,9 +940,9 @@ func (a *app) clipDetail(c *ui.Context, clip *library.Clip) {
 					w, _ := c.Size()
 					lines = min(4, 1+len([]rune(clip.Label()))*int(textHeadline)/int(max(w-2*pagePad()-20, 100)))
 				}
-				return inlineArea(c.Key("clip-title"), title, textHeadline, lines, 4, clip.Label(), "资料标题").FontWeight(700).LineHeight(1.3)
+				return inlineArea(c.Key("clip-title"), title, textHeadline, lines, 4, wordsLabel(clip), "资料标题").FontWeight(700).LineHeight(1.3)
 			}
-			return inlineInput(c.Key("clip-title"), title, textHeadline, true, clip.Label(), "资料标题")
+			return inlineInput(c.Key("clip-title"), title, textHeadline, true, wordsLabel(clip), "资料标题")
 		}, func(title string) {
 			title = strings.ReplaceAll(title, "\n", " ") // a title is one line, wrapped or not
 			clip.Title = title
@@ -1077,35 +1089,13 @@ func (a *app) clipDetail(c *ui.Context, clip *library.Clip) {
 	// password is asked then (secretKeys, fieldText).
 	keys := false // the keys of its secrets were drawn
 	// set takes the text as written; it is kept when the typing pauses, and
-	// at once when a part of it is said to be a secret, or no more.
-	content := func(key, hint, label string, size float32, maxLines int, set func(text string)) ui.Element {
-		text, write := a.fieldText(clip, "text", clip.Text)
-		if !write {
-			keys = true
-			el := ui.Text(c.Key(key+"-dots"), text).FontSize(size).LineHeight(1.55).Wrap()
-			a.secretKeys(c, clip)
-			return el
-		}
-		// Written in without the marks of its secrets, which show in a
-		// look of their own (secretField).
-		f := a.secretField(text)
-		text = f.shown
-		in := inlineArea(c.Key(key), &text, size, 3, maxLines, hint, label).Margin(0, -8)
-		if in.Changed() {
-			_, caret := in.TextSelection()
-			full := f.typed(text, caret)
-			set(full)
-			a.clipTyped(clip, "text")
-			a.fieldTyped(clip, "text", full, clip.Text)
-			f = a.secretField(full)
-		}
-		a.typedLeft(clip, "text", in)
-		a.styleSecrets(in, "text", f, t)
-		a.markKey(c, clip, "text", in, f, func(full string) {
-			set(full)
-			a.saveClip(clip)
-		})
-		if clip.Holds(library.PartText) {
+	// at once when a part of it is said to be a secret, or no more. The
+	// words are edited as they show where they can be (cliprich.go).
+	content := func(key, hint, label string, size float32, maxLines int, tags bool, set func(text string)) ui.Element {
+		in, drew := a.clipWords(c, clip, wordsField{field: "text", key: key, label: label, hint: hint, stored: clip.Text,
+			size: size, minLines: 3, maxLines: maxLines, tags: tags, set: set})
+		keys = keys || drew
+		if !drew && clip.Holds(library.PartText) {
 			keys = true
 			a.secretKeys(c, clip)
 		}
@@ -1114,11 +1104,11 @@ func (a *app) clipDetail(c *ui.Context, clip *library.Clip) {
 	switch {
 	case clip.Kind == library.KindText:
 		section(c, iconText, "内容", nil, func() {
-			content("clip-text", "", "资料内容", textBody+1, 30, func(text string) { memoText(clip, text) })
+			content("clip-text", "", "资料内容", textBody+1, 30, true, func(text string) { memoText(clip, text) })
 		})
 	case clip.Kind == library.KindLink:
 		section(c, iconLink, "网页正文", nil, func() {
-			in := content("clip-page", "没读到网页正文时（需要登录的页面、公众号文章等），可以把正文复制粘贴到这里", "网页正文", textBody, 16, func(text string) {
+			in := content("clip-page", "没读到网页正文时（需要登录的页面、公众号文章等），可以把正文复制粘贴到这里", "网页正文", textBody, 16, false, func(text string) {
 				clip.Text = text
 			})
 			if in.PressedOutside() && clip.Text != "" && clip.Organized == nil && providerKey(a.cfg) != "" && !a.cfg.LibraryManual {
@@ -1148,28 +1138,9 @@ func (a *app) clipDetail(c *ui.Context, clip *library.Clip) {
 
 	// The user's note.
 	section(c, iconPencil, "我的备注", nil, func() {
-		note, write := a.fieldText(clip, "note", clip.Note)
-		if !write {
-			ui.Text(c.Key("clip-note-dots"), note).FontSize(textBody).LineHeight(1.55).Wrap()
-		} else {
-			f := a.secretField(note)
-			note = f.shown
-			in := inlineArea(c.Key("clip-note"), &note, textBody, 1, 10, "为什么收藏它、想怎么用…", "资料备注").Margin(0, -8)
-			if in.Changed() {
-				_, caret := in.TextSelection()
-				full := f.typed(note, caret)
-				clip.Note = full
-				a.clipTyped(clip, "note")
-				a.fieldTyped(clip, "note", full, clip.Note)
-				f = a.secretField(full)
-			}
-			a.typedLeft(clip, "note", in)
-			a.styleSecrets(in, "note", f, t)
-			a.markKey(c, clip, "note", in, f, func(note string) {
-				clip.Note = note
-				a.saveClip(clip)
-			})
-		}
+		_, drew := a.clipWords(c, clip, wordsField{field: "note", key: "clip-note", label: "资料备注", hint: "为什么收藏它、想怎么用…",
+			stored: clip.Note, size: textBody, minLines: 1, maxLines: 10, set: func(note string) { clip.Note = note }})
+		keys = keys || drew
 		if !keys { // the secret is here, or in the title
 			a.secretKeys(c, clip)
 		}
