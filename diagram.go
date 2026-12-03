@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/anthropics/anthropic-sdk-go"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/diagram"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -248,11 +249,7 @@ func (a *app) writeDia(f *diaFile) error {
 	if err != nil {
 		return err
 	}
-	file := filepath.Join(dir, diaName(f.Node))
-	if err := os.WriteFile(file+".tmp", data, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(file+".tmp", file); err != nil {
+	if err := atomicfile.Write(filepath.Join(dir, diaName(f.Node)), data, 0o644); err != nil {
 		return err
 	}
 	a.loadDias()

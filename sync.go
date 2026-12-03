@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/ghsync"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/versions"
@@ -310,11 +311,7 @@ func copyTime(p string) time.Time {
 
 // writeFile writes data to path through a file renamed over it.
 func writeFile(path string, data []byte) error {
-	tmp := path + ".merge.tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return atomicfile.Write(path, data, 0o644)
 }
 
 // syncReady tells whether a repository and a token are set.

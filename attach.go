@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
 
@@ -78,7 +79,7 @@ func copyFile(from, to string) error {
 		err = cerr
 	}
 	if err == nil {
-		err = os.Rename(tmp, to)
+		err = atomicfile.Replace(tmp, to)
 	}
 	if err != nil {
 		os.Remove(tmp)

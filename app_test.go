@@ -4417,3 +4417,33 @@ func TestGrabOrder(t *testing.T) {
 		t.Fatalf("order %q, spent %v", got, a.grabs[0].spent)
 	}
 }
+
+// A change is saved after a pause, and after autosaveMost however the
+// typing goes on: a long stretch written without a pause was all at stake.
+func TestAutosaveWithoutAPause(t *testing.T) {
+	a, tt := newTestApp(t)
+	now := testNow
+	a.now = func() time.Time { return now }
+	n := find(t, a, "前端")
+	for i := 0; ; i++ {
+		a.mutate("", func() { n.Title += "字" })
+		tt.Frame()
+		if !a.dirty {
+			if since := now.Sub(testNow); since < autosaveMost || since > autosaveMost+autosaveDelay {
+				t.Fatalf("saved after %v", since)
+			}
+			break
+		}
+		if i > 100 {
+			t.Fatal("never saved while the typing went on")
+		}
+		now = now.Add(autosaveDelay / 2)
+	}
+	f, err := model.Load(a.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := findIn(f.Sheets[0], n.Title); err != nil {
+		t.Fatal(err)
+	}
+}

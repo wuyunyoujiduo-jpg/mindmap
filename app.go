@@ -105,8 +105,14 @@ const (
 	viewDiagram
 )
 
-// autosaveDelay is how long after the last change the map is saved.
-const autosaveDelay = 800 * time.Millisecond
+// autosaveDelay is how long after the last change the map is saved;
+// autosaveMost how long a change waits at most, however the typing goes
+// on: a pause never came in a long stretch written without one, and all
+// of it was at stake.
+const (
+	autosaveDelay = 800 * time.Millisecond
+	autosaveMost  = 5 * time.Second
+)
 
 // app is the state of the window.
 type app struct {
@@ -132,6 +138,7 @@ type app struct {
 	dirSeen   map[string]time.Time
 	dirty     bool
 	changed   time.Time // of the last unsaved change
+	unsaved   time.Time // since when there is a change unsaved (tick)
 	checked   time.Time // when the file was last checked for outside changes
 	saveErr   string
 	savedAt   time.Time // when this run last saved the map
@@ -379,6 +386,10 @@ type app struct {
 	frameN, panSeen int
 	panning         bool
 	panV, glide     [2]float32
+	// What a mouse's notches have still to move the canvas, and when it
+	// last moved (wheelGlide).
+	wheelLeft [2]float32
+	wheelAt   time.Time
 	// A topic a finger took up on a phone (carryTopic): it, where its
 	// ghost is in the canvas, and the topic it would go under.
 	carry, carryOver string
@@ -989,8 +1000,17 @@ func (a *app) flush() {
 // program, as an AI agent, changed it. It runs every frame.
 func (a *app) tick(c *ui.Context) {
 	now := a.now()
+	if !a.dirty {
+		a.unsaved = time.Time{}
+	} else if a.unsaved.IsZero() {
+		a.unsaved = a.changed
+	}
 	if a.dirty && !a.conflict { // a conflict waits for a choice
-		if wait := autosaveDelay - now.Sub(a.changed); wait > 0 {
+		wait := autosaveDelay - now.Sub(a.changed)
+		if most := autosaveMost - now.Sub(a.unsaved); most < wait {
+			wait = most
+		}
+		if wait > 0 {
 			c.After(wait)
 		} else if a.syncBusy && modTime(a.path).IsZero() {
 			// The file removed by a sync under way: the map renamed or

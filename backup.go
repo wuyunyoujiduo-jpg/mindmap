@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"errors"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"io"
 	"maps"
 	"os"
@@ -57,7 +58,7 @@ func zipFolder(dir, dst string, more map[string]string, skip ...string) error {
 		os.Remove(tmp)
 		return err
 	}
-	return os.Rename(tmp, dst)
+	return atomicfile.Replace(tmp, dst)
 }
 
 // zipInto writes the files of dir into the zip under the folder name, and

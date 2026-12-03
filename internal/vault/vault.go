@@ -32,6 +32,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/nacl/box"
 	"golang.org/x/crypto/nacl/secretbox"
@@ -200,11 +201,7 @@ func (v *Vault) write(dir string, l *lock) error {
 	if err != nil {
 		return err
 	}
-	p := filepath.Join(dir, l.file)
-	if err := os.WriteFile(p+".tmp", data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(p+".tmp", p)
+	return atomicfile.Write(filepath.Join(dir, l.file), data, 0o600)
 }
 
 // current is the key that seals: the oldest not turned off.

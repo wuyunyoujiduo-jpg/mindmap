@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
 
@@ -124,11 +125,7 @@ func (s Store) Save(mapPath string, f *model.File, reason, note string, now time
 		return false, err
 	}
 	name := fmt.Sprintf("%d-%s.json", now.UnixNano(), reason)
-	tmp := filepath.Join(dir, "."+name)
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return false, err
-	}
-	if err := os.Rename(tmp, filepath.Join(dir, name)); err != nil {
+	if err := atomicfile.Write(filepath.Join(dir, name), data, 0o644); err != nil {
 		return false, err
 	}
 	s.Prune(mapPath, now)

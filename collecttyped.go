@@ -28,6 +28,7 @@ import (
 type typed struct {
 	ids   map[string]bool // the clips changed
 	at    time.Time       // when the last letter came
+	first time.Time       // and the first not kept (autosaveMost)
 	field string          // and the field it was typed in
 }
 
@@ -41,6 +42,9 @@ func (a *app) clipTyped(clip *library.Clip, field string) {
 	t := &a.collect.typed
 	if t.ids == nil {
 		t.ids = map[string]bool{}
+	}
+	if len(t.ids) == 0 {
+		t.first = a.now()
 	}
 	t.ids[clip.ID], t.at, t.field = true, a.now(), field
 }
@@ -78,7 +82,7 @@ func (a *app) typedDue(c *ui.Context, now time.Time) {
 	if len(t.ids) == 0 {
 		return
 	}
-	wait := autosaveDelay - now.Sub(t.at)
+	wait := min(autosaveDelay-now.Sub(t.at), autosaveMost-now.Sub(t.first))
 	if wait <= 0 || len(t.ids) > 1 || !t.ids[a.libSel] || !a.collectShown() {
 		a.keepTyped()
 		return

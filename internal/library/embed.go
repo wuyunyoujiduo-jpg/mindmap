@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/embed"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/vault"
 )
@@ -303,11 +304,7 @@ func (l *Library) VectorsWriter() func() error {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
-		tmp := vectorsPath(dir) + ".tmp"
-		if err := os.WriteFile(tmp, data, 0o644); err != nil {
-			return err
-		}
-		return os.Rename(tmp, vectorsPath(dir))
+		return atomicfile.Write(vectorsPath(dir), data, 0o644)
 	}
 }
 

@@ -28,6 +28,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"io"
 	"io/fs"
 	"net/http"
@@ -1460,11 +1461,7 @@ func writeAtomic(p string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
-	tmp := p + ".sync.tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p)
+	return atomicfile.Write(p, data, 0o644)
 }
 
 // writeFile writes a file of the folder as writeAtomic does, with the
@@ -1482,19 +1479,7 @@ func writeFile(p string, data []byte, exec bool) error {
 	if exec {
 		perm = runnable(perm)
 	}
-	tmp := p + ".sync.tmp"
-	_ = os.Remove(tmp)
-	if err := os.WriteFile(tmp, data, perm|0o200); err != nil {
-		return err
-	}
-	if runtime.GOOS != "windows" {
-		_ = os.Chmod(tmp, perm) // as it is, whatever the umask
-	}
-	if err := os.Rename(tmp, p); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return nil
+	return atomicfile.Write(p, data, perm) // its mode as it is, whatever the umask
 }
 
 // runnable is a mode with leave to run for whoever may read.

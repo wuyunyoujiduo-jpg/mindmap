@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/vault"
 )
 
@@ -575,7 +576,7 @@ func (l *Library) AddCopied(c *Copied, now time.Time) (*Clip, error) {
 		c.Drop()
 		return nil, &DuplicateError{d}
 	}
-	if err := os.Rename(c.tmp, c.dst); err != nil {
+	if err := atomicfile.Replace(c.tmp, c.dst); err != nil {
 		c.Drop()
 		return nil, err
 	}
@@ -647,12 +648,7 @@ func writeClip(lib string, c *Clip) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(dir, c.ID+".json")
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return atomicfile.Write(filepath.Join(dir, c.ID+".json"), data, 0o644)
 }
 
 // Delete removes a clip and its file.

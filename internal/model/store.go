@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -120,19 +121,7 @@ func (f *File) Save(path string) error {
 	if _, err := Parse(b); err != nil {
 		return fmt.Errorf("保存前校验失败，文件未改动：%w", err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".mindmap-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return atomicfile.Write(path, b, 0o600) // on the disk before it takes the old one's place
 }
 
 // FileInfo describes a mind map file of a folder.

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -108,11 +109,7 @@ func (a *app) writeMapMeta(key string, an *model.Analysis) error {
 	if err != nil {
 		return err
 	}
-	file := filepath.Join(dir, mapMetaName(key))
-	if err := os.WriteFile(file+".tmp", data, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(file+".tmp", file); err != nil {
+	if err := atomicfile.Write(filepath.Join(dir, mapMetaName(key)), data, 0o644); err != nil {
 		return err
 	}
 	a.readMapMetas()

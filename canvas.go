@@ -491,6 +491,9 @@ func (a *app) canvasArea(c *ui.Context) {
 		cv.Focusable().FocusRing(false).Bind(&a.canvas)
 	}
 	cv.HandleInput(a.canvasInput)
+	if !exporting {
+		a.wheelGlide(c, cam)
+	}
 	if narrowLayout && !exporting { // a finger pans the canvas, and a flick glides on (phone.go)
 		a.panGlide(c, cam)
 		a.fingerPan(c, cv, cam)
@@ -718,6 +721,14 @@ func (a *app) canvasInput(ev ui.InputEvent) bool {
 		dx, dy := ev.DX, ev.DY
 		if mods&ui.Shift != 0 && dx == 0 {
 			dx, dy = dy, 0
+		}
+		if !ev.Precise && !a.noMotion { // a mouse's notch: glided to (wheelGlide)
+			if a.wheelLeft == [2]float32{} {
+				a.wheelAt = a.now()
+			}
+			a.wheelLeft[0] -= dx
+			a.wheelLeft[1] -= dy
+			return true
 		}
 		cam.X -= dx
 		cam.Y -= dy
@@ -2311,4 +2322,33 @@ func (a *app) taskFilterKey(c *ui.Context) {
 			}
 		}
 	})
+}
+
+// wheelGlide carries the canvas to where a mouse's notches sent it, most
+// of the way in motionQuick, as a page scrolls: moved at once, a notch
+// jumped the map some forty points at a time. A trackpad's scroll is
+// fine already and goes as it comes.
+func (a *app) wheelGlide(c *ui.Context, cam *camera) {
+	left := a.wheelLeft
+	if left == [2]float32{} {
+		return
+	}
+	now := a.now()
+	dt := now.Sub(a.wheelAt).Seconds()
+	a.wheelAt = now
+	const tau = float64(motionQuick) / 3 / float64(time.Second) // 95% in motionQuick
+	f := float32(1 - math.Exp(-dt/tau))
+	if a.noMotion || math.Hypot(float64(left[0]), float64(left[1]))*float64(1-f) < 0.5 {
+		f = 1
+	}
+	step := [2]float32{left[0] * f, left[1] * f}
+	if f == 1 {
+		step = left
+	}
+	cam.X += step[0]
+	cam.Y += step[1]
+	a.wheelLeft = [2]float32{left[0] - step[0], left[1] - step[1]}
+	if a.wheelLeft != [2]float32{} {
+		c.Invalidate()
+	}
 }

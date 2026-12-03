@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"os"
 	"path/filepath"
 	"slices"
@@ -111,10 +112,7 @@ func remindedSave(day time.Time, said map[string]bool) {
 	if err != nil || os.MkdirAll(filepath.Dir(p), 0o755) != nil {
 		return
 	}
-	tmp := p + ".tmp"
-	if os.WriteFile(tmp, b, 0o600) == nil {
-		_ = os.Rename(tmp, p)
-	}
+	_ = atomicfile.Write(p, b, 0o600)
 }
 
 // reminderCheck shows the reminders not shown today, at most once a minute.

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/gitbase"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -183,23 +184,9 @@ func (c *config) save() {
 	c.Projects = c.projectsMerged(p)
 	b, _ := json.MarshalIndent(c, "", "  ")
 	// Only the user may read it: it holds the API key. Written whole or
-	// not at all, through a file renamed over it: a file of its own, for
-	// the MCP server writes the settings too, and two writing one
-	// temporary file could rename the other's half written.
-	f, err := os.CreateTemp(filepath.Dir(p), "config-*.tmp") // the user's alone
-	if err != nil {
-		return
-	}
-	tmp := f.Name()
-	_, err = f.Write(b)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(tmp, p)
-	}
-	if err != nil {
-		_ = os.Remove(tmp)
+	// not at all, through a file of its own renamed over it, for the MCP
+	// server writes the settings too.
+	if atomicfile.Write(p, b, 0o600) != nil {
 		return
 	}
 	c.projectsSeen = maps.Clone(c.Projects)
