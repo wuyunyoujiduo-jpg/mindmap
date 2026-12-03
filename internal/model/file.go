@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/jsonkeep"
 	"regexp"
 	"slices"
 	"strings"
@@ -45,6 +46,8 @@ type File struct {
 	// app that keeps them (Load). Without it they took the file's time,
 	// which is now at every save.
 	Dated time.Time `json:"dated,omitzero"`
+
+	extra jsonkeep.Extra
 }
 
 // Kinds of a log's entry.

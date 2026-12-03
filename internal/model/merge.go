@@ -3,6 +3,8 @@ package model
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/jsonkeep"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -60,7 +62,7 @@ func Merge(base, ours, theirs *File) (merged *File, clashes []Clash) {
 		}
 		d := &Document{}
 		m.at = Clash{Sheet: id}
-		m.into(d, m.object(nil, sheetFields(bs), sheetFields(os), sheetFields(ts)))
+		d.extra = m.keep(d, m.object(nil, sheetFields(bs), sheetFields(os), sheetFields(ts)))
 		d.ID = id
 		sheets[id] = d
 	}
@@ -139,7 +141,7 @@ func Merge(base, ours, theirs *File) (merged *File, clashes []Clash) {
 		for _, x := range []*treeIndex{o, t, b} {
 			if d := x.sheets[s]; d != nil {
 				nd := &Document{}
-				m.into(nd, m.object(nil, nil, sheetFields(d), nil))
+				nd.extra = m.keep(nd, m.object(nil, nil, sheetFields(d), nil))
 				nd.ID = s
 				sheets[s], keptSheet[s] = nd, true
 				break
@@ -431,6 +433,38 @@ func (m *merger) object(path []string, b, o, t json.RawMessage) json.RawMessage 
 // into decodes what was merged into v.
 func (m *merger) into(v any, data json.RawMessage) { _ = json.Unmarshal(data, v) }
 
+// keep decodes what was merged into v, a topic or a canvas, and gives
+// back what of it v has no field for, to be kept.
+func (m *merger) keep(v any, data json.RawMessage) jsonkeep.Extra {
+	m.into(v, data)
+	switch v.(type) {
+	case *Node:
+		return without(allKeys(data), nodeKeys)
+	case *Document:
+		return without(allKeys(data), docKeys)
+	}
+	return nil
+}
+
+// allKeys is every key of the object in data with its value.
+func allKeys(data json.RawMessage) jsonkeep.Extra {
+	extra, _ := jsonkeep.Unmarshal(orNil(data), &struct{}{})
+	return extra
+}
+
+// without is extra less keys.
+func without(extra jsonkeep.Extra, keys map[string]bool) jsonkeep.Extra {
+	for key := range extra {
+		if jsonkeep.Known(keys, []byte(key)) {
+			delete(extra, key)
+		}
+	}
+	if len(extra) == 0 {
+		return nil
+	}
+	return extra
+}
+
 // node merges a topic's own fields, its children aside.
 func (m *merger) node(b, o, t *treeEntry) *Node {
 	var bf json.RawMessage
@@ -438,7 +472,14 @@ func (m *merger) node(b, o, t *treeEntry) *Node {
 		bf = nodeFields(b.n)
 	}
 	n := &Node{}
-	m.into(n, m.object(nil, bf, nodeFields(o.n), nodeFields(t.n)))
+	n.extra = m.keep(n, m.object(nil, bf, nodeFields(o.n), nodeFields(t.n)))
+	if n.Task != nil { // what a task kept, ours, else theirs
+		for _, x := range []*Node{o.n, t.n} {
+			if x != nil && x.Task != nil && x.Task.extra != nil && n.Task.extra == nil {
+				n.Task.extra = maps.Clone(x.Task.extra)
+			}
+		}
+	}
 	return n
 }
 
@@ -679,7 +720,7 @@ func sheetFields(d *Document) json.RawMessage {
 	}
 	c := *d
 	c.Root, c.Floating, c.Relations = nil, nil, nil
-	data, _ := json.Marshal(c)
+	data, _ := jsonkeep.Marshal(c, c.extra) // what a newer version wrote is merged as any field
 	return data
 }
 
@@ -693,7 +734,7 @@ func nodeFields(n *Node) json.RawMessage {
 		s.Topic = nil
 		c.Summary = &s
 	}
-	data, _ := json.Marshal(c)
+	data, _ := jsonkeep.Marshal(c, c.extra)
 	return data
 }
 
@@ -770,8 +811,13 @@ func (f *File) TakeTheirs(c Clash) bool {
 			return false
 		}
 		var nn Node
-		if json.Unmarshal(setField(nodeFields(n), c.Field, c.Theirs), &nn) != nil {
+		data := setField(nodeFields(n), c.Field, c.Theirs)
+		if json.Unmarshal(data, &nn) != nil {
 			return false
+		}
+		nn.extra = without(allKeys(data), nodeKeys)
+		if n.Task != nil && nn.Task != nil {
+			nn.Task.extra = n.Task.extra
 		}
 		nn.ID, nn.Children = n.ID, n.Children
 		if t := n.SummaryTopic(); t != nil { // its summary's topic is not of its fields
@@ -787,9 +833,11 @@ func (f *File) TakeTheirs(c Clash) bool {
 			return false
 		}
 		var nd Document
-		if json.Unmarshal(setField(sheetFields(d), c.Field, c.Theirs), &nd) != nil {
+		data := setField(sheetFields(d), c.Field, c.Theirs)
+		if json.Unmarshal(data, &nd) != nil {
 			return false
 		}
+		nd.extra = without(allKeys(data), docKeys)
 		nd.ID, nd.Root, nd.Floating, nd.Relations = d.ID, d.Root, d.Floating, d.Relations
 		*d = nd
 	default:

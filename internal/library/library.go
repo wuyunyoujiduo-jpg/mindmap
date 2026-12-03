@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/jsonkeep"
 	"io"
 	"os"
 	"path/filepath"
@@ -83,7 +84,27 @@ type Clip struct {
 	Updated time.Time `json:"updated"`
 	// What was worked out of its words, kept while they are those (memo.go).
 	worked *worked
+	// What its file held that this version knows not, a field a newer
+	// version wrote, written back as it was (jsonkeep): an older app on
+	// the other computer kept the clip without it.
+	extra jsonkeep.Extra
 }
+
+type clipJSON Clip
+
+func (c *Clip) UnmarshalJSON(b []byte) (err error) {
+	c.extra, err = jsonkeep.Unmarshal(b, (*clipJSON)(c))
+	for _, key := range retiredKeys {
+		delete(c.extra, key)
+	}
+	return err
+}
+
+// retiredKeys are what clips held before 0.88 and 0.54 and nothing reads
+// any more: not kept as a newer version's would be.
+var retiredKeys = []string{"kept", "folder"}
+
+func (c Clip) MarshalJSON() ([]byte, error) { return jsonkeep.Marshal(clipJSON(c), c.extra) }
 
 // label is the clip's title, else the start of its text, URL or name
 // (Label, which works it out once).

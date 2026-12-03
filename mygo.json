@@ -1,7 +1,7 @@
 {
   "name": "MyMind",
   "identifier": "com.wuyunyoujiduo.mindmap",
-  "version": "0.108.17",
+  "version": "0.108.18",
   "out": "build",
   "android": {
     "adaptiveIcon": {

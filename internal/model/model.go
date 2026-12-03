@@ -5,6 +5,7 @@ package model
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/jsonkeep"
 	"maps"
 	"slices"
 	"strings"
@@ -96,6 +97,8 @@ type Task struct {
 	// of the whole day.
 	Time    string `json:"time,omitempty"`
 	EndTime string `json:"endTime,omitempty"`
+
+	extra jsonkeep.Extra
 }
 
 // Span says when in its day the task is: 9:00–10:30, 9:00, or nothing.
@@ -194,6 +197,8 @@ type Node struct {
 	// app kept it, takes its file's (File.Dated, File.ChangedAt).
 	Changed  time.Time `json:"changed,omitzero"`
 	Children []*Node   `json:"children,omitempty"`
+
+	extra jsonkeep.Extra // what the file held that this version knows not (keep.go)
 }
 
 // Image is a picture shown in a node. Its file is in the map's assets
@@ -266,6 +271,8 @@ type Document struct {
 	Floating []*Node `json:"floating,omitempty"`
 	// Relations are lines between any two nodes, with a label.
 	Relations []Relation `json:"relations,omitempty"`
+
+	extra jsonkeep.Extra
 }
 
 // Relation is a line from one node to another, across the tree.

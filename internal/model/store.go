@@ -46,20 +46,24 @@ func Load(path string) (*File, error) {
 // Parse decodes a mind map file's contents. A file of version 1, a single
 // map, becomes a file of one canvas.
 func Parse(b []byte) (*File, error) {
-	var raw struct {
-		File
-		Root *Node `json:"root"` // version 1
-	}
-	if err := json.Unmarshal(b, &raw); err != nil {
+	f := &File{}
+	if err := f.parse(b); err != nil {
 		return nil, fmt.Errorf("文件格式错误: %w", err)
 	}
-	if raw.Version > FormatVersion {
-		return nil, fmt.Errorf("文件版本 %d 比本程序支持的 %d 新", raw.Version, FormatVersion)
+	if f.Version > FormatVersion {
+		return nil, fmt.Errorf("文件版本 %d 比本程序支持的 %d 新", f.Version, FormatVersion)
 	}
-	f := &raw.File // with the project, the repository, iterations…
 	f.Version = FormatVersion
-	if len(f.Sheets) == 0 && raw.Root != nil {
-		f.Sheets = []*Document{{Title: "画布 1", Root: raw.Root}}
+	if old := f.extra["root"]; len(f.Sheets) == 0 && old != nil { // a file of version 1
+		var root *Node
+		if err := json.Unmarshal(old, &root); err != nil {
+			return nil, fmt.Errorf("文件格式错误: %w", err)
+		}
+		if root != nil {
+			root.readExtra(old, 0)
+			f.Sheets = []*Document{{Title: "画布 1", Root: root}}
+		}
+		delete(f.extra, "root")
 	}
 	if len(f.Sheets) == 0 {
 		return nil, errors.New("文件格式错误: 没有画布")
