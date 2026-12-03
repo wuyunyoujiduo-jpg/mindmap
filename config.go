@@ -135,6 +135,11 @@ type config struct {
 	// "" for no backups; BackupLast is when they last were.
 	BackupDir  string    `json:"backupDir,omitempty"`
 	BackupLast time.Time `json:"backupLast,omitzero"`
+	// BackupOff says the day's backups were turned off: with no folder
+	// chosen they go to defaultBackupDir (restore.go). BackupFiles is how
+	// many files the last one held, each read back whole.
+	BackupOff   bool `json:"backupOff,omitempty"`
+	BackupFiles int  `json:"backupFiles,omitempty"`
 	// PluginDeclined hides the library's offer of the semantic search
 	// plugin.
 	PluginDeclined bool `json:"pluginDeclined,omitempty"`

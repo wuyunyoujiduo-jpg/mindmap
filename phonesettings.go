@@ -88,7 +88,7 @@ func (a *app) settingsList(c *ui.Context, tabs []string) {
 		syncSays = a.syncLabel()
 	}
 	backupSays := "未设置"
-	if a.cfg.BackupDir != "" {
+	if a.backupDir() != "" {
 		backupSays = "每天"
 	}
 	vaultSays := "未开启"

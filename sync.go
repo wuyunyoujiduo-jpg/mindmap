@@ -324,7 +324,7 @@ func (a *app) syncDue() {
 		a.mergesOf = a.dir
 		a.loadMerges()
 	}
-	if !a.syncReady() || a.cfg.SyncOff || a.syncBusy {
+	if !a.syncReady() || a.cfg.SyncOff || a.syncBusy || a.restoring {
 		return
 	}
 	now := a.now()

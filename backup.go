@@ -3,7 +3,7 @@ package main
 import (
 	"archive/zip"
 	"errors"
-	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
+	"fmt"
 	"io"
 	"maps"
 	"os"
@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 )
 
 // Backups: the maps folder, with the library, versions of pictures and
@@ -126,16 +128,27 @@ func (a *app) backupTo(dst string, done func(err error)) {
 	}
 	a.flush()
 	a.backupBusy = true
-	dir, skip := a.dir, a.cfg.BackupDir
+	dir, skip := a.dir, a.backupDir()
 	// The AI agents' skills, which are kept out of the maps folder.
 	more := map[string]string{}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		more[skillsInBackup] = skillsStore(home)
 	}
 	a.async(func() (any, error) {
-		return nil, zipFolder(dir, dst, more, skip)
-	}, func(_ any, err error) {
+		if err := zipFolder(dir, dst, more, skip); err != nil {
+			return 0, err
+		}
+		files, err := checkBackup(dst) // read back whole, or not kept
+		if err != nil {
+			_ = os.Remove(dst)
+			return 0, fmt.Errorf("备份写完读回来不对，已删掉这份：%w", err)
+		}
+		return files, nil
+	}, func(files any, err error) {
 		a.backupBusy = false
+		if n, ok := files.(int); ok && err == nil {
+			a.cfg.BackupFiles = n
+		}
 		done(err)
 	})
 }
@@ -162,9 +175,9 @@ func (a *app) backupNow() {
 
 // autoBackup makes the day's backup in the backups folder, once a day.
 func (a *app) autoBackup() {
-	dir := a.cfg.BackupDir
+	dir := a.backupDir()
 	now := a.now()
-	if dir == "" || a.backupBusy || sameDay(a.cfg.BackupLast, now) {
+	if dir == "" || a.backupBusy || a.restoring || sameDay(a.cfg.BackupLast, now) {
 		return
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -180,6 +193,7 @@ func (a *app) autoBackup() {
 			return
 		}
 		a.backupErr = ""
+		a.cfg.save() // how many files it held
 		pruneBackups(dir)
 	})
 }

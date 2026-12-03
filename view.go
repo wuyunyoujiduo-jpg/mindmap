@@ -101,6 +101,7 @@ func (a *app) view(c *ui.Context) {
 			a.videoBigView(c)
 		}
 		a.deleteConfirm(c)
+		a.restoreConfirm(c)
 		a.paletteView(c)
 		a.cheatSheet(c)
 		a.historyView(c)

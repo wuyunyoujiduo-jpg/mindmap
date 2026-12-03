@@ -748,4 +748,17 @@ by AI, and an AI assistant.
   灵感 before, on the PC and the phone alike): the word of the UI,
   never 灵感 again; it is no category the AI gives (`clips.go`), the
   kind saying it already.
+- What is kept on the disk (0.108.17–19, after Incipit, which the user
+  pointed to): every file of the user's is written beside, flushed,
+  renamed over and its folder flushed (`internal/atomicfile`), and a
+  change is saved after a pause of 0.8 s but at most 5 s on
+  (`autosaveMost`). A field a newer version wrote is kept by an older one
+  and written back (`internal/jsonkeep`: the map's file alone has
+  methods, its bytes walked once beside what was read, `model/keep.go`;
+  a clip's; through a merge too). The day's backup is on by default,
+  beside the settings (`defaultBackupDir`; a phone's only where chosen),
+  read back whole once written (`checkBackup`), and put back from the
+  settings' 恢复 (`restore.go`, `putBack`): the folder as the backup was,
+  the sync's memory and the skills left, the folder of before backed up
+  first, which 撤销 puts back.
 - The user writes in Chinese; the app's texts are Chinese.

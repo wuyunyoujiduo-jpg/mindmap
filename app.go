@@ -429,20 +429,29 @@ type app struct {
 	dupe          bool // the last clip kept was kept before
 	backupBusy    bool
 	backupErr     string
-	embedDrafts   [3]string // the settings' fields of the embedding model: address, key, model
-	embedTest     string    // how testing the embedding model went
-	noLocalModel  bool      // tests leave the built-in model out
-	pluginBusy    bool
-	pluginErr     string
-	pluginNote    string
-	pluginDone    int64 // bytes downloaded of pluginSize
-	pluginSize    int64
-	pluginCancel  context.CancelFunc
-	pluginGet     pluginGetter
-	nameTitle     string // the central topic the open map's name was given after
-	nameLive      bool   // the name given after a title still being typed, which it follows to its end (followTitle)
-	dirID         fileID
-	recordingKey  string // the shortcut being recorded, by its label
+	// A backup being put back (restore.go): the one asked about, whether
+	// it is under way, and the folder's backups as last listed.
+	restoreAsk string
+	restoring  bool
+	backups    struct {
+		dir  string
+		at   time.Time
+		list []backupFile
+	}
+	embedDrafts  [3]string // the settings' fields of the embedding model: address, key, model
+	embedTest    string    // how testing the embedding model went
+	noLocalModel bool      // tests leave the built-in model out
+	pluginBusy   bool
+	pluginErr    string
+	pluginNote   string
+	pluginDone   int64 // bytes downloaded of pluginSize
+	pluginSize   int64
+	pluginCancel context.CancelFunc
+	pluginGet    pluginGetter
+	nameTitle    string // the central topic the open map's name was given after
+	nameLive     bool   // the name given after a title still being typed, which it follows to its end (followTitle)
+	dirID        fileID
+	recordingKey string // the shortcut being recorded, by its label
 	// What kept a screenshot from being taken, said in the app's window,
 	// which comes to the front for it.
 	shotAlert                    bool
@@ -1028,7 +1037,7 @@ func (a *app) tick(c *ui.Context) {
 		a.trayAt = now
 		a.plat.UpdateTray()
 	}
-	if now.Sub(a.checked) >= 2*time.Second {
+	if now.Sub(a.checked) >= 2*time.Second && !a.restoring { // nothing read of a folder half put back
 		a.checked = now
 		a.followDir()
 		a.checkLibrary()

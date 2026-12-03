@@ -560,36 +560,55 @@ func (a *app) backupSettings(c *ui.Context) {
 	pick := func() {
 		a.plat.PickFolder(func(dir string) {
 			if dir != "" {
-				a.cfg.BackupDir, a.cfg.BackupLast = dir, time.Time{}
+				a.cfg.BackupDir, a.cfg.BackupOff, a.cfg.BackupLast = dir, false, time.Time{}
 				a.cfg.save()
 				a.autoBackup()
 			}
 		})
 	}
 	rowsField(c, "自动", "两台电脑之间同步，用「同步」页的 GitHub，或把导图文件夹放进 iCloud 云盘，两种选一种：共用一个云盘文件夹的两台电脑，最多一台再开 GitHub 同步，否则两边会互相覆盖。另外定期备份到别的地方。", func() {
-		on := a.cfg.BackupDir != ""
+		dir := a.backupDir()
+		on := dir != ""
 		was := on
-		switchRow(c, &on, "每天自动备份", "每天第一次打开时备份一份，保留最近 14 份", func() {
-			if was { // off: the folder is forgotten
-				a.cfg.BackupDir = ""
+		switchRow(c, &on, "每天自动备份", "每天第一次打开时备份一份，写完读一遍确认完好，保留最近 14 份", func() {
+			switch {
+			case was: // off: the folder is forgotten
+				a.cfg.BackupDir, a.cfg.BackupOff = "", true
 				a.cfg.save()
-				return
+			case onPhone: // a phone keeps none unless asked where
+				pick()
+			default: // on: where it was by default, which 更换… changes
+				a.cfg.BackupOff, a.cfg.BackupLast = false, time.Time{}
+				a.cfg.save()
+				a.autoBackup()
 			}
-			pick() // on: it asks where to
 		})
-		if a.cfg.BackupDir == "" {
+		if dir == "" {
 			return
 		}
 		setLine(c)
-		setRow(c, "备份到", a.cfg.BackupDir, func() {
-			if button(c, "更换…").Tooltip("更换自动备份的文件夹").Clicked() {
-				pick()
-			}
+		where := dir
+		if a.cfg.BackupDir == "" {
+			where = "本机 · " + dir
+		}
+		setRow(c, "备份到", where, func() {
+			ui.Row(c).Gap(6).Children(func() {
+				if !onPhone && button(c, revealWord()).Tooltip("打开备份所在的文件夹").Clicked() {
+					_ = os.MkdirAll(dir, 0o755)
+					a.plat.ShowInFolder(dir)
+				}
+				if button(c, "更换…").Tooltip("更换自动备份的文件夹").Clicked() {
+					pick()
+				}
+			})
 		})
 		setLine(c)
 		last := "还没有备份过"
 		if !a.cfg.BackupLast.IsZero() {
 			last = relTime(a.now(), a.cfg.BackupLast) + " · " + a.cfg.BackupLast.Format("2006-01-02 15:04")
+			if a.cfg.BackupFiles > 0 && a.backupErr == "" {
+				last += fmt.Sprintf(" · 已校验 %d 个文件", a.cfg.BackupFiles)
+			}
 		}
 		setRow(c, "上次备份", last, nil)
 		if a.backupErr != "" {
@@ -597,6 +616,7 @@ func (a *app) backupSettings(c *ui.Context) {
 			ui.Text(c, "自动备份失败："+a.backupErr).FontSize(textSmall).TextColor(t.Danger).Wrap().Margin(10, 0)
 		}
 	})
+	a.restoreRows(c)
 }
 
 // The embedding model of the library's semantic search is a plugin: not

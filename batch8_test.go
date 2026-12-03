@@ -427,6 +427,23 @@ func TestSettingsBackupAndMap(t *testing.T) {
 	a.cfg.BackupDir, a.cfg.BackupLast = "/Users/me/Backups/MyMind", testNow.Add(-3*time.Hour)
 	tt.Frame()
 	snapshot(t, tt, "settings-backup-on")
+	// By default, beside the settings, with what to put back.
+	a.cfg.BackupDir, a.cfg.BackupOff, a.cfg.BackupLast = "", false, time.Time{}
+	a.autoBackup()
+	tt.Frame()
+	if !tt.HasText("已校验") || !tt.HasText("恢复…") {
+		t.Fatalf("no backup checked nor to put back: %q", tt.Texts())
+	}
+	snapshot(t, tt, "settings-backup-default")
+	if err := tt.Click("恢复…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.restoreAsk == "" || !tt.HasText("恢复到 10月10日 的备份？") {
+		t.Fatalf("not asked: %q", tt.Texts())
+	}
+	snapshot(t, tt, "settings-restore-ask")
+	a.restoreAsk = ""
 	a.settingsTab = len(settingsTabs) // 当前导图, after the others
 	tt.Frame()
 	if !tt.HasText("项目代码目录") {

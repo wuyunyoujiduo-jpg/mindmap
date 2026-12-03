@@ -101,7 +101,8 @@ func newTestApp(t testing.TB) (*app, *ui.Tester) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir()) // the videos' posters
 	dir := t.TempDir()
 	clock = func() time.Time { return testNow }
-	a := newApp(&fakePlatform{}, config{Dir: dir, PanelOpen: true})
+	// No day's backup of its own: a test of backups asks for one.
+	a := newApp(&fakePlatform{}, config{Dir: dir, PanelOpen: true, BackupOff: true})
 	a.noLocalModel = true // the built-in model only where a test asks for it
 	a.noMotion = true     // what is looked at is where things end, not their way there
 	if a.doc == nil {
