@@ -153,6 +153,11 @@ leaf has either.
 - **The left column takes what is dropped on it**: a task on a project
   goes to that map (`dropTaskOnMap`), a clip on a tag takes it
   (`tagClipUndoably`), as a map on a folder.
+- **A canvas's tab is dragged along its row** (`sheetTabDrag`): let go
+  on a tab, it takes that tab's place, a line of the accent on the side
+  it goes to saying so meanwhile, the tab dragged faint where it was;
+  with 撤销 (`dropSheet`). 左移 and 右移 stay in its menu, a step at a
+  time; a new canvas is made at the row's end, where its + is.
 
 ## Motion
 

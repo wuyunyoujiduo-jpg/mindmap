@@ -822,6 +822,7 @@ func (a *app) sheetTab(c *ui.Context, d *model.Document) {
 	}
 	_, i := a.file.Sheet(d.ID)
 	id := d.ID
+	a.sheetTabDrag(tab, t.Accent, id, i)
 	tab.ContextMenu(func(m *ui.Menu) {
 		if m.Item("重命名").Chosen() {
 			a.renamingSheet, a.sheetTitle = id, a.sheetName(id)
@@ -854,6 +855,44 @@ func (a *app) sheetTab(c *ui.Context, d *model.Document) {
 			text.TextColor(t.TextMuted)
 		}
 	})
+}
+
+// sheetDrag is a canvas's tab dragged along the row.
+type sheetDrag struct{ id string }
+
+// sheetTabDrag lets a tab be dragged to another place in the row (the
+// user's, 0.108.16: 左移 and 右移 of its menu went a step a time): let go
+// on a tab, it takes that tab's place, the line on the tab's side saying
+// so beforehand; the tab dragged is faint where it was, and the move is
+// said with its 撤销.
+func (a *app) sheetTabDrag(tab ui.Element, accent ui.Color, id string, at int) {
+	tab.Drag(sheetDrag{id})
+	if tab.Dragging() {
+		tab.Opacity(0.4)
+	}
+	if d, over := ui.DragOver[sheetDrag](tab); over && d.id != id {
+		if _, from := a.file.Sheet(d.id); from > at {
+			tab.InsetShadow(2, 0, 0, 0, accent) // goes before it
+		} else {
+			tab.InsetShadow(-2, 0, 0, 0, accent) // goes after it
+		}
+	}
+	if d, ok := ui.Drop[sheetDrag](tab); ok && d.id != id {
+		a.later(func() { a.dropSheet(d.id, id) })
+	}
+}
+
+// dropSheet puts the canvas dragged in the place of the one it was let go
+// on, the others moving along one.
+func (a *app) dropSheet(id, onto string) {
+	d, from := a.file.Sheet(id)
+	_, to := a.file.Sheet(onto)
+	if d == nil || to < 0 || from == to {
+		return
+	}
+	a.mutate("", func() { a.file.MoveSheet(from, to) })
+	back := a.stepBack()
+	a.tellUndo("已把「"+d.Name()+"」移到第 "+strconv.Itoa(to+1)+" 个", back)
 }
 
 func (a *app) commitEditIfAny() {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -82,5 +83,48 @@ func TestNewCanvasAtTheEnd(t *testing.T) {
 	}
 	if a.file.Sheets[0].ID != first {
 		t.Fatal("the first canvas moved")
+	}
+}
+
+// A canvas's tab is dragged to another place in the row: let go on a tab,
+// it takes that tab's place, and 撤销 puts it back.
+func TestCanvasTabDragged(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.addSheet()
+	a.commitEdit()
+	third := a.doc
+	a.mutate("", func() { third.Title = "第三张" })
+	tt.Frame()
+	order := func() (names []string) {
+		for _, d := range a.file.Sheets {
+			names = append(names, d.Name())
+		}
+		return names
+	}
+	from, ok := tt.Find("第三张")
+	to, ok2 := tt.Find("项目结构")
+	if !ok || !ok2 {
+		t.Fatalf("tabs %q", tt.Texts())
+	}
+	x0, y0 := from.X+from.W/2, from.Y+from.H/2
+	x1, y1 := to.X+to.W/2, to.Y+to.H/2
+	tt.Press(x0, y0)
+	for i := 1; i <= 8; i++ {
+		f := float32(i) / 8
+		tt.Move(x0+(x1-x0)*f, y0+(y1-y0)*f)
+	}
+	snapshot(t, tt, "sheet-drag")
+	tt.Release(x1, y1)
+	tt.Frame()
+	tt.Frame()
+	if got := order(); got[0] != "第三张" || got[1] != "项目结构" || got[2] != "迭代计划" {
+		t.Fatalf("after the drag: %q", got)
+	}
+	if a.noticeUndo == nil || !strings.Contains(a.notice, "第三张") {
+		t.Fatalf("not said, or no 撤销: %q", a.notice)
+	}
+	a.noticeUndo()
+	if got := order(); got[2] != "第三张" {
+		t.Fatalf("after 撤销: %q", got)
 	}
 }
