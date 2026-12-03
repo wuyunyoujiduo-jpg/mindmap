@@ -593,9 +593,13 @@ func TestSheets(t *testing.T) {
 	if a.doc.Name() != "调研" { // and not 中心主题调研: the title given for now is typed over
 		t.Fatalf("tab reads %q, the topic %q", a.doc.Name(), a.doc.Root.Title)
 	}
-	// Rename by double click: the tab is the one after 项目结构's, after
-	// which it was made (the topic on the canvas comes first by its name).
-	r, _ := tt.Find("项目结构")
+	// Rename by double click: the tab is the last, after 迭代计划's, made
+	// at the end of the row whichever canvas was shown (the topic on the
+	// canvas comes first by its name).
+	if a.file.Sheets[2] != a.doc {
+		t.Fatal("the new canvas is not at the end of the row")
+	}
+	r, _ := tt.Find("迭代计划")
 	tt.ClickAt(r.X+r.W+12, r.Y+r.H/2)
 	tt.ClickAt(r.X+r.W+12, r.Y+r.H/2)
 	if a.renamingSheet == "" {

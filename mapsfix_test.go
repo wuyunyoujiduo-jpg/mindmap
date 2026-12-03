@@ -841,7 +841,7 @@ func TestCanvasDeletedAtOnceWithUndo(t *testing.T) {
 	back()
 	tt.Frame()
 	d, at := a.file.Sheet(second.ID)
-	if d == nil || at != 1 || a.doc != d || len(d.Root.Children) != 1 {
+	if d == nil || at != had || a.doc != d || len(d.Root.Children) != 1 {
 		t.Fatalf("not back where it was: at %d", at)
 	}
 	if n := a.file.Node(extra.ID); n == nil {

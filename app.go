@@ -1550,10 +1550,13 @@ func (a *app) showSheet(id string) {
 	}
 }
 
+// addSheet makes a new canvas at the end of the row, where its + is (the
+// user's, 0.108.15: made after the canvas shown, it came in among the
+// others and pushed them along, away from the key pressed); a copy is
+// still made by its canvas.
 func (a *app) addSheet() {
-	_, i := a.file.Sheet(a.doc.ID)
 	var d *model.Document
-	a.mutate("", func() { d = a.file.AddSheet(i) })
+	a.mutate("", func() { d = a.file.AddSheet(-1) })
 	a.showSheet(d.ID)
 	a.startEdit(d.Root.ID)
 }

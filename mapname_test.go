@@ -66,3 +66,21 @@ func TestCanvasNameFollowsItsTopic(t *testing.T) {
 		t.Fatalf("a name given by hand became %q", d.Name())
 	}
 }
+
+// A new canvas goes at the end of the row, where its + is, whichever
+// canvas is shown.
+func TestNewCanvasAtTheEnd(t *testing.T) {
+	a, _ := newTestApp(t)
+	first := a.doc.ID
+	a.addSheet()
+	a.commitEdit()
+	a.showSheet(first)
+	a.addSheet()
+	a.commitEdit()
+	if last := a.file.Sheets[len(a.file.Sheets)-1]; last.ID != a.doc.ID {
+		t.Fatalf("the new canvas is not last: %d canvases, shown %q", len(a.file.Sheets), a.doc.Name())
+	}
+	if a.file.Sheets[0].ID != first {
+		t.Fatal("the first canvas moved")
+	}
+}
