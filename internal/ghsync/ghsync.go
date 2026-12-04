@@ -122,14 +122,19 @@ func (m *meter) note(h http.Header) {
 	m.mu.Unlock()
 }
 
-// spare tells whether what is left is to be spared, and until when.
-func (m *meter) spare() (time.Time, bool) {
+// stop is the error that stops a sync for what is left, nil while there
+// is enough: spared below Reserve, used up at none (a call alongside met
+// the limit, and said 0 left).
+func (m *meter) stop() *LimitError {
 	if m == nil {
-		return time.Time{}, false
+		return nil
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.reset, m.known && m.left < Reserve
+	if !m.known || m.left >= Reserve {
+		return nil
+	}
+	return &LimitError{Reset: m.reset, Spared: m.left > 0}
 }
 
 // LimitError says the calls GitHub allows the token's user in an hour are
@@ -952,8 +957,8 @@ func syncOnce(ctx context.Context, dir string, cfg Config, progress func(string)
 	if err := cfg.each(ctx, pull, func(p string) error {
 		// What was written stays, and is not asked for again: a download
 		// stopped goes on from where it was by itself.
-		if reset, low := cfg.meter.spare(); low {
-			return &LimitError{Reset: reset, Spared: true}
+		if err := cfg.meter.stop(); err != nil {
+			return err
 		}
 		full := cfg.local(dir, p)
 		if !holdable(p) || !writable(full) { // told before it is asked for: no call for it
@@ -1158,8 +1163,8 @@ func syncOnce(ctx context.Context, dir string, cfg Config, progress func(string)
 			sent := s.Sent[sha] || have[sha]
 			mu.Unlock()
 			if !sent {
-				if reset, low := cfg.meter.spare(); low {
-					return &LimitError{Reset: reset, Spared: true}
+				if err := cfg.meter.stop(); err != nil {
+					return err
 				}
 				if sha, err = cfg.putBlob(ctx, data); err != nil {
 					return err

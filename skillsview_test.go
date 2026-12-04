@@ -31,8 +31,10 @@ func writeSkill(t *testing.T, dir, name, desc string) string {
 }
 
 func isLink(p string) bool {
-	fi, err := os.Lstat(p)
-	return err == nil && fi.Mode()&os.ModeSymlink != 0
+	// A junction too, where Windows made one for want of the right to a
+	// link: Go says it irregular, and reads where it points.
+	_, err := os.Readlink(p)
+	return err == nil
 }
 
 // The agents' skills on 技能, the fourth place: found, told where and how
