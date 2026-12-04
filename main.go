@@ -22,6 +22,7 @@ import (
 	updaterui "github.com/egoist/mygo/plugins/updater/native"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/alarms"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/screenshot"
 )
 
@@ -35,6 +36,9 @@ type desktop struct {
 	clipKey string                // the shortcut registered to keep the clipboard
 	shotKey string                // the shortcut registered to take a screenshot
 	maps    map[*mygo.Window]*app // the maps' own windows (mapwindow.go)
+	// The system's scheduler of reminders, made the first time (SetAlarms).
+	alarmsOnce sync.Once
+	scheduler  alarms.Scheduler
 }
 
 func (d *desktop) ShowCapture() {
@@ -313,6 +317,27 @@ func (d *desktop) SetTray(on bool) {
 // UpdateTray brings the menu bar icon's count and menu up to date, and
 // the Dock's: the same menu under the icon's other click, and the count
 // on it when the settings ask (config.DockBadge).
+// SetAlarms hands the system the reminders to come (internal/alarms): a
+// Mac's UserNotifications; elsewhere none, and false.
+func (d *desktop) SetAlarms(list []alarms.Alarm) bool {
+	d.alarmsOnce.Do(func() {
+		if s, err := alarms.NewScheduler(); err == nil {
+			d.scheduler = s
+		}
+	})
+	if d.scheduler == nil {
+		return false
+	}
+	if ok, err := d.scheduler.Allowed(); err != nil || !ok {
+		return false
+	}
+	if err := d.scheduler.Set(list); err != nil {
+		log.Printf("提醒交给系统时出错：%v", err)
+		return false
+	}
+	return true
+}
+
 func (d *desktop) OpenAtLogin() bool            { return mygo.App.OpenAtLogin() }
 func (d *desktop) SetOpenAtLogin(on bool) error { return mygo.App.SetOpenAtLogin(on) }
 

@@ -98,7 +98,7 @@ func TestSkillsPage(t *testing.T) {
 	if !isLink(filepath.Join(cc, "code-review")) || dirThere(filepath.Join(cx, "code-review")) {
 		t.Fatal("not as it should be in the tools")
 	}
-	if !tt.HasText("已链接") || !tt.HasText("在哪些工具里") || !tt.HasText("直接读 ~/.agents/skills，不用链接") {
+	if !tt.HasText("已链接") || !tt.HasText("在哪些工具里") || !tt.HasText("直接读 "+filepath.Join("~", ".agents", "skills")+"，不用链接") {
 		t.Fatalf("details: %q", tt.Texts())
 	}
 	snapshot(t, tt, "skill-detail")

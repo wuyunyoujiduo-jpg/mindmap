@@ -21,6 +21,7 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/alarms"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -44,9 +45,11 @@ type fakePlatform struct {
 	capture     bool
 	captureKey  string
 	trayUpdates int
-	mapWindows  []string // the maps opened in a window of their own
-	atLogin     bool     // the app starts as the user logs in
-	noteIDs     []string // what each notification opens when clicked
+	mapWindows  []string         // the maps opened in a window of their own
+	atLogin     bool             // the app starts as the user logs in
+	noteIDs     []string         // what each notification opens when clicked
+	alarmSets   [][]alarms.Alarm // what the system was handed, each time
+	alarmsOK    bool             // the system takes them (a Mac's, allowed)
 	shots       int
 	icon, tray  []byte
 	checks      int
@@ -80,6 +83,10 @@ func (f *fakePlatform) AutoUpdates() bool              { return !f.noAuto }
 func (f *fakePlatform) SetAutoUpdates(on bool)         { f.noAuto = !on }
 func (f *fakePlatform) UpdateTray()                    { f.trayUpdates++ }
 func (f *fakePlatform) OpenAtLogin() bool              { return f.atLogin }
+func (f *fakePlatform) SetAlarms(list []alarms.Alarm) bool {
+	f.alarmSets = append(f.alarmSets, list)
+	return f.alarmsOK
+}
 func (f *fakePlatform) SetOpenAtLogin(on bool) error {
 	f.atLogin = on
 	return nil
@@ -2421,7 +2428,7 @@ func TestLinks(t *testing.T) {
 		t.Fatalf("texts %q", tt.Texts())
 	}
 	a.openLink(n.Links[0])
-	if want := "vscode://file" + filepath.ToSlash(filepath.Join(proj, "src", "login.go")) + ":42"; fp.opened[len(fp.opened)-1] != want {
+	if want := "vscode://file/" + strings.TrimPrefix(filepath.ToSlash(filepath.Join(proj, "src", "login.go")), "/") + ":42"; fp.opened[len(fp.opened)-1] != want {
 		t.Fatalf("opened %v, want %s", fp.opened, want)
 	}
 	a.cfg.Editor = "cursor"
@@ -4048,7 +4055,7 @@ func TestViewTabsStay(t *testing.T) {
 				tt.Frame()
 				now, _ := tt.Find("图解")
 				key, _ := tt.Find("开始演说")
-				if now.X != at.X || now.W != at.W || key.X != play.X {
+				if off(now.X, at.X) || off(now.W, at.W) || off(key.X, play.X) {
 					t.Fatalf("%d wide %s, on %s: the tab at %v (was %v), the key at %v (was %v)", width, shape, tab, now, at, key, play)
 				}
 			}
@@ -4057,7 +4064,7 @@ func TestViewTabsStay(t *testing.T) {
 				tt.Frame()
 				tt.Frame()
 				now, _ := tt.Find("图解")
-				if now.X != at.X || now.W != at.W {
+				if off(now.X, at.X) || off(now.W, at.W) {
 					t.Fatalf("%d wide %s, view %d: the tab at %v (was %v)", width, shape, mode, now, at)
 				}
 			}
@@ -4066,7 +4073,7 @@ func TestViewTabsStay(t *testing.T) {
 				a.togglePanel()
 				tt.Frame()
 				tt.Frame()
-				if now, _ := tt.Find("图解"); now.X != at.X {
+				if now, _ := tt.Find("图解"); off(now.X, at.X) {
 					t.Fatalf("%d wide %s, the panel off %v: the tab at %v (was %v)", width, shape, a.panelOff, now, at)
 				}
 			}
@@ -4099,7 +4106,7 @@ func TestViewTabsStayWithASet(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			now, _ := tt.Find("大纲")
-			if now.X != at.X {
+			if off(now.X, at.X) {
 				t.Fatalf("%d wide, on %s (view %d): the tab at %v, was %v", width, tab, a.mode, now, at)
 			}
 		}
@@ -4499,3 +4506,7 @@ func TestAutosaveWithoutAPause(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// off tells whether two places differ by more than the float error of a
+// system's fonts (CI's Mac had a tab 0.0001 off between two layouts).
+func off(x, y float32) bool { return x-y > 0.01 || y-x > 0.01 }

@@ -148,7 +148,11 @@ func (a *app) openLink(link string) {
 			a.saveErr = "文件不存在：" + target
 			return
 		}
+		// vscode://file/C:/… on Windows: the path after file/ always.
 		abs := filepath.ToSlash(target)
+		if !strings.HasPrefix(abs, "/") {
+			abs = "/" + abs
+		}
 		at := ""
 		if line > 0 {
 			at = ":" + strconv.Itoa(line)

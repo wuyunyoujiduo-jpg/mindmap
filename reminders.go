@@ -2,12 +2,15 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/alarms"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 )
 
 // Reminders: once a day, a notification of the tasks due today or
@@ -117,7 +120,12 @@ func remindedSave(day time.Time, said map[string]bool) {
 
 // reminderCheck shows the reminders not shown today, at most once a minute.
 func (a *app) reminderCheck() {
-	if a.cfg.NoReminders || a.now().Sub(a.remindedAt) < time.Minute {
+	if a.now().Sub(a.remindedAt) < time.Minute {
+		return
+	}
+	if a.cfg.NoReminders {
+		a.remindedAt = a.now()
+		a.handAlarms(nil) // what was handed to the system taken back
 		return
 	}
 	now := a.now()
@@ -151,7 +159,9 @@ func (a *app) reminderCheck() {
 		// Its own time: on its day, once that time has come.
 		if r, at := it.node.Task.Remind, it.due(); r != "" && at != nil && sameDay(*at, day) && clock >= r && !a.reminded[it.key()+"@"+r] {
 			a.reminded[it.key()+"@"+r] = true
-			if last == "" || r > last {
+			// Not if the system was handed it, and showed it at its time,
+			// the app open or not (handAlarms).
+			if (last == "" || r > last) && !a.handedAt(it, r, day) {
 				a.plat.Notify("task:"+it.key(), "到时间了 · "+strings.TrimPrefix(r, "0"), it.node.Title+"（"+it.mapName+"）")
 			}
 		}
@@ -186,11 +196,141 @@ func (a *app) reminderCheck() {
 	if len(a.reminded) != said {
 		remindedSave(day, a.reminded)
 	}
+	a.handAlarms(a.alarmsAhead(now))
 }
+
+// Reminders handed to the system (internal/alarms; the user's, 0.112):
+// on a Mac a task's time to remind at comes though MyMind is closed, the
+// system having been given it, those of the coming week, at most fifty,
+// and given them again as they change, at most once a minute. What was
+// handed over is kept (alarms.json), for the app not to say it again when
+// it opens after its time. Where the system cannot (Windows, a phone, the
+// notifications not allowed), the app reminds while it runs, as before.
+
+// alarmsAhead are the reminders of the coming week, by when.
+func (a *app) alarmsAhead(now time.Time) []alarms.Alarm {
+	var list []alarms.Alarm
+	for _, it := range a.taskItems() {
+		r, due := it.node.Task.Remind, it.due()
+		if r == "" || due == nil || !countsAsTask(it) || it.done() {
+			continue
+		}
+		at, ok := remindTime(*due, r)
+		if !ok || !at.After(now) || at.After(now.AddDate(0, 0, 7)) {
+			continue
+		}
+		list = append(list, alarms.Alarm{ID: "task:" + it.key(), Title: "到时间了 · " + strings.TrimPrefix(r, "0"), Body: it.node.Title + "（" + it.mapName + "）", At: at})
+	}
+	slices.SortFunc(list, func(x, y alarms.Alarm) int { return x.At.Compare(y.At) })
+	return list[:min(len(list), 50)]
+}
+
+// remindTime is the time r ("09:30") of the day of due.
+func remindTime(due time.Time, r string) (time.Time, bool) {
+	c, err := time.Parse("15:04", r)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return time.Date(due.Year(), due.Month(), due.Day(), c.Hour(), c.Minute(), 0, 0, due.Location()), true
+}
+
+// handAlarms gives the system the reminders to come, when they are not
+// what it was given last; off the window's thread, the system asking the
+// user the first time.
+func (a *app) handAlarms(list []alarms.Alarm) {
+	if a.handed == nil {
+		a.handed = alarmsLoad()
+	}
+	var key strings.Builder
+	for _, al := range list {
+		fmt.Fprintf(&key, "%s|%s|%s|%d\n", al.ID, al.Title, al.Body, al.At.Unix())
+	}
+	if a.alarmsBusy || key.String() == a.alarmsKey || len(list) == 0 && len(a.handedAhead()) == 0 {
+		a.alarmsKey = key.String() // nothing to give nor to take back: the user is not asked
+		return
+	}
+	a.alarmsBusy = true
+	sent := key.String()
+	a.async(func() (any, error) { return a.plat.SetAlarms(list), nil }, func(v any, _ error) {
+		a.alarmsBusy, a.alarmsKey = false, sent
+		if ok, _ := v.(bool); !ok {
+			a.handed = map[string]time.Time{} // the app reminds of all, as it runs
+			return
+		}
+		// What came already stays handed (the system showed it); the rest
+		// is what was given now.
+		now, kept := a.now(), map[string]time.Time{}
+		for id, at := range a.handed {
+			if !at.After(now) && sameDay(at, now) {
+				kept[id] = at
+			}
+		}
+		for _, al := range list {
+			kept[al.ID] = al.At
+		}
+		a.handed = kept
+		alarmsSave(kept)
+	})
+}
+
+// handedAhead are what was handed over and is still to come.
+func (a *app) handedAhead() map[string]time.Time {
+	ahead := map[string]time.Time{}
+	for id, at := range a.handed {
+		if at.After(a.now()) {
+			ahead[id] = at
+		}
+	}
+	return ahead
+}
+
+// handedAt tells whether the system was given a task's reminder at r on
+// the day, and so showed it.
+func (a *app) handedAt(it taskItem, r string, day time.Time) bool {
+	if a.handed == nil {
+		a.handed = alarmsLoad()
+	}
+	at, ok := a.handed["task:"+it.key()]
+	want, ok2 := remindTime(day, r)
+	return ok && ok2 && at.Equal(want)
+}
+
+// alarmsPath keeps what was handed to the system, beside the settings.
+func alarmsPath() string {
+	p := configPath()
+	if p == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(p), "alarms.json")
+}
+
+func alarmsLoad() map[string]time.Time {
+	m := map[string]time.Time{}
+	if p := alarmsPath(); p != "" {
+		if b, err := os.ReadFile(p); err == nil {
+			_ = json.Unmarshal(b, &m)
+		}
+	}
+	return m
+}
+
+func alarmsSave(m map[string]time.Time) {
+	p := alarmsPath()
+	b, err := json.Marshal(m)
+	if p == "" || err != nil || os.MkdirAll(filepath.Dir(p), 0o755) != nil {
+		return
+	}
+	_ = atomicfile.Write(p, b, 0o600)
+}
+
+// alarmPrefix begins the identifiers of what the system was handed
+// (internal/alarms' Swift).
+const alarmPrefix = "mymind.alarm|"
 
 // openNotified opens what a notification clicked was of (Notify's id):
 // today's list, a task chosen in it, a clip in 收集, a file in its folder.
 func (a *app) openNotified(id string) {
+	id = strings.TrimPrefix(id, alarmPrefix) // one the system was handed (handAlarms)
 	kind, what, _ := strings.Cut(id, ":")
 	switch kind {
 	case "today", "task":

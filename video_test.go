@@ -30,17 +30,17 @@ func TestVideoClip(t *testing.T) {
 	}
 	a.showLibrary()
 	tt.SetSize(1280, 800)
-	// The system's player opens in the background: frames till it shows.
-	settle := func() {
-		for i := 0; i < 40; i++ {
-			tt.Frame()
+	// The system's player opens in the background: frames till it shows
+	// (seconds on CI's machines, which have no screen).
+	settle := func() bool {
+		return framesTill(tt, 20*time.Second, func() bool {
 			if v := a.vids["card:"+clip.ID]; v == nil || v.broken() != nil || v.posed {
 				if v2 := a.vids["play:"+clip.ID]; v2 == nil || v2.broken() != nil || v2.posed {
-					return
+					return true
 				}
 			}
-			time.Sleep(25 * time.Millisecond)
-		}
+			return false
+		})
 	}
 	settle()
 	if err := tt.Click("视频"); err != nil {
@@ -51,16 +51,15 @@ func TestVideoClip(t *testing.T) {
 	if a.vids["card:"+clip.ID] != nil {
 		t.Fatal("a player on a card not pointed at")
 	}
-	for i := 0; i < 200 && len(a.grabs) > 0; i++ {
-		tt.Frame()
-		time.Sleep(10 * time.Millisecond)
-	}
+	framesTill(tt, 20*time.Second, func() bool { return len(a.grabs) == 0 })
 	tt.Frame()
 	tt.Frame()
 	snapshot(t, tt, "video-card")
 
 	a.libSel = clip.ID
-	settle()
+	if !settle() {
+		t.Skip("the system's player had no picture in 20 s here")
+	}
 	if v := a.vids["play:"+clip.ID]; v == nil {
 		t.Fatal("no player in the details")
 	} else if v.broken() == nil && v.p.Playing() && !v.played {
@@ -107,10 +106,7 @@ func TestVideoSeenByTheAI(t *testing.T) {
 	}
 	a.showLibrary()
 	a.organizeClip(clip.ID)
-	for i := 0; i < 400 && clip.Organized == nil; i++ {
-		tt.Frame()
-		time.Sleep(10 * time.Millisecond)
-	}
+	framesTill(tt, 40*time.Second, func() bool { return clip.Organized != nil })
 	if clip.Organized == nil || len(a.grabs) > 0 {
 		t.Fatalf("not organized: %q", a.libStatus[clip.ID])
 	}
@@ -222,9 +218,8 @@ func TestVideoPosterGrabGivesWay(t *testing.T) {
 	}
 	a.showLibrary()
 	// The wall asks for its poster; frames till that grab has its times.
-	for i := 0; i < 200 && (len(a.grabs) == 0 || a.grabs[0].at == nil); i++ {
-		tt.Frame()
-		time.Sleep(10 * time.Millisecond)
+	if !framesTill(tt, 20*time.Second, func() bool { return len(a.grabs) > 0 && a.grabs[0].at != nil }) {
+		t.Skip("the system's player had no length in 20 s here")
 	}
 	if len(a.grabs) == 0 || a.grabs[0].forAI || len(a.grabs[0].at) != 1 {
 		t.Fatalf("no poster's grab under way: %d", len(a.grabs))
@@ -234,15 +229,28 @@ func TestVideoPosterGrabGivesWay(t *testing.T) {
 	if a.orgTotal != 1 {
 		t.Fatalf("the job counted %d times", a.orgTotal)
 	}
-	for i := 0; i < 400 && clip.Organized == nil; i++ {
-		tt.Frame()
-		time.Sleep(10 * time.Millisecond)
-	}
+	framesTill(tt, 40*time.Second, func() bool { return clip.Organized != nil })
 	if clip.Organized == nil {
 		t.Fatal("not organized")
 	}
 	req, _ := json.Marshal(fake.requests[0].Messages)
 	if n := strings.Count(string(req), `"type":"image"`); n != grabShots {
 		t.Fatalf("the AI was sent %d pictures, not %d", n, grabShots)
+	}
+}
+
+// framesTill draws frames till done, a frame at least, or for at most d:
+// what the system's player does comes in its own time.
+func framesTill(tt *ui.Tester, d time.Duration, done func() bool) bool {
+	end := time.Now().Add(d)
+	for {
+		tt.Frame()
+		if done() {
+			return true
+		}
+		if time.Now().After(end) {
+			return false
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

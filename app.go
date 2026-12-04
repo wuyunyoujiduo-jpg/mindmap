@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/alarms"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/apkinstall"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/ghsync"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
@@ -83,6 +84,11 @@ type platform interface {
 	// system's to keep (a login item on a Mac, a Run entry on Windows).
 	OpenAtLogin() bool
 	SetOpenAtLogin(on bool) error
+	// SetAlarms hands the system the reminders to come, to show at their
+	// time though the app is closed, those given before and not now taken
+	// back; false where it cannot (internal/alarms). Off the window's
+	// thread: the system asks the user the first time.
+	SetAlarms(list []alarms.Alarm) bool
 	// SetAppearance has the app light ("light"), dark ("dark"), or as
 	// the system is ("").
 	SetAppearance(look string)
@@ -275,6 +281,9 @@ type app struct {
 	reminded       map[string]bool // tasks reminded of on remindedDay
 	remindedDay    time.Time
 	remindedAt     time.Time
+	handed         map[string]time.Time // the reminders handed to the system, by notification's ID (handAlarms)
+	alarmsKey      string               // what was given it last
+	alarmsBusy     bool
 	linkFrom       string       // the node a link to a node is being chosen for
 	relFrom        string       // the node a relation line is being drawn from
 	relTo          *[2]float32  // where the pointer draws it to, in the window

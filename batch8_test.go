@@ -272,8 +272,11 @@ func TestBackups(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, backupPrefix+"2026-09-01.zip")); !os.IsNotExist(err) {
 		t.Fatal("oldest not removed")
 	}
-	// Once a day.
-	os.Remove(zipPath)
+	// Once a day. (Closed first: Windows deletes no open file.)
+	zr.Close()
+	if err := os.Remove(zipPath); err != nil {
+		t.Fatal(err)
+	}
 	a.autoBackup()
 	if _, err := os.Stat(zipPath); !os.IsNotExist(err) {
 		t.Fatal("backed up twice a day")
