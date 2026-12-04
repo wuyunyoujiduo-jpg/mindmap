@@ -74,6 +74,9 @@ type config struct {
 	CaptureKey string `json:"captureKey,omitempty"`
 	// NoTray hides the menu bar icon.
 	NoTray bool `json:"noTray,omitempty"`
+	// DockBadge puts today's count of tasks on the app's icon, in the Dock
+	// (the taskbar on Windows).
+	DockBadge bool `json:"dockBadge,omitempty"`
 	// GitHubAPI is the address of GitHub's API the sync goes to, for
 	// GitHub Enterprise ("" is github.com's: https://api.github.com; an
 	// Enterprise server's is https://HOST/api/v3). It has no field in the

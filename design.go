@@ -127,18 +127,29 @@ func figures(c *ui.Context, fs ...figure) ui.Element {
 // large, a word beside it, the figures under them, and at the end what
 // right builds. 今天, 项目 and 收集 are headed so.
 func pageHead(c *ui.Context, key, title, sub string, fs []figure, right func()) {
+	pageHeadOver(c, key, title, sub, fs, right, false)
+}
+
+// pageHeadOver is pageHead, with what is at its right under its name when
+// over is true, as on a phone: a page narrowed by what is chosen beside it
+// in a small window, whose head would not shrink to it and pushed the
+// details out of the window (收集 at 900 points with a clip chosen).
+func pageHeadOver(c *ui.Context, key, title, sub string, fs []figure, right func(), over bool) {
 	t := c.Theme()
 	line := ui.Row
-	if narrowLayout {
+	if narrowLayout || over {
 		line = ui.Column // on a phone, what is at its right goes under it
 	}
 	head := line(c.Key(key)).Padding(14, 0, 10).Gap(12).AlignItems(ui.End).Shrink(0).FillWidth().DragWindow()
 	if narrowLayout { // under the row of keys at once, its parts one under another
 		head.AlignItems(ui.Stretch).Padding(2, 0, 10).Gap(10)
 	}
+	if over && !narrowLayout {
+		head.AlignItems(ui.Start).Gap(10)
+	}
 	head.Children(func() {
 		name := ui.Column(c).Gap(6).Shrink(1).MinWidth(0)
-		if !narrowLayout {
+		if !narrowLayout && !over {
 			name.Grow(1).Basis(0)
 		}
 		name.Children(func() {
@@ -1000,9 +1011,49 @@ func sheet(c *ui.Context, key string, width float32, close func(), body func()) 
 		})
 		return
 	}
-	w, _ := c.Size()
-	ui.Column(c.Key(key)).Width(min(width, w*0.4)).Shrink(0).FillHeight().BorderWidth(0, 0, 0, 1).BorderColor(hairline(t)).
+	sw, over := sheetWidth(c, key, width)
+	if over { // a small window: over the page's right, its edge drawn, the page left as it is
+		floated(ui.Column(c.Key(key)).Absolute().Top(0).Right(0).Bottom(0).Width(sw).ZIndex(12).Background(cardColor(t)), t).
+			Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{X: 24}}).Children(body)
+		return
+	}
+	ui.Column(c.Key(key)).Width(sw).Shrink(0).FillHeight().BorderWidth(0, 0, 0, 1).BorderColor(hairline(t)).
 		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{X: 24}}).Children(body)
+}
+
+// sideBeside is the width of the left column as the page is built
+// (view): what lays out a page beside it reads it.
+var sideBeside float32
+
+// pageLeast is the least room a page keeps beside a sheet: a list's head
+// and rows, which do not shrink under it. 收集's wall is one column of
+// cards there, and its head stacked (libraryColumn), in less.
+func pageLeast(key string) float32 {
+	if key == "clip-sheet" || key == "grow-sheet" {
+		return 300
+	}
+	return 440
+}
+
+// sheetWidth is how wide a sheet of most width is, and whether it lies
+// over the page: in a small window the page would keep less than
+// pageLeast beside it, and the two would not fit, the details running
+// out of the window (今天 at 900 points with a task chosen).
+func sheetWidth(c *ui.Context, key string, width float32) (float32, bool) {
+	w, _ := c.Size()
+	if sw := min(width, w*0.4); w-12-sideBeside-sw >= pageLeast(key) {
+		return sw, false
+	}
+	return min(width, w-12-sideBeside-40), true
+}
+
+// sheetTakes is the room a sheet of most width takes from the page
+// beside it: none when it lies over the page.
+func sheetTakes(c *ui.Context, key string, width float32) float32 {
+	if sw, over := sheetWidth(c, key, width); !over {
+		return sw
+	}
+	return 0
 }
 
 // field is a part of the settings: its name, small, over a white card

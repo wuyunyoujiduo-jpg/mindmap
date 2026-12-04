@@ -822,4 +822,13 @@ the accent at once (`tagSpans`). A [[ or a # offers at the caret, the
     read only and quieter than the tasks, off until the settings' 日历
     turns it on and the system allows it; read again after five minutes
     (`calendarStale`).
+- 0.110.1, the computer's (the user's "针对pc端进行优化"): measured
+  first, a map of 3330 topics (`stressmap_test.go`, MINDMAP_STRESS=1)
+  and 收集 of 5000 clips (`stress_test.go`) at a computer's sizes: a
+  frame of either is a few milliseconds, the first after opening some
+  hundred and fifty here, which is the shaping of every title once. What
+  was wrong was the window at its least, 900 points: what is chosen ran
+  out of it (`sheetWidth`, `DESIGN.md`'s A page). The Dock's icon has the
+  menu bar icon's menu, and today's count when the settings ask
+  (`config.DockBadge`; the taskbar's on Windows).
 - The user writes in Chinese; the app's texts are Chinese.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -976,6 +977,15 @@ func (a *app) generalSettings(c *ui.Context) {
 				a.cfg.NoTray = !tray
 				a.cfg.save()
 				a.plat.SetTray(tray)
+			})
+			setLine(c)
+			icon := "程序坞图标上的数字"
+			if runtime.GOOS == "windows" {
+				icon = "任务栏图标上的数字"
+			}
+			switchRow(c, &a.cfg.DockBadge, icon, "今天到期和已逾期的任务数，显示在图标的角上", func() {
+				a.cfg.save()
+				a.plat.UpdateTray()
 			})
 			setLine(c)
 		}

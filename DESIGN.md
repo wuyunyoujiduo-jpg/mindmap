@@ -213,6 +213,13 @@ Every list and page has all of these, or does not need one:
 - **Its head** (`pageHead`): the name at 26/700, -0.7; a word beside it in
   `ink2`; under them the page in figures (`figures`), the figure at 700
   in the ink, what it counts muted. 今天, 项目 and 收集 are headed so.
+- **What is chosen, in a small window** (`sheet`, `sheetWidth`): the
+  details stand beside the page while it keeps `pageLeast` (440; 收集's
+  wall 300, one column of cards, its search then under its name,
+  `pageHeadOver`); with less, they lie over the page's right with the
+  edge of what floats (`floated`), the page left as it is. Side by side
+  in 900 points, the window's least, the list would not shrink under its
+  head and the details ran out of the window (`TestSmallWindowSheets`).
 
 ## A phone
 

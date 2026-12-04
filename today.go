@@ -351,7 +351,7 @@ func (a *app) todayRoom(c *ui.Context) float32 {
 		room -= sideWidthOf
 	}
 	if a.tasks.sel != "" {
-		room -= min(400, w*0.4)
+		room -= sheetTakes(c, "task-sheet", 400)
 	}
 	return room
 }

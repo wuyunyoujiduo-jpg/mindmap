@@ -309,11 +309,10 @@ func (d *desktop) SetTray(on bool) {
 	d.UpdateTray()
 }
 
-// UpdateTray brings the menu bar icon's count and menu up to date.
+// UpdateTray brings the menu bar icon's count and menu up to date, and
+// the Dock's: the same menu under the icon's other click, and the count
+// on it when the settings ask (config.DockBadge).
 func (d *desktop) UpdateTray() {
-	if d.tray == nil {
-		return
-	}
 	var items []*mygo.MenuItem
 	for _, e := range d.app.trayMenu() {
 		if e.sep {
@@ -326,6 +325,17 @@ func (d *desktop) UpdateTray() {
 			item.Click = func(*mygo.MenuItem, *mygo.Window) { d.win.Update(run) }
 		}
 		items = append(items, item)
+	}
+	title := d.app.trayTitle()
+	mygo.App.Dock.SetMenu(mygo.NewMenu(items))
+	if !d.app.cfg.DockBadge {
+		title = ""
+	}
+	if title != mygo.App.Dock.Badge() {
+		mygo.App.Dock.SetBadge(title)
+	}
+	if d.tray == nil {
+		return
 	}
 	d.tray.SetMenu(mygo.NewMenu(items))
 	d.tray.SetTitle(d.app.trayTitle())

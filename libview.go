@@ -73,7 +73,17 @@ func (a *app) libraryColumn(c *ui.Context) {
 		if len(a.libFilters()) > 0 { // the conditions are chips under the head, each with its ✕
 			sub, figs = "", []figure{{len(a.libHits()), "条符合"}}
 		}
-		pageHead(c, "lib-head", "收集", sub, figs, func() {
+		// The room the wall has, as clipWall works it out: with a clip
+		// chosen in a small window, the search goes under the name.
+		w, _ := c.Size()
+		room := w - 12 - 56 - 20
+		if a.sideShown() {
+			room -= sideWidthOf
+		}
+		if a.lib.Find(a.libSel) != nil || a.collect.grow.tag != "" {
+			room -= sheetTakes(c, "clip-sheet", 420)
+		}
+		pageHeadOver(c, "lib-head", "收集", sub, figs, func() {
 			a.growKey(c) // with a tag chosen: its clips grown into a branch of a map (grow.go)
 			// What is being organized and indexed is told in cards at the
 			// window's top right (jobsView), and on the clip itself.
@@ -97,7 +107,7 @@ func (a *app) libraryColumn(c *ui.Context) {
 				a.libQueryAt = a.now()
 			}
 			a.searchQueryVector(c)
-		})
+		}, room < 520)
 		a.pluginBanner(c)
 		if narrowLayout {
 			a.phoneKinds(c)
@@ -170,7 +180,7 @@ func (a *app) clipWall(c *ui.Context, hits []library.Hit) {
 		room -= sideWidthOf
 	}
 	if a.lib.Find(a.libSel) != nil || a.collect.grow.tag != "" {
-		room -= min(420, w*0.4)
+		room -= sheetTakes(c, "clip-sheet", 420)
 	}
 	cols := min(max(int(room/300), 1), 6)
 	gap := float32(12)
