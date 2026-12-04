@@ -152,7 +152,7 @@ func (a *app) reminderCheck() {
 		if r, at := it.node.Task.Remind, it.due(); r != "" && at != nil && sameDay(*at, day) && clock >= r && !a.reminded[it.key()+"@"+r] {
 			a.reminded[it.key()+"@"+r] = true
 			if last == "" || r > last {
-				a.plat.Notify("到时间了 · "+strings.TrimPrefix(r, "0"), it.node.Title+"（"+it.mapName+"）")
+				a.plat.Notify("task:"+it.key(), "到时间了 · "+strings.TrimPrefix(r, "0"), it.node.Title+"（"+it.mapName+"）")
 			}
 		}
 		switch { // by the lists' own rules (late, date): what it says is what they show
@@ -181,9 +181,34 @@ func (a *app) reminderCheck() {
 		if len(due) > 0 {
 			body = append(body, "今天到期："+strings.Join(due, "、"))
 		}
-		a.plat.Notify("MyMind · 今天的任务", strings.Join(body, "\n"))
+		a.plat.Notify("today", "MyMind · 今天的任务", strings.Join(body, "\n"))
 	}
 	if len(a.reminded) != said {
 		remindedSave(day, a.reminded)
+	}
+}
+
+// openNotified opens what a notification clicked was of (Notify's id):
+// today's list, a task chosen in it, a clip in 收集, a file in its folder.
+func (a *app) openNotified(id string) {
+	kind, what, _ := strings.Cut(id, ":")
+	switch kind {
+	case "today", "task":
+		a.goToday()
+		a.tasks.view, a.tasks.onMap = tasksToday, "" // late or of today, it is on today's list
+		if kind == "today" {
+			return
+		}
+		for _, it := range a.taskItems() {
+			if it.key() == what {
+				a.showTask(it)
+				return
+			}
+		}
+		a.tell("这条任务已经不在了")
+	case "clip":
+		a.showClip(what)
+	case "file":
+		a.plat.ShowInFolder(what)
 	}
 }

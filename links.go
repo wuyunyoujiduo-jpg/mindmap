@@ -216,6 +216,8 @@ func (a *app) linkLabel(link string) (icon, label string) {
 	rel, err := filepath.Rel(a.projectDir(), target)
 	if err != nil || strings.HasPrefix(rel, "..") {
 		rel = target
+	} else {
+		rel = filepath.ToSlash(rel) // as written, src/login.go, on Windows too: a map is read on both
 	}
 	if line > 0 {
 		rel += ":" + strconv.Itoa(line)

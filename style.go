@@ -3,6 +3,9 @@ package main
 import (
 	"fmt"
 	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -52,6 +55,43 @@ var fonts = []struct{ family, name string }{
 	{"Yuanti SC", "圆体"},
 	{"Helvetica Neue", "Helvetica"},
 	{"Menlo", "Menlo（等宽）"},
+}
+
+// fontsHere are the font families this computer has (ui.FontFamilies),
+// read once, away from the window's work. A canvas's font is drawn with
+// only where it is here: asked for by name, a family macOS has to download
+// first (楷体 is one, Kaiti SC) held the text in CoreText until it came,
+// which on CI's Mac was never (TestCanvasStyle, 0.112); a map synced from
+// a Mac to Windows names fonts Windows has not. Until the list is read, a
+// canvas is drawn with the default.
+var fontsHere struct {
+	once  sync.Once
+	ready atomic.Bool
+	names map[string]bool
+}
+
+// fontHere tells whether this computer has a font family.
+func fontHere(family string) bool {
+	fontsHere.once.Do(func() {
+		go func() {
+			names := map[string]bool{}
+			for _, f := range ui.FontFamilies() {
+				names[strings.ToLower(f.Name)] = true
+			}
+			fontsHere.names = names
+			fontsHere.ready.Store(true)
+		}()
+	})
+	return fontsHere.ready.Load() && fontsHere.names[strings.ToLower(family)]
+}
+
+// drawnFont is the family a canvas's text is drawn in: the one chosen
+// where this computer has it, else the default ("").
+func drawnFont(family string) string {
+	if family == "" || !fontHere(family) {
+		return ""
+	}
+	return family
 }
 
 // lines are the widths offered for branches.
@@ -188,17 +228,29 @@ func (a *app) canvasPanel(c *ui.Context) {
 		})
 
 		ui.Divider(c)
+		// What this computer has, and the one chosen whether or not: a map
+		// from another computer keeps its font, drawn here in the default.
 		font := "默认"
-		names := make([]string, len(fonts))
-		for i, f := range fonts {
-			names[i] = f.name
+		var offered []struct{ family, name string }
+		for _, f := range fonts {
+			here := f.family == "" || fontHere(f.family)
 			if f.family == st.Font {
+				if !here {
+					f.name += "（本机没有）"
+				}
 				font = f.name
+			} else if !here {
+				continue
 			}
+			offered = append(offered, f)
+		}
+		names := make([]string, len(offered))
+		for i, f := range offered {
+			names[i] = f.name
 		}
 		ui.Field(c, "全局字体", func() {
 			if ui.Select(c, &font, names).Label("全局字体").Changed() {
-				for _, f := range fonts {
+				for _, f := range offered {
 					if f.name == font {
 						family := f.family
 						a.setStyle("font", func(s *model.CanvasStyle) { s.Font = family })

@@ -110,9 +110,9 @@ func TestStressMapKept(t *testing.T) {
 	for _, kept := range []bool{false, true} {
 		a, tt := newTestApp(t)
 		if cache == "" {
-			cache = os.Getenv("XDG_CACHE_HOME")
+			cache, _ = userCacheDir()
 		}
-		t.Setenv("XDG_CACHE_HOME", cache) // the launch before's
+		cacheAt(t, cache) // the launch before's
 		tt.SetSize(1440, 900)
 		path := filepath.Join(a.dir, model.FileName("大导图"))
 		f := model.NewFile("大导图")

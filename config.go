@@ -22,6 +22,9 @@ type config struct {
 	// AgentsSeen is when what the AI agents reported was last looked at
 	// (agents.go): what came since is counted as new.
 	AgentsSeen time.Time `json:"agentsSeen,omitzero"`
+	// CrashSeen is when crash.log was written as the app last said it
+	// ended by a fault (diag.go): written since is a fault not said yet.
+	CrashSeen time.Time `json:"crashSeen,omitzero"`
 	// ApkChecked is when a phone last looked for a newer version
 	// (apkupdate.go), which NoApkCheck has it not do by itself.
 	ApkChecked time.Time `json:"apkChecked,omitzero"`

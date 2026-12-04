@@ -3,6 +3,7 @@ package atomicfile
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -19,7 +20,7 @@ func TestWriteReplacesWhole(t *testing.T) {
 	if err != nil || string(b) != "two" {
 		t.Fatalf("%q %v", b, err)
 	}
-	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 && runtime.GOOS != "windows" { // Windows has no such modes
 		t.Fatalf("mode %v", fi.Mode())
 	}
 	left, _ := os.ReadDir(dir)

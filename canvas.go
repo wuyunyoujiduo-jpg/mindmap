@@ -166,7 +166,7 @@ func (a *app) measure(c *ui.Context) layout.Measure {
 func (a *app) titleBox(c *ui.Context, n *model.Node, depth int) (w, h float32) {
 	st := styleOf(n)
 	span := ui.Span{Text: a.parts(n).title, Size: fontSize(n, depth), Weight: fontWeight(n, depth),
-		Italic: st.Italic, Font: a.doc.Style.Font}
+		Italic: st.Italic, Font: drawnFont(a.doc.Style.Font)}
 	if a.editing == n.ID {
 		// As wide as what is typed (or the placeholder), with room for the
 		// caret: the node keeps its size as editing starts, and grows as
@@ -221,7 +221,7 @@ func (a *app) titleOneLine(c *ui.Context, n *model.Node, depth int) bool {
 		return false
 	}
 	w, _ := a.measureText(c, 0, ui.Span{Text: a.parts(n).title, Size: fontSize(n, depth), Weight: fontWeight(n, depth),
-		Italic: st.Italic, Font: a.doc.Style.Font})
+		Italic: st.Italic, Font: drawnFont(a.doc.Style.Font)})
 	return w <= titleMax
 }
 
@@ -1067,7 +1067,7 @@ func (a *app) nodeView(c *ui.Context, n *model.Node, depth int, box layout.Rect,
 			el.Tooltip(a.lensFact(n.ID))
 		}
 	}
-	el.Font(a.doc.Style.Font)
+	el.Font(drawnFont(a.doc.Style.Font))
 	if selected {
 		el.Border(2*z, t.Accent)
 	}
@@ -1276,7 +1276,7 @@ func (a *app) nodeView(c *ui.Context, n *model.Node, depth int, box layout.Rect,
 			// The ground reaches past the title by its padding (the margins
 			// pull it back), so the text keeps the title's whole width.
 			in := ui.TextAreaBase(c.Key("edit"), &a.editText).FontSize(size).FontWeight(fontWeight(n, depth)).
-				Font(a.doc.Style.Font).Placeholder("新主题").Width((tw+6)*z).Height((th+4)*z).AutoFocus().
+				Font(drawnFont(a.doc.Style.Font)).Placeholder("新主题").Width((tw+6)*z).Height((th+4)*z).AutoFocus().
 				Background(t.Background).TextColor(t.Text).Radius(4*z).Margin(-2*z, -3*z).Padding(2*z, 3*z)
 			if c := in.Composing(); c != a.editComposing {
 				a.editComposing = c // the node makes room, from the next frame

@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"os/exec"
+	"time"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
@@ -53,14 +54,25 @@ func captureDisplay(d mygo.Display) (image.Image, error) {
 	b := d.Bounds
 	// 区域紧跟 -R 写在一起：副屏在主屏左边时 x 为负数，分开写像一个选项。
 	region := fmt.Sprintf("-R%d,%d,%d,%d", b.X, b.Y, b.Width, b.Height)
+	// Each step timed into screenshot.log: on a 5K display the wait from
+	// the key to the frozen screen was felt, and which step it is was to be
+	// measured on a Mac before anything is changed (docs/审查清单.md).
+	t0 := time.Now()
 	if out, err := exec.Command("/usr/sbin/screencapture", "-x", "-t", "png", region, f.Name()).CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("screencapture: %v %s", err, out)
 	}
+	t1 := time.Now()
 	data, err := os.ReadFile(f.Name())
 	if err != nil {
 		return nil, err
 	}
-	return png.Decode(bytes.NewReader(data))
+	t2 := time.Now()
+	img, err := png.Decode(bytes.NewReader(data))
+	if err == nil {
+		Log("屏幕 %d×%d：screencapture %d ms，读文件 %d ms（%d KB），解码 PNG %d ms",
+			img.Bounds().Dx(), img.Bounds().Dy(), t1.Sub(t0).Milliseconds(), t2.Sub(t1).Milliseconds(), len(data)/1024, time.Since(t2).Milliseconds())
+	}
+	return img, err
 }
 
 // NSWindow 层级与集合行为：盖住菜单栏和程序坞，出现在当前桌面（含全屏应用）。

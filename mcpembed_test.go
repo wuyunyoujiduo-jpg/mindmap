@@ -9,8 +9,7 @@ import (
 // The server reads the local model when it first searches the library,
 // not as it starts; and never with the search by meaning turned off.
 func TestMCPEmbedderIsLate(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	homeAt(t, t.TempDir())
 	read := 0
 	local := func() *embed.Model {
 		read++

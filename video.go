@@ -538,7 +538,7 @@ func pictureSum(img *image.RGBA) uint64 {
 func posterPath(c *library.Clip) string { return posterPathOf(c.ID) }
 
 func posterPathOf(id string) string {
-	dir, err := os.UserCacheDir()
+	dir, err := userCacheDir()
 	if err != nil {
 		return ""
 	}

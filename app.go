@@ -45,8 +45,10 @@ type platform interface {
 	// opens a file in its default app.
 	OpenURL(url string)
 	OpenPath(path string)
-	// Notify shows a system notification.
-	Notify(title, body string)
+	// Notify shows a system notification; a click on it opens what id
+	// names (openNotified): "today", "task:<map>#<topic>", "clip:<id>",
+	// "file:<path>", or "" nothing but the app.
+	Notify(id, title, body string)
 	// The capture window, the main window and the menu bar icon.
 	ShowCapture()
 	HideCapture()
@@ -77,6 +79,10 @@ type platform interface {
 	SetAutoUpdates(on bool)
 	SetTray(on bool)
 	UpdateTray()
+	// OpenAtLogin is whether the app starts as the user logs in, the
+	// system's to keep (a login item on a Mac, a Run entry on Windows).
+	OpenAtLogin() bool
+	SetOpenAtLogin(on bool) error
 	// SetAppearance has the app light ("light"), dark ("dark"), or as
 	// the system is ("").
 	SetAppearance(look string)
@@ -217,6 +223,7 @@ type app struct {
 	measuredKept int                       // how many of them the cache's file has (measurecache.go)
 	measureSaved time.Time                 // when they were last written there
 	measureCheck []measuredEntry           // a few read from it, to measure again before they are used
+	atLogin      int8                      // whether the app starts at login, asked of the system as the settings open: 0 not yet, 1 no, 2 yes
 	second       bool                      // a map's own window (mapwindow.go)
 	main         *app                      // its main window's app, which does what it cannot
 

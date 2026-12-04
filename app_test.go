@@ -45,6 +45,8 @@ type fakePlatform struct {
 	captureKey  string
 	trayUpdates int
 	mapWindows  []string // the maps opened in a window of their own
+	atLogin     bool     // the app starts as the user logs in
+	noteIDs     []string // what each notification opens when clicked
 	shots       int
 	icon, tray  []byte
 	checks      int
@@ -77,8 +79,14 @@ func (f *fakePlatform) CheckUpdates()                  { f.checks++ }
 func (f *fakePlatform) AutoUpdates() bool              { return !f.noAuto }
 func (f *fakePlatform) SetAutoUpdates(on bool)         { f.noAuto = !on }
 func (f *fakePlatform) UpdateTray()                    { f.trayUpdates++ }
-func (f *fakePlatform) Notify(title, body string) {
+func (f *fakePlatform) OpenAtLogin() bool              { return f.atLogin }
+func (f *fakePlatform) SetOpenAtLogin(on bool) error {
+	f.atLogin = on
+	return nil
+}
+func (f *fakePlatform) Notify(id, title, body string) {
 	f.notes = append(f.notes, title+"："+body)
+	f.noteIDs = append(f.noteIDs, id)
 }
 
 func (f *fakePlatform) ClipboardImage() []byte      { return f.clipImage }
@@ -96,11 +104,30 @@ func (f *fakePlatform) Trash(path string) error {
 var testNow = time.Date(2026, 10, 10, 9, 0, 0, 0, time.Local)
 
 // newTestApp opens an app on a fresh folder, which gets the guide map.
+// homeAt has the user's folders, the settings' and the caches' with
+// them, under home on every system: Windows reads USERPROFILE, APPDATA and
+// LOCALAPPDATA and not HOME, and a Mac the caches under HOME whatever
+// XDG_CACHE_HOME says (userCacheDir). Set by HOME alone, the tests on
+// Windows read and wrote the runner's own settings, each the others'.
+func homeAt(t testing.TB, home string) {
+	t.Helper()
+	conf, cache := filepath.Join(home, ".config"), filepath.Join(home, ".cache")
+	for k, v := range map[string]string{"HOME": home, "USERPROFILE": home, "XDG_CONFIG_HOME": conf, "APPDATA": conf, "XDG_CACHE_HOME": cache, "LOCALAPPDATA": cache} {
+		t.Setenv(k, v)
+	}
+	cacheAt(t, cache)
+}
+
+// cacheAt has the app's caches under dir.
+func cacheAt(t testing.TB, dir string) {
+	was := userCacheDir
+	userCacheDir = func() (string, error) { return dir, nil }
+	t.Cleanup(func() { userCacheDir = was })
+}
+
 func newTestApp(t testing.TB) (*app, *ui.Tester) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("XDG_CACHE_HOME", t.TempDir()) // the videos' posters
+	homeAt(t, t.TempDir())
 	dir := t.TempDir()
 	clock = func() time.Time { return testNow }
 	// No day's backup of its own: a test of backups asks for one.
@@ -112,6 +139,27 @@ func newTestApp(t testing.TB) (*app, *ui.Tester) {
 	}
 	tt := ui.NewTester(a.view, 1280, 800)
 	return a, tt
+}
+
+// scrollTo scrolls what is under (x, y) until text is well inside the
+// window, however far a row is that rows added above it push down.
+func scrollTo(t *testing.T, tt *ui.Tester, text string, x, y float32) {
+	t.Helper()
+	for range 40 {
+		r, ok := tt.Find(text)
+		switch {
+		case !ok:
+			t.Fatalf("no %q", text)
+		case r.Y+r.H > 700:
+			tt.Scroll(x, y, 0, min(200, r.Y+r.H-600))
+		case r.Y < 100:
+			tt.Scroll(x, y, 0, max(-200, r.Y-200))
+		default:
+			return
+		}
+		tt.Frame()
+	}
+	t.Fatalf("%q not scrolled to", text)
 }
 
 // snapshot saves the frame as a PNG when MINDMAP_SNAPSHOTS names a folder.
@@ -3004,8 +3052,7 @@ func TestUpdateSettings(t *testing.T) {
 	fp := a.plat.(*fakePlatform)
 	a.openSettings()
 	tt.Frame()
-	tt.Scroll(720, 400, 0, 710) // the version is under the look, the shortcuts, the screenshots and the calendar
-	tt.Frame()
+	scrollTo(t, tt, "检查更新…", 720, 400) // the version is under the look, the shortcuts, the screenshots and the calendar
 	if !tt.HasText(appName + " " + version) {
 		t.Fatalf("no version: %q", tt.Texts())
 	}
@@ -3345,7 +3392,9 @@ func TestMixedTitleOnOneLine(t *testing.T) {
 	n := find(t, a, "后端")
 	a.mutate("", func() { n.Title = "目表＋循环" })
 	tt.Frame()
-	if b, o := a.boxes.Boxes[n.ID], a.boxes.Boxes[find(t, a, "前端").ID]; b.H != o.H {
+	// On one line as the other: within a point, for a fallback font's line
+	// (Windows', for ＋) is a hair taller.
+	if b, o := a.boxes.Boxes[n.ID], a.boxes.Boxes[find(t, a, "前端").ID]; abs32(b.H-o.H) > 1 {
 		t.Fatalf("box %v, a one-line one %v", b, o)
 	}
 }

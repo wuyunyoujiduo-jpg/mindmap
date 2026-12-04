@@ -25,9 +25,7 @@ import (
 // benchApp is an app for a benchmark, as newTestApp's.
 func benchApp(b *testing.B) (*app, *ui.Tester) {
 	b.Helper()
-	b.Setenv("HOME", b.TempDir())
-	b.Setenv("XDG_CONFIG_HOME", b.TempDir())
-	b.Setenv("XDG_CACHE_HOME", b.TempDir())
+	homeAt(b, b.TempDir())
 	clock = func() time.Time { return testNow }
 	a := newApp(&fakePlatform{}, config{Dir: b.TempDir(), PanelOpen: true, LibraryManual: true})
 	a.noLocalModel, a.noMotion = true, true

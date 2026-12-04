@@ -17,8 +17,7 @@ import (
 // maps' code, and what the sync remembers of the folder.
 func TestFollowPaths(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	homeAt(t, home)
 	from, to := filepath.Join(home, "Documents", "旧"), filepath.Join(home, "Documents", "新")
 	m := filepath.Join(from, "项目", "计划"+model.Ext)
 	os.MkdirAll(filepath.Dir(m), 0o755)

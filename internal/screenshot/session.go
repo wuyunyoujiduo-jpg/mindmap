@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -43,6 +44,7 @@ func captureScreens() ([]*screenShot, error) {
 	shots := make([]*screenShot, len(displays))
 	errs := make([]error, len(displays))
 	var wg sync.WaitGroup
+	start := time.Now()
 	for i, d := range displays {
 		wg.Go(func() {
 			img, err := captureDisplay(d)
@@ -50,16 +52,20 @@ func captureScreens() ([]*screenShot, error) {
 				errs[i] = err
 				return
 			}
+			t := time.Now()
+			bmp := ui.NewBitmap(img)
+			Log("屏幕 %d：转成位图 %d ms", i, time.Since(t).Milliseconds())
 			shots[i] = &screenShot{
 				index:   i,
 				display: d,
-				bmp:     ui.NewBitmap(img),
+				bmp:     bmp,
 				scale:   float32(img.Bounds().Dx()) / float32(d.Bounds.Width),
 				ed:      &editor{},
 			}
 		})
 	}
 	wg.Wait()
+	Log("截下 %d 块屏幕共 %d ms", len(displays), time.Since(start).Milliseconds())
 	for _, err := range errs {
 		if err != nil {
 			return nil, err

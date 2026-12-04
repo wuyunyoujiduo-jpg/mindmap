@@ -257,7 +257,7 @@ func (d *desktop) saveShot(png []byte) {
 		mygo.Dialog.Error("截图没有保存", err.Error())
 		return
 	}
-	d.Notify("截图已保存", path)
+	d.Notify("file:"+path, "截图已保存", path)
 }
 
 func (d *desktop) OpenShotSettings() { screenshot.OpenPermissionSettings() }
@@ -313,6 +313,9 @@ func (d *desktop) SetTray(on bool) {
 // UpdateTray brings the menu bar icon's count and menu up to date, and
 // the Dock's: the same menu under the icon's other click, and the count
 // on it when the settings ask (config.DockBadge).
+func (d *desktop) OpenAtLogin() bool            { return mygo.App.OpenAtLogin() }
+func (d *desktop) SetOpenAtLogin(on bool) error { return mygo.App.SetOpenAtLogin(on) }
+
 func (d *desktop) UpdateTray() {
 	var items []*mygo.MenuItem
 	for _, e := range d.app.trayMenu() {
@@ -411,8 +414,8 @@ func (d *desktop) ClipboardText() string {
 
 func (d *desktop) OpenURL(url string) { _ = mygo.Shell.OpenExternal(url) }
 
-func (d *desktop) Notify(title, body string) {
-	n := mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body, Group: "reminders"})
+func (d *desktop) Notify(id, title, body string) {
+	n := mygo.NewNotification(mygo.NotificationOptions{ID: id, Title: title, Body: body, Group: "reminders"})
 	go func() { _ = n.Show() }() // the first asks for permission and waits
 }
 func (d *desktop) OpenPath(path string) { _ = mygo.Shell.OpenPath(path) }
@@ -494,6 +497,7 @@ func main() {
 		mygo.Use(updaterui.Plugin)
 	}
 	screenshot.Log = logShot
+	keepLog() // mymind.log and crash.log, for 导出诊断信息 (diag.go)
 	plat := &desktop{}
 	cfg := loadConfig()
 	a := newApp(plat, cfg)
@@ -514,6 +518,15 @@ func main() {
 	}
 	mygo.App.OnOpenURL(func(raw string) { given(func() { a.openURL(raw) }) })
 	mygo.App.OnOpenFile(func(path string) { given(func() { a.openFile(path) }) })
+	// A notification clicked opens what it was of, in the main window: a
+	// reminder its task, a clip kept by a shortcut the clip; one clicked
+	// after the app quit starts it, and waits for its window as these do.
+	mygo.App.OnNotificationClick(func(id string) {
+		given(func() {
+			plat.ShowMain()
+			a.openNotified(id)
+		})
+	})
 	mygo.App.WhenReady(func() {
 		opts := mygo.WindowOptions{
 			Title:     "MyMind",
@@ -585,6 +598,7 @@ func main() {
 		a.listener = phoneListener() // a thought said (voice.go)
 		a.cal.cals = systemCalendars()
 		win.Update(a.scanOld)
+		win.Update(a.tellCrash) // ended by a fault last time: said, with the way to send it
 		// What was shared to the app, as it opens and is come back to.
 		a.inbox = shareInbox()
 		win.Update(a.takeShared)
@@ -727,6 +741,7 @@ func main() {
 				item("连接 AI 编程工具（MCP）…", "", func() { a.mcpOpen = true }),
 				mygo.Separator(),
 				item(revealWord()+"截图记录", "", func() { plat.ShowInFolder(shotLogPath()) }),
+				item("导出诊断信息…", "", a.askExportDiagnostics),
 			}},
 		}))
 	})

@@ -762,6 +762,7 @@ func (a *app) trayTitle() string {
 // openSettings opens the settings, with the fields as saved.
 func (a *app) openSettings() {
 	a.settingsOpen, a.settingsHome = true, true
+	a.atLogin = 0    // asked again: it may have been changed in the system's settings
 	a.drawer = false // its page over the place's, the drawer put away under it (the user's, 0.108.7)
 	a.embedDrafts = [3]string{a.cfg.EmbedURL, a.cfg.EmbedKey, a.cfg.EmbedModel}
 	a.syncDrafts = [2]string{a.cfg.SyncRepo, a.cfg.SyncToken}
@@ -972,6 +973,22 @@ func (a *app) generalSettings(c *ui.Context) {
 	}
 	rowsField(c, part, "", func() {
 		if !onPhone { // a phone has no menu bar
+			// What waits in the background (the shortcuts, the menu bar's
+			// icon, the reminders) is there only while the app runs.
+			if a.atLogin == 0 { // once, not a frame: Linux reads a file for it
+				a.atLogin = 1
+				if a.plat.OpenAtLogin() {
+					a.atLogin = 2
+				}
+			}
+			login := a.atLogin == 2
+			switchRow(c, &login, "登录时打开", "开机后自动打开，快捷键、菜单栏图标和提醒随时可用", func() {
+				a.atLogin = 0
+				if err := a.plat.SetOpenAtLogin(login); err != nil {
+					a.tell("没能改好：" + err.Error())
+				}
+			})
+			setLine(c)
 			tray := !a.cfg.NoTray
 			switchRow(c, &tray, "菜单栏图标", "显示今天到期和已逾期的任务数，点开列出任务、快速记录、收藏剪贴板", func() {
 				a.cfg.NoTray = !tray
@@ -996,14 +1013,23 @@ func (a *app) generalSettings(c *ui.Context) {
 		})
 		setLine(c)
 		if narrowLayout { // a row that opens it, as a phone's list has
-			if navRow(c, "", "再看一遍新手引导", "", true).Clicked() {
+			if navRow(c, "", "再看一遍新手引导", "", false).Clicked() {
 				a.settingsOpen, a.tourStep = false, 1
+			}
+			if navRow(c, "", "导出诊断信息", "", true).Clicked() {
+				a.later(a.askExportDiagnostics)
 			}
 			return
 		}
 		setRow(c, "新手引导", "再看一遍怎么用", func() {
 			if button(c, "重新查看").Label("重新查看新手引导").Clicked() {
 				a.settingsOpen, a.tourStep = false, 1
+			}
+		})
+		setLine(c)
+		setRow(c, "诊断信息", "出问题时导出发给开发者：版本、系统和日志，不含导图和收集的内容", func() {
+			if button(c, "导出…").Label("导出诊断信息").Clicked() {
+				a.later(a.askExportDiagnostics)
 			}
 		})
 	})

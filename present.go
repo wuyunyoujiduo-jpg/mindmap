@@ -123,7 +123,7 @@ func (a *app) slideView(c *ui.Context, d *model.Document, s slide, index, count 
 	p := d.Present
 	col := colorsOf(p, lookOf(d.Style), s)
 	k := h / 720 // a slide is designed 720 DIPs high
-	font := d.Style.Font
+	font := drawnFont(d.Style.Font)
 	box := ui.Column(c).Size(w, h).Background(col.bg).Clip().Font(font).TextColor(col.text)
 	box.Children(func() {
 		switch s.kind {

@@ -404,7 +404,9 @@ func (s *Server) rel(path string) string {
 	if err != nil {
 		return path
 	}
-	return strings.TrimSuffix(rel, model.Ext)
+	// Slashes on every system: a name the agent is given is one it gives
+	// back, and the same map's on a Mac and on Windows.
+	return strings.TrimSuffix(filepath.ToSlash(rel), model.Ext)
 }
 
 // find reads the map a name or a path names.
@@ -420,7 +422,7 @@ func (s *Server) find(name string) (string, *model.File, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	name = strings.TrimSuffix(strings.TrimSpace(name), model.Ext)
+	name = strings.TrimSuffix(strings.ReplaceAll(strings.TrimSpace(name), `\`, "/"), model.Ext) // 工作\新项目 too
 	var matches []string
 	for _, p := range files {
 		rel := s.rel(p)

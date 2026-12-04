@@ -51,6 +51,7 @@ func Start(deliver func(png []byte, act Action), onEnd func()) (bool, error) {
 		return false, ErrBusy
 	}
 	busySince = time.Now()
+	begun := busySince
 	mu.Unlock()
 	done := func() {
 		mu.Lock()
@@ -78,8 +79,9 @@ func Start(deliver func(png []byte, act Action), onEnd func()) (bool, error) {
 	// A menu open as the shortcut was pressed is in the shot: now it goes,
 	// so that the shot's windows have the pointer and the keys.
 	mygo.RunOnMain(closeMenus)
+	t := time.Now()
 	s := openSession(shots, deliver, done)
-	Log("截图窗口已打开")
+	Log("截图窗口已打开：开窗 %d ms，从开始截图共 %d ms", time.Since(t).Milliseconds(), time.Since(begun).Milliseconds())
 	go func() {
 		time.Sleep(shown)
 		if s.isEnded() {

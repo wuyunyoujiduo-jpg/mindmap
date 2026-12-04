@@ -1167,8 +1167,9 @@ func TestUnwritableDoesNotBlock(t *testing.T) {
 	a := t.TempDir()
 	put(t, a, "计划.mindmap.json", "v1")
 	sync1(t, a, cfg)
-	// A name longer than a file's may be, whoever runs this.
-	long := strings.Repeat("长", 100) + ".mindmap.json"
+	// A name longer than a file's may be, whoever runs this: 255 bytes on
+	// Linux, 255 characters on a Mac and on Windows.
+	long := strings.Repeat("长", 300) + ".mindmap.json"
 	f.write(long, "from elsewhere")
 	f.write("别的.mindmap.json", "also from elsewhere")
 	put(t, a, "计划.mindmap.json", "v2")
@@ -1196,8 +1197,8 @@ func TestUnwritableDoesNotBlock(t *testing.T) {
 
 	// A folder that may not be written in: its file comes once it may,
 	// and one to be removed from it is not taken as new here meanwhile.
-	if os.Geteuid() == 0 {
-		t.Skip("root writes everywhere")
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("root writes everywhere, and Windows in a folder read-only")
 	}
 	put(t, a, "客户/乙.mindmap.json", "v1")
 	sync1(t, a, cfg)

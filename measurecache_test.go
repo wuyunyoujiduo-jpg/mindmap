@@ -15,7 +15,7 @@ import (
 // fonts now make them (the system's changed) are all dropped.
 func TestMeasuredKept(t *testing.T) {
 	a, tt := newTestApp(t)
-	cache := os.Getenv("XDG_CACHE_HOME")
+	cache, _ := userCacheDir()
 	tt.Frame()
 	if len(a.measured) == 0 {
 		t.Fatal("nothing measured")
@@ -37,7 +37,7 @@ func TestMeasuredKept(t *testing.T) {
 
 	// The next launch.
 	b, tt2 := newTestApp(t)
-	t.Setenv("XDG_CACHE_HOME", cache)
+	cacheAt(t, cache)
 	b.loadMeasured()
 	if b.measuredKept < n || len(b.measureCheck) != 3 {
 		t.Fatalf("read %d of %d, %d to check", b.measuredKept, n, len(b.measureCheck))
@@ -62,7 +62,7 @@ func TestMeasuredKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, tt3 := newTestApp(t)
-	t.Setenv("XDG_CACHE_HOME", cache)
+	cacheAt(t, cache)
 	c.measured = nil
 	c.loadMeasured()
 	tt3.Frame()

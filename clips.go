@@ -288,23 +288,23 @@ func (a *app) clipFromShortcut() {
 	a.dupe = false
 	a.clipClipboard("剪贴板", func(clips []*library.Clip, missed string, err error) {
 		if err != nil {
-			a.plat.Notify("没有存到收集", err.Error())
+			a.plat.Notify("", "没有存到收集", err.Error())
 			return
 		}
 		if missed != "" { // some of the files and not others
-			a.plat.Notify("有文件没有存到收集", missed)
+			a.plat.Notify("", "有文件没有存到收集", missed)
 			a.tell(missed)
 			return
 		}
 		if a.dupe && len(clips) == 1 {
-			a.plat.Notify("已经收藏过", clips[0].Label())
+			a.plat.Notify("clip:"+clips[0].ID, "已经收藏过", clips[0].Label())
 			return
 		}
 		body := clips[0].Label()
 		if len(clips) > 1 {
 			body = fmt.Sprintf("%s 等 %d 项", body, len(clips))
 		}
-		a.plat.Notify("已存到收集", body)
+		a.plat.Notify("clip:"+clips[0].ID, "已存到收集", body)
 		a.tell("已存到收集")
 	})
 }

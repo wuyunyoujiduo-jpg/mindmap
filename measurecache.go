@@ -40,8 +40,13 @@ type measuredFile struct {
 	Entries []measuredEntry
 }
 
+// userCacheDir is the system's folder of caches, the app's under it: a
+// variable for the tests, which have it in a folder of their own on a Mac
+// too, whose cache is under the home folder whatever the environment says.
+var userCacheDir = os.UserCacheDir
+
 func measuredPath() string {
-	dir, err := os.UserCacheDir()
+	dir, err := userCacheDir()
 	if err != nil {
 		return ""
 	}

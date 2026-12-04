@@ -84,14 +84,14 @@ func (a *app) keepShot(png []byte, act screenshot.Action, fromApp bool) {
 	case screenshot.Library:
 		clip, err := a.addClipImage(png, "截图")
 		if err != nil {
-			a.plat.Notify("截图没有存到收集", err.Error())
+			a.plat.Notify("", "截图没有存到收集", err.Error())
 			return
 		}
 		if fromApp {
 			a.showLibrary()
 			a.libSel = clip.ID
 		} else {
-			a.plat.Notify("截图已存到收集", clip.Label())
+			a.plat.Notify("clip:"+clip.ID, "截图已存到收集", clip.Label())
 		}
 		a.tell("截图已存到收集")
 	case screenshot.Copy:
