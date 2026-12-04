@@ -1,0 +1,30 @@
+name: Desktop tests
+
+# The tests on a Mac and on Windows, whose files, paths and system calls
+# the tests on Linux do not try (the user's, 0.112: Windows had only been
+# built). Run by hand, and by the build workflow whenever it builds the
+# apps, beside them and holding none of them back: what fails here is
+# said, and the release goes as it would have.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+        shell: bash
+      - run: go test ./...
+        shell: bash

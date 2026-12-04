@@ -94,6 +94,12 @@ jobs:
           MINDMAP_EMBED_MODEL: ${{ runner.temp }}/embed/mindmap-embed.bin
           MINDMAP_EMBED_REF: ${{ runner.temp }}/embed/reference.json
 
+  # The tests on a Mac and on Windows, whenever the apps are built: said,
+  # and holding nothing back (desktop-tests.yml).
+  desktop-tests:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/desktop-tests.yml
+
   macos:
     needs: test
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
