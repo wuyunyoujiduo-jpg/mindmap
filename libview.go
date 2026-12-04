@@ -1119,6 +1119,9 @@ func (a *app) clipDetail(c *ui.Context, clip *library.Clip) {
 		label := "文件内容"
 		if clip.Kind == library.KindImage {
 			label = "图中内容（AI 识别）"
+			if clip.Scanned {
+				label = "图中内容"
+			}
 		}
 		section(c, kindTile(clip.Kind), label, nil, func() {
 			text, _ := a.fieldText(clip, "text", clip.Text)

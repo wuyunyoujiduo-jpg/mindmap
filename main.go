@@ -554,6 +554,9 @@ func main() {
 		a.installer = apkInstaller()
 		a.apkDue()
 		mygo.App.OnActivate(func(bool) { win.Update(a.apkActive) })
+		// A picture's words, read here; those kept before, once (ocr.go).
+		a.reader = ocrReader()
+		win.Update(a.scanOld)
 		// What was shared to the app, as it opens and is come back to.
 		a.inbox = shareInbox()
 		win.Update(a.takeShared)

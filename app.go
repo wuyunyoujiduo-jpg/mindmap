@@ -16,6 +16,7 @@ import (
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/ocr"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/resumecover"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/sharein"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/vault"
@@ -501,6 +502,8 @@ type app struct {
 	installer apkinstall.Installer
 	// What the share sheet gives the app, on Android (share.go).
 	inbox sharein.Inbox
+	// What reads a picture's words, on a Mac (ocr.go).
+	reader ocr.Reader
 	// cover lays the window's last picture over it while a phone's app is
 	// away (resume.go); coverFrames counts the frames drawn since it came
 	// back, coverSince when.

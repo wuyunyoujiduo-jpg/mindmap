@@ -385,6 +385,10 @@ func (a *app) nextClipJob() {
 		fetch := c.Kind == library.KindLink && c.Text == "" && c.URL != ""
 		// Sealed whole, an AI would be shown dots and sum those up.
 		organize := job.organize && providerKey(a.cfg) != "" && !c.Locked
+		if a.wantsWords(c) { // a picture's words first, read here (ocr.go)
+			a.readWords(c, job)
+			return
+		}
 		if !fetch && !organize {
 			a.orgDone++
 			continue

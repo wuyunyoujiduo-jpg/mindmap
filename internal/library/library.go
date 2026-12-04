@@ -78,6 +78,9 @@ type Clip struct {
 	// what in them looks like a secret (internal/vault): for a password
 	// that nothing tells from a word.
 	Locked bool `json:"locked,omitempty"`
+	// Scanned says the words of a picture were read on a computer (MyMind's
+	// ocr.go), whether or not it had any: not read again.
+	Scanned bool `json:"scanned,omitempty"`
 	// Hash is the SHA-256 of a picture's or file's data, to find it again.
 	Hash    string    `json:"hash,omitempty"`
 	Created time.Time `json:"created"`
