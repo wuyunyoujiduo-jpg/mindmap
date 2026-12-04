@@ -106,6 +106,8 @@ func (a *app) commands() []command {
 		{"导入 XMind", "⌘⇧I", a.askImportXMind, nil},
 		{"导入 Markdown / OPML", "", a.askImportOutline, nil},
 		{"导入文件夹里的文档（每篇一个画布）", "", a.askImportFolder, nil},
+		{"导入 flomo、Notion 导出的笔记到收集", "", a.askImportNotesFile, nil},
+		{"导入 Obsidian 库或笔记文件夹到收集", "", a.askImportNotesFolder, nil},
 		{"导出为 OPML", "", a.askExportOPML, hasDoc},
 		{"导出任务到日历（.ics）", "", a.askExportICS, hasDoc},
 		{"导出演说为 PDF", "", a.askExportSlides, hasDoc},

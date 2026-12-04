@@ -187,4 +187,20 @@ func (a *app) shareSettings(c *ui.Context) {
 		setLine(c)
 		setRow(c, "拖到程序坞", "把图片、PDF、视频或文本文件拖到程序坞里的 MyMind 图标上", func() {})
 	})
+	rowsField(c, "从别的笔记应用导入", "每条笔记成为一条随记，带着时间、标签和图片；笔记之间的链接保留。不会发给 AI。", func() {
+		setRow(c, "flomo、Notion", "flomo 导出的 HTML，Notion 导出的 Markdown（zip 或解压后的文件夹）", func() {
+			if button(c, "选择文件…").Clicked() {
+				a.askImportNotesFile()
+			}
+		})
+		if onPhone { // a phone's files are chosen one by one
+			return
+		}
+		setLine(c)
+		setRow(c, "Obsidian 或文件夹", "Obsidian 的库，或者任意一个放着 Markdown 笔记的文件夹", func() {
+			if button(c, "选择文件夹…").Clicked() {
+				a.askImportNotesFolder()
+			}
+		})
+	})
 }
