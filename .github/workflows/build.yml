@@ -250,7 +250,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$(jq -r .version mygo.json)"
-          gh release upload "$tag" build/windows-amd64/*Setup*.exe --repo "$GITHUB_REPOSITORY" --clobber
+          # MyGo names it mymind-setup-<version>-amd64.exe now, MyMind Setup
+          # before: any case (0.111.0 found none).
+          shopt -s nocaseglob
+          gh release upload "$tag" build/windows-amd64/*setup*.exe --repo "$GITHUB_REPOSITORY" --clobber
       # Last, as in the macOS job: the manifest is what offers the version
       # to the apps on Windows.
       - name: Publish the update files

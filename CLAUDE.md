@@ -452,7 +452,7 @@ by AI, and an AI assistant.
   image each; each updates from its own manifest. A release builds
   Apple silicon alone unless the workflow is run with `all: true`, which
   builds Intel's and Windows' too: without it now and then, those stay
-  at an old version (Intel's stands at 0.33.1; the user asked for the Mac's alone, 2026-11).
+  at an old version (Intel's and Windows' stood at 0.33.1 until 0.111, the user's "全部做"; the user asked for the Mac's alone, 2026-11). The Windows installer is named by MyGo, its case changed since: the workflow takes it in any case.
 - Agents (`internal/mcp`, `mcp.go`): a project has one map, found by the
   repository an agent works in (`projectMap`: the map whose `Project` is
   that repository, a worktree's too, or whose `Repo` is its origin, as
