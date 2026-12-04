@@ -240,9 +240,10 @@ type app struct {
 	cardShowDate   bool
 	cardShowSource bool
 	cardSource     string
-	noteEditing    string              // the node whose note the popover over the canvas edits
-	noteDocs       map[string]*noteDoc // the notes edited as rich text, by place
-	clipDocs       map[string]*clipDoc // the words of clips edited as rich text, by field (cliprich.go)
+	noteEditing    string                // the node whose note the popover over the canvas edits
+	noteDocs       map[string]*noteDoc   // the notes edited as rich text, by place
+	clipDocs       map[string]*clipDoc   // the words of clips edited as rich text, by field (cliprich.go)
+	writePicks     map[string]*caretPick // what a [[, a # or an @ offers in a card to write, by its key (writeCard)
 	settingsTab    int
 	settingsHome   bool // a phone's settings show the list of their parts (phonesettings.go)
 	tourStep       int  // the step of the tour shown, 0 for none

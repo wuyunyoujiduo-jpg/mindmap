@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
 
 // A clip's words (资料内容, 网页正文, 随记) and its note (我的备注) are
@@ -29,26 +31,98 @@ type clipDoc struct {
 	id, src string // the clip, and its words as read or last written
 	doc     *richtext.Document
 	ver     uint64 // the document's version kept
-	focused bool   // had the keyboard at the last frame
 	save    func() // keeps what changed in the document, at once
 
-	// What a [[ or a # before the caret offers (caretOffers).
-	offers   []caretOffer
-	offerOf  string // what they are of: "[[part" or "#part"
-	pick     int    // the one the arrows are on
-	away     string // what Escape put them away for
-	from, to int    // where what one chosen replaces is
+	caretPick // what a [[ or a # before the caret offers (richOffers)
 
 	linking bool   // the bar of formats asks for a link's address
 	address string // as it is typed
 	typing  bool   // the address has the keyboard
 }
 
-// caretOffer is something a [[ or a # offers at the caret: a link to
-// something, or a tag.
+// caretOffer is something a [[, a # or an @ offers: a link to something,
+// or a tag; or what do does, where the words are plain (writeCard).
 type caretOffer struct {
 	name, where string
 	link, tag   string
+	do          func()
+}
+
+// label names the offer to assistive technology, and the tests.
+func (o caretOffer) label() string {
+	switch {
+	case o.tag != "":
+		return "用标签 " + o.tag
+	case o.where == "引用":
+		return "引用 " + o.name
+	}
+	return "链接到 " + o.name
+}
+
+// caretPick is what a [[, a # or an @ being written offers, wherever words
+// are written (a clip's, a topic's note, the one bar): a list under the
+// caret, the arrows moving in it, Enter and Tab taking one, Escape putting
+// it away for that word (offerList). Before 0.109.1 the note and the bar
+// offered a row of chips, clicked alone.
+type caretPick struct {
+	offers   []caretOffer
+	offerOf  string // what they are of: "[[part", "#part" or "@part"
+	pick     int    // the one the arrows are on
+	away     string // what Escape put them away for
+	from, to int    // where what one chosen replaces is
+	focused  bool   // the words had the keyboard at the last frame
+}
+
+// offer sets what is offered for of, "" for nothing; what Escape put away
+// stays away for that word.
+func (p *caretPick) offer(of string, offers []caretOffer, from, to int) {
+	was := p.offerOf
+	p.offers, p.offerOf = nil, ""
+	if of == "" || p.away == of {
+		if of != p.away {
+			p.away = "" // the word ended: the next is offered
+		}
+		return
+	}
+	if !strings.HasPrefix(of, "[[") && len(offers) == 0 {
+		return // a # or an @ with nothing to offer yet: nothing to say
+	}
+	p.offers, p.offerOf, p.from, p.to = offers, of, from, to
+	if of != was {
+		p.pick = 0
+	}
+	p.pick = min(p.pick, max(len(offers)-1, 0))
+}
+
+// key takes the keys of the offers while they show; take is given the
+// one chosen.
+func (p *caretPick) key(k ui.Key, m ui.Modifiers, take func(i int)) bool {
+	if p.offerOf == "" || m != 0 {
+		return false
+	}
+	n := len(p.offers)
+	switch k {
+	case ui.KeyDown:
+		if n > 0 {
+			p.pick = (p.pick + 1) % n
+		}
+		return n > 0
+	case ui.KeyUp:
+		if n > 0 {
+			p.pick = (p.pick + n - 1) % n
+		}
+		return n > 0
+	case ui.KeyEnter, ui.KeyTab:
+		if n == 0 {
+			return false
+		}
+		take(p.pick)
+		return true
+	case ui.KeyEscape:
+		p.away, p.offerOf = p.offerOf, ""
+		return true
+	}
+	return false
 }
 
 // wordsField is a field of a clip's details its words are written in.
@@ -157,6 +231,9 @@ func (a *app) clipRich(c *ui.Context, clip *library.Clip, w wordsField, text str
 		if v == d.ver {
 			return
 		}
+		if a.picturesOut(d.doc) {
+			v = d.doc.Version()
+		}
 		d.ver = v
 		words := clipTextOf(d.doc.Text(), a.refLabel)
 		if words == d.src {
@@ -167,7 +244,7 @@ func (a *app) clipRich(c *ui.Context, clip *library.Clip, w wordsField, text str
 		a.clipTyped(clip, w.field)                                   // kept when the typing pauses (collecttyped.go)
 		a.fieldTyped(clip, w.field, words, clipField(clip, w.field)) // as kept: sealed, it may be another
 	}
-	a.caretOffers(d, w.tags)
+	a.richOffers(d.doc, &d.caretPick, w.tags, clip.ID)
 	var ed, at ui.Element
 	wrap := ui.Column(c.Key(w.key+"-wrap")).FillWidth().Margin(0, -8)
 	if w.wide {
@@ -182,6 +259,17 @@ func (a *app) clipRich(c *ui.Context, clip *library.Clip, w wordsField, text str
 			TagStyle: func(_ string, s *ui.Span) { s.Color = t.Accent },
 			OnKey:    func(k ui.Key, m ui.Modifiers) bool { return a.caretKey(d, k, m) },
 			Theme:    &richtext.Theme{Link: t.Accent},
+			// A #tag typed shows as one at once, as one chosen does: the
+			// words were tagged by it already (memoText), and a tag that
+			// turned blue only when the details opened again read as one
+			// not taken.
+			Spans: func(_ int, st richtext.ParagraphStyle, spans []ui.Span) []ui.Span {
+				if !w.tags || st.CodeBlock {
+					return spans
+				}
+				return tagSpans(spans, t.Accent)
+			},
+			SpansVersion: 1,
 		}).FillWidth()
 		// In inlineArea's look: nothing round the words until the pointer
 		// is over them, white in the accent's line while written in.
@@ -241,59 +329,108 @@ func (a *app) clipRich(c *ui.Context, clip *library.Clip, w wordsField, text str
 	return wrap, true
 }
 
-// caretOffers finds what the [[ or the # just before the caret offers.
-func (a *app) caretOffers(d *clipDoc, tags bool) {
-	was := d.offerOf
-	d.offers, d.offerOf = nil, ""
-	anchor, caret := d.doc.Selection()
-	if anchor != caret || !d.focused {
+// picturesOut takes the pictures pasted into a clip's words out of them
+// (a topic's note copied, its pictures with it): a clip's words are words,
+// and a picture there was dropped as they were kept. Each is kept as a
+// clip of its own, a link to it in its place; one with no file to keep is
+// said so. It reports whether the words changed.
+func (a *app) picturesOut(doc *richtext.Document) bool {
+	type pic struct {
+		at   int
+		path string
+	}
+	var pics []pic
+	text := doc.Text()
+	for at, run := range text.Runs(0, text.Len()) {
+		if att := run.Attributes.Attachment; att != nil {
+			path := ""
+			if file, ok := strings.CutPrefix(att.URL, assetScheme); ok && a.path != "" {
+				path = filepath.Join(model.AssetsDir(a.path), file)
+			}
+			pics = append(pics, pic{at, path})
+		}
+	}
+	if len(pics) == 0 {
+		return false
+	}
+	anchor, caret := doc.Selection()
+	kept, lost := 0, 0
+	for i := len(pics) - 1; i >= 0; i-- { // from the last, so that the places before stay
+		p := pics[i]
+		doc.SetSelection(p.at, p.at+1)
+		cl, err := (*library.Clip)(nil), error(nil)
+		if p.path != "" {
+			cl, err = a.addClipFile(p.path, "粘贴")
+		}
+		if p.path == "" || err != nil {
+			doc.Insert(richtext.NewText(""))
+			lost++
+			continue
+		}
+		link := clipScheme + cl.ID
+		doc.Insert(richtext.NewText("").Append(a.refLabel(link), richtext.Attributes{Link: link}))
+		kept++
+	}
+	n := doc.Text().Len()
+	doc.SetSelection(min(anchor, n), min(caret, n))
+	switch {
+	case kept > 0 && lost == 0:
+		a.tell(fmt.Sprintf("%d 张图片另存成了图片资料，文字里留了链接", kept))
+	case kept > 0:
+		a.tell(fmt.Sprintf("%d 张图片另存成了图片资料，%d 张找不到原文件，没有收进来", kept, lost))
+	default:
+		a.tell("文字里放不了图片，这张找不到原文件，没有收进来；可以把图片直接拖进收集")
+	}
+	return true
+}
+
+// richOffers finds what the [[ or the # just before the caret of a rich
+// text offers: tags only where the words' tags are read (tags), and never
+// the clip self.
+func (a *app) richOffers(doc *richtext.Document, p *caretPick, tags bool, self string) {
+	anchor, caret := doc.Selection()
+	if anchor != caret || !p.focused {
+		p.offer("", nil, 0, 0)
 		return
 	}
-	text := d.doc.Text()
+	text := doc.Text()
 	start, _ := text.ParagraphRange(caret)
 	before := text.Slice(start, caret).PlainText()
-	of := ""
 	if part, _, ok := linkBegun(before); ok {
-		of = "[[" + part
-		if d.away != of {
-			for _, o := range a.linkOffers(part, 7) {
-				if o.link == clipScheme+d.id || len(d.offers) == 6 {
-					continue // not itself
-				}
-				d.offers = append(d.offers, caretOffer{name: o.name, where: o.where, link: o.link})
-			}
-			d.from = caret - utf8.RuneCountInString(part) - 2
-		}
+		p.offer("[["+part, a.linkCaretOffers(part, self), caret-utf8.RuneCountInString(part)-2, caret)
 	} else if part, ok := hashBegun(before); ok && tags {
-		of = "#" + part
-		if d.away != of {
-			for _, tag := range a.titleTagOffers(part) {
-				where := "标签"
-				if !slices.Contains(a.allTags(), tag) {
-					where = "新标签"
-				}
-				d.offers = append(d.offers, caretOffer{name: "#" + tag, where: where, tag: tag})
-			}
-			d.from = caret - utf8.RuneCountInString(part) - 1
-		}
-	}
-	if of == "" || d.away == of {
-		if of != d.away {
-			d.away = "" // the word ended: the next is offered
-		}
-		return
-	}
-	d.offerOf, d.to = of, caret
-	if of != was {
-		d.pick = 0
-	}
-	d.pick = min(d.pick, max(len(d.offers)-1, 0))
-	if strings.HasPrefix(of, "#") && len(d.offers) == 0 {
-		d.offerOf = "" // a # alone with no tag yet: nothing to say
+		p.offer("#"+part, a.tagCaretOffers(part), caret-utf8.RuneCountInString(part)-1, caret)
+	} else {
+		p.offer("", nil, 0, 0)
 	}
 }
 
-// richOffering tells whether offers show at the caret of a clip's words:
+// linkCaretOffers are what [[part offers, but self.
+func (a *app) linkCaretOffers(part, self string) []caretOffer {
+	var out []caretOffer
+	for _, o := range a.linkOffers(part, 7) {
+		if len(out) < 6 && (self == "" || o.link != clipScheme+self) {
+			out = append(out, caretOffer{name: o.name, where: o.where, link: o.link})
+		}
+	}
+	return out
+}
+
+// tagCaretOffers are what #part offers: the tags begun so, and a new one.
+func (a *app) tagCaretOffers(part string) []caretOffer {
+	var out []caretOffer
+	for _, tag := range a.titleTagOffers(part) {
+		where := "标签"
+		if !slices.Contains(a.allTags(), tag) {
+			where = "新标签"
+		}
+		out = append(out, caretOffer{name: "#" + tag, where: where, tag: tag})
+	}
+	return out
+}
+
+// richOffering tells whether offers show at a caret, of a clip's words,
+// a note or the one bar:
 // Escape is theirs then, and leaves nothing.
 func (a *app) richOffering() bool {
 	for _, d := range a.clipDocs {
@@ -301,7 +438,51 @@ func (a *app) richOffering() bool {
 			return true
 		}
 	}
+	for _, d := range a.noteDocs {
+		if d.focused && d.offerOf != "" {
+			return true
+		}
+	}
+	for _, p := range a.writePicks {
+		if p.focused && p.offerOf != "" {
+			return true
+		}
+	}
 	return false
+}
+
+// tagSpans are a paragraph's spans with its #tags in the accent: each
+// split where a tag begins and ends, its words the same. A tag begins a
+// line or follows a space, as memoTag reads it.
+func tagSpans(spans []ui.Span, accent ui.Color) []ui.Span {
+	var out []ui.Span
+	prev := ' ' // the line's start is as a space
+	for _, sp := range spans {
+		text, rest := sp.Text, sp.Text
+		at := 0
+		for i, r := range text {
+			if r == '#' && i >= at && unicode.IsSpace(prev) {
+				if m := clipTagAt.FindString(text[i:]); len(m) > 1 {
+					if i > at {
+						part := sp
+						part.Text = text[at:i]
+						out = append(out, part)
+					}
+					tag := sp
+					tag.Text, tag.Color = m, accent
+					out = append(out, tag)
+					at = i + len(m)
+				}
+			}
+			prev = r
+		}
+		if rest = text[at:]; rest != "" || at == 0 {
+			part := sp
+			part.Text = rest
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 // hashBegun is the #word being written before the caret: after a # at
@@ -323,75 +504,68 @@ func hashBegun(before string) (string, bool) {
 	return part, true
 }
 
-// caretKey takes the keys of the offers while they show: the arrows move
-// among them, Enter and Tab take the one they are on, Escape puts them
-// away for this word.
+// caretKey takes the keys of the offers at a clip's caret.
 func (a *app) caretKey(d *clipDoc, k ui.Key, m ui.Modifiers) bool {
-	if d.offerOf == "" || m != 0 {
-		return false
-	}
-	n := len(d.offers)
-	switch k {
-	case ui.KeyDown:
-		if n > 0 {
-			d.pick = (d.pick + 1) % n
-		}
-		return n > 0
-	case ui.KeyUp:
-		if n > 0 {
-			d.pick = (d.pick + n - 1) % n
-		}
-		return n > 0
-	case ui.KeyEnter, ui.KeyTab:
-		if n == 0 {
-			return false
-		}
-		i := d.pick
-		a.later(func() { a.takeOffer(d, i) })
-		return true
-	case ui.KeyEscape:
-		d.away, d.offerOf = d.offerOf, ""
-		return true
-	}
-	return false
+	return d.key(k, m, func(i int) { a.later(func() { a.takeOffer(d, i) }) })
 }
 
 // takeOffer puts offer i in the place of the [[ or the # it was offered
-// for: a link, named as the words show it, or a tag.
+// for in a clip's words: a link, named as the words show it, or a tag.
 func (a *app) takeOffer(d *clipDoc, i int) {
-	if i < 0 || i >= len(d.offers) || d.from < 0 || d.to > d.doc.Text().Len() {
+	a.takeRich(d.doc, &d.caretPick, i, a.refLabel, nil, d.save)
+}
+
+// takeRich puts offer i of p in the place of what it was offered for in
+// a rich text: a link (named by name, written as link has it, when given)
+// or a tag, a space after it.
+func (a *app) takeRich(doc *richtext.Document, p *caretPick, i int, name func(link string) string, link func(string) string, save func()) {
+	if i < 0 || i >= len(p.offers) || p.from < 0 || p.to > doc.Text().Len() || p.from > p.to {
 		return
 	}
-	o := d.offers[i]
-	d.doc.SetSelection(d.from, d.to)
+	o := p.offers[i]
+	doc.SetSelection(p.from, p.to)
 	if o.link != "" {
-		d.doc.Insert(richtext.NewText("").Append(a.refLabel(o.link), richtext.Attributes{Link: o.link}).Append(" ", richtext.Attributes{}))
+		named, to := o.name, o.link
+		if name != nil {
+			named = name(o.link)
+		}
+		if link != nil {
+			to = link(o.link)
+		}
+		doc.Insert(richtext.NewText("").Append(named, richtext.Attributes{Link: to}).Append(" ", richtext.Attributes{}))
 	} else {
-		d.doc.Insert(richtext.NewText("").Append("#"+o.tag, richtext.Attributes{Tag: o.tag}).Append(" ", richtext.Attributes{}))
+		doc.Insert(richtext.NewText("").Append("#"+o.tag, richtext.Attributes{Tag: o.tag}).Append(" ", richtext.Attributes{}))
 	}
-	d.offerOf, d.offers = "", nil
-	if d.save != nil {
-		d.save()
+	p.offerOf, p.offers = "", nil
+	if save != nil {
+		save()
 	}
 }
 
-// caretOfferList shows the offers under the caret, the one the arrows are
-// on lit, a click taking one.
+// caretOfferList shows the offers at a clip's caret.
 func (a *app) caretOfferList(c *ui.Context, key string, d *clipDoc, at ui.Element) {
+	a.offerList(c, key, &d.caretPick, func(list ui.Element) ui.Element {
+		return list.AttachTo(at, ui.AnchorBottomLeft, ui.AnchorTopLeft).Margin(6, 0)
+	}, func(i int) { a.later(func() { a.takeOffer(d, i) }) })
+}
+
+// offerList shows what p offers, placed by place (by the caret, under a
+// field), the one the arrows are on lit, a click taking one.
+func (a *app) offerList(c *ui.Context, key string, p *caretPick, place func(list ui.Element) ui.Element, take func(i int)) {
 	t := c.Theme()
 	ui.Overlay(c, func() {
-		list := lifted(ui.Column(c.Key(key+"-offers")).AttachTo(at, ui.AnchorBottomLeft, ui.AnchorTopLeft).Margin(6, 0).
+		list := lifted(place(ui.Column(c.Key(key+"-offers"))).
 			Width(300).Padding(5).Gap(1).Radius(radiusPill).Background(cardColor(t)).KeepFocus().
 			Transition(ui.ElementTransition{Enter: &ui.Motion{Y: -4}, Animation: &springMove}), t)
 		list.Children(func() {
-			if len(d.offers) == 0 {
+			if len(p.offers) == 0 {
 				ui.Text(c, "没有找到可以链接的：换个词，随记、资料、导图、主题和技能都能搜").FontSize(textCaption).TextColor(faint(t)).Wrap().Padding(6, 8)
 				return
 			}
-			for i, o := range d.offers {
-				on := i == d.pick
+			for i, o := range p.offers {
+				on := i == p.pick
 				row := ui.Row(c.Key(fmt.Sprint("offer", i))).Height(32).Padding(0, 9).Gap(8).Radius(radiusSmall).AlignItems(ui.Center).
-					Cursor(ui.CursorPointer).KeepFocus().Label(o.where + " " + o.name).Background(t.Text.Alpha(0))
+					Cursor(ui.CursorPointer).KeepFocus().Label(o.label()).Tooltip(o.where + "：" + o.name).Background(t.Text.Alpha(0))
 				hoverLook(row)
 				switch {
 				case on:
@@ -408,11 +582,12 @@ func (a *app) caretOfferList(c *ui.Context, key string, d *clipDoc, at ui.Elemen
 					ui.Text(c, o.where).FontSize(textCaption).TextColor(faint(t)).NoWrap().MaxWidth(110).SingleLine().PassThrough()
 				})
 				if row.Clicked() {
-					i := i
-					a.later(func() { a.takeOffer(d, i) })
+					take(i)
 				}
 			}
-			ui.Text(c, "↑↓ 选择 · 回车选中 · Esc 收起").FontSize(textCaption).TextColor(faint(t)).Padding(4, 9, 2)
+			if !narrowLayout { // a phone has no arrows
+				ui.Text(c, "↑↓ 选择 · 回车选中 · Esc 收起").FontSize(textCaption).TextColor(faint(t)).Padding(4, 9, 2)
+			}
 		})
 	})
 }

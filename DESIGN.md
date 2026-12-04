@@ -357,8 +357,10 @@ lines' bounds. What floats by the caret is `lifted`, white, radius 9:
 - What a `[[` or a `#` offers (`caretOfferList`): a list 300 wide under
   the caret, rows of 32 at radius 6, the one the arrows are on on the
   accent's tint with its words in the accent, the kind faint at the
-  right, and one faint line of its keys at its foot. Escape puts it away
-  for that word.
+  right, and one faint line of its keys at its foot (none on a phone).
+  Escape puts it away for that word. The same list, by the caret of a
+  topic's note and under the one bar's card, is every [[, # and @ of the
+  app's (`offerList`): the rows of chips there were clicked alone.
 - The bar of formats (`formatBar`), over what is selected upward and
   under it down: keys of 28 at radius 6, icons of 15 drawn as the
   draft's (`drawWordIcon`), a key on the accent's tint while the

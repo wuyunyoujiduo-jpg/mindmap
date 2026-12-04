@@ -69,6 +69,10 @@ func TestSkillLinks(t *testing.T) {
 	if d == nil || d.id != slow.ID {
 		t.Fatalf("no note editor for the node: %+v", d)
 	}
+	if err := tt.Click("备注内容"); err != nil { // offered while it is written in
+		t.Fatal(err)
+	}
+	tt.Frame()
 	d.doc.SetSelection(d.doc.Text().Len(), d.doc.Text().Len())
 	d.doc.InsertText("改完按 [[review")
 	tt.Frame()
@@ -91,6 +95,10 @@ func TestSkillLinks(t *testing.T) {
 	a.tasks.open, a.barOpen = true, true
 	a.homeDraft = "这套步骤写在 [[rele"
 	tt.Frame()
+	if err := tt.Click("记一条随记或任务"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	tt.Frame()
 	if err := tt.Click("链接到 release"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
@@ -106,6 +114,10 @@ func TestSkillLinks(t *testing.T) {
 	// task's, not words of its title.
 	a.barOpen, a.barKind = true, barATask
 	a.homeDraft = "发 0.3 版 [[rele"
+	tt.Frame()
+	if err := tt.Click("记一条随记或任务"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	tt.Frame()
 	if err := tt.Click("链接到 release"); err != nil {

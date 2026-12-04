@@ -44,6 +44,43 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 		floated(box.NoShadow(), t).Transition(ui.ElementTransition{Animation: &springMove,
 			Enter: &ui.Motion{Y: -4, Scale: 0.97}})
 	}
+	// What a #, an @ or a [[ at the words' end offers: a list under the
+	// card, as at a caret in a clip's words (offerList).
+	if a.writePicks == nil {
+		a.writePicks = map[string]*caretPick{}
+	}
+	p := a.writePicks[w.key]
+	if p == nil {
+		p = &caretPick{}
+		a.writePicks[w.key] = p
+	}
+	a.writeOffers(p, *w.draft)
+	offering := p.offerOf != ""
+	take := func(i int) {
+		if i < 0 || i >= len(p.offers) {
+			return
+		}
+		o, d := p.offers[i], *w.draft
+		if p.from < 0 || p.from > len(d) {
+			return
+		}
+		switch {
+		case o.tag != "":
+			*w.draft = d[:p.from] + o.tag + " "
+		default:
+			if a.writeRefs == nil {
+				a.writeRefs = map[string]string{}
+			}
+			written := "[[" + o.name + "]]"
+			if o.where == "引用" {
+				written = "@" + o.name
+			}
+			a.writeRefs[written] = "<" + o.link + ">"
+			*w.draft = d[:p.from] + written + " "
+		}
+		p.offerOf, p.offers = "", nil
+		a.writeRefocus = w.key
+	}
 	box.Children(func() {
 		lines := 2
 		if w.lines > 0 {
@@ -65,7 +102,11 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 			if w.focused != nil && in.Focused() {
 				w.focused()
 			}
-			if w.esc != nil && in.Shortcut(0, ui.KeyEscape) {
+			p.focused = in.Focused()
+			in.HandleInput(func(ev ui.InputEvent) bool {
+				return ev.Kind == ui.InputKeyDown && p.key(ev.Key, ev.Mods, take)
+			})
+			if w.esc != nil && !offering && in.Shortcut(0, ui.KeyEscape) {
 				w.esc()
 			}
 			if a.writeRefocus == w.key {
@@ -150,49 +191,6 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 				w.reads()
 			}
 		}
-		_, tagging := beingWritten(*w.draft, "#")
-		_, referring := beingWritten(*w.draft, "@")
-		linkPart, linkAt, linking := linkBegun(*w.draft)
-		referring = referring || linking
-		offers := func() {
-			// While a tag or a reference is being written, those used last
-			// that begin so: a click writes one.
-			if part, ok := beingWritten(*w.draft, "#"); ok {
-				for _, tag := range a.recentTags(part, 6) {
-					chip := softTag(c, "#"+tag).Cursor(ui.CursorPointer).Label("用标签 " + tag).Tooltip("用这个标签")
-					if chip.Clicked() {
-						*w.draft = (*w.draft)[:len(*w.draft)-len(part)] + tag + " "
-						a.writeRefocus = w.key
-					}
-				}
-			}
-			// [[ begun: thoughts, clips, maps and topics to link to.
-			if linking {
-				if o, got := a.offerChips(c, linkPart); got {
-					if a.writeRefs == nil {
-						a.writeRefs = map[string]string{}
-					}
-					written := "[[" + o.name + "]]"
-					a.writeRefs[written] = "<" + o.link + ">"
-					*w.draft = (*w.draft)[:linkAt] + written + " "
-					a.writeRefocus = w.key
-				}
-			}
-			if part, ok := beingWritten(*w.draft, "@"); ok {
-				for _, cl := range a.clipsNamed(part, 5) {
-					name := refName(cl)
-					chip := softTag(c, "↗ "+name).MaxWidth(200).Cursor(ui.CursorPointer).Label("引用 " + name).Tooltip(cl.Label())
-					if chip.Clicked() {
-						if a.writeRefs == nil {
-							a.writeRefs = map[string]string{}
-						}
-						a.writeRefs["@"+name] = "<" + clipScheme + cl.ID + ">"
-						*w.draft = (*w.draft)[:len(*w.draft)-len(part)] + name + " "
-						a.writeRefocus = w.key
-					}
-				}
-			}
-		}
 		sendKey := func() {
 			// What it does, not the key that does it too: the keys are the
 			// cheat sheet's (shortcuts), and a phone has none.
@@ -218,15 +216,11 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 				ui.Box(c).Width(4)
 				sendKey()
 			})
-			if tagging || referring {
-				ui.Row(c.Key("offers")).Gap(6).GapY(4).Padding(4, 0, 4).AlignItems(ui.Center).FillWidth().Wrap().Children(offers)
-			}
 		} else {
 			input()
 			ui.Row(c.Key("tools")).Gap(6).AlignItems(ui.Center).FillWidth().Wrap().GapY(4).Children(func() {
 				tools()
 				reads()
-				offers()
 				ui.Spacer(c)
 				sendKey()
 			})
@@ -235,6 +229,38 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 			a.later(w.save)
 		}
 	})
+	if p.focused && p.offerOf != "" {
+		a.offerList(c, w.key, p, func(list ui.Element) ui.Element {
+			return list.AttachTo(box, ui.AnchorBottomLeft, ui.AnchorTopLeft).Margin(6, 0)
+		}, take)
+	}
+}
+
+// writeOffers finds what the words' end offers in a card to write: a
+// [[ begun the things to link to, a # the tags used last, an @ the clips
+// named so.
+func (a *app) writeOffers(p *caretPick, draft string) {
+	if part, at, ok := linkBegun(draft); ok {
+		p.offer("[["+part, a.linkCaretOffers(part, ""), at, len(draft))
+		return
+	}
+	if part, ok := beingWritten(draft, "#"); ok {
+		var offers []caretOffer
+		for _, tag := range a.recentTags(part, 6) {
+			offers = append(offers, caretOffer{name: "#" + tag, where: "标签", tag: tag})
+		}
+		p.offer("#"+part, offers, len(draft)-len(part), len(draft))
+		return
+	}
+	if part, ok := beingWritten(draft, "@"); ok {
+		var offers []caretOffer
+		for _, cl := range a.clipsNamed(part, 5) {
+			offers = append(offers, caretOffer{name: refName(cl), where: "引用", link: clipScheme + cl.ID})
+		}
+		p.offer("@"+part, offers, len(draft)-len(part)-1, len(draft))
+		return
+	}
+	p.offer("", nil, 0, 0)
 }
 
 var numberedLine = regexp.MustCompile(`^\d+\. `)

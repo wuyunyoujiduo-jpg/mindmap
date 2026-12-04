@@ -28,6 +28,7 @@ type noteDoc struct {
 	pressed   bool
 	lastPress time.Time
 	lastCaret int
+	caretPick // what a [[ before the caret offers (richOffers)
 }
 
 // tableLine is a Markdown table's divider: the editor has no tables (it
@@ -60,11 +61,26 @@ func (a *app) noteEditor(c *ui.Context, place string, n *model.Node, size float3
 		d.doc.SetSelection(text.Len(), text.Len()) // typing goes on at the end
 		a.noteDocs[place] = d
 	}
+	// What a [[ begun before the caret offers, in a list under it, as in
+	// a clip's words (cliprich.go); one chosen takes the [['s place as a
+	// link, said shortly when of this map, so that it moves with it.
+	a.richOffers(d.doc, &d.caretPick, false, "")
+	take := func(i int) {
+		a.later(func() {
+			a.takeRich(d.doc, &d.caretPick, i, nil, func(link string) string {
+				if p, id, isNode := a.nodeOfLink(link); isNode && p == a.path {
+					return nodeScheme + "#" + id
+				}
+				return link
+			}, func() { a.saveNoteDoc(d, n) })
+		})
+	}
 	ed := richtext.Editor(c.Key(place+"-rich"), d.doc, richtext.EditorOptions{
 		Label: "备注内容", Placeholder: placeholder, Font: ui.Font{Size: size},
 		// A link of the note goes where the app's links go: to a topic, a
 		// map, a clip, as to a page of the web.
 		OnLink: func(url string) { a.later(func() { a.openLink(url) }) },
+		OnKey:  func(k ui.Key, m ui.Modifiers) bool { return d.key(k, m, take) },
 	}).Clip().Height(noteHeight(d.doc.Text(), size))
 	// In the app's look, as area: a pale shade, white with the accent's
 	// line and halo while written in.
@@ -84,7 +100,12 @@ func (a *app) noteEditor(c *ui.Context, place string, n *model.Node, size float3
 	if ed.Changed() {
 		a.saveNoteDoc(d, n)
 	}
-	a.noteLinkOffers(c, place, d, n) // what a [[ begun in it offers
+	d.focused = ed.Focused()
+	if r, ok := d.doc.CaretRect(); ok && d.focused && d.offerOf != "" {
+		a.offerList(c, place, &d.caretPick, func(list ui.Element) ui.Element {
+			return list.AttachTo(ed, ui.AnchorTopLeft, ui.AnchorTopLeft).Left(r.X).Top(r.Y + r.H + 6)
+		}, take)
+	}
 	// A double click on a picture (the caret by it) shows it large.
 	// The editor takes the pointer itself (no click comes): a second press
 	// soon after the first, by the same place, is the double click.

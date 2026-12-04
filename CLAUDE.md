@@ -89,8 +89,10 @@ by AI, and an AI assistant.
     picture, bold, lists; a link is begun with [[, which offers thoughts,
     clips, maps and the topics of every map, and is kept as `<clip:id>`
     or `<mindmap:map#id>`, `refToken`, `noteText`; a node's note has
-    the same [[, kept as a link of its Markdown, `noteLink`,
-    `noteLinkOffers`; what is linked to says so in turn, `refIndex`:
+    the same [[, kept as a link of its Markdown, `noteLink`;
+    what a [[, a # or an @ offers is one list under the caret or the
+    card, wherever words are written, the arrows, Enter and Escape its
+    keys, `caretPick`, `offerList`; what is linked to says so in turn, `refIndex`:
     `wikilinks.go`),
     floating forward of the page, its edge drawn (`floated`), so that
     nothing moves. A tag on it says what the words are kept as, a thought
@@ -775,7 +777,9 @@ by AI, and an AI assistant.
   editor's own Markdown, which escaped a_b and #标签 and joined lines;
   words that would not come back the same, or hold a secret, are edited
   plain as before (`richFits`), and a part selected is made a secret
-  from the bar (`markRich`). A [[ or a # offers at the caret, the
+  from the bar (`markRich`); a picture pasted in is kept as a clip of
+its own, linked where it was (`picturesOut`), and a #tag typed is in
+the accent at once (`tagSpans`). A [[ or a # offers at the caret, the
   arrows, Enter and Escape theirs (`caretOffers`, `caretKey`); a
   selection has its bar of formats (`formatBar`); 展开写 writes a 随记
   or a page's words in a wide column (`clipWide`); `DESIGN.md`'s A

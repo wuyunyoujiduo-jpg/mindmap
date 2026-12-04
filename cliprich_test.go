@@ -1,11 +1,18 @@
 package main
 
 import (
+	"bytes"
+	"image"
+	pngenc "image/png"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/richtext"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
 
 // A 随记's words are written as they show: a [[ offers at the caret what
@@ -153,4 +160,63 @@ func TestClipWide(t *testing.T) {
 	if a.collect.wide != "" || a.libSel != note.ID || !tt.HasText("资料菜单") {
 		t.Fatalf("not back to the details: %q", tt.Texts())
 	}
+}
+
+// A #tag typed is in the accent at once, its words split and the same.
+func TestTagSpans(t *testing.T) {
+	accent := ui.RGBA(1, 2, 3, 1)
+	spans := tagSpans([]ui.Span{{Text: "周会 #周会 好"}, {Text: "#设计", Weight: 700}, {Text: "a#b"}}, accent)
+	var words, tags []string
+	for _, s := range spans {
+		words = append(words, s.Text)
+		if s.Color == accent {
+			tags = append(tags, s.Text)
+		}
+	}
+	if strings.Join(words, "") != "周会 #周会 好#设计a#b" || strings.Join(tags, ",") != "#周会" {
+		t.Fatalf("words %q, tags %q", words, tags)
+	}
+	spans = tagSpans([]ui.Span{{Text: "开会 "}, {Text: "#设计", Weight: 700}}, accent)
+	if len(spans) != 2 || spans[1].Color != accent || spans[1].Weight != 700 {
+		t.Fatalf("a tag after a space in the span before: %+v", spans)
+	}
+}
+
+// A picture pasted into a clip's words (a topic's note copied) is kept as
+// a clip of its own, a link to it in its place: the words keep no picture.
+func TestClipRichPictureOut(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.cfg.LibraryManual = true
+	dir := model.AssetsDir(a.path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	png := filepath.Join(dir, "p.png")
+	if err := os.WriteFile(png, tinyPNG(t), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	note, _ := a.addClipText("看图", "手动")
+	showWall(a, tt)
+	a.libSel = note.ID
+	tt.Frame()
+	if err := tt.Click("资料内容"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	d := a.clipDocs["clip-text"]
+	toEnd(a, "clip-text")
+	d.doc.InsertAttachment(&richtext.Attachment{Name: "图片", URL: assetScheme + "p.png", Width: 10, Height: 10})
+	tt.Frame()
+	tt.Frame()
+	if !strings.HasPrefix(note.Text, "看图<clip:") || len(a.lib.Clips) != 2 || a.lib.Clips[0].Kind != library.KindImage && a.lib.Clips[1].Kind != library.KindImage {
+		t.Fatalf("the picture: %q, %d clips", note.Text, len(a.lib.Clips))
+	}
+}
+
+func tinyPNG(t *testing.T) []byte {
+	var b bytes.Buffer
+	if err := pngenc.Encode(&b, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }

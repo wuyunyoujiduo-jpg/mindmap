@@ -860,6 +860,10 @@ func TestThoughtLinksToATopic(t *testing.T) {
 	a.barOpen = true
 	a.homeDraft = "上线前要再看一遍 [[登录"
 	tt.Frame()
+	if err := tt.Click("记一条随记或任务"); err != nil { // offered while it is written in
+		t.Fatal(err)
+	}
+	tt.Frame()
 	tt.Frame()
 	if !tt.HasText("链接到 登录") {
 		t.Fatalf("the topic is not offered: %q", tt.Texts())
@@ -919,6 +923,10 @@ func TestNoteLinksToAClip(t *testing.T) {
 	if d == nil || d.id != login.ID {
 		t.Fatalf("no note editor for the node: %+v", d)
 	}
+	if err := tt.Click("备注内容"); err != nil { // offered while it is written in
+		t.Fatal(err)
+	}
+	tt.Frame()
 	d.doc.SetSelection(d.doc.Text().Len(), d.doc.Text().Len())
 	d.doc.InsertText("参考 [[周报")
 	tt.Frame()
