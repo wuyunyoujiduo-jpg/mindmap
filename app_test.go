@@ -44,6 +44,7 @@ type fakePlatform struct {
 	capture     bool
 	captureKey  string
 	trayUpdates int
+	mapWindows  []string // the maps opened in a window of their own
 	shots       int
 	icon, tray  []byte
 	checks      int
@@ -62,6 +63,7 @@ func (f *fakePlatform) OpenPath(path string)           { f.opened = append(f.ope
 func (f *fakePlatform) ShowCapture()                   { f.capture = true }
 func (f *fakePlatform) HideCapture()                   { f.capture = false }
 func (f *fakePlatform) ShowMain()                      {}
+func (f *fakePlatform) OpenMapWindow(path string)      { f.mapWindows = append(f.mapWindows, path) }
 func (f *fakePlatform) SetCaptureKey(key string) error { f.captureKey = key; return nil }
 func (f *fakePlatform) SetTray(on bool)                {}
 func (f *fakePlatform) SetAppearance(look string)      { f.look = look }

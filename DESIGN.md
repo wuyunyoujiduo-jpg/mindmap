@@ -220,6 +220,11 @@ Every list and page has all of these, or does not need one:
   edge of what floats (`floated`), the page left as it is. Side by side
   in 900 points, the window's least, the list would not shrink under its
   head and the details ran out of the window (`TestSmallWindowSheets`).
+- **A map's own window** (`mapwindow.go`, 0.111): the map's page alone,
+  under a top row of two keys, the directory's and the search's; no
+  places, no bar, no AI. What would show a place shows it in the main
+  window and keeps the map here (`secondKeep`). It is a map's page as any,
+  nothing drawn of its own.
 
 ## A phone
 
@@ -550,7 +555,10 @@ Built to the draft https://claude.ai/artifact/5Nw4Mn4q4ozd9rpUNGh8AP.
   headed by its weekday, its date at 16/700 and the Chinese calendar's
   day by it, today's in the accent and on a breath of the accent down
   its column (`todayFill`: the gray is the days of rest's). Over the hours a band of the tasks
-  of the whole day, each a pale block (`taskChip`). A task with a time is
+  of the whole day, each a pale block (`taskChip`); in days narrower than
+  120 (`daysTight`: a small window, a task's details beside) its edges are
+  4 by 5 and its map's dot goes, so that its words show and not a "…"
+  alone, the month's alike. A task with a time is
   a block on its hours, on its map's pastel laid whole on the white with
   a line of the map's color at its left, side by side with those it
   meets (`lanes`); one that comes again is the same, faint, after ↻. Now

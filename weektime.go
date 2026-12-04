@@ -316,6 +316,8 @@ func lunarText(c *ui.Context, d time.Time, faded bool) {
 // one there.
 func (a *app) weekAllDay(c *ui.Context, days []time.Time, allDay [][]weekTask) {
 	t := c.Theme()
+	chipTight = a.daysTight(c, len(days), hourGutter)
+	defer func() { chipTight = false }()
 	ui.Row(c.Key("week-allday")).FillWidth().Shrink(0).BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Children(func() {
 		ui.Row(c).Width(hourGutter).Shrink(0).Padding(9, 8, 0, 0).Justify(ui.End).AlignItems(ui.Start).Children(func() {
 			ui.Text(c, "全天").FontSize(textCaption).TextColor(t.TextMuted).NoWrap()

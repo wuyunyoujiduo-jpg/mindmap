@@ -84,6 +84,10 @@ func (a *app) mapSwitchMenu(m *ui.Menu) {
 		}
 	}
 	m.Separator()
+	if !onPhone && !a.second && m.Item("在新窗口打开这张导图").Chosen() {
+		path := a.path
+		a.later(func() { a.plat.OpenMapWindow(path) })
+	}
 	if m.Item("所有项目").Chosen() {
 		a.later(a.showProjects)
 	}

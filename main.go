@@ -31,9 +31,10 @@ type desktop struct {
 	app     *app
 	capture *mygo.Window // the capture window, made the first time
 	tray    *mygo.Tray
-	key     string // the capture shortcut registered
-	clipKey string // the shortcut registered to keep the clipboard
-	shotKey string // the shortcut registered to take a screenshot
+	key     string                // the capture shortcut registered
+	clipKey string                // the shortcut registered to keep the clipboard
+	shotKey string                // the shortcut registered to take a screenshot
+	maps    map[*mygo.Window]*app // the maps' own windows (mapwindow.go)
 }
 
 func (d *desktop) ShowCapture() {
@@ -341,10 +342,12 @@ func (d *desktop) UpdateTray() {
 	d.tray.SetTitle(d.app.trayTitle())
 }
 
-func (d *desktop) PickFolder(done func(string)) {
+func (d *desktop) PickFolder(done func(string)) { d.pickFolderOn(d.win, done) }
+
+func (d *desktop) pickFolderOn(win *mygo.Window, done func(string)) {
 	go func() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Parent:    d.win,
+			Parent:    win,
 			Title:     "选择存放导图的文件夹",
 			Directory: true,
 		})
@@ -352,14 +355,18 @@ func (d *desktop) PickFolder(done func(string)) {
 		if err == nil && len(paths) > 0 {
 			dir = paths[0]
 		}
-		d.win.Update(func() { done(dir) })
+		win.Update(func() { done(dir) })
 	}()
 }
 
 func (d *desktop) SaveFile(name, ext string, done func(string)) {
+	d.saveFileOn(d.win, name, ext, done)
+}
+
+func (d *desktop) saveFileOn(win *mygo.Window, name, ext string, done func(string)) {
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-			Parent:            d.win,
+			Parent:            win,
 			Title:             "导出",
 			DefaultPath:       name,
 			Filters:           []mygo.FileFilter{{Name: strings.ToUpper(ext), Extensions: []string{ext}}},
@@ -368,13 +375,17 @@ func (d *desktop) SaveFile(name, ext string, done func(string)) {
 		if err != nil {
 			path = ""
 		}
-		d.win.Update(func() { done(path) })
+		win.Update(func() { done(path) })
 	}()
 }
 
 func (d *desktop) OpenFile(title string, exts []string, done func(string)) {
+	d.openFileOn(d.win, title, exts, done)
+}
+
+func (d *desktop) openFileOn(win *mygo.Window, title string, exts []string, done func(string)) {
 	go func() {
-		opts := mygo.OpenDialogOptions{Parent: d.win, Title: title}
+		opts := mygo.OpenDialogOptions{Parent: win, Title: title}
 		if len(exts) > 0 {
 			opts.Filters = []mygo.FileFilter{{Name: strings.ToUpper(exts[0]), Extensions: exts}}
 		}
@@ -383,7 +394,7 @@ func (d *desktop) OpenFile(title string, exts []string, done func(string)) {
 		if err == nil && len(paths) > 0 {
 			path = paths[0]
 		}
-		d.win.Update(func() { done(path) })
+		win.Update(func() { done(path) })
 	}()
 }
 
@@ -417,10 +428,12 @@ func (d *desktop) ClipboardFiles() []string {
 	return files
 }
 
-func (d *desktop) PickImage(done func(string)) {
+func (d *desktop) PickImage(done func(string)) { d.pickImageOn(d.win, done) }
+
+func (d *desktop) pickImageOn(win *mygo.Window, done func(string)) {
 	go func() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Parent:  d.win,
+			Parent:  win,
 			Title:   "选择图片",
 			Filters: []mygo.FileFilter{{Name: "图片", Extensions: []string{"png", "jpg", "jpeg", "gif", "webp", "bmp"}}},
 		})
@@ -428,7 +441,7 @@ func (d *desktop) PickImage(done func(string)) {
 		if err == nil && len(paths) > 0 {
 			path = paths[0]
 		}
-		d.win.Update(func() { done(path) })
+		win.Update(func() { done(path) })
 	}()
 }
 
@@ -566,6 +579,7 @@ func main() {
 		mygo.App.OnActivate(func(bool) { win.Update(a.apkActive) })
 		a.windowUp = true
 		a.indexLibrary() // 收集's words, away from the window
+		a.loadMeasured() // the texts measured before (measurecache.go)
 		// A picture's words, read here; those kept before, once (ocr.go).
 		a.reader = ocrReader()
 		a.listener = phoneListener() // a thought said (voice.go)
@@ -583,9 +597,24 @@ func main() {
 			a.cover = resumeCover()
 			mygo.App.OnDidBecomeActive(func() { win.Update(a.coverBack) })
 		}
+		// What is of the whole app goes to the main window, shown; what is
+		// of a map, to the window it is chosen in, a map's own too
+		// (mapwindow.go).
 		item := func(label, accel string, fn func()) *mygo.MenuItem {
-			return &mygo.MenuItem{Label: label, Accelerator: accel, Click: func(*mygo.MenuItem, *mygo.Window) {
+			return &mygo.MenuItem{Label: label, Accelerator: accel, Click: func(_ *mygo.MenuItem, w *mygo.Window) {
+				if plat.appOf(w) != a {
+					plat.ShowMain()
+				}
 				win.Update(fn)
+			}}
+		}
+		mapItem := func(label, accel string, fn func(a *app)) *mygo.MenuItem {
+			return &mygo.MenuItem{Label: label, Accelerator: accel, Click: func(_ *mygo.MenuItem, w *mygo.Window) {
+				b, to := plat.appOf(w), win
+				if b != a {
+					to = w
+				}
+				to.Update(func() { fn(b) })
 			}}
 		}
 		mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
@@ -606,8 +635,8 @@ func main() {
 				item("从模板新建…", "CmdOrCtrl+Shift+N", func() { a.templatesOpen = true }),
 				item("打开文件夹…", "CmdOrCtrl+O", a.pickWorkspace),
 				item("截图…", "", a.screenshot),
-				item("保存", "CmdOrCtrl+S", a.save),
-				item("历史版本…", "CmdOrCtrl+Shift+H", a.openHistory),
+				mapItem("保存", "CmdOrCtrl+S", (*app).save),
+				mapItem("历史版本…", "CmdOrCtrl+Shift+H", (*app).openHistory),
 				mygo.Separator(),
 				item("快速记录…", "", plat.ShowCapture),
 				item("打开收件箱", "", func() { _ = a.open(a.inboxPath()) }),
@@ -623,21 +652,21 @@ func main() {
 				item("导入 flomo、Notion 导出的笔记…", "", a.askImportNotesFile),
 				item("导入 Obsidian 库或笔记文件夹…", "", a.askImportNotesFolder),
 				mygo.Separator(),
-				item("导出为图片…", "CmdOrCtrl+Shift+E", a.askExportImage),
-				item("导出为 Markdown…", "", a.askExportMarkdown),
-				item("导出为 XMind…", "", a.askExportXMind),
-				item("导出为 OPML…", "", a.askExportOPML),
-				item("导出任务到日历（.ics）…", "", a.askExportICS),
-				item("导出演说为 PDF…", "", a.askExportSlides),
-				item("复制当前画布为 Markdown", "CmdOrCtrl+Shift+C", a.copyMarkdown),
+				mapItem("导出为图片…", "CmdOrCtrl+Shift+E", (*app).askExportImage),
+				mapItem("导出为 Markdown…", "", (*app).askExportMarkdown),
+				mapItem("导出为 XMind…", "", (*app).askExportXMind),
+				mapItem("导出为 OPML…", "", (*app).askExportOPML),
+				mapItem("导出任务到日历（.ics）…", "", (*app).askExportICS),
+				mapItem("导出演说为 PDF…", "", (*app).askExportSlides),
+				mapItem("复制当前画布为 Markdown", "CmdOrCtrl+Shift+C", (*app).copyMarkdown),
 				mygo.Separator(),
 				{Role: mygo.RoleClose},
 			}},
 			{Role: mygo.RoleEditMenu},
 			{Label: "前往", Submenu: []*mygo.MenuItem{
-				item("命令面板…", "CmdOrCtrl+K", func() { a.openPalette(paletteAll) }),
-				item("快速切换导图…", "CmdOrCtrl+P", func() { a.openPalette(paletteMaps) }),
-				item("搜索所有导图…", "CmdOrCtrl+Shift+F", func() { a.openPalette(paletteSearch) }),
+				mapItem("命令面板…", "CmdOrCtrl+K", func(a *app) { a.openPalette(paletteAll) }),
+				mapItem("快速切换导图…", "CmdOrCtrl+P", func(a *app) { a.openPalette(paletteMaps) }),
+				mapItem("搜索所有导图…", "CmdOrCtrl+Shift+F", func(a *app) { a.openPalette(paletteSearch) }),
 				mygo.Separator(),
 				item("今天", "CmdOrCtrl+Alt+1", a.goToday),
 				item("项目", "CmdOrCtrl+Alt+2", a.showProjects),
@@ -648,46 +677,46 @@ func main() {
 				// What changes the map, or how it shows, is done to the map
 				// seen: with 今天, 收集 or 技能 over it, these show it first
 				// (menuOnMap, menuView), where they changed it behind the page.
-				item("聚焦所选分支", "Alt+Enter", func() { a.menuOnMap(func() { a.focusOn(a.selected) }) }),
-				item("退出聚焦", "", func() { a.menuOnMap(func() { a.focusOn("") }) }),
+				mapItem("聚焦所选分支", "Alt+Enter", func(a *app) { a.menuOnMap(func() { a.focusOn(a.selected) }) }),
+				mapItem("退出聚焦", "", func(a *app) { a.menuOnMap(func() { a.focusOn("") }) }),
 				mygo.Separator(),
-				item("全部折叠", "", func() { a.menuOnMap(a.foldAll) }),
-				item("全部展开", "Alt+0", func() { a.menuOnMap(func() { a.expandTo(0) }) }),
-				item("展开到第 1 层", "Alt+1", func() { a.menuOnMap(func() { a.expandTo(1) }) }),
-				item("展开到第 2 层", "Alt+2", func() { a.menuOnMap(func() { a.expandTo(2) }) }),
-				item("展开到第 3 层", "Alt+3", func() { a.menuOnMap(func() { a.expandTo(3) }) }),
+				mapItem("全部折叠", "", func(a *app) { a.menuOnMap(a.foldAll) }),
+				mapItem("全部展开", "Alt+0", func(a *app) { a.menuOnMap(func() { a.expandTo(0) }) }),
+				mapItem("展开到第 1 层", "Alt+1", func(a *app) { a.menuOnMap(func() { a.expandTo(1) }) }),
+				mapItem("展开到第 2 层", "Alt+2", func(a *app) { a.menuOnMap(func() { a.expandTo(2) }) }),
+				mapItem("展开到第 3 层", "Alt+3", func(a *app) { a.menuOnMap(func() { a.expandTo(3) }) }),
 			}},
 			{Label: "视图", Submenu: []*mygo.MenuItem{
-				item("导图", "CmdOrCtrl+1", func() { a.menuView(viewMap) }),
-				item("大纲", "CmdOrCtrl+2", func() { a.menuView(viewOutline) }),
-				item("看板", "CmdOrCtrl+3", func() { a.menuView(viewBoard) }),
-				item("时间线", "CmdOrCtrl+4", func() { a.menuView(viewTimeline) }),
-				item("总览", "CmdOrCtrl+5", func() { a.menuView(viewOverview) }),
-				item("图解", "CmdOrCtrl+6", func() { a.menuView(viewDiagram) }),
+				mapItem("导图", "CmdOrCtrl+1", func(a *app) { a.menuView(viewMap) }),
+				mapItem("大纲", "CmdOrCtrl+2", func(a *app) { a.menuView(viewOutline) }),
+				mapItem("看板", "CmdOrCtrl+3", func(a *app) { a.menuView(viewBoard) }),
+				mapItem("时间线", "CmdOrCtrl+4", func(a *app) { a.menuView(viewTimeline) }),
+				mapItem("总览", "CmdOrCtrl+5", func(a *app) { a.menuView(viewOverview) }),
+				mapItem("图解", "CmdOrCtrl+6", func(a *app) { a.menuView(viewDiagram) }),
 				mygo.Separator(),
-				item("在导图中查找", "CmdOrCtrl+F", func() { a.menuView(viewMap); a.searchOpen = true }),
+				mapItem("在导图中查找", "CmdOrCtrl+F", func(a *app) { a.menuView(viewMap); a.searchOpen = true }),
 				mygo.Separator(),
-				item("显示/隐藏右侧面板", "CmdOrCtrl+Alt+I", a.togglePanel),
+				mapItem("显示/隐藏右侧面板", "CmdOrCtrl+Alt+I", (*app).togglePanel),
 				mygo.Separator(),
-				item("显示全部主题", "", func() { a.taskFilter = taskFilterNone }),
-				item("只亮没做完的任务", "", func() { a.taskFilter = taskFilterOpen; a.mode = viewMap }),
-				item("只亮本周的任务", "", func() { a.taskFilter = taskFilterWeek; a.mode = viewMap }),
+				mapItem("显示全部主题", "", func(a *app) { a.taskFilter = taskFilterNone }),
+				mapItem("只亮没做完的任务", "", func(a *app) { a.taskFilter = taskFilterOpen; a.mode = viewMap }),
+				mapItem("只亮本周的任务", "", func(a *app) { a.taskFilter = taskFilterWeek; a.mode = viewMap }),
 				mygo.Separator(),
 				// The canvas's lenses (lens.go), as its row at the lower left.
 				{Label: "镜头", Submenu: []*mygo.MenuItem{
-					item("分支", "", func() { a.menuLens(lensBranch) }),
-					item("新旧", "", func() { a.menuLens(lensAge) }),
-					item("来源", "", func() { a.menuLens(lensSrc) }),
-					item("进度", "", func() { a.menuLens(lensTask) }),
+					mapItem("分支", "", func(a *app) { a.menuLens(lensBranch) }),
+					mapItem("新旧", "", func(a *app) { a.menuLens(lensAge) }),
+					mapItem("来源", "", func(a *app) { a.menuLens(lensSrc) }),
+					mapItem("进度", "", func(a *app) { a.menuLens(lensTask) }),
 				}},
 				mygo.Separator(),
-				item("放大", "CmdOrCtrl+=", func() { a.zoomStep(true) }),
-				item("缩小", "CmdOrCtrl+-", func() { a.zoomStep(false) }),
-				item("实际大小", "CmdOrCtrl+0", func() { a.setZoom(1) }),
-				item("回到中心", "CmdOrCtrl+Shift+0", a.recenter),
+				mapItem("放大", "CmdOrCtrl+=", func(a *app) { a.zoomStep(true) }),
+				mapItem("缩小", "CmdOrCtrl+-", func(a *app) { a.zoomStep(false) }),
+				mapItem("实际大小", "CmdOrCtrl+0", func(a *app) { a.setZoom(1) }),
+				mapItem("回到中心", "CmdOrCtrl+Shift+0", (*app).recenter),
 				mygo.Separator(),
-				item("开始演说", "CmdOrCtrl+Enter", func() { a.startPresenting("") }),
-				item("新建画布", "CmdOrCtrl+T", a.menuNewSheet),
+				mapItem("开始演说", "CmdOrCtrl+Enter", func(a *app) { a.startPresenting("") }),
+				mapItem("新建画布", "CmdOrCtrl+T", (*app).menuNewSheet),
 
 				mygo.Separator(),
 				{Role: mygo.RoleToggleFullScreen},
@@ -701,7 +730,7 @@ func main() {
 			}},
 		}))
 	})
-	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { a.flush() })
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { a.flush(); plat.flushMaps() })
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}

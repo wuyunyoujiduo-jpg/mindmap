@@ -14,8 +14,11 @@ import (
 
 // config is what the app remembers between runs.
 type config struct {
-	Dir  string `json:"dir"`  // the folder of mind maps shown in the sidebar
-	File string `json:"file"` // the map open last
+	// readOnly is a map's own window's copy (mapwindow.go): what changes
+	// in it is not written, for the main window's would be written over.
+	readOnly bool
+	Dir      string `json:"dir"`  // the folder of mind maps shown in the sidebar
+	File     string `json:"file"` // the map open last
 	// AgentsSeen is when what the AI agents reported was last looked at
 	// (agents.go): what came since is counted as new.
 	AgentsSeen time.Time `json:"agentsSeen,omitzero"`
@@ -186,7 +189,7 @@ func loadConfig() config {
 
 func (c *config) save() {
 	p := configPath()
-	if p == "" {
+	if p == "" || c.readOnly {
 		return
 	}
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

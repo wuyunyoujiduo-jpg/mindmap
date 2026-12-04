@@ -99,3 +99,48 @@ func TestStressMap(t *testing.T) {
 	frame("项目 first", 1, nil)
 	frame("项目", 10, nil)
 }
+
+// TestStressMapKept (MINDMAP_STRESS=1) is TestStressMap's map opened by a
+// launch after one that measured it: the sizes read from the cache.
+func TestStressMapKept(t *testing.T) {
+	if os.Getenv("MINDMAP_STRESS") == "" {
+		t.Skip("MINDMAP_STRESS=1")
+	}
+	cache := ""
+	for _, kept := range []bool{false, true} {
+		a, tt := newTestApp(t)
+		if cache == "" {
+			cache = os.Getenv("XDG_CACHE_HOME")
+		}
+		t.Setenv("XDG_CACHE_HOME", cache) // the launch before's
+		tt.SetSize(1440, 900)
+		path := filepath.Join(a.dir, model.FileName("大导图"))
+		f := model.NewFile("大导图")
+		s := f.Sheets[0]
+		for i := range 30 {
+			top, _ := s.AddChild(s.Root.ID, fmt.Sprintf("模块 %d 的设计与实现", i))
+			for j := range 10 {
+				mid, _ := s.AddChild(top.ID, fmt.Sprintf("子功能 %d.%d：需求、接口和测试", i, j))
+				for k := range 10 {
+					s.AddChild(mid.ID, fmt.Sprintf("要点 %d.%d.%d 记一下细节", i, j, k))
+				}
+			}
+		}
+		if err := f.Save(path); err != nil {
+			t.Fatal(err)
+		}
+		a.refreshFiles()
+		if kept {
+			a.loadMeasured()
+			tt.Frame()
+			if a.measuredKept == 0 {
+				t.Fatal("nothing read")
+			}
+		}
+		_ = a.open(path)
+		start := time.Now()
+		tt.Frame()
+		t.Logf("kept %v: first frame %v (%d measured)", kept, time.Since(start), len(a.measured))
+		a.keepMeasured(time.Now().Add(time.Hour))
+	}
+}

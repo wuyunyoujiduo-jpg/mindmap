@@ -2167,6 +2167,8 @@ func (a *app) monthView(c *ui.Context, items []taskItem) {
 	first := time.Date(a.tasks.day.Year(), a.tasks.day.Month(), 1, 0, 0, 0, 0, a.tasks.day.Location())
 	start := a.weekOf(first)
 	laid := a.monthLaid(items, start)
+	chipTight = a.daysTight(c, 7, 24)
+	defer func() { chipTight = false }()
 	ui.Column(c.Key("month")).Grow(1).Padding(0, 12, 12).Children(func() {
 		ui.Row(c).Shrink(0).Children(func() {
 			for i := range 7 {
@@ -2284,9 +2286,12 @@ func (a *app) monthLaid(items []taskItem, start time.Time) *monthLaid {
 // and the month: faint, for it is not to do yet; a click shows the task.
 func (a *app) taskGhost(c *ui.Context, it taskItem, d time.Time) {
 	t := c.Theme()
-	chip := ui.Row(c.Key("again:"+it.path+"#"+it.node.ID+d.Format("0102"))).Padding(5, 8).Gap(6).Radius(radiusSmall).AlignItems(ui.Center).FillWidth().
+	chip := ui.Row(c.Key("again:"+it.path+"#"+it.node.ID+d.Format("0102"))).Padding(5, 8).Gap(6).Radius(radiusSmall).AlignItems(ui.Center).FillWidth().MinWidth(0).
 		Background(t.Text.Alpha(0)).Cursor(ui.CursorPointer).Label("到时再做 " + it.node.Title).
 		Tooltip(it.node.Task.Repeat.Label() + "：做完上一次，这一天再出现")
+	if chipTight {
+		chip.Padding(4, 5).Gap(4)
+	}
 	hoverLook(chip)
 	if chip.Hovered() {
 		chip.Background(t.Text.Alpha(0.07))
@@ -2297,7 +2302,9 @@ func (a *app) taskGhost(c *ui.Context, it taskItem, d time.Time) {
 	chip.Children(func() {
 		ui.Text(c, "↻").FontSize(textCaption).TextColor(t.TextMuted).PassThrough()
 		ui.Text(c, it.node.Title).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
-		mapDot(c, a.mapColor(it.path).Alpha(0.5), 6)
+		if !chipTight {
+			mapDot(c, a.mapColor(it.path).Alpha(0.5), 6)
+		}
 	})
 }
 
@@ -2331,7 +2338,7 @@ func (a *app) taskChip(c *ui.Context, it taskItem, span bool) {
 	t := c.Theme()
 	// A white card, as the lists' are: its circle says its priority, a dot
 	// its map.
-	chip := ui.Row(c.Key("chip:"+it.path+"#"+it.node.ID)).Padding(5, 8).Gap(6).Radius(radiusSmall).AlignItems(ui.Center).FillWidth().
+	chip := ui.Row(c.Key("chip:"+it.path+"#"+it.node.ID)).Padding(5, 8).Gap(6).Radius(radiusSmall).AlignItems(ui.Center).FillWidth().MinWidth(0).
 		Background(blockFill(t)).Transition(easeLook).Cursor(ui.CursorPointer).
 		Label("任务 " + it.node.Title).Tooltip(it.mapName + " · " + it.node.Title).Drag(taskDrag{it.path, it.node.ID})
 	switch {
@@ -2350,6 +2357,9 @@ func (a *app) taskChip(c *ui.Context, it taskItem, span bool) {
 	when := ""
 	if it.node.Task.Due != nil {
 		when = it.node.Task.Span()
+	}
+	if chipTight {
+		chip.Padding(4, 5).Gap(4)
 	}
 	chip.Children(func() {
 		a.taskCircle(c, it, 13)
@@ -2370,8 +2380,27 @@ func (a *app) taskChip(c *ui.Context, it taskItem, span bool) {
 		} else {
 			words()
 		}
-		mapDot(c, a.mapColor(it.path), 6)
+		if !chipTight { // in a narrow day its words before its map's dot
+			mapDot(c, a.mapColor(it.path), 6)
+		}
 	})
+}
+
+// chipTight is set while the days of a week or a month are drawn too
+// narrow for a task's chip as it is: its edges less, and no dot of its
+// map, which left a task at 900 points nothing but "…" (daysTight).
+var chipTight bool
+
+// daysTight tells whether n days side by side, besides what is at their
+// left, leave a day less than a chip reads in: the window less the left
+// column, the page's sides and the details of a task chosen beside it.
+func (a *app) daysTight(c *ui.Context, n int, left float32) bool {
+	w, _ := c.Size()
+	room := w - 12 - sideBeside - 2*pagePad() - left
+	if a.tasks.sel != "" {
+		room -= sheetTakes(c, "task-sheet", 400)
+	}
+	return room/float32(n) < 120
 }
 
 // ensureInbox makes the inbox, where tasks and notes written in a line go,

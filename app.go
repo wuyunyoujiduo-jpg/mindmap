@@ -51,6 +51,8 @@ type platform interface {
 	ShowCapture()
 	HideCapture()
 	ShowMain()
+	// OpenMapWindow opens a map in a window of its own (mapwindow.go).
+	OpenMapWindow(path string)
 	SetCaptureKey(accelerator string) error
 	// SetClipKey sets the shortcut that keeps the clipboard in the
 	// library, from any app.
@@ -211,7 +213,12 @@ type app struct {
 	overCanvas bool
 	mods       ui.Modifiers // the modifier keys held, as of the last frame
 
-	measured map[measureKey][2]float32 // texts measured, by how (see measureText)
+	measured     map[measureKey][2]float32 // texts measured, by how (see measureText)
+	measuredKept int                       // how many of them the cache's file has (measurecache.go)
+	measureSaved time.Time                 // when they were last written there
+	measureCheck []measuredEntry           // a few read from it, to measure again before they are used
+	second       bool                      // a map's own window (mapwindow.go)
+	main         *app                      // its main window's app, which does what it cannot
 
 	// Actions that change the map, taken while it is built, wait for the
 	// end of the frame (see later).
@@ -656,6 +663,7 @@ func newApp(plat platform, cfg config) *app {
 		qPending:      map[string]bool{},
 		libStatus:     map[string]string{},
 		post:          func(fn func()) { fn() },
+		measureSaved:  clock(), // the sizes kept first after two minutes, not in the first frames
 		async: func(work func() (any, error), done func(any, error)) {
 			v, err := work()
 			done(v, err)
@@ -890,6 +898,7 @@ func (a *app) save() {
 	a.dirty, a.saveErr = false, ""
 	a.savedAt = a.now()
 	a.modTime = modTime(a.path)
+	windowWrote[a.path] = a.modTime
 	a.base = a.file.Clone()
 	was := a.path
 	a.followTitle()
@@ -999,7 +1008,11 @@ func (a *app) mergeOutside() bool {
 	a.restore(model.State{File: merged, Sheet: a.doc.ID, Selected: a.selected})
 	a.base, a.modTime, a.conflict = theirs, at, false
 	a.dirty, a.changed = true, now
-	a.tell("这张导图在别处也改了（另一台电脑或 AI），已和你改的合在一起，可以撤销")
+	if byWindow(a.path) {
+		a.tell("这张导图在另一个窗口也改了，已和这里改的合在一起，可以撤销")
+	} else {
+		a.tell("这张导图在别处也改了（另一台电脑或 AI），已和你改的合在一起，可以撤销")
+	}
 	a.queueMerge(&mergeAsk{path: a.path, clashes: clashes, when: when, outside: true})
 	return true
 }
@@ -1047,21 +1060,29 @@ func (a *app) tick(c *ui.Context) {
 			a.save()
 		}
 	}
-	a.reminderCheck()
-	a.vaultTick(c, now)
-	if now.Sub(a.trayAt) >= time.Minute || a.trayAt.IsZero() {
-		a.trayAt = now
-		a.plat.UpdateTray()
-	}
-	if now.Sub(a.checked) >= 2*time.Second && !a.restoring { // nothing read of a folder half put back
-		a.checked = now
-		a.followDir()
-		a.checkLibrary()
-		a.embedLibrary()
-		a.autoBackup()
-		a.syncDue()
-		a.autoAnalyzeMaps()
-		a.keysBack()
+	if a.second { // a map's own window: what is of the whole folder is the main window's
+		if now.Sub(a.checked) >= 2*time.Second {
+			a.checked = now
+			a.followDir()
+		}
+	} else {
+		a.reminderCheck()
+		a.keepMeasured(now)
+		a.vaultTick(c, now)
+		if now.Sub(a.trayAt) >= time.Minute || a.trayAt.IsZero() {
+			a.trayAt = now
+			a.plat.UpdateTray()
+		}
+		if now.Sub(a.checked) >= 2*time.Second && !a.restoring { // nothing read of a folder half put back
+			a.checked = now
+			a.followDir()
+			a.checkLibrary()
+			a.embedLibrary()
+			a.autoBackup()
+			a.syncDue()
+			a.autoAnalyzeMaps()
+			a.keysBack()
+		}
 	}
 	// A file changed outside is read when the title being typed on the
 	// canvas is done, not under it: read at once, the field closed, what
@@ -1078,6 +1099,12 @@ func (a *app) tick(c *ui.Context) {
 // reloadFromDisk takes the file as changed outside the app.
 // Both versions are kept: the app's before, and the file's after.
 func (a *app) reloadFromDisk(c *ui.Context) {
+	if !a.dirty && byWindow(a.path) {
+		// Another window of the app wrote it (mapwindow.go): taken as it
+		// is, nothing said nor kept, as what is saved here is not.
+		a.reload()
+		return
+	}
 	if a.dirty {
 		// Changed here too: the two are merged, and where they cannot be,
 		// conflictBar asks which to keep.

@@ -130,6 +130,9 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 		}
 		return
 	}
+	if !onPhone && path != a.path && m.Item("在新窗口打开").Chosen() {
+		a.later(func() { a.plat.OpenMapWindow(path) })
+	}
 	label := "加星标（排在前面）"
 	if a.starred(path) {
 		label = "取消星标"

@@ -831,4 +831,19 @@ the accent at once (`tagSpans`). A [[ or a # offers at the caret, the
   out of it (`sheetWidth`, `DESIGN.md`'s A page). The Dock's icon has the
   menu bar icon's menu, and today's count when the settings ask
   (`config.DockBadge`; the taskbar's on Windows).
+- 0.111, the computer's again (the user's "全部做" of four): a map in a
+  window of its own (`mapwindow.go`, `OpenMapWindow`, from a map's menu
+  in the directory and the map's name): a second app of the same folder
+  in the process, of the map alone, its settings a copy never written
+  (`config.readOnly`), none of the folder's work (`a.second` in `tick`);
+  a place asked for there shows in the main window (`secondKeep`,
+  `toMain`); the menu's map items go to the window they are chosen in
+  (`mapItem`, `appOf`), the rest to the main one, shown. Two windows of
+  one map follow each other by the reading of what changed outside,
+  quietly where a window of the app wrote it (`windowWrote`,
+  `byWindow`). Not tried on a Mac: this container has none. The sizes
+  of titles measured are kept for the next launch (`measurecache.go`,
+  checked against the fonts by three as it opens), first written two
+  minutes after it; the week's and month's chips tighten in narrow days
+  (`chipTight`, `daysTight`).
 - The user writes in Chinese; the app's texts are Chinese.

@@ -30,6 +30,7 @@ func (a *app) view(c *ui.Context) {
 	}
 	groundKey = a.cfg.Ground
 	narrowLayout = a.narrow(c) // a phone's (phone.go)
+	a.checkMeasured(c)
 	sideBeside = 0
 	if a.sideShown() {
 		sideBeside = sideWidthOf
@@ -41,6 +42,19 @@ func (a *app) view(c *ui.Context) {
 	t := quietTheme(c.Theme())
 	c.SetTheme(t)
 	a.lastTheme = t
+	if a.second { // a map's own window: what is not of the map goes to the main window
+		a.secondKeep()
+		if a.settingsOpen || a.mcpOpen {
+			settings, mcp := a.settingsOpen, a.mcpOpen
+			a.settingsOpen, a.mcpOpen = false, false
+			a.toMain(func(m *app) {
+				if settings {
+					m.openSettings()
+				}
+				m.mcpOpen = m.mcpOpen || mcp
+			})
+		}
+	}
 	if a.presenting && a.doc != nil {
 		a.presentView(c)
 		a.runPending()
@@ -59,6 +73,8 @@ func (a *app) view(c *ui.Context) {
 		// what of the place shows, the page, what is chosen.
 		ui.Column(c.Key("main")).Grow(1).Basis(0).MinWidth(0).FillHeight().Children(func() {
 			switch {
+			case a.second:
+				a.secondBar(c)
 			case !narrowLayout:
 				a.topBar(c)
 			case a.libOpen && !a.phoneCovered(): // a place's page, under its row of keys; a map has its own bar
