@@ -556,6 +556,7 @@ func main() {
 		mygo.App.OnActivate(func(bool) { win.Update(a.apkActive) })
 		// A picture's words, read here; those kept before, once (ocr.go).
 		a.reader = ocrReader()
+		a.listener = phoneListener() // a thought said (voice.go)
 		win.Update(a.scanOld)
 		// What was shared to the app, as it opens and is come back to.
 		a.inbox = shareInbox()

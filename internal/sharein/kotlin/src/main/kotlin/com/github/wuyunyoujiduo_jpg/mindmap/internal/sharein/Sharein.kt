@@ -55,7 +55,15 @@ internal object Queue {
 
     // A file of the folder for what uri holds, by the name the other app
     // gave it; null when it cannot be read.
-    fun copy(ctx: Context, uri: Uri): String? = try {
+    fun copy(ctx: Context, uri: Uri): String? {
+        try {
+            return copyIn(ctx, uri)
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
+    private fun copyIn(ctx: Context, uri: Uri): String? {
         var name = "分享"
         ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst() && !c.isNull(0)) name = c.getString(0)
@@ -63,10 +71,9 @@ internal object Queue {
         name = name.replace('/', '_').ifBlank { "分享" }
         val into = File(dir(ctx), System.nanoTime().toString()).apply { mkdirs() }
         val out = File(into, name)
-        ctx.contentResolver.openInputStream(uri)?.use { i -> out.outputStream().use { i.copyTo(it) } } ?: return null
-        out.path
-    } catch (e: Exception) {
-        null
+        val input = ctx.contentResolver.openInputStream(uri) ?: return null
+        input.use { i -> out.outputStream().use { i.copyTo(it) } }
+        return out.path
     }
 }
 

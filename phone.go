@@ -257,6 +257,7 @@ func (a *app) phoneBar(c *ui.Context) {
 	t := c.Theme()
 	text := strings.TrimSpace(a.homeDraft)
 	ui.Column(c.Key("phone-bar-room")).Padding(4, 12, 8).Gap(8).Shrink(0).FillWidth().Children(func() {
+		a.listeningLine(c)
 		if a.barOpen {
 			card := ui.Column(c.Key("phone-bar-open")).Gap(8).FillWidth().
 				Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 12}})
@@ -273,17 +274,20 @@ func (a *app) phoneBar(c *ui.Context) {
 		if text != "" {
 			hint = text // what was written and not kept, waiting
 		}
-		line := captureBox(c, "phone-bar").MinHeight(46).Radius(radiusCard).Cursor(ui.CursorText).Label("记一条随记或任务")
-		if line.Clicked() {
-			a.barOpen, a.writeRefocus = true, "home-line"
-		}
-		line.Children(func() {
-			glyph(c, iconPlus, 15, t.Accent)
-			txt := ui.Text(c, hint).FontSize(textTitle).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
-			if text == "" {
-				txt.TextColor(t.TextMuted)
+		ui.Row(c.Key("phone-bar-line")).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
+			line := captureBox(c, "phone-bar").MinHeight(46).Radius(radiusCard).Cursor(ui.CursorText).Label("记一条随记或任务").Grow(1).MinWidth(0)
+			if line.Clicked() {
+				a.barOpen, a.writeRefocus = true, "home-line"
 			}
-			pill(c, kind, t.Accent.Alpha(0.1), t.Accent)
+			line.Children(func() {
+				glyph(c, iconPlus, 15, t.Accent)
+				txt := ui.Text(c, hint).FontSize(textTitle).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
+				if text == "" {
+					txt.TextColor(t.TextMuted)
+				}
+				pill(c, kind, t.Accent.Alpha(0.1), t.Accent)
+			})
+			a.micKey(c) // a thought said (voice.go)
 		})
 	})
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/sharein"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/vault"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/versions"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/voice"
 )
 
 // platform is what the app asks of the desktop. main.go implements it with
@@ -504,6 +505,9 @@ type app struct {
 	inbox sharein.Inbox
 	// What reads a picture's words, on a Mac (ocr.go).
 	reader ocr.Reader
+	// What hears speech, on a phone, and its state (voice.go).
+	listener voice.Listener
+	voice    listening
 	// cover lays the window's last picture over it while a phone's app is
 	// away (resume.go); coverFrames counts the frames drawn since it came
 	// back, coverSince when.

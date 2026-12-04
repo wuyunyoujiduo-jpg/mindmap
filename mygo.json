@@ -56,7 +56,8 @@
     },
     "splash": "#F5F5F7",
     "permissions": [
-      "REQUEST_INSTALL_PACKAGES"
+      "REQUEST_INSTALL_PACKAGES",
+      "RECORD_AUDIO"
     ]
   },
   "updates": {

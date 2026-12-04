@@ -62,6 +62,7 @@ const (
 	iconQuote    // a quotation: two commas, raised
 	iconExpand   // 展开写: two arrows out to the corners
 	iconCollapse // 收起: two arrows in from them
+	iconMic      // speech written down (voice.go): a microphone on its stand
 )
 
 // glyph is an icon drawn in a box of the given side, as a piece of text.
@@ -225,6 +226,10 @@ func drawIcon(p *ui.Painter, r ui.Rect, s float32, ic icon, col ui.Color) {
 		p.StrokePath(new(ui.Path).MoveTo(cx+h*0.05, cy+h*0.25).LineTo(cx+h*0.45, cy-h*0.15).
 			CubeTo(cx+h*0.75, cy-h*0.45, cx+h*0.45, cy-h*0.95, cx+h*0.12, cy-h*0.62).LineTo(cx-h*0.05, cy-h*0.45), w, col)
 		p.StrokePath(new(ui.Path).MoveTo(cx-h*0.22, cy+h*0.22).LineTo(cx+h*0.22, cy-h*0.22), w, col)
+	case iconMic:
+		p.StrokePath(roundedRect(cx-h*0.3, cy-h*0.9, h*0.6, h*1.1, h*0.3), w, col)
+		p.StrokePath(new(ui.Path).MoveTo(cx-h*0.65, cy-h*0.15).CubeTo(cx-h*0.65, cy+h*0.75, cx+h*0.65, cy+h*0.75, cx+h*0.65, cy-h*0.15), w, col)
+		p.Line(cx, cy+h*0.52, cx, cy+h*0.9, w, col)
 	case iconImage:
 		p.StrokePath(roundedRect(cx-h*0.85, cy-h*0.7, h*1.7, h*1.4, h*0.22), w, col)
 		p.FillPath(new(ui.Path).Circle(cx+h*0.35, cy-h*0.25, h*0.15), col)
