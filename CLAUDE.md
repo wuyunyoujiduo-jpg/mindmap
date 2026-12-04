@@ -846,4 +846,22 @@ the accent at once (`tagSpans`). A [[ or a # offers at the caret, the
   checked against the fonts by three as it opens), first written two
   minutes after it; the week's and month's chips tighten in narrow days
   (`chipTight`, `daysTight`).
+- 0.112, the computer's again (the user's "先集中在pc端" of a list):
+  the timed reminders of the week handed to macOS as they change
+  (`internal/alarms`, Swift's UserNotifications with a calendar trigger,
+  identifiers `mymind.alarm|task:<key>`; `handAlarms`, `alarmsAhead`,
+  `alarms.json`, so that the app shows none twice), to come though the
+  app is closed; a notification's ID says what it was of and a click
+  opens it (`openNotified`); 登录时打开 (`SetOpenAtLogin`); the log kept
+  beside the settings and what ends the app in crash.log
+  (`diag.go`, `debug.SetCrashOutput`), said as it opens next, and
+  导出诊断信息, numbers and switches, never content; the screenshot's
+  steps timed in its log. The tests run on a Mac and Windows in CI
+  (`desktop-tests.yml`, with a release and a build run by hand, blocking
+  nothing): a test's home is set by `homeAt` (HOME, USERPROFILE,
+  APPDATA, LOCALAPPDATA and the cache), a font named by the settings is
+  drawn only where this computer has it (`drawnFont`: CoreText hung on
+  one to download, Kaiti SC), and what the system's video player does
+  is waited for by time (`framesTill`). The 7th item of that list, all
+  overdue to today, was there already (已逾期's 顺延到今天).
 - The user writes in Chinese; the app's texts are Chinese.
