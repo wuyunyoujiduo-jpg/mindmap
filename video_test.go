@@ -127,7 +127,15 @@ func TestVideoSeenByTheAI(t *testing.T) {
 			}
 		}
 	} else if p, err := video.Open("testdata/clip.mp4"); err == nil {
+		// A player that comes to no picture in a test (CI's Mac: AVFoundation
+		// answering on a run loop go test may not turn) says nothing of the
+		// app; one that does, and gave none, does.
+		probe := ui.NewTester(func(c *ui.Context) { ui.Video(c, p).Fill() }, 160, 90)
+		ready := framesTill(probe, 10*time.Second, p.Ready)
 		p.Close()
+		if !ready {
+			t.Skip("the system's player has no picture in a test here")
+		}
 		t.Fatal("the system plays video, and no picture was taken of it")
 	} else if !strings.Contains(string(req), "画面没能读到") {
 		t.Fatalf("not told the pictures were not seen: %s", req)
