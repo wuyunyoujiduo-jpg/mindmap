@@ -554,6 +554,8 @@ func main() {
 		a.installer = apkInstaller()
 		a.apkDue()
 		mygo.App.OnActivate(func(bool) { win.Update(a.apkActive) })
+		a.windowUp = true
+		a.indexLibrary() // 收集's words, away from the window
 		// A picture's words, read here; those kept before, once (ocr.go).
 		a.reader = ocrReader()
 		a.listener = phoneListener() // a thought said (voice.go)

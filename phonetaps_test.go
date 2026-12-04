@@ -39,6 +39,7 @@ func TestPhoneTaps(t *testing.T) {
 	home := func() {
 		tt.CloseMenu()
 		a.settingsOpen, a.paletteOpen, a.historyOpen, a.templatesOpen, a.aiOpen = false, false, false, false, false
+		a.cardOpen, a.fromTextOpen = false, false
 		a.drawer, a.barOpen, a.panelSheet, a.tourStep = false, false, false, 0
 		a.libSel, a.tasks.sel, a.homeDraft = "", "", ""
 		a.goToday()
@@ -49,7 +50,7 @@ func TestPhoneTaps(t *testing.T) {
 		cam := a.cam()
 		return fmt.Sprint(strings.Join(tt.Texts(), "|"), tt.Menu(), a.selected, a.mode, a.libOpen, a.place(), a.drawer, a.panelSheet,
 			a.settingsOpen, a.settingsHome, a.settingsTab, a.paletteOpen, a.aiOpen, a.barOpen, a.tasks.view, a.tasks.sel, a.libSel, a.libCat,
-			cam.X, cam.Y, cam.Zoom, a.editing, a.tourStep)
+			cam.X, cam.Y, cam.Zoom, a.editing, a.tourStep, a.lib.Version, a.notice, a.libNeedKey, a.paletteMode, mapSteps(a))
 	}
 	type state struct {
 		name string
@@ -137,4 +138,13 @@ func slicesContainsAny(s string, words []string) bool {
 		}
 	}
 	return false
+}
+
+// mapSteps is how many steps the open map's history holds: a tap that
+// changed the map changed it.
+func mapSteps(a *app) int {
+	if a.hist == nil {
+		return 0
+	}
+	return a.hist.Steps()
 }

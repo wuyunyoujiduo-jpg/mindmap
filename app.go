@@ -237,7 +237,8 @@ type app struct {
 	captureWhere   int
 	captureErr     string
 	settingsOpen   bool
-	cardOpen       bool // the window of a clip's card
+	cardOpen       bool      // the window of a clip's card
+	cardHandle     ui.Handle // the card drawn small on a phone, for its height
 	cardFor        string
 	cardOpts       cardOpts
 	cardShowDate   bool
@@ -414,6 +415,7 @@ type app struct {
 	libStatus     map[string]string // what is happening to clips, or went wrong
 	libErr        string
 	libNeedKey    string    // the clip whose organizing waits on an API key
+	windowUp      bool      // the window is there, and a.async works away from it
 	libMod        time.Time // of the clips folder, as last read or written
 	libTagText    string    // a tag being typed for the clip shown
 	libSynText    string    // the synonyms of the clip libSynFor, as edited

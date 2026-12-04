@@ -87,6 +87,7 @@ func TestPhoneAudit(t *testing.T) {
 	}
 	home := func() {
 		a.settingsOpen, a.paletteOpen, a.historyOpen, a.templatesOpen, a.aiOpen = false, false, false, false, false
+		a.cardOpen, a.fromTextOpen = false, false
 		a.drawer, a.barOpen, a.panelSheet, a.tourStep = false, false, false, 0
 		tt.CloseMenu()
 		a.libSel = ""
@@ -167,6 +168,8 @@ func TestPhoneAudit(t *testing.T) {
 		{name: "ai", open: func() { a.aiOpen = true }, gone: func() bool { return !a.aiOpen }},
 		{name: "palette", open: func() { a.openPalette(paletteAll) }, gone: func() bool { return !a.paletteOpen }},
 		{name: "templates", open: func() { a.templatesOpen = true }, gone: func() bool { return !a.templatesOpen }},
+		{name: "card", open: func() { a.goCollect(); settle(); a.openCard(a.lib.Clips[0]) }, gone: func() bool { return !a.cardOpen }},
+		{name: "from-text", open: func() { _ = a.open(ergora); settle(); a.fromTextOpen = true }, gone: func() bool { return !a.fromTextOpen }},
 		{name: "history", open: func() { _ = a.open(ergora); settle(); a.openHistory() }, gone: func() bool { return !a.historyOpen }},
 		{name: "settings", open: a.openSettings, gone: func() bool { return !a.settingsOpen }},
 		{name: "tour", open: func() { a.tourStep = 1 }, gone: func() bool { return a.tourStep == 0 }},

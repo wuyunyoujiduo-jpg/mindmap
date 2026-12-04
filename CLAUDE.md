@@ -784,4 +784,42 @@ the accent at once (`tagSpans`). A [[ or a # offers at the caret, the
   selection has its bar of formats (`formatBar`); 展开写 writes a 随记
   or a page's words in a wide column (`clipWide`); `DESIGN.md`'s A
   clip's words.
+- 0.110, what comes from elsewhere and the device's own (the user's "按顺序
+  全部做完" of a list of what could be better), each a native module of
+  MyGo, Swift on a Mac and Kotlin on Android, tried by a build of CI (the
+  workflow run by hand without release) before it went, this container
+  having neither toolchain:
+  - In (`share.go`): Android's share sheet lists 收进 MyMind
+    (`internal/sharein`: an activity of its own in the library's manifest,
+    which copies what it is given into the app's folder, queues it in a
+    file and brings the app forward; `takeShared` as the app opens and is
+    come back to); on a computer `mymind://add?url=&title=&text=`
+    (`urlSchemes`, `OnOpenURL`), which a bookmark of the browser opens
+    (`shareMark`, copied from the settings' 资料整理), and files dropped
+    on the Dock's icon (`fileAssociations` as a viewer, `OnOpenFile`).
+    What comes is kept at once in 收集, its source 分享, shown and said
+    with 撤销 (`receive`); those before the window wait for it.
+  - A picture's words read on the Mac by Vision (`ocr.go`,
+    `internal/ocr`), offline, in the clips' queue before the AI and
+    without it, once (`Clip.Scanned`); those kept before, once, as the app
+    opens (`scanOld`). A phone reads none: the Mac's come with the sync.
+  - A thought said on a phone (`voice.go`, `internal/voice`: Android's
+    SpeechRecognizer in Chinese, RECORD_AUDIO asked from the activity and
+    looked for until given): the key of the microphone by the bar at the
+    foot, and in its tools; what is heard is written into the bar's words
+    as it is heard, kept only as anything typed there is. A phone with no
+    recognizer (many sold in China) has no key.
+  - The notes of flomo, Obsidian and Notion taken into 收集
+    (`notesimport.go`, `internal/takein`: flomo's HTML, a vault, Notion's
+    Markdown or its zip): a 随记 a note, its title its heading, its time,
+    tags and pictures (a clip each, linked where it was), a link between
+    notes a link between 随记; no AI asked; a note of a name imported
+    before is that one; one 撤销 for all. From the menu 文件, the search
+    of everything and the settings' 资料整理.
+  - The system calendars' events on the week's and the day's hours
+    (`calendar.go`, `internal/syscal`: EventKit with its usage strings and
+    entitlement in the module's plists, the calendar provider on Android),
+    read only and quieter than the tasks, off until the settings' 日历
+    turns it on and the system allows it; read again after five minutes
+    (`calendarStale`).
 - The user writes in Chinese; the app's texts are Chinese.

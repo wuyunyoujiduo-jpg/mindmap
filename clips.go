@@ -53,6 +53,19 @@ func (a *app) openLibrary() {
 	l.EmptyTrash(a.now().Add(-trashLife))
 	a.keepVault(l)
 	a.libMod = modTime(filepath.Join(dir, "clips"))
+	if a.windowUp {
+		a.indexLibrary()
+	}
+}
+
+// indexLibrary makes the index of 收集's words away from the window
+// (library.IndexLater), once there is a window to go on meanwhile.
+func (a *app) indexLibrary() {
+	work, put := a.lib.IndexLater()
+	a.async(func() (any, error) { return work(), nil }, func(v any, _ error) {
+		ix, _ := v.(*library.Index)
+		put(ix)
+	})
 }
 
 // checkLibrary takes what was added to the library or changed in it
@@ -339,6 +352,9 @@ func (a *app) organizeClip(id string) {
 	}
 	if providerKey(a.cfg) == "" {
 		a.libNeedKey = id // said beside the button that asked
+		if narrowLayout { // on a phone that is under the screen's foot: where the key goes, at once
+			a.openKeySettings()
+		}
 		return
 	}
 	a.libNeedKey = ""

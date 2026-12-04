@@ -154,7 +154,7 @@ func (a *app) libraryColumn(c *ui.Context) {
 }
 
 // wallStep is how many clips the wall shows at first, and more at a time.
-const wallStep = 120
+const wallStep = 60
 
 // clipWall is the wall of cards: three columns, one beside a clip chosen,
 // each card as tall as what it says and put in the column that is

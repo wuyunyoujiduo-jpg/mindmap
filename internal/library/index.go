@@ -69,11 +69,40 @@ func (l *Library) touch(c *Clip) {
 	l.dirty[c], l.stale = true, true
 }
 
+// IndexLater is the index of the clips as they are now, made by work,
+// which may run on any goroutine (their words are copied now, the window
+// going on meanwhile), and put, on the window's, which takes it unless the
+// clips changed meanwhile or an index was made: the first search of five
+// thousand clips cut them all up as a letter was typed.
+func (l *Library) IndexLater() (work func() *Index, put func(*Index)) {
+	clips, version := slices.Clone(l.Clips), l.Version
+	copies := make([]Clip, len(clips))
+	for i, c := range clips {
+		copies[i] = Clip{Title: c.Title, Text: c.Text, Note: c.Note, URL: c.URL, Name: c.Name, Desc: c.Desc, Summary: c.Summary,
+			Category: c.Category, Analysis: c.Analysis, Tags: slices.Clone(c.Tags), Keywords: slices.Clone(c.Keywords), Synonyms: slices.Clone(c.Synonyms)}
+	}
+	work = func() *Index {
+		ix := newIndex(clips, func(i int) *Clip { return &copies[i] })
+		return ix
+	}
+	put = func(ix *Index) {
+		if l.index == nil && l.Version == version && ix != nil {
+			l.index, l.stale, l.dirty = ix, false, nil
+		}
+	}
+	return work, put
+}
+
 // NewIndex indexes clips.
 func NewIndex(clips []*Clip) *Index {
+	return newIndex(clips, func(i int) *Clip { return clips[i] })
+}
+
+// newIndex indexes clips, their words read from words(i).
+func newIndex(clips []*Clip, words func(i int) *Clip) *Index {
 	ix := &Index{clips: slices.Clone(clips), df: map[string]int{}, at: make(map[*Clip]int, len(clips))}
 	for i, c := range clips {
-		tf, n, lower := termsOf(c)
+		tf, n, lower := termsOf(words(i))
 		for t := range tf {
 			ix.df[t]++
 		}

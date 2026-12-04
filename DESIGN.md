@@ -234,6 +234,10 @@ https://claude.ai/artifact/5ySnmjspG48dmg8MpwcwLt.
   card to write in, outlined in the accent, its tools and its 记为 under
   the words; the places go while it is open, the keyboard under it. Not
   a sheet over a dimmed page: the user found that not good to look at.
+  Beside it, where the phone hears speech, the microphone's key, a pale
+  block of its height (`micKey`; in the card's tools too): listening, it
+  is on the accent's tint and a line over the bar says 正在听… and then
+  what is heard, which goes into the words as it comes (`voice.go`).
 - **The left column slides in** over the page (`mobile.Drawer`, 288,
   white, under the system's bars by their insets), with how the sync
   stands and 设置 at its foot (`drawerFoot`), and goes when what it
@@ -545,7 +549,12 @@ Built to the draft https://claude.ai/artifact/5Nw4Mn4q4ozd9rpUNGh8AP.
   meets (`lanes`); one that comes again is the same, faint, after ↻. Now
   is a line of the danger's color across today, its time in the hours'
   column. What is being chosen or dragged to is a tint of the accent
-  with its hours said in it (`hourShade`).
+  with its hours said in it (`hourShade`). The system calendars' events, when
+  shown (`calendar.go`), are quieter than the tasks, which are what is
+  done here: a breath of their calendar's color with a line of 2 of it at
+  the left, their words gray; in the band a dot of the color and the
+  words gray. They are not dragged nor stretched; a click says one whole
+  in a toast.
 - **The month**: a cell a day cut by hairlines, the days of other months
   told by faint figures alone; a few of a day's tasks as pale blocks and
   how many more.

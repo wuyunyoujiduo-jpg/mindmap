@@ -3,102 +3,96 @@ package main
 import (
 	"fmt"
 	"os"
+	"runtime/pprof"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
-	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
 
-// TestStress times frames of every view on a large map and a large
-// library, when MINDMAP_STRESS is set: a map of about 3000 nodes, many of
-// them tasks, and a library of 3000 clips.
-func TestStress(t *testing.T) {
+// TestStressCollect (MINDMAP_STRESS=1) is 收集 with five thousand clips:
+// how long a frame of its pages takes, opened and as it is searched and
+// narrowed. It prints and profiles; it fails on nothing.
+func TestStressCollect(t *testing.T) {
 	if os.Getenv("MINDMAP_STRESS") == "" {
-		t.Skip("set MINDMAP_STRESS to run")
+		t.Skip("MINDMAP_STRESS=1")
 	}
 	a, tt := newTestApp(t)
 	a.cfg.LibraryManual = true
-	// The map: 15 branches of 10 of 20.
-	a.mutate("", func() {
-		root := a.doc.Root
-		for i := range 15 {
-			b := model.NewNode(fmt.Sprintf("模块 %d", i))
-			for j := range 10 {
-				c := model.NewNode(fmt.Sprintf("功能 %d-%d：一个稍长一点的标题", i, j))
-				c.Note = "实现要点：先写接口，再补测试。"
-				for k := range 20 {
-					n := model.NewNode(fmt.Sprintf("任务 %d-%d-%d", i, j, k))
-					due := testNow.AddDate(0, 0, k-10)
-					n.Task = &model.Task{Status: model.Statuses[k%len(model.Statuses)], Due: &due}
-					n.Tags = []string{fmt.Sprintf("标签%d", k%8)}
-					c.Children = append(c.Children, n)
-				}
-				b.Children = append(b.Children, c)
-			}
-			root.Children = append(root.Children, b)
-		}
-	})
-	time1 := func(name string, frames int) {
-		start := time.Now()
-		for range frames {
-			tt.Frame()
-		}
-		t.Logf("%-12s %6.1f ms a frame", name, float64(time.Since(start).Microseconds())/1000/float64(frames))
-	}
-	if os.Getenv("MINDMAP_STRESS") == "map" {
-		a.mode = viewMap
-		tt.Frame()
-		time1("导图", 20)
-		return
-	}
-	if os.Getenv("MINDMAP_STRESS") == "board" {
-		a.mode = viewBoard
-		tt.Frame()
-		time1("看板", 20)
-		return
-	}
-	for _, v := range []struct {
-		name string
-		mode int
-	}{{"导图", viewMap}, {"大纲", viewOutline}, {"看板", viewBoard}, {"时间线", viewTimeline}, {"总览", viewOverview}} {
-		a.mode = v.mode
-		tt.Frame()
-		time1(v.name, 10)
-	}
-	a.mode = viewMap
-	a.search = "任务 3"
-	time1("导图·搜索", 10)
-	a.search = ""
-
-	// The library.
+	words := []string{"产品", "设计", "会议", "读书", "方法", "架构", "测试", "发布", "用户", "数据", "增长", "复盘"}
 	start := time.Now()
-	for i := range 3000 {
-		c := &library.Clip{Kind: library.KindText, Title: fmt.Sprintf("资料 %d", i),
-			Text:     fmt.Sprintf("第 %d 条资料，讲缓存、数据库索引、前端性能和团队管理里的某个细节。%s", i, longText),
-			Category: []string{"技术", "产品", "学习", "生活"}[i%4], Tags: []string{fmt.Sprintf("t%d", i%30)},
-			Desc: "一条用来压测的资料。", Synonyms: []string{"压测", "性能"}}
-		if err := a.lib.Add(c, testNow.Add(time.Duration(i)*time.Second)); err != nil {
+	for i := range 5000 {
+		w := words[i%len(words)]
+		text := fmt.Sprintf("第 %d 条：关于%s的想法，%s和%s之间的关系。#%s #标签%d\n%s", i, w, words[(i+3)%12], words[(i+5)%12], w, i%80, strings.Repeat("一些正文内容，", 8+i%20))
+		c := &library.Clip{Kind: library.KindText, Text: text, Tags: memoTags(text), Created: testNow.Add(-time.Duration(i) * time.Hour)}
+		if i%7 == 0 {
+			c.Kind, c.Text, c.URL, c.Title = library.KindLink, text, fmt.Sprintf("https://example.com/%d", i), "网页 "+w
+		}
+		if err := a.lib.Add(c, testNow); err != nil {
 			t.Fatal(err)
 		}
 	}
-	t.Logf("adding 3000 clips: %v", time.Since(start))
-	a.showLibrary()
-	tt.Frame()
-	time1("收集", 10)
-	a.libQuery = "数据库索引"
-	time1("收集·搜索", 10)
-	a.libQuery, a.libSel = "", a.lib.Clips[0].ID
-	time1("资料详情", 10)
+	t.Logf("add 5000: %v", time.Since(start))
 	start = time.Now()
-	l, _ := library.Open(a.lib.Dir)
-	t.Logf("opening a library of %d clips: %v", len(l.Clips), time.Since(start))
-}
-
-var longText = func() string {
-	s := ""
-	for range 40 {
-		s += "这是一段用来压测的正文，包含一些常见的词，比如缓存、索引、接口、测试、发布。"
+	lib, err := library.Open(a.lib.Dir)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return s
-}()
+	t.Logf("open: %v (%d)", time.Since(start), len(lib.Clips))
+	a.lib = lib
+	a.indexLibrary() // as the app does, away from the window
+
+	phase := os.Getenv("MINDMAP_STRESS_PHASE") // the step profiled, else all
+	prof, _ := os.Create(os.Getenv("MINDMAP_STRESS_PROF"))
+	if prof != nil && phase == "" {
+		pprof.StartCPUProfile(prof)
+		defer pprof.StopCPUProfile()
+	}
+	frame := func(what string, n int) {
+		start := time.Now()
+		if prof != nil && what == phase {
+			pprof.StartCPUProfile(prof)
+			defer pprof.StopCPUProfile()
+			n = 1
+		}
+		for range n {
+			tt.Frame()
+		}
+		t.Logf("%-24s %v a frame", what, time.Since(start)/time.Duration(n))
+	}
+	a.showLibrary()
+	frame("收集 first", 1)
+	frame("收集", 10)
+	tt.Move(500, 300)
+	frame("收集 pointer moved", 10)
+	a.libQuery = "架构"
+	frame("search first", 1)
+	frame("search", 10)
+	for _, q := range []string{"架", "设计", "设计 会", "复盘方法"} {
+		a.libQuery = q
+		frame("search "+q, 1)
+	}
+	a.libQuery = ""
+	a.libTag = "读书"
+	frame("tag first", 1)
+	frame("tag", 10)
+	a.libTag = "方法"
+	frame("tag another", 1)
+	a.libTag = ""
+	a.libSel = a.lib.Clips[100].ID
+	frame("details first", 1)
+	frame("details", 10)
+	a.libSel = a.lib.Clips[200].ID
+	frame("details another", 1)
+	a.libSel = a.lib.Clips[201].ID
+	frame("details a third", 1)
+	a.libSel = ""
+	a.goToday()
+	frame("今天 first", 1)
+	frame("今天", 10)
+	a.openPalette(paletteAll)
+	a.paletteQuery = "复盘"
+	frame("palette first", 1)
+	frame("palette", 10)
+}

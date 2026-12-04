@@ -266,7 +266,6 @@ func (a *app) cardWindow(c *ui.Context) {
 	if !a.cardOpen {
 		return
 	}
-	t := c.Theme()
 	clip := a.lib.Find(a.cardFor)
 	if clip == nil {
 		a.cardOpen = false
@@ -282,48 +281,83 @@ func (a *app) cardWindow(c *ui.Context) {
 	}
 	modal(c, "card-window", &a.cardOpen, func() {
 		w, h := c.Size()
+		if narrowLayout { // a phone: the card drawn small to the page's width, what sets it under it
+			ui.Scroll(c.Key("card-page")).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
+				ui.Column(c).Gap(16).PaddingBottom(24).FillWidth().Children(func() {
+					ui.Text(c, "分享卡片").FontSize(17).Bold()
+					a.cardPreview(c, o, w-2*pagePad())
+					ui.Column(c).Gap(14).FillWidth().Children(func() { a.cardControls(c, o, clip) })
+				})
+			})
+			return
+		}
 		ui.Row(c).Gap(20).AlignItems(ui.Start).Children(func() {
 			ui.Scroll(c.Key("card-preview")).MaxHeight(h - 140).Width(cardWidth + 8).Children(func() {
 				cardView(c, o, nil)
 			})
-			ui.Column(c).Gap(14).Width(min(280, w-cardWidth-160)).Children(func() {
-				ui.Text(c, "分享卡片").FontSize(17).Bold()
-				ui.Field(c, "样式", func() {
-					names := make([]string, len(cardStyles))
-					for i, s := range cardStyles {
-						names[i] = s.name
-					}
-					if ui.Segmented(c, &a.cardOpts.style, names...).FillWidth().Changed() {
-						a.cfg.CardStyle = a.cardOpts.style
-						a.cfg.save()
-					}
-				})
-				ui.Field(c, "内容", func() {
-					area(c.Key("card-text"), &a.cardOpts.text).Lines(4, 12).Label("卡片内容")
-				})
-				if cardStyles[a.cardOpts.style].kind == "mint" {
-					ui.Field(c, "题记", func() {
-						ui.TextInput(c.Key("card-heading"), &a.cardOpts.heading).Placeholder("写下一个想法").Label("卡片题记")
-					})
-				}
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Checkbox(c, &a.cardShowDate, "日期")
-					if a.cardSource != "" {
-						ui.Checkbox(c, &a.cardShowSource, "来源")
-					}
-				})
-				ui.Row(c).Gap(8).Children(func() {
-					if inkButton(c, "保存图片…", true).Clicked() {
-						a.saveCard(o, clip)
-					}
-					if iconButton(c, iconClose, "关闭", "关闭", 28, true).Clicked() {
-						a.cardOpen = false
-					}
-				})
-				ui.Text(c, "保存为 2 倍清晰度的 PNG，可以直接发朋友圈或小红书。").FontSize(11).TextColor(t.TextMuted).Wrap()
-			})
+			ui.Column(c).Gap(14).Width(min(280, w-cardWidth-160)).Children(func() { a.cardControls(c, o, clip) })
 		})
 	})
+}
+
+// cardPreview is the card drawn to a width narrower than its own, as a
+// phone has it: scaled whole, so that it reads as it will be saved, its
+// height that of the frame before (as diaFigure's).
+func (a *app) cardPreview(c *ui.Context, o cardOpts, room float32) {
+	s := min(1, room/cardWidth)
+	natH := float32(0)
+	if b := a.cardHandle.Bounds(c); b.H > 0 {
+		natH = b.H
+	}
+	ui.Box(c.Key("card-small")).Size(cardWidth*s, max(natH, 1)*s).Shrink(0).Children(func() {
+		in := ui.Column(c.Key("own")).Absolute().Left(0).Top(0).Width(cardWidth).TransformOrigin(0, 0).Scale(s, s)
+		if natH == 0 {
+			in.Opacity(0)
+			c.Invalidate()
+		}
+		in.Children(func() { cardView(c, o, &a.cardHandle) })
+	})
+}
+
+// cardControls are what sets a card: its style, its words, and saving it.
+func (a *app) cardControls(c *ui.Context, o cardOpts, clip *library.Clip) {
+	t := c.Theme()
+	if !narrowLayout {
+		ui.Text(c, "分享卡片").FontSize(17).Bold()
+	}
+	ui.Field(c, "样式", func() {
+		names := make([]string, len(cardStyles))
+		for i, s := range cardStyles {
+			names[i] = s.name
+		}
+		if ui.Segmented(c, &a.cardOpts.style, names...).FillWidth().Changed() {
+			a.cfg.CardStyle = a.cardOpts.style
+			a.cfg.save()
+		}
+	})
+	ui.Field(c, "内容", func() {
+		area(c.Key("card-text"), &a.cardOpts.text).Lines(4, 12).Label("卡片内容")
+	})
+	if cardStyles[a.cardOpts.style].kind == "mint" {
+		ui.Field(c, "题记", func() {
+			ui.TextInput(c.Key("card-heading"), &a.cardOpts.heading).Placeholder("写下一个想法").Label("卡片题记")
+		})
+	}
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Checkbox(c, &a.cardShowDate, "日期")
+		if a.cardSource != "" {
+			ui.Checkbox(c, &a.cardShowSource, "来源")
+		}
+	})
+	ui.Row(c).Gap(8).Children(func() {
+		if inkButton(c, "保存图片…", true).Clicked() {
+			a.saveCard(o, clip)
+		}
+		if !narrowLayout && iconButton(c, iconClose, "关闭", "关闭", 28, true).Clicked() { // a phone's page has ‹ 返回
+			a.cardOpen = false
+		}
+	})
+	ui.Text(c, "保存为 2 倍清晰度的 PNG，可以直接发朋友圈或小红书。").FontSize(11).TextColor(t.TextMuted).Wrap()
 }
 
 // saveCard asks where to save a card and saves it.
