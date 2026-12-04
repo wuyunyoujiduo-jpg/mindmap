@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/syscal"
 )
 
 // The week and the day as hours, as a calendar's (the user's reference
@@ -41,6 +42,7 @@ const (
 // meets, of lanes.
 type weekTask struct {
 	it          taskItem
+	ev          *syscal.Event // an event of the system's calendars, not a task (calendar.go)
 	ghost       bool
 	from, to    int
 	lane, lanes int
@@ -86,6 +88,7 @@ type hoursLaid struct {
 // reading of the notices, by which 法定工作日 comes again.
 type hoursOf struct {
 	tasks    int
+	events   int // the calendars' read (calendar.go)
 	onMap    string
 	first    time.Time
 	days     int
@@ -96,7 +99,8 @@ type hoursOf struct {
 // hoursLaid puts the tasks on the days (hoursLaid the type).
 func (a *app) hoursLaid(items []taskItem, days []time.Time) *hoursLaid {
 	now := a.now()
-	of := hoursOf{a.tasks.serial, a.tasks.onMap, days[0], len(days), today(now), holidaysLoads()}
+	events := a.calendarEvents(days[0], days[len(days)-1].AddDate(0, 0, 1))
+	of := hoursOf{a.tasks.serial, a.cal.serial, a.tasks.onMap, days[0], len(days), today(now), holidaysLoads()}
 	if l := &a.memo.hours; l.of == of && a.tasks.serial > 0 {
 		return l
 	}
@@ -134,6 +138,24 @@ func (a *app) hoursLaid(items []taskItem, days []time.Time) *hoursLaid {
 		for _, d := range task.Repeat.Coming(*task.Due, task.Times, now, days[0], last) {
 			if i := slices.IndexFunc(days, func(day time.Time) bool { return sameDay(day, d) }); i >= 0 {
 				add(i, it, true)
+			}
+		}
+	}
+	// The calendars' events, after the tasks of the whole day; among the
+	// timed in the lanes.
+	if a.cfg.ShowCalendar {
+		for k := range events {
+			e := &events[k]
+			for i, d := range days {
+				from, to, on := eventSpan(*e, d)
+				switch {
+				case !on:
+				case e.AllDay || from == 0 && to == 24*60:
+					allDay[i] = append(allDay[i], weekTask{ev: e})
+				default:
+					timed[i] = append(timed[i], weekTask{ev: e, from: from, to: to})
+					earliest = min(earliest, from)
+				}
 			}
 		}
 	}
@@ -315,7 +337,9 @@ func (a *app) weekAllDay(c *ui.Context, days []time.Time, allDay [][]weekTask) {
 						}
 						break
 					}
-					if w.ghost {
+					if w.ev != nil {
+						a.eventChip(c, w.ev, d)
+					} else if w.ghost {
 						a.taskGhost(c, w.it, d)
 					} else {
 						a.taskChip(c, w.it, false)
@@ -415,6 +439,10 @@ func (a *app) weekDay(c *ui.Context, i int, d time.Time, timed []weekTask, now t
 			}
 		})
 		for _, w := range timed {
+			if w.ev != nil {
+				a.eventBlock(c, w, d)
+				continue
+			}
 			if a.weekBlock(c, w, d) {
 				onBlock = true
 			}

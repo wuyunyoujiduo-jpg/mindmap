@@ -2251,7 +2251,7 @@ type monthLaid struct {
 
 // monthLaid puts the tasks on the days from start (monthLaid the type).
 func (a *app) monthLaid(items []taskItem, start time.Time) *monthLaid {
-	of := hoursOf{a.tasks.serial, a.tasks.onMap, start, 42, today(a.now()), holidaysLoads()}
+	of := hoursOf{a.tasks.serial, 0, a.tasks.onMap, start, 42, today(a.now()), holidaysLoads()}
 	if l := &a.memo.month; l.of == of && a.tasks.serial > 0 {
 		return l
 	}

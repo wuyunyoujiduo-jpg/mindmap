@@ -57,7 +57,8 @@
     "splash": "#F5F5F7",
     "permissions": [
       "REQUEST_INSTALL_PACKAGES",
-      "RECORD_AUDIO"
+      "RECORD_AUDIO",
+      "READ_CALENDAR"
     ]
   },
   "updates": {

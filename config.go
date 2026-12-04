@@ -88,6 +88,9 @@ type config struct {
 	// on Sunday, not Monday.
 	NoHolidays     bool `json:"noHolidays,omitempty"`
 	WeekFromSunday bool `json:"weekFromSunday,omitempty"`
+	// ShowCalendar shows the events of the system's calendars on the
+	// hours (calendar.go).
+	ShowCalendar bool `json:"showCalendar,omitempty"`
 	// ClipKey keeps what is on the clipboard in the library, from any
 	// app; "" is the default.
 	ClipKey string `json:"clipKey,omitempty"`

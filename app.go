@@ -508,6 +508,8 @@ type app struct {
 	// What hears speech, on a phone, and its state (voice.go).
 	listener voice.Listener
 	voice    listening
+	// The system calendars' events, read for the hours (calendar.go).
+	cal calendarState
 	// cover lays the window's last picture over it while a phone's app is
 	// away (resume.go); coverFrames counts the frames drawn since it came
 	// back, coverSince when.

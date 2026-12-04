@@ -963,6 +963,7 @@ func (a *app) generalSettings(c *ui.Context) {
 				clearHolidays()
 			}
 		})
+		a.calendarSettings(c) // the system's events beside the tasks (calendar.go)
 	})
 	part := "菜单栏和提醒"
 	if onPhone {

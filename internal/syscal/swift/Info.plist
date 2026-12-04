@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>在「今天」的周视图和日视图里显示你日历里的日程，只读，不会修改。</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>在「今天」的周视图和日视图里显示你日历里的日程，只读，不会修改。</string>
+</dict>
+</plist>
