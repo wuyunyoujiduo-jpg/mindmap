@@ -1,0 +1,190 @@
+package main
+
+import (
+	"fmt"
+
+	"github.com/egoist/mygo/ui"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/sharein"
+)
+
+// What comes in from outside the app (0.110, the user's: a link or words
+// met in another app were copied, MyMind opened, and pasted): on a phone
+// the system's share sheet lists MyMind (internal/sharein); on a computer
+// a mymind:// address, which a bookmark of the browser opens (shareMark),
+// and files dropped on the app's icon in the Dock. What comes is kept in
+// 收集 at once, shown there and said, with 撤销.
+
+// urlScheme is the app's addresses' (mygo.json's urlSchemes).
+const urlScheme = "mymind"
+
+// incoming is one thing given to the app from outside it.
+type incoming struct {
+	text    string   // words, or a web address
+	subject string   // the title given with it, as a page's
+	url     string   // the page it is of
+	files   []string // files to keep
+	ours    bool     // the files are the app's copies, removed once kept
+}
+
+// shareInbox is what the share sheet gives, where there is one: Android.
+func shareInbox() sharein.Inbox {
+	if !onPhone {
+		return nil
+	}
+	in, err := sharein.NewInbox()
+	if err != nil {
+		return nil
+	}
+	return in
+}
+
+// takeShared keeps what was shared since the app last looked: as it opens
+// and whenever it is come back to, which the share sheet brings it to.
+func (a *app) takeShared() {
+	if a.inbox == nil {
+		return
+	}
+	for _, s := range a.inbox.Take() {
+		a.receive(incoming{text: s.Text, subject: s.Subject, files: s.Files, ours: true})
+	}
+}
+
+// openURL takes a mymind:// address: mymind://add?url=…&title=…&text=…,
+// a page and the words chosen on it, or words alone.
+func (a *app) openURL(raw string) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != urlScheme {
+		return
+	}
+	if what := cmpOr(u.Host, strings.Trim(u.Opaque, "/")); what != "add" {
+		a.tell("MyMind 不认识这个链接：" + raw)
+		return
+	}
+	q := u.Query()
+	a.receive(incoming{text: q.Get("text"), subject: q.Get("title"), url: q.Get("url")})
+}
+
+// openFile keeps a file given to the app by the system: dropped on its icon,
+// or opened with it.
+func (a *app) openFile(path string) {
+	a.receive(incoming{files: []string{path}})
+}
+
+// receive keeps what came in: a page as a link (the words chosen on it its
+// note), words as a 随记, files as clips of their own; then shows 收集 with
+// the last of them chosen and says so, with 撤销.
+func (a *app) receive(in incoming) {
+	var kept []*library.Clip
+	fail := ""
+	text := strings.TrimSpace(in.text)
+	link := strings.TrimSpace(in.url)
+	subject := strings.TrimSpace(in.subject)
+	if link == "" && library.IsURL(text) {
+		link, text = text, ""
+	}
+	switch {
+	case link != "" && library.IsURL(link):
+		c := &library.Clip{Kind: library.KindLink, URL: link, Source: "分享"}
+		if subject != link {
+			c.Title = subject
+		}
+		c.Note = text // what was chosen on the page: the page's own words come with it later
+		if c, err := a.kept(c, a.lib.Add(c, a.now())); err == nil {
+			kept = append(kept, c)
+		} else {
+			fail = err.Error()
+		}
+	case text != "":
+		if subject != "" && !strings.Contains(text, subject) {
+			text = subject + "\n" + text
+		}
+		if c, err := a.addClipText(text, "分享"); err == nil {
+			kept = append(kept, c)
+		} else {
+			fail = err.Error()
+		}
+	}
+	done := func() {
+		a.received(kept, fail)
+	}
+	if len(in.files) == 0 {
+		done()
+		return
+	}
+	a.keepFiles(in.files, "分享", func(out []*library.Clip, failed int, first error) {
+		kept = append(kept, out...)
+		if failed > 0 {
+			fail = filesFailed(failed, len(out), first)
+		}
+		if in.ours {
+			for _, f := range in.files {
+				os.Remove(f)
+				os.Remove(filepath.Dir(f)) // the folder it was copied into, if empty
+			}
+		}
+		done()
+	})
+}
+
+// received shows what was kept, and says it, with 撤销, or why nothing was.
+func (a *app) received(kept []*library.Clip, fail string) {
+	if len(kept) == 0 {
+		if fail != "" {
+			a.tell("没能收进来：" + fail)
+		}
+		return
+	}
+	a.showLibrary()
+	a.libSel = kept[len(kept)-1].ID
+	msg := "已收进收集：" + kept[len(kept)-1].Label()
+	if len(kept) > 1 {
+		msg = fmt.Sprintf("已收进收集 %d 条", len(kept))
+	}
+	if fail != "" {
+		msg += "；" + fail
+	}
+	ids := make([]string, len(kept))
+	for i, c := range kept {
+		ids[i] = c.ID
+	}
+	a.tellUndo(msg, func() {
+		for _, id := range ids {
+			if _, err := a.lib.Trash(id, a.now()); err == nil {
+				a.clipGone(id)
+				if a.libSel == id {
+					a.libSel = ""
+				}
+			}
+		}
+		a.noteLibraryWrite()
+		a.emptyTrashLater()
+	})
+}
+
+// shareMark is a bookmark's address for a browser: the page shown, its
+// title and the words chosen on it, sent to MyMind by mymind://.
+const shareMark = `javascript:(()=>{const e=encodeURIComponent;location.href='mymind://add?url='+e(location.href)+'&title='+e(document.title)+'&text='+e(String(getSelection()))})()`
+
+// shareSettings says the ways in from elsewhere, in the settings' 资料整理.
+func (a *app) shareSettings(c *ui.Context) {
+	rowsField(c, "从别处收进来", "收进来的都在收集里，标着来源「分享」。", func() {
+		if onPhone {
+			setRow(c, "系统分享", "在别的 App 里点分享，选「收进 MyMind」：网页、文字、图片、视频和 PDF 都行", func() {})
+			return
+		}
+		setRow(c, "浏览器书签", "复制后在浏览器里新建一个书签，把网址换成它；在网页上点这个书签，就把网页和选中的文字收进来", func() {
+			if button(c, "复制书签").Clicked() {
+				a.plat.CopyText(shareMark)
+				a.tell("已复制，去浏览器里新建书签粘贴进网址")
+			}
+		})
+		setLine(c)
+		setRow(c, "拖到程序坞", "把图片、PDF、视频或文本文件拖到程序坞里的 MyMind 图标上", func() {})
+	})
+}

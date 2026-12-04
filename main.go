@@ -478,6 +478,19 @@ func main() {
 	if !a.cfg.TourDone {
 		a.tourStep = 1 // the first run
 	}
+	// What the system gives the app from outside (share.go): a mymind://
+	// address, a file dropped on its icon; those it is started with come
+	// before its window, and wait for it.
+	var early []func()
+	given := func(fn func()) {
+		if a.post == nil {
+			early = append(early, fn)
+			return
+		}
+		a.post(fn)
+	}
+	mygo.App.OnOpenURL(func(raw string) { given(func() { a.openURL(raw) }) })
+	mygo.App.OnOpenFile(func(path string) { given(func() { a.openFile(path) }) })
 	mygo.App.WhenReady(func() {
 		opts := mygo.WindowOptions{
 			Title:     "MyMind",
@@ -541,6 +554,14 @@ func main() {
 		a.installer = apkInstaller()
 		a.apkDue()
 		mygo.App.OnActivate(func(bool) { win.Update(a.apkActive) })
+		// What was shared to the app, as it opens and is come back to.
+		a.inbox = shareInbox()
+		win.Update(a.takeShared)
+		mygo.App.OnActivate(func(bool) { win.Update(a.takeShared) })
+		for _, fn := range early {
+			win.Update(fn)
+		}
+		early = nil
 		if onPhone { // the last picture over the window as the app comes back (resume.go)
 			a.cover = resumeCover()
 			mygo.App.OnDidBecomeActive(func() { win.Update(a.coverBack) })

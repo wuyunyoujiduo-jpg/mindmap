@@ -846,6 +846,7 @@ func (a *app) settingsPart(c *ui.Context, name string) {
 			})
 		})
 		a.embedSettings(c)
+		a.shareSettings(c)
 	case "备份":
 		a.backupSettings(c)
 	case "同步":
