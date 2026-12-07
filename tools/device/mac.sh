@@ -66,3 +66,10 @@ cp "$conf/mymind.log" "$out/" 2>/dev/null
 cp "$conf/screenshot.log" "$out/" 2>/dev/null
 cp "$conf/config.json" "$out/" 2>/dev/null
 log "done"
+
+# What was kept, into the log as well: the artifacts' downloads are out of
+# some readers' reach, the log is not. Pictures made smaller first.
+for f in "$out"/*.png; do sips -Z 1400 "$f" >/dev/null 2>&1; done
+echo "=====DEVICE-OUT-BEGIN====="
+tar czf - -C "$out" . | base64 -b 76
+echo "=====DEVICE-OUT-END====="

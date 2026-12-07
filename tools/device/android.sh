@@ -8,8 +8,8 @@ mkdir -p "$out"
 log() { echo "$(date +%H:%M:%S) $*" | tee -a "$out/steps.txt"; }
 shot() { adb exec-out screencap -p >"$out/$1.png" && log "shot $1"; }
 pkg=$(aapt dump badging apk/*.apk 2>/dev/null | sed -n "s/package: name='\([^']*\)'.*/\1/p")
-adb install -r apk/*.apk >>"$out/steps.txt" 2>&1
-pkg=${pkg:-$(adb shell pm list packages | grep -i mymind | head -1 | sed 's/package://' | tr -d '\r')}
+adb install -r apk/*.apk 2>&1 | tee -a "$out/steps.txt"
+pkg=${pkg:-com.wuyunyoujiduo.mindmap}
 log "package $pkg"
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 25
@@ -28,3 +28,10 @@ sleep 2
 shot 03-back
 adb logcat -d | grep -i -E "mymind|mygo|FATAL|AndroidRuntime" | tail -300 >"$out/logcat.txt"
 log "done"
+
+# What was kept, into the log as well: the artifacts' downloads are out of
+# some readers' reach, the log is not. Pictures made smaller first.
+for f in "$out"/*.png; do convert "$f" -resize 540x "$f" 2>/dev/null; done
+echo "=====DEVICE-OUT-BEGIN====="
+tar czf - -C "$out" . | base64
+echo "=====DEVICE-OUT-END====="
