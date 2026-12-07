@@ -6,7 +6,8 @@ set -u
 # Each adb call under a limit, killed if it will not end: an emulator that
 # went offline (0.116.0's, after its first picture) left one waiting for
 # it half an hour, till the job's end, and nothing was kept.
-adb() { timeout -k 5 90 command adb "$@"; }
+ADB=$(command -v adb)
+adb() { timeout -k 5 90 "$ADB" "$@"; }
 out=$PWD/device-out
 mkdir -p "$out"
 log() { echo "$(date +%H:%M:%S) $*" | tee -a "$out/steps.txt"; }
@@ -46,17 +47,17 @@ done
 # The widget on the home screen (internal/homewidget): its provider known
 # to the system, and what the app last gave it.
 log "widget"
-timeout -k 5 60 adb shell dumpsys appwidget 2>/dev/null | grep -i -B2 -A6 "TodayWidget" | head -40 | tee -a "$out/steps.txt"
-timeout -k 5 30 adb shell run-as "$pkg" cat shared_prefs/mymind_home_widget.xml 2>&1 | head -20 | tee -a "$out/steps.txt"
+timeout -k 5 60 "$ADB" shell dumpsys appwidget 2>/dev/null | grep -i -B2 -A6 "TodayWidget" | head -40 | tee -a "$out/steps.txt"
+timeout -k 5 30 "$ADB" shell run-as "$pkg" cat shared_prefs/mymind_home_widget.xml 2>&1 | head -20 | tee -a "$out/steps.txt"
 adb logcat -d | grep -i -E "mymind|mygo|FATAL|AndroidRuntime|DEBUG|libc|panic|goroutine" | tail -400 >"$out/logcat.txt"
 # A crash whole, from its head (0.115.0's was cut to its tail), the app's
 # own lines, and what the system kept of a freeze (ANR).
 # Each under a minute's limit: adb root hung the run once (0.115.0).
-timeout -k 5 60 adb logcat -d -b crash >"$out/crash.txt" 2>&1
-timeout -k 5 60 adb logcat -d >"$out/all.txt" 2>&1
+timeout -k 5 60 "$ADB" logcat -d -b crash >"$out/crash.txt" 2>&1
+timeout -k 5 60 "$ADB" logcat -d >"$out/all.txt" 2>&1
 grep -B5 -A120 -E "FATAL EXCEPTION|panic:|fatal error:|ANR in" "$out/all.txt" | head -1500 >"$out/fatal.txt"
 rm -f "$out/all.txt"
-timeout -k 5 60 adb shell 'ls /data/anr; for f in /data/anr/*; do echo "== $f"; head -400 "$f"; done' >"$out/anr.txt" 2>&1
+timeout -k 5 60 "$ADB" shell 'ls /data/anr; for f in /data/anr/*; do echo "== $f"; head -400 "$f"; done' >"$out/anr.txt" 2>&1
 log "done"
 
 # What was kept, into the log as well: the artifacts' downloads are out of
