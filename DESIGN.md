@@ -4,16 +4,16 @@ name: MyMind
 description: A desktop workspace in Apple's manner (DESIGN.apple.md) — near-invisible chrome, one accent, type that ranks by weight and tracking, no shadow on the page — with Kubai's icons for the places gone to and transitions.dev's scale for what moves.
 
 colors:
-  ground: "#F4F4F6"       # the window (Apple's parchment #f5f5f7, a shade cooler)
+  ground: "#F2F3F6"       # the window, a cool gray (0.114)
   leaf: "#FFFFFF"
-  block: "rgba(29,29,31,0.045)"
-  hairline: "#E5E5EA"
-  ink: "#1D1D1F"          # Apple's ink
-  ink2: "#48484D"
-  muted: "#86868B"        # Apple's secondary gray
-  faint: "#A9A9AF"
-  primary: "#5B5BD6"      # the one accent: Apple's is blue, MyMind's its own violet-blue
-  danger: "#E5484D"
+  block: "rgba(21,22,26,0.022)"   # raise: a pale block, with an inset line of .09
+  hairline: "#DFE1E6"     # the theme's Border; a key's and a field's line is ink at .13 (keyFace, fieldFace)
+  ink: "#15161A"
+  ink2: "#3F4148"
+  muted: "#6B6E78"
+  faint: "#9A9DA6"
+  primary: "#4C5BF5"      # the one accent, an indigo; chosen is it at .075 (chosen), its line at .35
+  danger: "#D93F45"
   success: "#30A46C"
   teal: "#0E8F9C"         # the lens 来源's hue, and nothing else's (dark #4CC7D3)
 
@@ -24,10 +24,12 @@ typography:
   body:        { fontSize: 14px, fontWeight: 400 }
   part-name:   { fontSize: 13px, fontWeight: 700 }
   caption:     { fontSize: 12px, fontWeight: 400 }
-  side-head:   { fontSize: 12px, fontWeight: 700, letterSpacing: 0.4px }
-  count:       { fontSize: 11px, features: tnum }      # the left column's tablets (sideCount)
+  side-head:   { fontSize: 11px, font: monospace, letterSpacing: 0.9px }
+  part-mono:   { fontSize: 11px, fontWeight: 600, font: monospace, letterSpacing: 0.8px }   # partName
+  figure:      { fontSize: 19px, fontWeight: 600, font: monospace, features: tnum }        # figureStrip's "%02d"
+  count:       { fontSize: 11px, font: monospace, features: tnum }  # bare two-digit figures (sideCount), accent when chosen
 
-rounded: { small: 7px, row: 8px, key: 9px, card: 12px }   # on the leaf; what else has a corner: Corners, below
+rounded: { small: 5px, row: 6px, key: 7px, card: 10px }   # on the leaf; what else has a corner: Corners, below
 
 motion:   # transitions.dev's scale; design.go's motion* and easeDetent
   hoverIn: 90ms   # under the pointer, lit (hoverLook, Incipit's)
@@ -43,6 +45,31 @@ motion:   # transitions.dev's scale; design.go's motion* and easeDetent
 ---
 
 # MyMind's design
+
+**0.114, 克制的科技感** (the user's choice, from a draft held beside the
+snapshots, `直接替换 所有页面`): the same flat leaf, made exact as an
+instrument is. What it added, for every page, window and key:
+
+- **Figures in a monospace** (`mono`, `monoFont`): counts as two digits
+  (`%02d`), dates as `2006-01-02 · 周六 · W41`, a row's day as `10-12 +3d`
+  (`rowDay`), the names of parts and the left column's heads small, mono
+  and spaced (`partName`, `sideHead`).
+- **A strip of figures** under a page's head (`figureStrip`: cells cut by
+  hairlines, a figure and its name, the next thing to do at its end as an
+  accent link, `accentLink`) and a **meter** of segments for how far a
+  thing is (`meter`).
+- **Hairline keys and fields**: at rest white within ink at .13, under the
+  pointer the accent's tint and line (`keyFace`, `fieldFace`); MyGo's own
+  fields are the same through the theme (Surface white, Border a
+  hairline). Nothing at rest is a gray block but a well of tabs.
+- **What is chosen** is the accent's tint with a bar of 3 at its left
+  edge (the left column's rows, the settings' parts), its words in the
+  accent; tags and pills are outlined in their color, not filled.
+- **No icons in the left column** (a project's row has its color's small
+  square and its next step under it); the settings' parts are numbered.
+- **A live dot** breathes by what is doing now (`liveDot`, a `Loop` of
+  1.8 s; still when motion is off), and the ⌘J / ⌘K keys are named on the
+  bar (`kbd`).
 
 **Follow `DESIGN.apple.md`.** It is Apple's DESIGN.md from
 [awesome-design-md](https://github.com/VoltAgent/awesome-design-md), kept
@@ -64,7 +91,7 @@ these tokens.
 | No shadow on cards, buttons or text | none at all since 0.108.20: what floats over the page has a line of 1 at its edge instead (`lifted`, `floated`, `modal`; Incipit's, the user's choice), and two things drawn with the shadow's tool are not shadows (Lines, below) |
 | No gradient as decoration | none in the UI (the icons' own shading is theirs) |
 | A press scales the control down | `press`, on every key |
-| Don't mix radii grammars | 7, 8, 9, 12 on the leaf and nothing between; what floats, pictures, tags and dots have their own (Corners, below) |
+| Don't mix radii grammars | 5, 6, 7, 10 on the leaf and nothing between; what floats, pictures, tags and dots have their own (Corners, below) |
 
 Not taken: full-bleed photo tiles, the black global nav, pill CTAs (the
 user found small round corners right), 17px body (a desktop app's rows
@@ -72,9 +99,9 @@ are 14 to 16).
 
 ## Corners
 
-On the leaf a corner is one of four: 7 a small thing's (`radiusSmall`),
-8 a row's (`radiusRow`), 9 a key's, a tab's and a field's (`radiusPill`),
-12 a card's and the leaf's own (`radiusCard`). What else has a corner is
+On the leaf a corner is one of four (tighter at 0.114): 5 a small
+thing's (`radiusSmall`), 6 a row's (`radiusRow`), 7 a key's, a tab's and
+a field's (`radiusPill`), 10 a card's and the leaf's own (`radiusCard`). What else has a corner is
 of another kind, and each kind has its own, which the app has had for
 many versions and the user has seen so:
 
@@ -82,8 +109,8 @@ many versions and the user has seen so:
   10; 999 where the side is not known).
 - **A small tag on a row** (a word on a tint, smaller than a key: a tag
   in a note, a link's site, a holiday's mark, a key's name in the cheat
-  sheet): 6, or 4 where it is one line of the smallest type: a smaller
-  thing than a key, a smaller corner.
+  sheet): 4, outlined in its color (0.114): a smaller thing than a key,
+  a smaller corner.
 - **A picture** shown whole in a page (a clip's, a video's, a slide's):
   10.
 - **What floats** has a corner by its size, larger than anything on the
@@ -105,8 +132,8 @@ leaf has either.
 
 ## Icons
 
-- **Places and lists** (the top row's keys, the left column's rows, the
-  directory's folders, empty states): [Kubai Icons](https://github.com/kubai087/kubai-icons)
+- **Places and lists** (the top row's keys, the directory's folders,
+  empty states; the left column's rows have none since 0.114): [Kubai Icons](https://github.com/kubai087/kubai-icons)
   (MIT), `kubai.go`. Soft at rest; under the pointer or chosen, in the
   accent and in the pose the set gives each on hover, one fading into the
   other in `motion.fast`. Bitmaps drawn by `tools/kubai/gen.mjs` from

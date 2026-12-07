@@ -391,10 +391,13 @@ func (a *app) presentPanel(c *ui.Context) {
 
 		theme := map[string]int{"": 0, "light": 1, "color": 2}[p.Theme]
 		ui.Field(c, "风格", func() {
-			if ui.Segmented(c, &theme, "深色", "浅色", "彩色").FillWidth().Changed() {
-				v := []string{"", "light", "color"}[theme]
-				set("theme", func(p *model.Present) { p.Theme = v })
-			}
+			ui.Row(c).FillWidth().Children(func() {
+				if i := segmented(c, "present-theme", "风格", []string{"深色", "浅色", "彩色"}, theme); i != theme {
+					theme = i
+					v := []string{"", "light", "color"}[theme]
+					set("theme", func(p *model.Present) { p.Theme = v })
+				}
+			})
 		})
 		aspect := map[string]string{"": "自动", "16:9": "16:9", "4:3": "4:3"}[p.Aspect]
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
@@ -406,10 +409,13 @@ func (a *app) presentPanel(c *ui.Context) {
 		})
 		layout := map[string]int{"": 0, "cards": 1}[p.Layout]
 		ui.Field(c, "列表幻灯片", func() {
-			if ui.Segmented(c, &layout, "列表", "卡片").FillWidth().Changed() {
-				v := []string{"", "cards"}[layout]
-				set("layout", func(p *model.Present) { p.Layout = v })
-			}
+			ui.Row(c).FillWidth().Children(func() {
+				if i := segmented(c, "present-layout", "列表幻灯片", []string{"列表", "卡片"}, layout); i != layout {
+					layout = i
+					v := []string{"", "cards"}[layout]
+					set("layout", func(p *model.Present) { p.Layout = v })
+				}
+			})
 		})
 		reveal := p.Reveal
 		ui.Row(c).AlignItems(ui.Center).Children(func() {

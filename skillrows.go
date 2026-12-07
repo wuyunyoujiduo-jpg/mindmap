@@ -152,7 +152,7 @@ func (a *app) skillRow(c *ui.Context, e *skills.Entry, marksW float32, wide bool
 // statePill is a state: a pale pill, a dot of its color.
 func statePill(c *ui.Context, text string, col ui.Color) {
 	t := c.Theme()
-	ui.Row(c.Key("state")).Height(22).Padding(0, 8).Gap(6).Radius(radiusSmall).AlignItems(ui.Center).Shrink(1).MinWidth(0).Background(t.Text.Alpha(0.05)).Children(func() {
+	ui.Row(c.Key("state")).Height(22).Padding(0, 7).Gap(6).Radius(4).AlignItems(ui.Center).Shrink(1).MinWidth(0).Border(1, col.Alpha(0.35)).Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(col).Shrink(0)
 		ui.Text(c, text).FontSize(textCaption).TextColor(ink2(t)).SingleLine()
 	})

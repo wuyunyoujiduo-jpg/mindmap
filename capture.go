@@ -794,7 +794,10 @@ func (a *app) settingsView(c *ui.Context) {
 					row := ui.Row(c.Key("settings-tab:"+name)).Height(36).Padding(0, 10).Gap(10).Radius(radiusRow).AlignItems(ui.Center).
 						Cursor(ui.CursorPointer).Label(name).Background(t.Text.Alpha(0)).Transition(easeLook).FillWidth()
 					hot := on || row.Hovered()
-					if !on && hot {
+					switch {
+					case on: // as the left column's row: the accent's tint, a bar at its edge
+						row.Background(chosen(t))
+					case hot:
 						row.Background(t.Text.Alpha(0.05))
 					}
 					if row.Clicked() {
@@ -803,14 +806,12 @@ func (a *app) settingsView(c *ui.Context) {
 					press(row, 0.975)
 					row.Children(func() {
 						if on {
-							slidePill(c, "settings-tabs", radiusRow)
-							row.ZIndex(-1) // under the others, which the pill slides behind
+							ui.Box(c.Key("bar")).Absolute().Left(0).Top(10).Size(3, 16).Radius(2).Background(t.Accent).PassThrough()
 						}
-						// Its icon, as a row of the left column has.
-						kubaiIcon(c, settingsIcons[name], sideIconSize, hot)
+						mono(ui.Text(c, fmt.Sprintf("%02d", i+1)).FontSize(textCaption).TextColor(faint(t)).PassThrough())
 						txt := ui.Text(c, name).FontSize(textBody + 0.5).PassThrough()
 						if on {
-							txt.FontWeight(700)
+							txt.FontWeight(700).TextColor(t.Accent)
 						} else if !hot {
 							txt.TextColor(ink2(t))
 						}

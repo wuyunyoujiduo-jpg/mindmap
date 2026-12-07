@@ -168,7 +168,7 @@ func (a *app) wrapView(c *ui.Context) {
 					if d.Before(today(a.now())) {
 						col = t.Danger
 					}
-					ui.Text(c, dayLabel(*d, a.now())).FontSize(textSmall).TextColor(col)
+					mono(ui.Text(c, rowDay(*d, a.now())).FontSize(textSmall).TextColor(col))
 				}
 			})
 			ui.Row(c).Wrap().Gap(8).GapY(8).FillWidth().Children(func() {

@@ -18,6 +18,7 @@ func TestPickSeveralTasks(t *testing.T) {
 	}
 	a.goToday()
 	a.tasks.view = tasksAll
+	a.notice = "" // the toast of the last added lies over the last rows
 	tt.Frame()
 	tt.Frame()
 	if err := tt.Click("任务 写周报"); err != nil {

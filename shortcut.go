@@ -149,8 +149,9 @@ func (a *app) shortcutField(c *ui.Context, name, value, def string, set func(acc
 	}
 	ui.Row(c.Key("sc:" + name)).Gap(10).AlignItems(ui.Center).Children(func() {
 		box := ui.Row(c.Key("rec")).Width(180).Height(30).Padding(0, 10).AlignItems(ui.Center).
-			Radius(radiusPill).Background(blockFill(t)).Transition(easeLook).Focusable().Cursor(ui.CursorPointer).
+			Radius(radiusPill).Transition(easeLook).Focusable().Cursor(ui.CursorPointer).
 			Label(name).Tooltip("点一下，再按下新的组合键")
+		fieldFace(box, t)
 		if recording { // as a field written in: white, in the accent's line
 			box.Background(t.Background).InsetShadow(0, 0, 0, 1.5, t.Accent)
 		}

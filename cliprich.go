@@ -663,7 +663,8 @@ func (a *app) formatBar(c *ui.Context, key string, d *clipDoc, mark func()) ui.E
 	bar.Children(func() {
 		if d.linking {
 			in := ui.TextInputBase(c.Key("address"), &d.address).Placeholder("粘贴链接地址，回车确定").Label("链接地址").
-				FontSize(textSmall).Width(240).Height(28).Padding(0, 8).Radius(radiusSmall).Background(t.Text.Alpha(0.05)).AutoFocus()
+				FontSize(textSmall).Width(240).Height(28).Padding(0, 8).Radius(radiusSmall).AutoFocus()
+			fieldFace(in, t)
 			d.typing = in.Focused()
 			if in.Submitted() {
 				if u := strings.TrimSpace(d.address); u != "" {

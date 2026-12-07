@@ -108,8 +108,8 @@ func kubaiKey(c *ui.Context, name, label, tip string, open, quiet bool) ui.Eleme
 	switch {
 	case open:
 		b.Background(t.Accent.Alpha(0.12))
-	case hot:
-		b.Background(t.Text.Alpha(0.06))
+	case hot: // a breath of the accent (0.114)
+		b.Background(t.Accent.Alpha(0.08))
 	}
 	press(b, 0.92)
 	b.Children(func() { kubaiIconOf(c, name, 26, hot || open, quiet) })

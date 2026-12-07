@@ -464,10 +464,13 @@ func (a *app) nodeStylePanel(c *ui.Context) {
 			toggle("U", "underline", st.Underline, func(s *model.NodeStyle, on bool) { s.Underline = on })
 		})
 		align := map[string]int{"": 0, "left": 0, "center": 1, "right": 2}[st.Align]
-		if ui.Segmented(c, &align, "左对齐", "居中", "右对齐").FillWidth().Changed() {
-			v := []string{"", "center", "right"}[align]
-			a.setNodeStyle(n, "align", func(s *model.NodeStyle) { s.Align = v })
-		}
+		ui.Row(c).FillWidth().Children(func() {
+			if i := segmented(c, "topic-align", "对齐", []string{"左对齐", "居中", "右对齐"}, align); i != align {
+				align = i
+				v := []string{"", "center", "right"}[align]
+				a.setNodeStyle(n, "align", func(s *model.NodeStyle) { s.Align = v })
+			}
+		})
 		colorField("文字颜色", "color", st.Color, func(s *model.NodeStyle, hex string) { s.Color = hex })
 
 		ui.Divider(c)

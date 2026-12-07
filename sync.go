@@ -458,6 +458,15 @@ func (a *app) openSyncSettings() {
 	a.settingsHome = false
 }
 
+// syncFootOrNil is the sync's line as a column's foot, or none while there
+// is no sync.
+func (a *app) syncFootOrNil(c *ui.Context) func() {
+	if !a.syncReady() {
+		return nil
+	}
+	return func() { a.syncFoot(c) }
+}
+
 // syncFoot is the sidebar's line on the sync, which opens its settings.
 func (a *app) syncFoot(c *ui.Context) {
 	if !a.syncReady() {
@@ -481,12 +490,24 @@ func (a *app) syncFoot(c *ui.Context) {
 		a.later(a.openSyncSettings)
 	}
 	b.Children(func() {
-		if a.syncBusy {
-			ui.Spinner(c).Size(12, 12)
-		} else {
-			glyph(c, iconCloud, 14, col)
+		// A dot that says how it stands, green, red or still gray, and the
+		// words in the monospace (0.114's look).
+		switch {
+		case a.syncBusy:
+			liveDot(c, "busy", t.Accent)
+		default:
+			dot := t.Success
+			switch {
+			case a.syncErr != "":
+				dot = t.Danger
+			case a.syncAt.IsZero():
+				dot = faint(t)
+			}
+			ui.Box(c).Size(9, 9).Shrink(0).Center().PassThrough().Children(func() {
+				ui.Box(c).Size(6, 6).Radius(3).Background(dot).PassThrough()
+			})
 		}
-		ui.Text(c, a.syncLabel()).FontSize(textCaption).TextColor(col).NoWrap().PassThrough()
+		mono(ui.Text(c, a.syncLabel()).FontSize(11).TextColor(col).NoWrap().PassThrough())
 	})
 }
 

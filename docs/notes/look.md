@@ -32,9 +32,10 @@ Code: `design.go`, `icons.go`, `view.go`, `side.go`, `bar.go`, `write.go`; `DESI
   into columns by thin lines: what of the place shows, the page, what is
   chosen.
 - The left column (`side.go`, `sidePane`, `sideRow`; put away by
-  `config.HideTree`; a row's count a small tablet of one width,
-  `sideCount`, white on the row chosen, on the danger's tint for what
-  is late: bare faint figures read as left over, the user found) is
+  `config.HideTree`; a row's count two mono digits, `sideCount`, in the
+  accent on the row chosen and the danger for what is late: since 0.114's
+  draft, which the user chose, no longer the small tablets that bare
+  faint figures had been replaced with) is
   the one way to narrow a page: 今天's lists, what
   waits for a place, and the maps to see the tasks of alone
   (`todaySide`); 项目's directory (`tree.go`, `mapTree`: folders that
@@ -122,3 +123,14 @@ place, map, sheet, view, clip, list or task shown is a step, a topic
 chosen on the canvas is not, but a jump to another topic of the map is
 (`goToNode` calls `navJump`). A spot gone (a map deleted, a clip put
 away) is passed over. In 前往's menu and the palette.
+- 0.114 made the whole look 克制的科技感 from a draft the user chose
+  (`DESIGN.md`'s head says what): mono figures, the figure strip, hairline
+  keys and fields, the chosen as the accent's tint with an edge bar. What
+  it taught: MyGo's own widgets take their fill from the theme's Surface,
+  so the theme's Surface is white and its Border a hairline, and the
+  stock `ui.Segmented` draws its chosen part with a shadow, so the app's
+  `segmented` stands in for it everywhere (in a column, inside a row: it
+  grows on a basis of 0). A strip under the head of 今天 took the room the
+  week's and the month's grids need (`TestHoursMakeTasks`): those views
+  say their figures on the head's line. `liveDot` loops, so a page with
+  one draws every frame while it shows; it is still when motion is off.

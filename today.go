@@ -147,7 +147,7 @@ func (a *app) doneToday(now time.Time) []taskItem {
 // siteChip is the site of a link taken out of a title, small beside it.
 func siteChip(c *ui.Context, site string) {
 	t := c.Theme()
-	ui.Row(c).Height(22).Padding(0, 7).Gap(5).Radius(6).AlignItems(ui.Center).Background(t.Text.Alpha(0.06)).Shrink(0).MaxWidth(170).Children(func() {
+	ui.Row(c).Height(22).Padding(0, 7).Gap(5).Radius(4).AlignItems(ui.Center).Border(1, t.Text.Alpha(0.13)).Shrink(0).MaxWidth(170).Children(func() {
 		ui.Box(c).Size(6, 6).Radius(2).Background(t.TextMuted).Shrink(0)
 		ui.Text(c, site).FontSize(12.5).TextColor(t.Text.MixOklab(t.TextMuted, 0.5)).SingleLine()
 	})
@@ -749,11 +749,13 @@ func textKey(c *ui.Context, text, label, tip string) ui.Element {
 	b := ui.Box(c.Key("textkey:"+label)).Height(28).Padding(0, 12).Radius(radiusPill).Center().Cursor(ui.CursorPointer).Label(label).Tooltip(tip).
 		Shrink(0).Background(t.Text.Alpha(0))
 	hoverLook(b)
-	if b.Hovered() {
-		b.Background(t.Text.Alpha(0.06))
+	ink := t.Text.MixOklab(t.TextMuted, 0.5)
+	if b.Hovered() { // a breath of the accent, the words in it (0.114)
+		b.Background(t.Accent.Alpha(0.08))
+		ink = t.Accent
 	}
 	b.Children(func() {
-		ui.Text(c, text).FontSize(textSmall).TextColor(t.Text.MixOklab(t.TextMuted, 0.5)).NoWrap().PassThrough()
+		ui.Text(c, text).FontSize(textSmall).TextColor(ink).NoWrap().PassThrough()
 	})
 	return press(b, 0.96)
 }

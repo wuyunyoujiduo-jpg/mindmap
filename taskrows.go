@@ -227,11 +227,12 @@ func (a *app) taskRowBody(c *ui.Context, it taskItem, overdue, once bool) {
 		a.tasks.rowsNow = append(a.tasks.rowsNow, it.key())
 	}
 	if a.tasks.picked[it.key()] && !once {
-		row.Background(chosen(t)).Radius(radiusRow).BorderColor(t.Text.Alpha(0))
+		row.Background(chosen(t)).Radius(radiusRow).BorderColor(t.Text.Alpha(0)).InsetShadow(0, 0, 0, 1, chosenLine(t))
 	}
 	if a.tasks.sel == it.key() && !once {
-		// Chosen, it is a round block; its line goes, keeping its room.
-		row.Background(chosen(t)).Radius(radiusRow).BorderColor(t.Text.Alpha(0))
+		// Chosen, it is a round block in the accent's breath and line; its
+		// line under goes, keeping its room.
+		row.Background(chosen(t)).Radius(radiusRow).BorderColor(t.Text.Alpha(0)).InsetShadow(0, 0, 0, 1, chosenLine(t))
 		if a.tasks.reveal == it.key() { // gone to by the keyboard, it is brought into view
 			row.ScrollIntoView()
 			a.tasks.reveal = ""
@@ -305,7 +306,7 @@ func (a *app) taskRowBody(c *ui.Context, it taskItem, overdue, once bool) {
 			if !once && (overdue || !it.done() && d.Before(today(a.now()))) {
 				col = t.Danger
 			}
-			label := dayLabel(*d, a.now())
+			label := rowDay(*d, a.now())
 			switch {
 			case once: // done this time: the day it comes next
 				label = "下次 " + label
@@ -323,21 +324,10 @@ func (a *app) taskRowBody(c *ui.Context, it taskItem, overdue, once bool) {
 			if table { // the column of its day, its words at the column's end
 				ui.Row(c).Width(taskColDay).Shrink(0).PassThrough().Children(func() {
 					ui.Spacer(c)
-					if col == t.Danger {
-						ui.Box(c).Padding(2, 8).Radius(6).Background(t.Danger.Alpha(0.1)).Children(func() {
-							ui.Text(c, label).FontSize(textCaption).TextColor(t.Danger).FontFeatures("tnum").NoWrap()
-						})
-					} else {
-						ui.Text(c, label).FontSize(textSmall).TextColor(col).FontFeatures("tnum").NoWrap()
-					}
-				})
-			} else if col == t.Danger {
-				// Late, its day is a small pale tag.
-				ui.Box(c).Padding(2, 8).Radius(6).Background(t.Danger.Alpha(0.1)).Shrink(0).PassThrough().Children(func() {
-					ui.Text(c, label).FontSize(textCaption).TextColor(t.Danger).FontFeatures("tnum").NoWrap()
+					mono(ui.Text(c, label).FontSize(textCaption).TextColor(col).NoWrap()) // late: in the danger's ink, no block (0.114)
 				})
 			} else {
-				ui.Text(c, label).FontSize(textSmall).TextColor(col).FontFeatures("tnum").Shrink(0).PassThrough()
+				mono(ui.Text(c, label).FontSize(textCaption).TextColor(col).Shrink(0).PassThrough())
 			}
 		} else if table {
 			// With no day, its column keeps its room: the project's stood
@@ -366,7 +356,7 @@ func taskTableHead(c *ui.Context, ofMap bool) {
 	ui.Row(c.Key("table-head")).Height(28).Padding(0, 6).Gap(12).AlignItems(ui.Center).FillWidth().
 		BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Children(func() {
 		name := func(s string) ui.Element {
-			return ui.Text(c, s).FontSize(textCaption).FontWeight(700).LetterSpacing(0.3).TextColor(faint(t)).NoWrap()
+			return mono(ui.Text(c, s).FontSize(10.5).LetterSpacing(0.8).TextColor(faint(t)).NoWrap())
 		}
 		ui.Box(c).Width(18).Shrink(0)
 		ui.Box(c).Grow(1).Basis(0).Children(func() { name("任务") })
@@ -389,16 +379,20 @@ func taskPills(c *ui.Context, it taskItem) {
 	}
 	// A priority has its color; a state is gray with a dot of its own, so
 	// that a row has one color on it, not three.
+	// Each a hairline of its color round its word, no fill (0.114's
+	// look); 进行中's dot breathes (liveDot).
 	pill := func(key, text string, col ui.Color, dot bool) {
-		bg, ink := tinted(t, col)
-		if dot {
-			bg, ink = t.Text.Alpha(0.06), ink2(t)
-		}
-		ui.Row(c.Key("pill:"+key)).Height(19).Padding(0, 7).Gap(4).Radius(6).AlignItems(ui.Center).Shrink(0).Background(bg).PassThrough().Children(func() {
+		_, ink := tinted(t, col)
+		ui.Row(c.Key("pill:"+key)).Height(19).Padding(0, 6).Gap(5).Radius(4).AlignItems(ui.Center).Shrink(0).
+			Border(1, col.Alpha(0.35)).PassThrough().Children(func() {
 			if dot {
-				ui.Box(c).Size(5, 5).Radius(3).Background(col)
+				if key == "state" && task.Status == model.StatusDoing {
+					liveDot(c, "live", col)
+				} else {
+					ui.Box(c).Size(5, 5).Radius(3).Background(col)
+				}
 			}
-			ui.Text(c, text).FontSize(11).FontWeight(700).TextColor(ink).NoWrap()
+			ui.Text(c, text).FontSize(11).FontWeight(600).TextColor(ink).NoWrap()
 		})
 	}
 	if task.Priority != model.PriorityNone {
@@ -427,19 +421,22 @@ func (a *app) taskCircle(c *ui.Context, it taskItem, size float32) {
 	}
 	fill := box.AnimateTo("done", target, ui.Animation{Duration: motionFast, Ease: easeDetent, NonMotion: true})
 	hint := box.AnimateTo("hover", b2f(box.Hovered() && !done), ui.Animation{Duration: motionQuick, NonMotion: true})
+	// A small square of round corners (0.114's look; a circle before),
+	// filled with the accent as it is ticked.
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
-		rr := ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}
+		rr := ui.Rect{X: r.X + 1.5, Y: r.Y + 1.5, W: r.W - 3, H: r.H - 3}
+		corner := rr.W * 0.3
 		if hint > 0 {
-			p.Fill(rr, col.Alpha(0.16*hint), rr.W/2)
+			p.Fill(rr, col.Alpha(0.16*hint), corner)
 		}
 		if fill < 1 {
-			p.Stroke(rr, col.Alpha(1-fill), rr.W/2, 1.6)
+			p.Stroke(rr, col.Alpha(1-fill), corner, 1.5)
 		}
 		if fill > 0 {
 			k := 0.5 + 0.5*fill // it grows as it fills
 			in := ui.Rect{X: rr.X + rr.W*(1-k)/2, Y: rr.Y + rr.H*(1-k)/2, W: rr.W * k, H: rr.H * k}
-			p.Fill(in, t.TextMuted.Alpha(0.5*fill), in.W/2)
-			drawIcon(p, r, size*0.62*k, iconCheck, t.Background.Alpha(fill))
+			p.Fill(in, t.Accent.Alpha(0.85*fill), corner*k)
+			drawIcon(p, r, size*0.62*k, iconCheck, ui.Hex("#FFFFFF").Alpha(fill))
 		}
 	})
 	press(box, 0.88)
@@ -542,4 +539,31 @@ func (a *app) foldTasks(group string, fold bool) {
 		a.cfg.TasksFolded = append(a.cfg.TasksFolded, group)
 	}
 	a.cfg.save()
+}
+
+// rowDay is a task's day on its row, in the monospace's way (0.114, the
+// draft the user chose): 今天, 明天 and 昨天 in words, another day as
+// 12-08, and with it how far it is, +3d ahead or −3d late, within a
+// month; of another year, its year too.
+func rowDay(d, now time.Time) string {
+	n := daysBetween(today(now), d)
+	switch n {
+	case 0:
+		return "今天"
+	case 1:
+		return "明天"
+	case -1:
+		return "昨天"
+	}
+	s := d.Format("01-02")
+	if d.Year() != now.Year() {
+		s = d.Format("2006-01-02")
+	}
+	switch {
+	case n > 0 && n <= 31:
+		s += fmt.Sprintf(" +%dd", n)
+	case n < 0 && n >= -31:
+		s += fmt.Sprintf(" −%dd", -n)
+	}
+	return s
 }

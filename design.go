@@ -24,10 +24,10 @@ import (
 
 // Corners: a card's, a row's in a card, and a small thing's.
 const (
-	radiusCard  = 12
-	radiusRow   = 8
-	radiusSmall = 7
-	radiusPill  = 9 // a key, a tab, a field: a small round corner, not a pill
+	radiusCard  = 10
+	radiusRow   = 6
+	radiusSmall = 5
+	radiusPill  = 7 // a key, a tab, a field: a small round corner, not a pill
 )
 
 // keyHeight is the height of a key of words.
@@ -77,16 +77,16 @@ func pagePad() float32 {
 // theme's TextMuted for words on things, faint for counts and small names.
 func ink2(t *ui.Theme) ui.Color {
 	if t.Dark {
-		return ui.Hex("#C7C7CC")
+		return ui.Hex("#C9CAD1")
 	}
-	return ui.Hex("#48484D")
+	return ui.Hex("#3F4148")
 }
 
 func faint(t *ui.Theme) ui.Color {
 	if t.Dark {
-		return ui.Hex("#6E6E73")
+		return ui.Hex("#6C6F7A")
 	}
-	return ui.Hex("#A9A9AF")
+	return ui.Hex("#9A9DA6")
 }
 
 // teal is the hue of the lens 来源 (lens.go), and of nothing else: calm,
@@ -116,10 +116,105 @@ func figures(c *ui.Context, fs ...figure) ui.Element {
 	return ui.Row(c.Key("figures")).Gap(18).Shrink(0).Children(func() {
 		for _, f := range fs {
 			ui.Row(c.Key(f.name)).Gap(5).AlignItems(ui.Center).Label(fmt.Sprintf("%d %s", f.n, f.name)).Children(func() {
-				ui.Text(c, fmt.Sprint(f.n)).FontSize(textSmall).FontWeight(700).FontFeatures("tnum")
+				mono(ui.Text(c, fmt.Sprint(f.n)).FontSize(textSmall).FontWeight(700))
 				ui.Text(c, f.name).FontSize(textSmall).TextColor(t.TextMuted).NoWrap()
 			})
 		}
+	})
+}
+
+// A figure's tone: the ink, done's green, late's red.
+const (
+	toneInk = iota
+	toneDone
+	toneLate
+)
+
+// figureCell is a figure of a strip, with its tone.
+type figureCell struct {
+	figure
+	tone int
+}
+
+// figureStrip is a page's figures as one strip under its name (0.114, the
+// draft the user chose): each a cell, its figure large in the monospace,
+// two digits at least, what it counts after it; cells cut by hairlines;
+// what tail builds at its end (今天's 收工).
+func figureStrip(c *ui.Context, cells []figureCell, tail func()) ui.Element {
+	t := c.Theme()
+	strip := ui.Row(c.Key("figures")).FillWidth().Shrink(0).AlignItems(ui.Stretch).Radius(radiusRow+2).
+		Border(1, t.Border).Clip()
+	strip.Children(func() {
+		for i, f := range cells {
+			cell := ui.Row(c.Key(f.name)).Grow(1).Basis(0).MinWidth(0).Padding(8, 14).Gap(8).AlignItems(ui.End).
+				Label(fmt.Sprintf("%d %s", f.n, f.name))
+			if i < len(cells)-1 || tail != nil {
+				cell.BorderWidth(0, 1, 0, 0).BorderColor(hairline(t))
+			}
+			if narrowLayout {
+				cell.Padding(7, 10).Gap(5)
+			}
+			cell.Children(func() {
+				col := t.Text
+				switch {
+				case f.tone == toneDone && f.n > 0:
+					col = t.Success
+				case f.tone == toneLate && f.n > 0:
+					col = t.Danger
+				}
+				mono(ui.Text(c, fmt.Sprintf("%02d", f.n)).FontSize(19).FontWeight(600).TextColor(col).LineHeight(1.1).NoWrap())
+				ui.Text(c, f.name).FontSize(textCaption).TextColor(t.TextMuted).Margin(0, 0, 2).SingleLine().Shrink(1).MinWidth(0)
+			})
+		}
+		if tail != nil {
+			ui.Row(c.Key("tail")).Shrink(0).AlignItems(ui.Center).Padding(0, 6).Children(tail)
+		}
+	})
+	return strip
+}
+
+// meter is how far a thing is in steps, as many as there are, each a
+// short bar, those done in done's green (今天's tasks under its figures).
+// Past 24 it is one bar, filled to how far.
+func meter(c *ui.Context, key string, done, all int) {
+	t := c.Theme()
+	if all == 0 {
+		return
+	}
+	row := ui.Row(c.Key(key)).Height(4).Gap(3).FillWidth().Shrink(0).PassThrough()
+	if all > 24 {
+		row.Gap(0).Radius(2).Background(t.Text.Alpha(0.08)).Children(func() {
+			ui.Box(c).WidthPercent(100 * float32(done) / float32(all)).FillHeight().Radius(2).Background(t.Success)
+		})
+		return
+	}
+	row.Children(func() {
+		for i := range all {
+			col := t.Text.Alpha(0.08)
+			if i < done {
+				col = t.Success
+			}
+			ui.Box(c).Grow(1).Basis(0).FillHeight().Radius(1).Background(col)
+		}
+	})
+}
+
+// monoFont is the system's monospace, for figures, dates, counts and the
+// keys of the keyboard (0.114's look: a quiet tech, the user's choice).
+const monoFont = "monospace"
+
+// mono sets a text in the monospace, its digits of one width.
+func mono(el ui.Element) ui.Element { return el.Font(monoFont).FontFeatures("tnum") }
+
+// kbd is a key of the keyboard written on the page (⌘J, ⌘K): small, in
+// the monospace, in a hairline box. Not on a phone, which has none.
+func kbd(c *ui.Context, text string) {
+	if onPhone {
+		return
+	}
+	t := c.Theme()
+	ui.Box(c.Key("kbd:"+text)).Padding(1, 5).Radius(4).Border(1, t.Border).Shrink(0).PassThrough().Children(func() {
+		mono(ui.Text(c, text).FontSize(11).TextColor(t.TextMuted).NoWrap().PassThrough())
 	})
 }
 
@@ -140,7 +235,9 @@ func pageHeadOver(c *ui.Context, key, title, sub string, fs []figure, right func
 	if narrowLayout || over {
 		line = ui.Column // on a phone, what is at its right goes under it
 	}
-	head := line(c.Key(key)).Padding(14, 0, 10).Gap(12).AlignItems(ui.End).Shrink(0).FillWidth().DragWindow()
+	// What is at its right stands level with its name, and the strip of
+	// figures is under them both, the page's width (0.114, as 今天's).
+	head := line(c.Key(key)).Padding(14, 0, 10).Gap(12).AlignItems(ui.Center).Shrink(0).FillWidth().DragWindow()
 	if narrowLayout { // under the row of keys at once, its parts one under another
 		head.AlignItems(ui.Stretch).Padding(2, 0, 10).Gap(10)
 	}
@@ -159,14 +256,18 @@ func pageHeadOver(c *ui.Context, key, title, sub string, fs []figure, right func
 					ui.Text(c, sub).FontSize(textBody).TextColor(ink2(t)).Margin(0, 0, 4).SingleLine().Shrink(1).MinWidth(0)
 				}
 			})
-			if len(fs) > 0 {
-				figures(c, fs...)
-			}
 		})
 		if right != nil {
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0).Children(right)
 		}
 	})
+	if len(fs) > 0 {
+		cells := make([]figureCell, len(fs))
+		for i, f := range fs {
+			cells[i] = figureCell{figure: f}
+		}
+		figureStrip(c, cells, nil).Margin(0, 0, 12)
+	}
 }
 
 // captureBox is the box of a line to write something down in, the same
@@ -175,14 +276,16 @@ func pageHeadOver(c *ui.Context, key, title, sub string, fs []figure, right func
 // has the focus (captureFocus).
 func captureBox(c *ui.Context, key string) ui.Element {
 	t := c.Theme()
+	// A dashed line on the white, where a thing is yet to be written
+	// (0.114's look); white with the accent's line while written in.
 	return ui.Row(c.Key(key)).MinHeight(44).Padding(4, 8, 4, 14).Gap(10).Radius(radiusRow+2).AlignItems(ui.Center).FillWidth().Shrink(0).
-		Background(blockFill(t)).Border(1.5, t.Text.Alpha(0)).Transition(easeLook)
+		Background(t.Text.Alpha(0)).Border(1, t.Text.Alpha(0.2)).BorderStyle(ui.BorderDashed).Transition(easeLook)
 }
 
 // captureFocus outlines a captureBox whose field has the focus.
 func captureFocus(c *ui.Context, box, field ui.Element) {
 	if field.Focused() {
-		focusHalo(box.Background(cardColor(c.Theme())), c.Theme()) // white, in the accent's line
+		focusHalo(box.Background(cardColor(c.Theme())).BorderStyle(ui.BorderSolid), c.Theme()) // white, in the accent's line
 	}
 }
 
@@ -234,7 +337,7 @@ func slidePill(c *ui.Context, group string, radius float32) {
 	if t.Dark {
 		pill.Shadow(0, 0, 0, 1, ui.RGBA(255, 255, 255, 0.08))
 	} else {
-		pill.Shadow(0, 0, 0, 0.5, ui.RGBA(0, 0, 0, 0.1)).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.07))
+		pill.Shadow(0, 0, 0, 1, ui.RGBA(0, 0, 0, 0.09)) // a hairline round it, no fall of shadow (0.114)
 	}
 }
 
@@ -242,7 +345,7 @@ func slidePill(c *ui.Context, group string, radius float32) {
 // its track.
 func pillColor(t *ui.Theme) ui.Color {
 	if t.Dark {
-		return ui.Hex("#3A3A3C")
+		return ui.Hex("#34363E")
 	}
 	return ui.Hex("#FFFFFF")
 }
@@ -251,7 +354,7 @@ func pillColor(t *ui.Theme) ui.Color {
 // leaf lies on.
 func ground(t *ui.Theme) ui.Color {
 	if t.Dark {
-		return ui.Hex("#0E0E10")
+		return ui.Hex("#0D0E11")
 	}
 	return ui.Hex(groundNow().ground)
 }
@@ -266,7 +369,7 @@ type groundLook struct {
 // grounds are the grounds to choose from in the settings; the first, the
 // leaf's own white, is the one taken until another is chosen.
 var grounds = []groundLook{
-	{"", "浅灰", "#F5F5F7", "#EBEBEE", "#FFFFFF"},
+	{"", "浅灰", "#F2F3F6", "#E7E8ED", "#FFFFFF"},
 	{"violet", "淡紫", "#F4F3FB", "#E9E8F5", "#FFFFFF"},
 	{"blue", "淡蓝", "#F1F5FA", "#E6EBF2", "#FFFFFF"},
 	{"cream", "米色", "#F7F4EE", "#EFE9DF", "#FFFFFF"},
@@ -284,10 +387,11 @@ func groundNow() groundLook {
 	return grounds[0]
 }
 
-// raise gives an element a card's look on the leaf: a pale block, no
-// line and no shadow; its color goes smoothly where it changes.
+// raise gives an element a card's look on the leaf: a breath of a block
+// with a hairline round it, no shadow (0.114's look: exact edges; a pale
+// block with no line before); its color goes smoothly where it changes.
 func raise(el ui.Element, t *ui.Theme) ui.Element {
-	return el.Background(blockFill(t)).Transition(easeLook)
+	return el.Background(t.Text.Alpha(0.022)).InsetShadow(0, 0, 0, 1, t.Text.Alpha(0.09)).Transition(easeLook)
 }
 
 // blockFill is the fill of a block on the leaf: a card, a field, a track.
@@ -418,7 +522,7 @@ func tray(c *ui.Context, key string) ui.Element {
 func trayHead(c *ui.Context, key, title, sub string, right func()) ui.Element {
 	t := c.Theme()
 	return ui.Row(c.Key(key)).Height(30).Padding(0, 4, 6).Gap(8).AlignItems(ui.Center).FillWidth().Shrink(0).Children(func() {
-		ui.Text(c, title).FontSize(textSmall).FontWeight(700).TextColor(t.Text.MixOklab(t.TextMuted, 0.45)).NoWrap()
+		mono(ui.Text(c, title).FontSize(11.5).FontWeight(600).LetterSpacing(0.8).TextColor(t.Text.MixOklab(t.TextMuted, 0.45)).NoWrap())
 		if sub != "" {
 			ui.Text(c, sub).FontSize(textSmall).TextColor(t.TextMuted).Shrink(1).MinWidth(0).SingleLine()
 		}
@@ -463,19 +567,51 @@ func textLink(c *ui.Context, text, label string) ui.Element {
 	return l
 }
 
-// key gives a button the look of a key: a white face with a thin ring,
-// a shade under the pointer.
-func key(b ui.Element, t *ui.Theme) ui.Element {
-	// No ring: a shade of the ground, a little more under the pointer.
-	switch {
-	case b.Pressed():
-		b.Background(t.Text.Alpha(0.11))
-	case b.Hovered():
-		b.Background(t.Text.Alpha(0.08))
-	default:
-		b.Background(t.Text.Alpha(0.05))
+// fieldFace is the face of a field at rest (0.114): white, a hairline
+// round it; darker under the pointer.
+func fieldFace(el ui.Element, t *ui.Theme) ui.Element {
+	el.Background(cardColor(t)).Border(1, t.Text.Alpha(0.13))
+	if el.Hovered() {
+		el.BorderColor(t.Text.Alpha(0.24))
 	}
+	return el
+}
+
+// accentLink is a few words in the accent, bold, with a chevron after
+// them, that start something: 收工 at the end of 今天's figures (0.114).
+func accentLink(c *ui.Context, text, label, tip string) ui.Element {
+	t := c.Theme()
+	b := ui.Row(c.Key("accent-link:"+label)).Height(28).Padding(0, 10).Gap(5).Radius(radiusPill).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).Label(label).Tooltip(tip).Shrink(0).Background(t.Accent.Alpha(0))
+	hoverLook(b)
+	if b.Hovered() {
+		b.Background(t.Accent.Alpha(0.08))
+	}
+	b.Children(func() {
+		ui.Text(c, text).FontSize(textSmall).FontWeight(700).TextColor(t.Accent).NoWrap().PassThrough()
+		glyph(c, iconForward, 10, t.Accent)
+	})
+	return press(b, 0.96)
+}
+
+// key gives a button the look of a key: a white face with a hairline
+// round it; under the pointer a breath of the accent, its line too
+// (0.114's look, the draft the user chose; a shade of the ground before).
+func key(b ui.Element, t *ui.Theme) ui.Element {
+	keyFace(b, t, b.Hovered(), b.Pressed())
 	return press(hoverLook(b), 0.97)
+}
+
+// keyFace is the face of a key, pointed at (hot) or pressed.
+func keyFace(b ui.Element, t *ui.Theme, hot, pressed bool) {
+	switch {
+	case pressed:
+		b.Background(t.Accent.Alpha(0.14)).InsetShadow(0, 0, 0, 1, t.Accent.Alpha(0.45))
+	case hot:
+		b.Background(t.Accent.Alpha(0.07)).InsetShadow(0, 0, 0, 1, t.Accent.Alpha(0.35))
+	default:
+		b.Background(cardColor(t)).InsetShadow(0, 0, 0, 1, t.Text.Alpha(0.13))
+	}
 }
 
 // dropButton is a key that opens a menu (the caller's Menu): its text
@@ -506,7 +642,14 @@ func hairline(t *ui.Theme) ui.Color { return t.Border.Alpha(0.75) }
 
 // sectionHeader is the small heading of a part of a panel.
 func sectionHeader(c *ui.Context, text string) ui.Element {
-	return ui.Text(c, text).FontSize(textCaption).Bold().TextColor(c.Theme().TextMuted)
+	return partName(c, text)
+}
+
+// partName is the small name of a part: in the monospace, spaced, muted
+// (0.114's look; the heads of the left column, of a list's groups, of a
+// field of the settings).
+func partName(c *ui.Context, text string) ui.Element {
+	return mono(ui.Text(c, text).FontSize(11).FontWeight(600).LetterSpacing(0.8).TextColor(c.Theme().TextMuted))
 }
 
 // inlineInput is a line of text edited in place: no box until hovered or
@@ -598,14 +741,7 @@ func chipButton(c *ui.Context, text, label, tip string) ui.Element {
 		Label(label).Tooltip(tip).Shrink(0)
 	hoverLook(b)
 	press(b, 0.96)
-	switch {
-	case b.Pressed():
-		b.Background(t.Text.Alpha(0.12))
-	case b.Hovered():
-		b.Background(t.Text.Alpha(0.09))
-	default:
-		b.Background(t.Text.Alpha(0.05))
-	}
+	keyFace(b, t, b.Hovered(), b.Pressed())
 	b.Children(func() { ui.Text(c, text).FontSize(textSmall).NoWrap().PassThrough() })
 	return b
 }
@@ -661,7 +797,7 @@ func ghostButton(c *ui.Context, text, tip string) ui.Element {
 func searchBox(c *ui.Context, key string, value *string, placeholder, label, tip string, width float32) ui.Element {
 	t := c.Theme()
 	box := ui.Row(c.Key(key+"-box")).Height(keyHeight).Width(width).Shrink(1).MinWidth(80).Padding(0, 12).Gap(7).Radius(radiusPill).
-		AlignItems(ui.Center).Background(t.Text.Alpha(0.05)).Border(1.5, t.Text.Alpha(0))
+		AlignItems(ui.Center).Background(cardColor(t)).Border(1, t.Text.Alpha(0.13))
 	hoverLook(box)
 	var in ui.Element
 	box.Children(func() {
@@ -671,7 +807,7 @@ func searchBox(c *ui.Context, key string, value *string, placeholder, label, tip
 		case in.Focused():
 			focusHalo(box.Background(cardColor(t)), t)
 		case box.Hovered():
-			box.Background(t.Text.Alpha(0.075))
+			box.BorderColor(t.Text.Alpha(0.24))
 		}
 	})
 	return in
@@ -699,19 +835,22 @@ func listRow(c *ui.Context, ic icon, text string) ui.Element {
 
 // pill is a small rounded label, as a kind or a category.
 func pill(c *ui.Context, text string, bg, fg ui.Color) ui.Element {
-	return ui.Box(c.Key("pill:"+text)).Padding(2, 8).Radius(999).Background(bg).Shrink(0).Children(func() {
+	return ui.Box(c.Key("pill:"+text)).Padding(2, 7).Radius(4).Background(bg).Shrink(0).Children(func() {
 		ui.Text(c, text).FontSize(textCaption).TextColor(fg).NoWrap()
 	})
 }
 
-// chosen is the fill of the row chosen in a list: a neutral gray, as the
-// accent would shout across a quiet page.
+// chosen is the fill of the row chosen in a list: a breath of the accent
+// (0.114's look, after the draft the user chose; a neutral gray before).
 func chosen(t *ui.Theme) ui.Color {
 	if t.Dark {
-		return t.Text.Alpha(0.12)
+		return t.Accent.Alpha(0.16)
 	}
-	return t.Text.Alpha(0.075)
+	return t.Accent.Alpha(0.075)
 }
+
+// chosenLine is the hairline round a row chosen, of the accent.
+func chosenLine(t *ui.Theme) ui.Color { return t.Accent.Alpha(0.35) }
 
 // section is a part of a panel or a detail: a quiet heading, an icon and a
 // title in the muted text, with what right builds at its end, then body,
@@ -722,7 +861,7 @@ func section(c *ui.Context, ic icon, title string, right func(), body func()) {
 		BorderWidth(1, 0, 0, 0).BorderColor(hairline(t)).Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).MinHeight(20).Children(func() {
 			glyph(c, ic, 13, t.TextMuted)
-			ui.Text(c, title).FontSize(textSmall).FontWeight(700).TextColor(t.TextMuted).Grow(1)
+			partName(c, title).Grow(1)
 			if right != nil {
 				right()
 			}
@@ -777,26 +916,28 @@ func softButton(c *ui.Context, text, tip string) ui.Element {
 func quietTheme(base *ui.Theme) *ui.Theme {
 	t := *base
 	if t.Dark {
-		t.Background, t.Surface = ui.Hex("#1C1C1E"), ui.Hex("#2C2C2E")
-		t.SurfaceHover, t.SurfacePressed = ui.Hex("#3A3A3C"), ui.Hex("#48484A")
-		t.Border = ui.Hex("#38383A")
-		t.Text, t.TextMuted = ui.Hex("#F5F5F7"), ui.Hex("#98989D")
-		t.Accent, t.AccentHover, t.AccentPressed = ui.Hex("#8F8FF0"), ui.Hex("#A0A0F4"), ui.Hex("#7C7CE2")
-		t.Danger = ui.Hex("#FF6961")
+		t.Background, t.Surface = ui.Hex("#17181C"), ui.Hex("#212228")
+		t.SurfaceHover, t.SurfacePressed = ui.Hex("#2C2E35"), ui.Hex("#383A42")
+		t.Border = ui.Hex("#2F3139")
+		t.Text, t.TextMuted = ui.Hex("#ECEDF1"), ui.Hex("#9195A1")
+		t.Accent, t.AccentHover, t.AccentPressed = ui.Hex("#7D89FF"), ui.Hex("#909AFF"), ui.Hex("#6A76F0")
+		t.Danger = ui.Hex("#FF6B6B")
 	} else {
 		g := groundNow()
-		t.Background, t.Surface = ui.Hex(g.leaf), ui.Hex(g.tray)
-		t.SurfaceHover, t.SurfacePressed = ui.Hex("#E4E4E8"), ui.Hex("#DADADF")
-		t.Border = ui.Hex("#E5E5EA")
-		t.Text, t.TextMuted = ui.Hex("#1D1D1F"), ui.Hex("#86868B")
-		t.Accent, t.AccentHover, t.AccentPressed = ui.Hex("#5B5BD6"), ui.Hex("#4D4DC4"), ui.Hex("#4040A8")
-		t.Danger = ui.Hex("#E5484D")
+		// MyGo's own fields, selects and steppers are drawn on Surface
+		// within Border: white within a hairline, as the app's (fieldFace).
+		t.Background, t.Surface = ui.Hex(g.leaf), ui.Hex("#FFFFFF")
+		t.SurfaceHover, t.SurfacePressed = ui.Hex("#EEEFF3"), ui.Hex("#E3E5EA")
+		t.Border = ui.Hex("#DFE1E6")
+		t.Text, t.TextMuted = ui.Hex("#15161A"), ui.Hex("#6B6E78")
+		t.Accent, t.AccentHover, t.AccentPressed = ui.Hex("#4C5BF5"), ui.Hex("#3E4CE6"), ui.Hex("#3240CC")
+		t.Danger = ui.Hex("#D93F45")
 	}
 	t.AccentText = ui.Hex("#FFFFFF")
 	// Scroll bars are thin and faint until the pointer is on them.
 	t.ScrollbarStyle = ui.ScrollbarStyle{ThumbWidth: 4, TrackWidth: 10, Thumb: t.Text.Alpha(0.13), Hover: t.Text.Alpha(0.3), Active: t.Text.Alpha(0.4)}
 	t.Success = ui.Hex("#30A46C")
-	t.Radius = 10
+	t.Radius = 8
 	t.Selection = t.Accent.Alpha(0.22)
 	t.Focus = t.Accent.Alpha(0.45)
 	return &t
@@ -806,7 +947,7 @@ func quietTheme(base *ui.Theme) *ui.Theme {
 // tray it is in.
 func cardColor(t *ui.Theme) ui.Color {
 	if t.Dark {
-		return ui.Hex("#1C1C1E")
+		return ui.Hex("#17181C")
 	}
 	return ui.Hex("#FFFFFF")
 }
@@ -940,7 +1081,7 @@ func modal(c *ui.Context, key string, open *bool, fn func()) ui.Element {
 		return phonePage(c, key, open, fn)
 	}
 	t := c.Theme()
-	return lifted(ui.Modal(c.Key(key), open, fn).Radius(20), t) // over the dimmed window, its edge drawn
+	return lifted(ui.Modal(c.Key(key), open, fn).Radius(radiusCard+2), t) // over the dimmed window, its edge drawn
 }
 
 // smallModals are the windows that stay windows on a phone: a few lines
@@ -1061,7 +1202,7 @@ func sheetTakes(c *ui.Context, key string, width float32) float32 {
 func field(c *ui.Context, title string, body func()) ui.Element {
 	t := c.Theme()
 	return ui.Column(c.Key("field:" + title)).Gap(8).FillWidth().Children(func() {
-		ui.Text(c, title).FontSize(textCaption).FontWeight(700).LetterSpacing(0.3).TextColor(t.TextMuted).Margin(0, 6)
+		partName(c, title).Margin(0, 6)
 		raise(ui.Column(c.Key("card")).Padding(16, 18).Gap(12).Radius(radiusCard).FillWidth(), t).Children(body)
 	})
 }
@@ -1069,7 +1210,8 @@ func field(c *ui.Context, title string, body func()) ui.Element {
 // button is the system's button in the app's look: a pill.
 func button(c *ui.Context, text string) ui.Element {
 	b := ui.Button(c, text).Radius(radiusPill).Padding(0, 14).MinHeight(30)
-	if narrowLayout { // a finger's: 36 high, as the phone's other keys
+	keyFace(b, c.Theme(), b.Hovered(), b.Pressed()) // a key's face, as the app's own (0.114)
+	if narrowLayout {                               // a finger's: 36 high, as the phone's other keys
 		b.MinHeight(36)
 	}
 	return b
@@ -1139,14 +1281,14 @@ func setLine(c *ui.Context) {
 // halo while written in, as the one bar is.
 func area(c *ui.Context, value *string) ui.Element {
 	t := c.Theme()
-	in := ui.TextAreaBase(c, value).Padding(10, 12).Radius(12).FillWidth().LineHeight(1.5).FontSize(textBody).
-		Background(t.Text.Alpha(0.04)).Border(1.5, t.Text.Alpha(0))
+	in := ui.TextAreaBase(c, value).Padding(10, 12).Radius(radiusRow+2).FillWidth().LineHeight(1.5).FontSize(textBody).
+		Background(cardColor(t)).Border(1, t.Text.Alpha(0.13))
 	hoverLook(in)
 	switch {
 	case in.Focused():
 		focusHalo(in.Background(cardColor(t)), t)
 	case in.Hovered():
-		in.Background(t.Text.Alpha(0.06))
+		in.BorderColor(t.Text.Alpha(0.24))
 	}
 	return in
 }

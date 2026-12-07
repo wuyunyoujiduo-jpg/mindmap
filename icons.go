@@ -363,9 +363,11 @@ func iconButton(c *ui.Context, ic icon, label, tip string, size float32, enabled
 	case !enabled:
 		col = t.Text.Alpha(0.3)
 	case b.Pressed():
-		b.Background(t.Text.Alpha(0.12))
-	case b.Hovered():
-		b.Background(t.Text.Alpha(0.07))
+		b.Background(t.Accent.Alpha(0.16))
+		col = t.Accent
+	case b.Hovered(): // a breath of the accent, the icon in it (0.114)
+		b.Background(t.Accent.Alpha(0.09))
+		col = t.Accent
 	}
 	if enabled {
 		b.Cursor(ui.CursorPointer)

@@ -220,7 +220,7 @@ func (a *app) chatBubble(c *ui.Context, i int) {
 	case "user":
 		ui.Row(c).Children(func() {
 			ui.Spacer(c)
-			ui.Column(c).Gap(6).Padding(9, 12).Radius(12).Background(t.Text.Alpha(0.06)).MaxWidth(a.panelWidth * 0.8).Children(func() {
+			ui.Column(c).Gap(6).Padding(9, 12).Radius(radiusCard).Background(t.Text.Alpha(0.05)).MaxWidth(a.panelWidth * 0.8).Children(func() {
 				attachRow(c, m.files, m.names, nil)
 				ui.Text(c, m.text).FontSize(13).LineHeight(1.55).Wrap().Selectable()
 			})
@@ -374,11 +374,14 @@ func (a *app) aiSettings(c *ui.Context) {
 			provider = 1
 		}
 		ui.Field(c, "服务商", func() {
-			if ui.Segmented(c, &provider, "Claude", "DeepSeek").FillWidth().Changed() {
-				a.cfg.AIProvider = []string{providerClaude, providerDeepSeek}[provider]
-				a.cfg.save()
-				a.loadKeyDrafts()
-			}
+			ui.Row(c).FillWidth().Children(func() {
+				if i := segmented(c, "ai-provider", "服务商", []string{"Claude", "DeepSeek"}, provider); i != provider {
+					provider = i
+					a.cfg.AIProvider = []string{providerClaude, providerDeepSeek}[provider]
+					a.cfg.save()
+					a.loadKeyDrafts()
+				}
+			})
 		})
 		models := aiModels
 		envKey, placeholder, base := "ANTHROPIC_API_KEY", "sk-ant-…", "https://api.anthropic.com"

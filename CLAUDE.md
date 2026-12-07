@@ -62,7 +62,7 @@ What holds everywhere:
 - The words of the UI: 主题, never 节点; 收集, never 资料库; 随记, never
   灵感; 关联线; and of no one device (记下, never 回车记下).
 - Nothing has a shadow; the look is flat and exact, TickTick's for the
-  style. A page is drawn first as a draft, then built to it, its
+  style, made 克制的科技感 at 0.114 (mono figures, hairline keys). A page is drawn first as a draft, then built to it, its
   snapshot held beside the draft (`docs/notes/look.md`).
 - Nothing reads the disk, decodes a picture or walks every map in a
   frame (`shellperf_test.go`, `mapsperf_test.go`).

@@ -255,7 +255,8 @@ func (a *app) remindProp(c *ui.Context, it taskItem) {
 	if a.tasks.remindOwn == it.key() && task.Due != nil {
 		ui.Row(c.Key("remind-own")).Padding(0, 0, 0, 52).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
 			in := ui.TextInputBase(c.Key("remind-text"), &a.tasks.remindText).Placeholder("如 15:30").Label("自定义提醒时间").AutoFocus().
-				FontSize(textSmall).Width(96).Padding(5, 8).Radius(radiusSmall).Background(blockFill(t))
+				FontSize(textSmall).Width(96).Padding(5, 8).Radius(radiusSmall)
+			fieldFace(in, t)
 			if in.Submitted() {
 				if _, r := parseRemind(strings.TrimSpace(a.tasks.remindText)); r != "" {
 					set(r)
@@ -402,7 +403,8 @@ func (a *app) timeProp(c *ui.Context, it taskItem) {
 	if a.tasks.spanOwn == it.key() && task.Due != nil {
 		ui.Row(c.Key("span-own")).Padding(0, 0, 0, 52).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
 			in := ui.TextInputBase(c.Key("span-text"), &a.tasks.spanText).Placeholder("如 9:00-10:30").Label("自定义时间").AutoFocus().
-				FontSize(textSmall).Width(132).Padding(5, 8).Radius(radiusSmall).Background(blockFill(t))
+				FontSize(textSmall).Width(132).Padding(5, 8).Radius(radiusSmall)
+			fieldFace(in, t)
 			if in.Submitted() {
 				if _, from, until := parseClock(strings.TrimSpace(a.tasks.spanText)); from != "" {
 					set(from, until)
@@ -428,14 +430,12 @@ func (a *app) timeProp(c *ui.Context, it taskItem) {
 // when chosen. The caller acts on its click.
 func propChip(c *ui.Context, key, text, label string, on bool) ui.Element {
 	t := c.Theme()
-	b := ui.Box(c.Key(key)).Height(28).Padding(0, 12).Radius(radiusPill).Center().Cursor(ui.CursorPointer).Label(label).Shrink(0).
-		Background(t.Text.Alpha(0.05))
+	b := ui.Box(c.Key(key)).Height(28).Padding(0, 12).Radius(radiusPill).Center().Cursor(ui.CursorPointer).Label(label).Shrink(0)
 	hoverLook(b)
-	switch {
-	case on:
-		b.Background(t.Accent.Alpha(0.14))
-	case b.Hovered():
-		b.Background(t.Text.Alpha(0.09))
+	if on { // chosen: the accent's breath and line (0.114)
+		b.Background(t.Accent.Alpha(0.1)).InsetShadow(0, 0, 0, 1, t.Accent.Alpha(0.45))
+	} else {
+		keyFace(b, t, b.Hovered(), b.Pressed())
 	}
 	press(b, 0.96)
 	b.Children(func() {

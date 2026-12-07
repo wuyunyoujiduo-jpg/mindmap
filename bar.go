@@ -25,13 +25,25 @@ func (a *app) oneBar(c *ui.Context) {
 		ui.Column(c.Key("bar")).Grow(1).MaxWidth(640).Height(36).Children(func() {
 			if !a.barOpen && text == "" {
 				// One line: a click opens the card, and writes in it.
-				field := ui.Row(c.Key("closed")).Height(36).Padding(0, 6, 0, 14).Gap(10).Radius(radiusPill).AlignItems(ui.Center).FillWidth().
-					Background(cardColor(t)).Shadow(0, 0, 0, 0.5, t.Text.Alpha(0.1)).Cursor(ui.CursorText).Label("记一条随记或任务").Transition(easeLook)
+				// A hairline round it, a plus in the accent, and the keys
+				// that reach it and the commands written at its end (0.114).
+				field := ui.Row(c.Key("closed")).Height(36).Padding(0, 10, 0, 12).Gap(10).Radius(radiusPill).AlignItems(ui.Center).FillWidth().
+					Background(cardColor(t)).Border(1, t.Text.Alpha(0.13)).Cursor(ui.CursorText).Label("记一条随记或任务").Transition(easeLook)
+				hoverLook(field)
+				if field.Hovered() {
+					field.BorderColor(t.Text.Alpha(0.24))
+				}
 				if field.Clicked() {
 					a.barOpen, a.writeRefocus = true, "home-line"
 				}
+				w, _ := c.Size()
 				field.Children(func() {
+					glyph(c, iconPlus, 12, t.Accent)
 					ui.Text(c, "写随记、加任务，或者问 AI…").FontSize(textBody).TextColor(t.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
+					if w >= 1000 && !narrowLayout {
+						kbd(c, keyLabel("CmdOrCtrl+J"))
+						kbd(c, keyLabel("CmdOrCtrl+K"))
+					}
 				})
 				return
 			}

@@ -185,7 +185,10 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 	if narrowLayout {
 		line = ui.Column // on a phone, how they show goes under the day's figures
 	}
-	head := line(c.Key("tasks-head")).MinHeight(82).Padding(16, 0, 10).Gap(10).AlignItems(ui.End).Shrink(0).FillWidth().DragWindow()
+	// What is at its end stands level with the day's name, as in the draft
+	// (0.114): under it the strip of figures takes the page's width.
+	var under func() // the strip of figures, under the whole head (0.114)
+	head := line(c.Key("tasks-head")).MinHeight(64).Padding(16, 0, 12).Gap(10).AlignItems(ui.Start).Shrink(0).FillWidth().DragWindow()
 	if narrowLayout {
 		head.AlignItems(ui.Stretch).MinHeight(0).Padding(2, 0, 8)
 	}
@@ -236,7 +239,10 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 					})
 					return
 				}
-				ui.Text(c, fmt.Sprintf("%d月%d日 %s", now.Month(), now.Day(), weekdays[now.Weekday()])).FontSize(textBody).TextColor(ink2(th)).Margin(0, 0, 4).NoWrap()
+				// The day in the monospace, with its week of the year (0.114).
+				_, wk := now.ISOWeek()
+				mono(ui.Text(c, fmt.Sprintf("%s · %s · W%02d", now.Format("2006-01-02"), weekdays[now.Weekday()], wk)).FontSize(textSmall).TextColor(th.TextMuted)).
+					Margin(0, 0, 5).NoWrap()
 			})
 			if path := a.tasks.onMap; path != "" {
 				open, done := 0, 0
@@ -250,24 +256,57 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 					}
 				}
 				if a.tasks.view != tasksAgents { // the record's figures head its own page
-					figures(c, figure{open, "要做"}, figure{done, "做完"}).Margin(6, 0, 0)
+					under = func() {
+						figureStrip(c, []figureCell{{figure{open, "要做"}, toneInk}, {figure{done, "做完"}, toneDone}}, nil)
+						meter(c, "meter", done, open+done)
+					}
 				}
 				return
 			}
 			if a.tasks.view == tasksReview || a.tasks.view == tasksAgents { // its own figures, of the week, head its page
 				return
 			}
-			// The day in three figures: the figure in the ink, what it counts faint.
-			ui.Row(c).Gap(14).AlignItems(ui.Center).Margin(6, 0, 0).Children(func() {
-				figures(c, figure{len(a.dueToday(now)), "要做"}, figure{len(a.doneToday(now)), "做完"}, figure{len(a.waiting()), "等着归位"}).
-					Label(fmt.Sprintf("%d 件要做，做完 %d 件，%d 条等着归位", len(a.dueToday(now)), len(a.doneToday(now)), len(a.waiting())))
-				// The day's end: what is left of it gone through (wrapup.go).
-				if a.tasks.view == tasksToday && len(a.dueToday(now)) > 0 && !narrowLayout {
-					if textKey(c, "收工…", "收工", "把今天没做完的逐条安排好：做完、明天、下周一、放回项目或不做了").Clicked() {
+			// The day in figures, one strip, and under it a meter of what
+			// is done of it (0.114, the draft the user chose): to do, done,
+			// late, waiting for a place; at its end 收工.
+			due, doneN := a.dueToday(now), len(a.doneToday(now))
+			lateN := 0
+			for _, it := range due {
+				if it.late(today(now)) { // the one count of what is late
+					lateN++
+				}
+			}
+			cells := []figureCell{{figure{len(due), "要做"}, toneInk}, {figure{doneN, "做完"}, toneDone}}
+			if lateN > 0 {
+				cells = append(cells, figureCell{figure{lateN, "逾期"}, toneLate})
+			}
+			if !narrowLayout || lateN == 0 { // a phone has room for three
+				cells = append(cells, figureCell{figure{len(a.waiting()), "等着归位"}, toneInk})
+			}
+			var tail func()
+			// The day's end: what is left of it gone through (wrapup.go).
+			if a.tasks.view == tasksToday && len(due) > 0 && !narrowLayout {
+				tail = func() {
+					if accentLink(c, "收工", "收工", "把今天没做完的逐条安排好：做完、明天、下周一、放回项目或不做了").Clicked() {
 						a.later(a.startWrapUp)
 					}
 				}
-			})
+			}
+			said := fmt.Sprintf("%d 件要做，做完 %d 件，%d 条等着归位", len(due), doneN, len(a.waiting()))
+			if a.tasks.view == tasksWeek || a.tasks.view == tasksMonth || a.tasks.view == tasksDay {
+				// The calendars keep their room for the hours: the figures
+				// in a line, as before the strip.
+				figs := make([]figure, len(cells))
+				for i, f := range cells {
+					figs[i] = f.figure
+				}
+				figures(c, figs...).Margin(6, 0, 0).Label(said)
+				return
+			}
+			under = func() {
+				figureStrip(c, cells, tail).Label(said)
+				meter(c, "meter", doneN, len(due)+doneN)
+			}
 		})
 		if narrowLayout {
 			// A phone's: the list, or a day's hours (日程) under a strip of
@@ -309,6 +348,9 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 		}
 
 	})
+	if under != nil {
+		ui.Column(c.Key("tasks-figures")).Gap(8).FillWidth().Shrink(0).Margin(0, 0, 14).Children(under)
+	}
 }
 
 // tasksAdd is the line to add a task, which says the day and the
@@ -700,17 +742,27 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 								}
 								glyph(c, ic, 10, col)
 							}
-							ui.Text(c, g.title).FontSize(textCaption).FontWeight(700).LetterSpacing(0.3).TextColor(col).PassThrough()
+							mono(ui.Text(c, g.title).FontSize(11).FontWeight(600).LetterSpacing(0.8).TextColor(col).PassThrough())
 							if len(g.items) > 0 {
-								ui.Text(c, fmt.Sprint(len(g.items))).FontSize(textCaption).TextColor(faint(t)).FontFeatures("tnum").PassThrough()
+								ncol := faint(t)
+								if g.danger {
+									ncol = col
+								}
+								mono(ui.Text(c, fmt.Sprintf("%02d", len(g.items))).FontSize(11).TextColor(ncol).PassThrough())
 							}
 						})
+						// A hairline runs on from its name to the row's end
+						// (0.114's look), of the danger's tint for what is late.
+						rule := hairline(t)
+						if g.danger {
+							rule = t.Danger.Alpha(0.2)
+						}
+						ui.Box(c.Key("rule")).Height(1).Grow(1).Basis(0).MinWidth(12).Background(rule).PassThrough()
 						if g.day != nil {
 							holidayMark(c, *g.day)
 						}
 						if g.danger && len(g.items) > 0 {
 							// What is late is put on today in one go, as TickTick's 顺延.
-							ui.Spacer(c)
 							items := g.items
 							move := ui.Box(c.Key("postpone")).Height(24).Padding(0, 8).Radius(radiusSmall).Center().Cursor(ui.CursorPointer).Shrink(0).
 								Label("顺延到今天").Tooltip(fmt.Sprintf("把这 %d 件逾期的任务都改到今天", len(items))).
@@ -743,13 +795,16 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 			if len(done) > 0 {
 				tray(c, "done-tray").Children(func() {
 					head := ui.Row(c.Key("group:done")).Height(34).Padding(0, 10, 2).Gap(6).AlignItems(ui.Center).FillWidth().Cursor(ui.CursorPointer).
-						Label("已完成")
+						Label(fmt.Sprintf("已完成 %d", len(done)))
 					if head.Clicked() {
 						a.tasks.showDone = !a.tasks.showDone
 					}
 					head.Children(func() {
-						ui.Text(c, fmt.Sprintf("已完成 %d", len(done))).FontSize(textBody).FontWeight(700).TextColor(t.TextMuted)
-						ui.Spacer(c)
+						// As a group's head (0.114): its name and count in the
+						// monospace, a hairline on to the word that opens it.
+						mono(ui.Text(c, "已完成").FontSize(11).FontWeight(600).LetterSpacing(0.8).TextColor(t.TextMuted))
+						mono(ui.Text(c, fmt.Sprintf("%02d", len(done))).FontSize(11).TextColor(faint(t)))
+						ui.Box(c).Height(1).Grow(1).Basis(0).MinWidth(12).Background(hairline(t)).PassThrough()
 						word := "展开"
 						if a.tasks.showDone {
 							word = "收起"
@@ -797,7 +852,7 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 					foot += fmt.Sprintf(" · 做完 %d 件", len(done))
 				}
 				ui.Row(c).Height(36).Padding(0, 8).AlignItems(ui.Center).FillWidth().Children(func() {
-					ui.Text(c, foot).FontSize(textCaption).TextColor(faint(t)).FontFeatures("tnum")
+					mono(ui.Text(c, foot).FontSize(11).TextColor(faint(t)))
 				})
 			}
 		})

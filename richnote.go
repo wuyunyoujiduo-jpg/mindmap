@@ -85,7 +85,8 @@ func (a *app) noteEditor(c *ui.Context, place string, n *model.Node, size float3
 	// In the app's look, as area: a pale shade, white with the accent's
 	// line and halo while written in.
 	th := c.Theme()
-	ed.Radius(12).Background(th.Text.Alpha(0.04)).Border(1.5, th.Text.Alpha(0)).Transition(easeLook)
+	ed.Radius(radiusRow + 2).Transition(easeLook)
+	fieldFace(ed, th)
 	if ed.Focused() {
 		focusHalo(ed.Background(cardColor(th)), th)
 	}

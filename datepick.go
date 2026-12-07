@@ -37,10 +37,11 @@ func (a *app) dateField(c *ui.Context, key, label string, d *time.Time) bool {
 		text = fmt.Sprintf("%d年%s", d.Year(), text)
 	}
 	b := ui.Row(c.Key(key)).Height(28).Padding(0, 9, 0, 10).Gap(8).Radius(radiusSmall).AlignItems(ui.Center).Shrink(0).
-		Background(blockFill(t)).Transition(easeLook).Cursor(ui.CursorPointer).Focusable().Label(label).Tooltip("换一天")
+		Transition(easeLook).Cursor(ui.CursorPointer).Focusable().Label(label).Tooltip("换一天")
 	st := ui.Local(b, "pick", func() datePick { return datePick{} })
-	if b.Hovered() || st.open {
-		b.Background(t.Text.Alpha(0.08))
+	fieldFace(b, t)
+	if st.open {
+		b.BorderColor(t.Accent.Alpha(0.6))
 	}
 	if b.Clicked() || !st.open && (b.Shortcut(0, ui.KeyEnter) || b.Shortcut(0, ui.KeySpace)) {
 		st.open = !st.open

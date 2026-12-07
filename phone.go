@@ -352,9 +352,11 @@ func (a *app) phoneKinds(c *ui.Context) {
 		ui.Row(c.Key("chips")).Gap(8).Padding(2, 0, 10).Children(func() {
 			chip := func(key, name string, on bool, click func()) {
 				b := ui.Box(c.Key(key)).Height(32).Padding(0, 13).Radius(radiusPill).Center().Cursor(ui.CursorPointer).Label(name).
-					Background(t.Text.Alpha(0.045)).Transition(easeLook)
-				if on {
-					b.Background(t.Accent.Alpha(0.1))
+					Transition(easeLook)
+				if on { // the accent's breath and line; the others a key's face (0.114)
+					b.Background(t.Accent.Alpha(0.1)).InsetShadow(0, 0, 0, 1, t.Accent.Alpha(0.45))
+				} else {
+					keyFace(b, t, false, b.Pressed())
 				}
 				if b.Clicked() {
 					a.later(click)

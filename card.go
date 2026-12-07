@@ -330,10 +330,13 @@ func (a *app) cardControls(c *ui.Context, o cardOpts, clip *library.Clip) {
 		for i, s := range cardStyles {
 			names[i] = s.name
 		}
-		if ui.Segmented(c, &a.cardOpts.style, names...).FillWidth().Changed() {
-			a.cfg.CardStyle = a.cardOpts.style
-			a.cfg.save()
-		}
+		ui.Row(c).FillWidth().Children(func() {
+			if i := segmented(c, "card-style", "卡片样式", names, a.cardOpts.style); i != a.cardOpts.style {
+				a.cardOpts.style = i
+				a.cfg.CardStyle = a.cardOpts.style
+				a.cfg.save()
+			}
+		})
 	})
 	ui.Field(c, "内容", func() {
 		area(c.Key("card-text"), &a.cardOpts.text).Lines(4, 12).Label("卡片内容")

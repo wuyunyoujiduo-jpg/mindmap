@@ -86,6 +86,16 @@ func (a *app) topBar(c *ui.Context) {
 		// On a phone the places are at the window's foot (phoneTabs).
 		if !narrowLayout {
 			a.placesTrack(c, now)
+			// Back and forward (⌘[ ⌘], nav.go), by the places: faint
+			// where there is nowhere to go (0.114, the draft).
+			ui.Row(c.Key("nav")).Gap(0).Shrink(0).Children(func() {
+				if iconButton(c, iconBack, "后退", "后退（"+keyLabel("CmdOrCtrl+[")+"）", 28, a.canBack()).Clicked() && a.canBack() {
+					a.later(a.goBack)
+				}
+				if iconButton(c, iconForward, "前进", "前进（"+keyLabel("CmdOrCtrl+]")+"）", 28, a.canForward()).Clicked() && a.canForward() {
+					a.later(a.goForward)
+				}
+			})
 		}
 		// The places and the bar by the keyboard, from every page (the
 		// menu 前往 has them too, and takes the keys first where there is
@@ -280,15 +290,15 @@ func (a *app) projectsView(c *ui.Context) {
 	// into it, and its menu renames, moves and deletes it.
 	pill := func(key, name, count, path string, on bool) {
 		b := ui.Row(c.Key(key)).Height(32).Padding(0, 14).Gap(6).Radius(radiusPill).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-			Label(name).Shrink(0).Background(t.Text.Alpha(0.05))
+			Label(name).Shrink(0)
 		hoverLook(b)
 		switch {
 		case path != "" && draggedOver(b):
 			b.Background(t.Accent.Alpha(0.18))
-		case on:
-			b.Background(pillColor(t))
-		case b.Hovered():
-			b.Background(t.Text.Alpha(0.09))
+		case on: // chosen: the accent's breath and line (0.114)
+			b.Background(t.Accent.Alpha(0.1)).InsetShadow(0, 0, 0, 1, t.Accent.Alpha(0.45))
+		default:
+			keyFace(b, t, b.Hovered(), b.Pressed())
 		}
 		press(b, 0.96)
 		if path != "" {
@@ -645,21 +655,29 @@ func (a *app) projectsRail(c *ui.Context) {
 		Background(t.Text.Alpha(0.018)).Label("项目概况").Children(func() {
 		ui.Scroll(c.Key("rail-scroll")).Grow(1).Basis(0).MinHeight(0).Children(func() {
 			ui.Column(c).Padding(18, 20, 32).Gap(6).FillWidth().Children(func() {
-				// Four figures, with no ground of their own: its icon, the
-				// figure, what it counts; a line under them all.
-				ui.Grid(c.Key("tiles")).Columns(2).Gap(4).Padding(0, 0, 10).FillWidth().BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Children(func() {
+				// Four figures in a grid of hairlines: the figure large in the
+				// monospace, what it counts after it (0.114, as the strip of
+				// a page's head; an icon to each before).
+				ui.Grid(c.Key("tiles")).Columns(2).FillWidth().Radius(radiusRow+2).Border(1, t.Border).Clip().Margin(0, 0, 6).Children(func() {
+					i := 0
 					tile := func(icon, name string, n int, col ui.Color) {
-						ui.Row(c.Key(name)).Padding(8, 4).Gap(10).AlignItems(ui.Center).MinWidth(0).Label(fmt.Sprintf("%d %s", n, name)).Children(func() {
-							kubaiIcon(c, icon, 30, true)
-							ui.Column(c).Gap(1).MinWidth(0).Children(func() {
-								ui.Text(c, fmt.Sprint(n)).FontSize(textHeadline).FontWeight(700).LetterSpacing(-0.4).FontFeatures("tnum").TextColor(col)
-								ui.Text(c, name).FontSize(textCaption).TextColor(t.TextMuted).NoWrap()
-							})
+						_ = icon
+						cell := ui.Row(c.Key(name)).Padding(10, 14).Gap(8).AlignItems(ui.End).MinWidth(0).Label(fmt.Sprintf("%d %s", n, name)).
+							BorderColor(hairline(t))
+						cell.BorderWidth(0, float32(1-i%2), float32(1-i/2), 0)
+						i++
+						cell.Children(func() {
+							mono(ui.Text(c, fmt.Sprintf("%02d", n)).FontSize(19).FontWeight(600).LineHeight(1.1).TextColor(col))
+							ui.Text(c, name).FontSize(textCaption).TextColor(t.TextMuted).Margin(0, 0, 2).NoWrap()
 						})
 					}
 					tile("sitemap", "张导图", len(a.files), t.Text)
 					tile("list", "件要做", open, t.Text)
-					tile("circle-check", "件做完", done, t.Text)
+					doneInk := t.Text
+					if done > 0 {
+						doneInk = t.Success
+					}
+					tile("circle-check", "件做完", done, doneInk)
 					lateInk := t.Text
 					if late > 0 {
 						lateInk = t.Danger
@@ -738,13 +756,11 @@ func (a *app) projectsRail(c *ui.Context) {
 							})
 						})
 						d := *it.date()
-						if d.Before(day) {
-							ui.Box(c).Padding(2, 8).Radius(6).Background(t.Danger.Alpha(0.1)).Shrink(0).PassThrough().Children(func() {
-								ui.Text(c, dayLabel(d, now)).FontSize(textCaption).TextColor(t.Danger).NoWrap()
-							})
-						} else {
-							ui.Text(c, dayLabel(d, now)).FontSize(textCaption).TextColor(t.TextMuted).NoWrap().Shrink(0).PassThrough()
+						col := t.TextMuted
+						if d.Before(day) { // late: the danger's ink, no block (0.114)
+							col = t.Danger
 						}
+						mono(ui.Text(c, rowDay(d, now)).FontSize(textCaption).TextColor(col).NoWrap().Shrink(0).PassThrough())
 					})
 				}
 			})

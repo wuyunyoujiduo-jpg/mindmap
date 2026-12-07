@@ -211,13 +211,9 @@ func (a *app) templatesView(c *ui.Context) {
 			})
 			ui.Grid(c).Columns(2).Gap(10).Children(func() {
 				for _, tp := range a.templates() {
-					card := ui.Column(c.Key(tp.name+tp.path)).Padding(14, 16).Gap(6).Radius(14).Background(t.Text.Alpha(0.04)).
+					card := ui.Column(c.Key(tp.name+tp.path)).Padding(14, 16).Gap(6).Radius(radiusCard).
 						Cursor(ui.CursorPointer).Label("模板 " + tp.name)
-					hoverLook(card)
-					if card.Hovered() {
-						card.Background(t.Text.Alpha(0.075))
-					}
-					press(card, 0.98)
+					wallCard(card, t) // white, a hairline round it (0.114)
 					if card.Clicked() {
 						tp := tp
 						a.templatesOpen = false

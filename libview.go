@@ -1260,8 +1260,8 @@ func clipTagChip(c *ui.Context, tag string) (chip ui.Element, off bool) {
 	t := c.Theme()
 	size := float32(textSmall)
 	ink := t.Text.MixOklab(t.TextMuted, 0.7)
-	chip = ui.Row(c).Padding(size*0.15, size*0.25, size*0.15, size*0.5).Gap(size * 0.35).Radius(999).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Background(t.Text.Alpha(0.055)).Label("标签 " + tag).Tooltip("只看这个标签")
+	chip = ui.Row(c).Padding(size*0.15, size*0.25, size*0.15, size*0.5).Gap(size*0.35).Radius(4).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).Border(1, tagColor(tag).Alpha(0.35)).Label("标签 " + tag).Tooltip("只看这个标签")
 	chip.Children(func() {
 		ui.Box(c).Size(size*0.45, size*0.45).Radius(999).Background(tagColor(tag)).Shrink(0).PassThrough()
 		ui.Text(c, "#"+tag).FontSize(size).TextColor(ink).NoWrap().PassThrough()

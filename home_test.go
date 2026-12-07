@@ -112,7 +112,7 @@ func TestHome(t *testing.T) {
 	if n := len(a.waiting()); n != 6 || tt.HasText("待归位") {
 		t.Fatalf("lately %d: %q", n, tt.Texts())
 	}
-	if !tt.HasText("10月10日") || !tt.HasText(weekdays[testNow.Weekday()]) {
+	if !tt.HasText(testNow.Format("2006-01-02") + " · " + weekdays[testNow.Weekday()] + " · W41") {
 		t.Fatalf("the day's line: %q", tt.Texts())
 	}
 	// However old, what was asked to be placed waits; what was not, never did.
@@ -320,7 +320,7 @@ func TestGroundChosen(t *testing.T) {
 	a.showLibrary()
 	a.tasks.open = true
 	tt.Frame()
-	if groundNow().key != "" || ground(a.theme()) != ui.Hex("#F5F5F7") {
+	if groundNow().key != "" || ground(a.theme()) != ui.Hex("#F2F3F6") {
 		t.Fatalf("the ground is %q", groundNow().name)
 	}
 	snapshot(t, tt, "ground-gray")

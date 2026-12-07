@@ -604,10 +604,8 @@ func (a *app) growSheet(c *ui.Context) {
 		label = "选一张导图和它的一个主题"
 	}
 	field := ui.Row(c.Key("grow-place")).MinHeight(36).Padding(8, 12).Gap(8).Radius(radiusPill).AlignItems(ui.Center).FillWidth().
-		Background(blockFill(t)).Cursor(ui.CursorPointer).Transition(easeLook).Label("换个地方放").Tooltip("换一张导图，或它的另一个主题")
-	if field.Hovered() {
-		field.Background(t.Text.Alpha(0.07))
-	}
+		Cursor(ui.CursorPointer).Transition(easeLook).Label("换个地方放").Tooltip("换一张导图，或它的另一个主题")
+	fieldFace(field, t)
 	field.Children(func() {
 		if ok {
 			mapDot(c, a.mapColor(g.path), 8).PassThrough()

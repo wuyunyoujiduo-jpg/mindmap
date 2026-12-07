@@ -115,9 +115,11 @@ func (a *app) timelineView(c *ui.Context) {
 			if a.tlWeeks {
 				scale = 1
 			}
-			if ui.Segmented(c, &scale, "按天", "按周").Changed() {
-				a.tlWeeks = scale == 1
-			}
+			ui.Row(c).Width(136).Shrink(0).Children(func() {
+				if i := segmented(c, "tl-scale", "时间线刻度", []string{"按天", "按周"}, scale); i != scale {
+					a.tlWeeks = i == 1
+				}
+			})
 			if !narrowLayout {
 				ui.Spacer(c)
 				ui.Text(c, "拖动条形调整日期，拖右端改截止日期").FontSize(12).TextColor(t.TextMuted)
