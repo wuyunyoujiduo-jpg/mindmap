@@ -144,13 +144,10 @@ func (a *app) wrapView() {
 	}
 	modal("wrap-up", open, func() {
 		ui.Column().Style(style.Width(modalRoom("wrap-up", 460)), style.Gap(16)).Children(func() {
-			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-				ui.Text("收工").Style(style.FontSize(textTitle), style.FontWeight(700))
+			modalHead("收工", open, func() {
 				if w.at < len(w.items) {
-					ui.Textf("%d / %d", w.at+1, len(w.items)).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.FontFeatures("tnum"))
+					ui.Textf("%d / %d", w.at+1, len(w.items)).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.Font("monospace"))
 				}
-				ui.Spacer()
-				modalClose(open)
 			})
 			if w.at >= len(w.items) {
 				ui.Text("今天的都安排好了。").Style(style.FontSize(textBody))

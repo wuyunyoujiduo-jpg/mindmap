@@ -843,28 +843,39 @@ var shortcuts = []struct {
 
 // cheatSheet shows every shortcut.
 func (a *app) cheatSheet() {
+	c := ui.Current()
 	modal("cheats", &a.cheatsOpen, func() {
-		ui.Row().Style(style.Align(style.Center)).Children(func() {
-			ui.Text("快捷键").Style(style.FontSize(18), style.FontWeight(style.Bold), style.Grow(1))
-			iconButton(iconClose, "关闭", "关闭", 28, true).OnClick(func() {
-				a.cheatsOpen = false
-			})
-		})
-		scrollView().Key("cheat-list").Style(style.MaxHeight(520)).Children(func() {
-			ui.Row().Style(style.Gap(28), style.Wrap(true), style.Align(style.Start)).Children(func() {
-				for _, g := range shortcuts {
-					ui.Column().Key(g.group).Style(style.Gap(6), style.Width(300)).Children(func() {
-						ui.Text(g.group).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted))
-						for _, k := range g.keys {
-							ui.Row().Key(k[0]).Style(style.Gap(10)).Children(func() {
-								ui.Box().Style(style.Padding(1, 6), style.Radius(4), style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.NoShrink(true)).Children(func() {
-									ui.Text(k[0]).Style(style.FontSize(12), style.NoWrap(true))
+		// As wide as whole columns of 300 fill, at most four: a wrapped row
+		// asked for the window's width, and left a quarter of it empty.
+		room := modalRoom("cheats", 4*300+3*28)
+		cols := max(1, min(4, int((room+28)/(300+28))))
+		width := float32(cols)*300 + float32(cols-1)*28
+		_, h := winSize(c)
+		colAt := []style.Attr{style.Gap(14), style.Width(width)}
+		listAt := []style.Attr{style.MaxHeight(max(h-200, 240)), style.Width(style.Fill)}
+		if narrowLayout { // a page: the page's width, its height the rest of it
+			width = room
+			colAt = []style.Attr{style.Gap(14), style.Width(width), style.Grow(1), style.Basis(0), style.MinHeight(0)}
+			listAt = []style.Attr{style.Grow(1), style.Basis(0), style.MinHeight(0), style.Width(style.Fill)}
+		}
+		ui.Column().Style(colAt...).Children(func() {
+			modalHead("快捷键", &a.cheatsOpen, nil)
+			scrollView().Key("cheat-list").Style(listAt...).Children(func() {
+				ui.Row().Style(style.Gap(28), style.Wrap(true), style.Align(style.Start), style.Width(style.Fill)).Children(func() {
+					for _, g := range shortcuts {
+						ui.Column().Key(g.group).Style(style.Gap(6), style.Width(min(300, width))).Children(func() {
+							ui.Text(g.group).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted))
+							for _, k := range g.keys {
+								ui.Row().Key(k[0]).Style(style.Gap(10)).Children(func() {
+									ui.Box().Style(style.Padding(1, 6), style.Radius(4), style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.NoShrink(true)).Children(func() {
+										ui.Text(k[0]).Style(style.FontSize(12), style.NoWrap(true))
+									})
+									ui.Text(k[1]).Style(style.FontSize(13), style.Grow(1))
 								})
-								ui.Text(k[1]).Style(style.FontSize(13), style.Grow(1))
-							})
-						}
-					})
-				}
+							}
+						})
+					}
+				})
 			})
 		})
 	})

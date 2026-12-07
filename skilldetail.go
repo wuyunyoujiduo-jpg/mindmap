@@ -426,12 +426,7 @@ func (a *app) skillDiffView(e *skills.Entry, d *skillDiff) {
 		t := c.Theme()
 		w, _ := winSize(c)
 		ui.Column().Style(s.Gap(10), s.Width(min(640, w-80))).Children(func() {
-			ui.Row().Style(s.Align(s.Center)).Children(func() {
-				ui.Text(tl.Name+" 里的 "+e.Name+" 和 MyMind 的不一样").Style(s.FontSize(textTitle), s.FontWeight(700), s.Grow(1))
-				iconButton(iconClose, "关闭", "关闭（Esc）", 28, true).OnClick(func() {
-					a.skills.diffOn = false
-				})
-			})
+			modalHead(tl.Name+" 里的 "+e.Name+" 和 MyMind 的不一样", &a.skills.diffOn, nil)
 			ui.Text("可能是 "+tl.Name+" 重写了这个技能，或者收进来之前它就有自己的一份。红的行只在 MyMind 的那份里，蓝的只在 "+tl.Name+" 的这份里。").
 				Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5))
 			scrollView().Key("lines").Style(s.MaxHeight(360), s.Width(s.Fill)).Children(func() {

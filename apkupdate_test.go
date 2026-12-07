@@ -92,6 +92,9 @@ func TestApkUpdate(t *testing.T) {
 		t.Fatalf("no offer: %+v %q", a.apk, tt.Texts())
 	}
 	snapshot(t, tt, "apk-offer")
+	// A phone's small window holds its keys: 更新 ran past its side, the
+	// room given it not less the dialog's padding (0.115.1).
+	windowHolds(t, tt, "以后再说", textStarting(tt, "更新"))
 	if a.cfg.ApkChecked.IsZero() {
 		t.Fatal("when it looked not kept")
 	}

@@ -206,7 +206,7 @@ func (a *app) mergeView() {
 	modal("merge", &a.mergeOpen, func() {
 		_, h := winSize(c)
 		ui.Column().Style(style.Gap(12), style.Width(modalRoom("merge", 600))).Children(func() {
-			ui.Text("合并「"+mapName(m.path)+"」").Style(style.FontSize(17), style.FontWeight(style.Bold))
+			modalHead("合并「"+mapName(m.path)+"」", nil, nil) // answered by its keys
 			said := "两台电脑都改了这张导图，各自改的已合在一起。"
 			if m.outside {
 				said = "你编辑这张导图的时候，它在别处也被改了（另一台电脑同步过来的，或 AI 等其他程序）。各自改的已合在一起。"

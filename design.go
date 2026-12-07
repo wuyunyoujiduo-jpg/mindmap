@@ -1057,7 +1057,9 @@ func modal(key string, open *bool, fn func()) {
 	ui.Dialog(bind(open), func(panel ui.Element) { // over the dimmed window, its edge drawn
 		// As wide as what it holds asks (modalRoom), within the window:
 		// MyGo 1.0's dialog is at most 560, and the settings ran past it.
-		lifted(observed(panel.Key(key).Style(s.Radius(radiusCard+2), s.MaxWidth(max(w-40, 280)), ui.Animate(nil))), t)
+		// No ring when it takes the keys (⌘? opens the shortcuts): its edge is
+		// a hairline, as every window's.
+		lifted(observed(panel.Key(key).FocusRing(false).Style(s.Radius(radiusCard+2), s.MaxWidth(max(w-40, 280)), ui.Animate(nil))), t)
 		fn()
 	})
 }
@@ -1083,19 +1085,37 @@ var windowFlags = map[string]*bool{}
 var smallModals = map[string]bool{"tour": true, "apk-update": true, "merge": true}
 
 // modalRoom is how wide what a window holds is: at most most, 40 in from
-// the window's sides; on a phone a page's width (phonePage), or a small
-// window's 24 in. A width of the window less 80 left a page cut short of
+// the window's sides; on a phone a page's width (phonePage). A width of the window less 80 left a page cut short of
 // a phone's side (the user's screenshot of the search, 0.108.7).
 func modalRoom(key string, most float32) float32 {
 	c := ui.Current()
 	w, _ := winSize(c)
-	switch {
-	case narrowLayout && !smallModals[key]:
+	if narrowLayout && !smallModals[key] {
 		return w - 2*pagePad()
-	case narrowLayout:
-		return min(most, w-48)
 	}
+	// 40 in from the window's sides, as the dialog is (modal), less its
+	// padding of 20: a phone's small window had 48 and ran 32 past it,
+	// the update's key out of it (0.115.1, TestWindowHoldsWhatItShows).
 	return min(most, w-80)
+}
+
+// textWindow is a window's name: one size for all (0.115.1; they were 16
+// to 18, each its own).
+const textWindow = 17
+
+// modalHead is a window's head: its name, the keys of its own that act on
+// the whole after it (keys, or nil), and its ✕ at the end (modalClose),
+// none where open is nil: one that asks, and is answered by its keys.
+func modalHead(title string, open *bool, keys func()) {
+	ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Width(s.Fill)).Children(func() {
+		ui.Text(title).Style(s.FontSize(textWindow), s.FontWeight(700), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
+		if keys != nil {
+			keys()
+		}
+		if open != nil {
+			modalClose(open)
+		}
+	})
 }
 
 // modalClose is a window's ✕ at its head's end: none on a phone, whose

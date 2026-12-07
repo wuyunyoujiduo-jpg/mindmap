@@ -225,10 +225,7 @@ func (a *app) historyView() {
 		if a.historyFile == nil && len(a.historyList) > 0 {
 			a.historyPick(a.historySel)
 		}
-		ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
-			ui.Text("历史版本 · "+mapName(a.path)).Style(s.FontSize(17), s.FontWeight(s.Bold), s.Grow(1))
-			modalClose(&a.historyOpen)
-		})
+		modalHead("历史版本 · "+mapName(a.path), &a.historyOpen, nil)
 		if len(a.historyList) == 0 {
 			ui.Text("还没有历史版本。编辑、或者其他程序修改这个导图后，这里会自动保留版本。").Style(s.TextColor(s.Palette.TextMuted))
 			return

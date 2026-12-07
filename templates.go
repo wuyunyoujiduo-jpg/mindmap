@@ -235,15 +235,13 @@ func (a *app) templatesView() {
 	}
 	modal("templates", &a.templatesOpen, func() {
 		ui.Column().Style(s.Gap(14), s.Width(modalRoom("templates", 720))).Children(func() {
-			ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
-				ui.Text("从模板新建").Style(s.FontSize(17), s.FontWeight(s.Bold), s.Grow(1))
+			modalHead("从模板新建", &a.templatesOpen, func() {
 				if a.file != nil {
 					button("把当前导图存为模板").OnClick(func() {
 						defer touch()
 						a.saveAsTemplate()
 					})
 				}
-				modalClose(&a.templatesOpen)
 			})
 			ui.Box().Style(s.Columns(s.Repeat(2, s.Fr(1))), s.Gap(10)).Children(func() {
 				for _, tp := range a.templates() {

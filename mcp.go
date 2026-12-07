@@ -265,12 +265,7 @@ func (a *app) mcpView() {
 			"- 在几个方案里做了取舍，用 log_decision 记下决定、原因和没选的方案；\n" +
 			"- 结束前用 log_session 用一两句话记下这次做了什么，留下的事放进 todos。"
 		ui.Column().Style(style.Gap(14), style.Width(modalRoom("mcp", 680))).Children(func() {
-			ui.Row().Style(style.Align(style.Center)).Children(func() {
-				ui.Text("连接 AI 编程工具（MCP）").Style(style.FontSize(17), style.FontWeight(style.Bold), style.Grow(1))
-				iconButton(iconClose, "关闭", "关闭（Esc）", 28, true).OnClick(func() {
-					a.mcpOpen = false
-				})
-			})
+			modalHead("连接 AI 编程工具（MCP）", &a.mcpOpen, nil)
 			ui.Text("让 Claude Code、Codex、Grok Build、Cursor 等 AI 编程工具把做了什么记到 MyMind：一个项目一张导图，按它所在的代码仓库自动对上，没有就新建。动手前读简报，过程中改任务状态、记下待办和决策，收工记一笔。AI 记下的待办放在导图的「待整理」下，结构由你来定；每次修改都存进历史版本，可以对比和恢复。").
 				Style(style.FontSize(13))
 			step := func(title, body, copyLabel string) {

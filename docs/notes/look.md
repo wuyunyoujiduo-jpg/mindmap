@@ -134,3 +134,13 @@ away) is passed over. In 前往's menu and the palette.
   week's and the month's grids need (`TestHoursMakeTasks`): those views
   say their figures on the head's line. `liveDot` loops, so a page with
   one draws every frame while it shows; it is still when motion is off.
+- A window's head is `modalHead` (0.115.1): its name at `textWindow` (17,
+  bold; the windows had 16 to 18, each its own), the keys that act on the
+  whole after it, its ✕ at the end (`modalClose`), none on one answered
+  by its keys (合并, the vault's). Its edge is the hairline whatever has
+  the keys: ⌘? gave the shortcuts the focus ring, an edge of the accent
+  (`modal` sets `FocusRing(false)`). What a window holds is `modalRoom`
+  wide, on a phone's small window too: the screen less 80, the dialog
+  being 40 in from its sides with a padding of 20; the update's key ran
+  past it at the screen less 48 (`windowHolds`, `TestApkUpdate`). The
+  shortcuts are as wide as whole columns fill, not the window's width.

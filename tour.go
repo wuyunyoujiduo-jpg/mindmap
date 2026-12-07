@@ -77,7 +77,6 @@ func (a *app) tourKeys(line string) string {
 
 // tourView shows the tour's card of a.tourStep.
 func (a *app) tourView() {
-	c := ui.Current()
 	if a.tourStep <= 0 || a.tourStep > len(tourCards) {
 		return
 	}
@@ -94,12 +93,8 @@ func (a *app) tourView() {
 	}
 	modal("tour", open, func() {
 		card := cards[a.tourStep-1]
-		w, _ := winSize(c)
-		room := min(520, w-80)
-		if narrowLayout {
-			room = w - 72
-		}
-		ui.Column().Style(s.Gap(14), s.Width(room)).Children(func() {
+		// The phone's was the screen less 72, 8 past the dialog's room.
+		ui.Column().Style(s.Gap(14), s.Width(modalRoom("tour", 520))).Children(func() {
 			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 				ui.Text(card.icon).Style(s.FontSize(30))
 				ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {

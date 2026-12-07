@@ -617,7 +617,7 @@ func (a *app) vaultView() {
 	t := c.Theme()
 	modal("vault", &k.open, func() {
 		ui.Column().Style(style.Gap(12), style.Width(modalRoom("vault", 400))).Children(func() {
-			title := func(s string) { ui.Text(s).Style(style.FontSize(17), style.FontWeight(700)) }
+			title := func(s string) { modalHead(s, nil, nil) } // answered by its keys (取消)
 			says := func(s string) {
 				ui.Text(s).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.5))
 			}

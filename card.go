@@ -286,7 +286,7 @@ func (a *app) cardWindow() {
 		if narrowLayout { // a phone: the card drawn small to the page's width, what sets it under it
 			scrollView().Key("card-page").Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).Children(func() {
 				ui.Column().Style(mygostyle.Gap(16), mygostyle.Padding(0, 0, 24, 0), mygostyle.Width(mygostyle.Fill)).Children(func() {
-					ui.Text("分享卡片").Style(mygostyle.FontSize(17), mygostyle.FontWeight(mygostyle.Bold))
+					modalHead("分享卡片", nil, nil) // a phone's page: ‹ 返回 over it
 					a.cardPreview(o, w-2*pagePad())
 					ui.Column().Style(mygostyle.Gap(14), mygostyle.Width(mygostyle.Fill)).Children(func() { a.cardControls(o, clip) })
 				})
@@ -325,7 +325,7 @@ func (a *app) cardPreview(o cardOpts, room float32) {
 // cardControls are what sets a card: its style, its words, and saving it.
 func (a *app) cardControls(o cardOpts, clip *library.Clip) {
 	if !narrowLayout {
-		ui.Text("分享卡片").Style(mygostyle.FontSize(17), mygostyle.FontWeight(mygostyle.Bold))
+		modalHead("分享卡片", &a.cardOpen, nil)
 	}
 	ui.Field("样式", func() {
 		names := make([]string, len(cardStyles))
@@ -354,16 +354,10 @@ func (a *app) cardControls(o cardOpts, clip *library.Clip) {
 			ui.Checkbox(bind(&a.cardShowSource), "来源")
 		}
 	})
-	ui.Row().Style(mygostyle.Gap(8)).Children(func() {
+	ui.Row().Children(func() { // its own width, not the column's
 		inkButton("保存图片…", true).OnClick(func() {
 			a.saveCard(o, clip)
 		})
-		if !narrowLayout {
-			iconButton(iconClose, "关闭", "关闭", 28, true).OnClick(func() {
-				defer touch() // a phone's page has ‹ 返回
-				a.cardOpen = false
-			})
-		}
 	})
 	ui.Text("保存为 2 倍清晰度的 PNG，可以直接发朋友圈或小红书。").Style(mygostyle.FontSize(11), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 }

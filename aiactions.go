@@ -306,7 +306,7 @@ func (a *app) fromTextView() {
 	modal("from-text", &a.fromTextOpen, func() {
 		_, h := winSize(c)
 		ui.Column().Style(s.Gap(12), s.Width(modalRoom("from-text", 640))).Children(func() {
-			ui.Text("从文本生成导图").Style(s.FontSize(17), s.FontWeight(s.Bold))
+			modalHead("从文本生成导图", &a.fromTextOpen, nil)
 			ui.Text("粘贴需求文档、会议记录或和 AI 的对话，AI 会整理成主题挂在当前画布的中心主题下，你确认后才添加。没有设置 AI 时，按缩进 / 列表直接转成主题。").
 				Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			areaOf(&a.fromText, func(t *ui.TextAreaElement) { t.Lines(10, int(max(10, (h-320)/18))).Placeholder("粘贴文本…") }).AutoFocus().Style(s.Width(s.Fill))
