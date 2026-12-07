@@ -23,9 +23,9 @@ func (a *app) diaRoom(key string, scroll bool) ui.Element {
 		return ui.Column().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
 	}
 	if strings.HasPrefix(key, "dia-graph:") {
-		return scrollView().Style(style.Overflow(style.ScrollBoth), style.Grow(1), style.Basis(0), style.MinHeight(0)).Key(key).Ref(&a.diaBody)
+		return keepBox("dia-body", scrollView().Style(style.Overflow(style.ScrollBoth), style.Grow(1), style.Basis(0), style.MinHeight(0)).Key(key).Ref(&a.diaBody))
 	}
-	return scrollView().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Ref(&a.diaBody)
+	return keepBox("dia-body", scrollView().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Ref(&a.diaBody))
 }
 
 // figWidth is how wide a kind is as a figure, at its own size: a drawing
@@ -56,7 +56,7 @@ func (a *app) diaFigure(f *diaFile, kind string, as int, maxW, maxH float32) {
 	}
 	natH := a.figNat[key]
 	if natH == 0 && a.figLast == key { // drawn in the frame before: as tall as it came out
-		if b := a.figHandle.Bounds(); b.H > 0 {
+		if b := boxOf("fig:" + key); b.H > 0 {
 			natH = b.H
 			a.figNat[key] = natH
 		}
@@ -69,9 +69,9 @@ func (a *app) diaFigure(f *diaFile, kind string, as int, maxW, maxH float32) {
 	box := ui.Box().Key("figure:"+key).Style(style.Width(natW*s), style.Height(max(natH, 1)*s)).Style(style.NoShrink(true))
 	box.Children(func() {
 		in := ui.Column().Key("own").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(natW)).Ref(&a.figHandle).Style(style.Origin(0, 0), style.Scale(s))
-		if natH == 0 {
+		keepBox("fig:"+key, in)
+		if natH == 0 { // unseen till laid out: keepBox makes the view anew then
 			in.Style(style.Opacity(float32(0)))
-			touch()
 		}
 		in.Children(func() {
 			switch {

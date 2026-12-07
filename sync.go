@@ -38,6 +38,12 @@ const (
 
 func (a *app) syncConfig() ghsync.Config {
 	cfg := ghsync.Config{Repo: ghsync.Clean(a.cfg.SyncRepo), Branch: a.cfg.SyncBranch, Token: ghsync.Clean(a.cfg.SyncToken), API: a.cfg.GitHubAPI}
+	if a.onDAV() {
+		// The state is told apart by the address: a sync to another place
+		// starts from what both have, nothing deleted (ghsync's state).
+		url := strings.TrimRight(ghsync.Clean(a.cfg.SyncDAV), "/")
+		cfg = ghsync.Config{Repo: "webdav:" + url, Store: ghsync.WebDAV(url, ghsync.Clean(a.cfg.SyncDAVUser), strings.TrimSpace(a.cfg.SyncDAVPassword), nil)}
+	}
 	// The AI agents' skills, kept in ~/.agents/skills, which the agents
 	// read and so cannot be in the maps folder, go with the maps, at the
 	// path they had when they were in it.
@@ -315,8 +321,37 @@ func writeFile(path string, data []byte) error {
 	return atomicfile.Write(path, data, 0o644)
 }
 
-// syncReady tells whether a repository and a token are set.
-func (a *app) syncReady() bool { return a.cfg.SyncRepo != "" && a.cfg.SyncToken != "" && a.dir != "" }
+// syncReady tells whether where to sync is set: a repository and a
+// token, or a WebDAV folder with its account and password.
+func (a *app) syncReady() bool {
+	if a.dir == "" {
+		return false
+	}
+	if a.onDAV() {
+		return a.cfg.SyncDAV != "" && a.cfg.SyncDAVUser != "" && a.cfg.SyncDAVPassword != ""
+	}
+	return a.cfg.SyncRepo != "" && a.cfg.SyncToken != ""
+}
+
+// syncDAV is SyncKind's WebDAV; davDefault the folder offered, 坚果云's.
+const (
+	syncDAV    = "webdav"
+	davDefault = "https://dav.jianguoyun.com/dav/MyMind"
+)
+
+// onDAV tells whether the sync is to WebDAV: as chosen, or, with nothing
+// chosen, unless a GitHub repository was set before there was a choice.
+func (a *app) onDAV() bool {
+	return a.cfg.SyncKind == syncDAV || a.cfg.SyncKind == "" && a.cfg.SyncRepo == ""
+}
+
+// syncWhere names where the sync keeps the files, for its words.
+func (a *app) syncWhere() string {
+	if a.onDAV() {
+		return a.syncConfig().Store.Name()
+	}
+	return "GitHub"
+}
 
 // syncDue starts a sync when one is due; tick calls it.
 func (a *app) syncDue() {
@@ -478,6 +513,9 @@ func (a *app) syncFoot() {
 	tip := a.syncErr
 	if tip == "" {
 		tip = "导图和收集的资料同步到 GitHub：" + a.cfg.SyncRepo
+		if a.onDAV() {
+			tip = "导图和收集的资料同步到" + a.syncWhere() + "：" + a.cfg.SyncDAV
+		}
 	}
 	b := ui.Row().Key("sync-foot").Style(s.Padding(5, 8), s.Gap(5), s.Radius(6), s.Align(s.Center), s.Cursor(s.CursorPointer)).
 		Label("同步状态").Tooltip(tip)
@@ -507,50 +545,116 @@ func (a *app) syncFoot() {
 	})
 }
 
-// syncSettings sets up the sync: the repository, the token, and whether
-// it runs by itself.
+// syncSettings sets up the sync: where (坚果云's WebDAV or a GitHub
+// repository), how it is reached, and whether it runs by itself.
 func (a *app) syncSettings() {
-	ui.Text("把导图和收集的资料同步到你的一个私有 GitHub 仓库：在这台电脑上的修改会自动上传，其他电脑的修改会自动下载。两台电脑改了同一张导图时，会按主题自动合并。超过 50MB 的文件只留在本机。").
+	dav := a.onDAV()
+	where := "坚果云（或其他 WebDAV 网盘）的一个文件夹"
+	if !dav {
+		where = "你的一个私有 GitHub 仓库"
+	}
+	ui.Text("把导图和收集的资料同步到"+where+"：在这台设备上的修改会自动上传，其他电脑和手机的修改会自动下载。两边改了同一张导图时，会按主题自动合并。超过 50MB 的文件只留在本机。").
 		Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	saveDrafts := func() {
 		repo := strings.Trim(ghsync.Clean(a.syncDrafts[0]), "/")
 		repo = strings.TrimSuffix(strings.TrimPrefix(repo, "https://github.com/"), ".git")
 		token := ghsync.Clean(a.syncDrafts[1])
-		if repo == a.cfg.SyncRepo && token == a.cfg.SyncToken {
+		url := strings.TrimRight(ghsync.Clean(a.syncDrafts[2]), "/")
+		user, pw := ghsync.Clean(a.syncDrafts[3]), strings.TrimSpace(a.syncDrafts[4])
+		c := &a.cfg
+		if repo == c.SyncRepo && token == c.SyncToken && url == c.SyncDAV && user == c.SyncDAVUser && pw == c.SyncDAVPassword {
 			return
 		}
-		a.cfg.SyncRepo, a.cfg.SyncToken = repo, token
-		a.syncDrafts[0] = repo
-		a.cfg.save()
+		c.SyncRepo, c.SyncToken, c.SyncDAV, c.SyncDAVUser, c.SyncDAVPassword = repo, token, url, user, pw
+		a.syncDrafts[0], a.syncDrafts[2] = repo, url
+		c.save()
 		a.syncErr, a.syncCheck, a.syncTried = "", "", time.Time{}
 	}
-	rowsField("GitHub", "令牌用 Fine-grained 的：只选这个仓库，Contents 权限设为 Read and write。", func() {
-		setRowSays("仓库", "先在 GitHub 新建一个空的私有仓库", syncRepoWrong(a.syncDrafts[0]), func() {
-			ui.Link("新建仓库", "").Style(s.FontSize(textSmall)).OnClick(func() {
-				a.plat.OpenURL("https://github.com/new")
+	rowsField("同步到", "", func() {
+		setRowSays("存放在", "换一处时，两边的文件会合在一起，不删任何一边的", "", func() {
+			at := 0
+			if !dav {
+				at = 1
+			}
+			ui.Box().Style(s.Width(240)).Children(func() {
+				if i := segmented("sync-kind", "同步存放在", []string{"坚果云", "GitHub"}, at); i != at {
+					saveDrafts()
+					a.cfg.SyncKind = "github"
+					if i == 0 {
+						a.cfg.SyncKind = syncDAV
+					}
+					a.cfg.save()
+					a.syncErr, a.syncCheck, a.syncTried = "", "", time.Time{}
+				}
 			})
-			textInput(&a.syncDrafts[0]).Placeholder("用户名/仓库名").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-repo").Label("同步仓库").Style(s.Width(240)).
-				OnPressOutside(func() { saveDrafts(); touch() })
-		})
-		setLine()
-		setRowSays("授权令牌", "只存在这台电脑上", syncTokenWrong(a.syncDrafts[1]), func() {
-			ui.Link("创建令牌", "").Style(s.FontSize(textSmall)).OnClick(func() {
-				a.plat.OpenURL("https://github.com/settings/personal-access-tokens/new")
-			})
-			textInput(&a.syncDrafts[1]).Password(true).Placeholder("github_pat_…").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-token").Label("同步令牌").Style(s.Width(240)).
-				OnPressOutside(func() { saveDrafts(); touch() })
 		})
 	})
+	if dav {
+		rowsField("坚果云", "密码要用应用密码：坚果云网页版 → 账户信息 → 安全选项 → 第三方应用管理 → 添加应用。其他 WebDAV 网盘，把地址换成它的。", func() {
+			setRowSays("地址", "文件夹不在会自动建", davURLWrong(a.syncDrafts[2]), func() {
+				textInput(&a.syncDrafts[2]).Placeholder(davDefault).OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav").Label("WebDAV 地址").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+			setLine()
+			setRowSays("账号", "坚果云登录用的邮箱或手机号", "", func() {
+				textInput(&a.syncDrafts[3]).Placeholder("you@example.com").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-user").Label("WebDAV 账号").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+			setLine()
+			setRowSays("应用密码", "只存在这台设备上", "", func() {
+				ui.Link("创建应用密码", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					a.plat.OpenURL("https://www.jianguoyun.com/#/safety")
+				})
+				textInput(&a.syncDrafts[4]).Password(true).Placeholder("不是登录密码").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-password").Label("WebDAV 应用密码").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+		})
+	} else {
+		rowsField("GitHub", "令牌用 Fine-grained 的：只选这个仓库，Contents 权限设为 Read and write。", func() {
+			setRowSays("仓库", "先在 GitHub 新建一个空的私有仓库", syncRepoWrong(a.syncDrafts[0]), func() {
+				ui.Link("新建仓库", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					a.plat.OpenURL("https://github.com/new")
+				})
+				textInput(&a.syncDrafts[0]).Placeholder("用户名/仓库名").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-repo").Label("同步仓库").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+			setLine()
+			setRowSays("授权令牌", "只存在这台设备上", syncTokenWrong(a.syncDrafts[1]), func() {
+				ui.Link("创建令牌", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					a.plat.OpenURL("https://github.com/settings/personal-access-tokens/new")
+				})
+				textInput(&a.syncDrafts[1]).Password(true).Placeholder("github_pat_…").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-token").Label("同步令牌").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+		})
+	}
 	rowsField("同步", "", func() {
 		ui.Column().Style(s.Padding(12, 0, 10)).Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// Each shows its wait on itself, its words and width as they
 				// were; what comes of it stays said under them.
 				can := a.syncDrafts[0] != "" && a.syncDrafts[1] != ""
-				busyClick(busyKey("检查连接", "看看仓库和令牌对不对", a.syncChecking, can, false), a.syncChecking, can, func() {
+				tell := "看看仓库和令牌对不对"
+				if dav {
+					can = a.syncDrafts[2] != "" && a.syncDrafts[3] != "" && a.syncDrafts[4] != ""
+					tell = "看看地址、账号和应用密码对不对"
+				}
+				busyClick(busyKey("检查连接", tell, a.syncChecking, can, false), a.syncChecking, can, func() {
 					saveDrafts()
 					a.syncChecking, a.syncCheck = true, ""
 					cfg, check := a.syncConfig(), a.syncCheckRepo
+					if cfg.Store != nil {
+						st, name := cfg.Store, cfg.Store.Name()
+						a.async(func() (any, error) { return nil, ghsync.CheckStore(context.Background(), st) }, func(_ any, err error) {
+							a.syncChecking = false
+							if err != nil {
+								a.syncCheck = "✕ " + err.Error()
+							} else {
+								a.syncCheck = "✓ 已连接" + name + "，文件夹可以读写"
+							}
+						})
+						return
+					}
 					a.async(func() (any, error) { return check(context.Background(), cfg) }, func(v any, err error) {
 						a.syncChecking = false
 						r, _ := v.(*ghsync.Repo)
@@ -565,7 +669,7 @@ func (a *app) syncSettings() {
 					})
 				})
 				// By the fields as written, as 检查连接: it saves them first.
-				busyClick(busyKey("立即同步", "现在就和 GitHub 上的对一遍", a.syncBusy, can && a.dir != "", true), a.syncBusy, can && a.dir != "", func() {
+				busyClick(busyKey("立即同步", "现在就和"+a.syncWhere()+"上的对一遍", a.syncBusy, can && a.dir != "", true), a.syncBusy, can && a.dir != "", func() {
 					saveDrafts()
 					a.syncByHand = true // its result is said, as it was asked for
 					a.syncNow()
@@ -637,6 +741,20 @@ func syncRepoWrong(repo string) string {
 }
 
 var syncRepoForm = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$`)
+
+// davURLWrong says what is wrong with a WebDAV address as it is written.
+func davURLWrong(url string) string {
+	url = strings.TrimSpace(url)
+	switch {
+	case url == "":
+		return ""
+	case !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://"):
+		return "地址以 https:// 开头"
+	case strings.Contains(url, "jianguoyun.com") && !strings.Contains(url, "/dav"):
+		return "坚果云的地址是 https://dav.jianguoyun.com/dav/ 加文件夹名"
+	}
+	return ""
+}
 
 // syncTokenWrong says what is wrong with a token as it is written.
 func syncTokenWrong(token string) string {

@@ -42,8 +42,7 @@ func (a *app) view() {
 	if onPhone { // the menus drawn in the app's look, not Android's gray list with its check boxes (the user's, 0.108.9)
 		c.SetMenuPresentation(ui.PopoverMenus)
 	}
-	t := quietTheme(c.Theme())
-	c.SetTheme(t)
+	t := quietThemes(c)
 	a.lastTheme = t
 	if a.second { // a map's own window: what is not of the map goes to the main window
 		a.secondKeep()

@@ -1,6 +1,10 @@
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	"time"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // tester is MyGo's Tester of a view made through the bridge (bridge.go):
 // a frame makes the views anew first, as the frame of 0.11 made them, for
@@ -9,7 +13,7 @@ type tester struct{ *ui.Tester }
 
 // newTester is ui.NewTester of view, bridged.
 func newTester(view func(), w, h float32) *tester {
-	pointerDown, pressDeferred = false, false
+	resetBridge()
 	return &tester{ui.NewTester(bridged(view), w, h)}
 }
 
@@ -37,3 +41,67 @@ func (e errNoText) Error() string { return "no text " + string(e) }
 
 // Resize is ui.Tester's, in whole DIPs as the tests give them.
 func (t *tester) Resize(w, h int) { t.Tester.Resize(float32(w), float32(h)) }
+
+// settle runs the frames the input just given asked for: a handler's
+// touch posts the views' making anew, which the frame the input ran has
+// passed, as the next frame of an app does.
+func (t *tester) settle() {
+	for i := 0; i < 4 && redrawPosted.Load(); i++ {
+		t.Tester.Frame()
+	}
+}
+
+// The inputs of ui.Tester, each settled.
+
+func (t *tester) Click(s string) error {
+	err := t.Tester.Click(s)
+	t.settle()
+	return err
+}
+
+func (t *tester) RightClick(s string) error {
+	err := t.Tester.RightClick(s)
+	t.settle()
+	return err
+}
+
+func (t *tester) ChooseMenuItem(path ...string) error {
+	err := t.Tester.ChooseMenuItem(path...)
+	t.settle()
+	return err
+}
+
+func (t *tester) ClickAt(p ui.Point)               { t.Tester.ClickAt(p); t.settle() }
+func (t *tester) ClickCount(p ui.Point, n int)     { t.Tester.ClickCount(p, n); t.settle() }
+func (t *tester) RightClickAt(p ui.Point)          { t.Tester.RightClickAt(p); t.settle() }
+func (t *tester) Press(p ui.Point, m ui.Modifiers) { t.Tester.Press(p, m); t.settle() }
+func (t *tester) Release(p ui.Point)               { t.Tester.Release(p); t.settle() }
+func (t *tester) MoveTo(p ui.Point)                { t.Tester.MoveTo(p); t.settle() }
+func (t *tester) Drag(from, to ui.Point)           { t.Tester.Drag(from, to); t.settle() }
+func (t *tester) Scroll(p ui.Point, dx, dy float32) {
+	t.Tester.Scroll(p, dx, dy)
+	t.settle()
+}
+func (t *tester) Key(m ui.Modifiers, k ui.Key)        { t.Tester.Key(m, k); t.settle() }
+func (t *tester) KeyPress(m ui.Modifiers, k ui.Key)   { t.Tester.KeyPress(m, k); t.settle() }
+func (t *tester) KeyRelease(m ui.Modifiers, k ui.Key) { t.Tester.KeyRelease(m, k); t.settle() }
+func (t *tester) Type(s string)                       { t.Tester.Type(s); t.settle() }
+func (t *tester) FingerDown(p ui.Point)               { t.Tester.FingerDown(p); t.settle() }
+func (t *tester) FingerMove(p ui.Point)               { t.Tester.FingerMove(p); t.settle() }
+func (t *tester) FingerUp(p ui.Point)                 { t.Tester.FingerUp(p); t.settle() }
+func (t *tester) Command(name string) bool {
+	ok := t.Tester.Command(name)
+	t.settle()
+	return ok
+}
+func (t *tester) Advance(d time.Duration) { t.Tester.Advance(d); t.settle() }
+func (t *tester) Hover(s string) error {
+	err := t.Tester.Hover(s)
+	t.settle()
+	return err
+}
+func (t *tester) Focus(s string) error {
+	err := t.Tester.Focus(s)
+	t.settle()
+	return err
+}

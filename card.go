@@ -309,7 +309,7 @@ func (a *app) cardPreview(o cardOpts, room float32) {
 	c := ui.Current()
 	s := min(1, room/cardWidth)
 	natH := float32(0)
-	if b := a.cardHandle.Bounds(); b.H > 0 {
+	if b := boxOf("card-small"); b.H > 0 {
 		natH = b.H
 	}
 	ui.Box().Key("card-small").Style(mygostyle.Width(cardWidth*s), mygostyle.Height(max(natH, 1)*s)).Style(mygostyle.NoShrink(true)).Children(func() {
@@ -318,7 +318,7 @@ func (a *app) cardPreview(o cardOpts, room float32) {
 			in.Style(ui.LiveOpacity(float32(0)))
 			wake(c, 16*time.Millisecond)
 		}
-		in.Children(func() { cardView(o, &a.cardHandle) })
+		in.Children(func() { cardView(o, &a.cardHandle); keepBox("card-small", a.cardHandle) })
 	})
 }
 

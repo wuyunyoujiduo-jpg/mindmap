@@ -79,7 +79,7 @@ func (a *app) diaGraph(f *diaFile, g *diagram.Graph, flow bool) {
 	changed := a.diaChanges(f).changed
 	const pad = 20
 	fit := float32(1)
-	if room := a.diaBody.Bounds().W - 2*pad; room > 0 {
+	if room := boxOf("dia-body").W - 2*pad; room > 0 {
 		fit = max(min(room/l.Width, 1), 0.72) // no smaller than reads
 	} else {
 		touch() // once more, with the page's width
@@ -92,7 +92,7 @@ func (a *app) diaGraph(f *diaFile, g *diagram.Graph, flow bool) {
 		z = 1
 	}
 	w, h := l.Width*z, l.Height*z
-	left := max((a.diaBody.Bounds().W-w)/2, pad)
+	left := max((boxOf("dia-body").W-w)/2, pad)
 	dim := func(on bool) float32 {
 		if on {
 			return 1

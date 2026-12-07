@@ -102,7 +102,11 @@ func bridged(view func()) func() {
 				siteWin = win
 				building = true
 				defer func() { building = false }()
-				view()
+				// Made as redraw alone asks: a signal the view reads as it is
+				// made, and sets (a field's words, a live pan), would make it
+				// anew again and again. What follows a signal between builds
+				// says so in a function of its own (a style's, Pose).
+				ui.Untrack(func() struct{} { view(); return struct{}{} })
 			})
 		})
 	}
@@ -381,4 +385,47 @@ func bind[T comparable](v *T) *ui.Signal[T] {
 		}
 	})
 	return sig
+}
+
+// boxes are the boxes of elements kept by keepBox, in the window, as last
+// laid out.
+var boxes = map[string]ui.Rect{}
+
+// keepBox keeps el's box under name for the builds after to read
+// (boxOf): an element is made anew at each build, and the new one has no
+// box until it is laid out, where 0.11's kept element had the last one.
+// A box that changes makes the view anew, as a size it was made by.
+func keepBox(name string, el ui.Element) ui.Element {
+	size := el.Size()
+	ui.Effect(func() {
+		if sz := size.Get(); sz.Width <= 0 && sz.Height <= 0 {
+			return
+		}
+		if b := el.Bounds(); b != boxes[name] {
+			boxes[name] = b
+			touch()
+		}
+	})
+	return el
+}
+
+// boxOf is the box kept of name, zero before it was laid out.
+func boxOf(name string) ui.Rect { return boxes[name] }
+
+// resetBridge forgets what the bridge keeps of the windows made so far,
+// for a test's new one: what it keeps of a window lasts as the app does,
+// and an old test's app would last with it.
+func resetBridge() {
+	for _, m := range []func(){
+		func() { clear(siteCount) }, func() { clear(scrolls) }, func() { clear(fields) },
+		func() { clear(hoverIn) }, func() { clear(binds) }, func() { clear(boxes) },
+		func() { clear(focusIn) }, func() { clear(stableText) }, func() { clear(picks) },
+		func() { clear(themesSet) },
+	} {
+		m()
+	}
+	focusField = nil
+	redrawCtx.Store(nil)
+	redrawPosted.Store(false)
+	pointerDown, pressDeferred = false, false
 }

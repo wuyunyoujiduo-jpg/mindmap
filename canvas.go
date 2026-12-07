@@ -431,8 +431,8 @@ func (a *app) canvasArea() {
 	if exporting {
 		a.reveal = false
 	} else {
-		a.vp = a.canvas.Bounds() // the canvas's box, as of the last frame
-		a.mods = c.Modifiers()   // held now; the view builds again as they change
+		a.vp = boxOf("canvas") // the canvas's box, as of the last frame
+		a.mods = c.Modifiers() // held now; the view builds again as they change
 	}
 
 	// Put the map at the left middle the first time, and keep the node
@@ -476,9 +476,7 @@ func (a *app) canvasArea() {
 			cam.X += keepIn(cam.X+b.X*z, b.W*z, a.vp.W)
 			cam.Y += keepIn(cam.Y+b.Y*z, b.H*z, a.vp.H)
 		}
-	} else {
-		touch() // lay out once more, with the canvas's size
-	}
+	} // else the canvas is laid out yet: keepBox makes the view anew once it is
 
 	if !exporting && a.pinchLayer(cam) {
 		cam = a.drawnCam
@@ -515,6 +513,7 @@ func (a *app) canvasArea() {
 	} else {
 		cv.Focusable().FocusRing(false)
 		a.canvas = cv
+		keepBox("canvas", cv)
 	}
 	a.canvasEvents(cv, shown)
 	if !exporting {
@@ -628,7 +627,7 @@ func (a *app) canvasArea() {
 			return
 		}
 		// Zoom and recenter, over the canvas's corner.
-		lifted(ui.Row().Style(style.Position(style.Absolute), style.Right(14), style.Bottom(14), style.Gap(0), style.Padding(3, 5), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))), t).Ref(&a.canvasBar).Children(func() {
+		keepBox("canvas-bar", lifted(ui.Row().Style(style.Position(style.Absolute), style.Right(14), style.Bottom(14), style.Gap(0), style.Padding(3, 5), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))), t).Ref(&a.canvasBar)).Children(func() {
 			iconButton(iconMinus, "缩小", "缩小 ⌘-", 28, true).OnClick(func() {
 				a.zoomStep(false)
 			})

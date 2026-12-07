@@ -570,7 +570,7 @@ func (a *app) lensBar() {
 	t := c.Theme()
 	const edge, apart = 14, 8
 	lens := a.lensNow()
-	bar, row := a.canvasBar.Bounds(), a.lensRow.Bounds()
+	bar, row := boxOf("canvas-bar"), boxOf("lens-row")
 	foot := float32(edge) // the row's, from the canvas's foot
 	over := bar.W > 0 && row.W > 0 && a.vp.W > 0 && edge+row.W+2*apart+bar.W+edge > a.vp.W
 	switch {
@@ -579,7 +579,7 @@ func (a *app) lensBar() {
 	case bar.H > row.H && row.H > 0:
 		foot = edge + (bar.H-row.H)/2 // in the bar's middle
 	}
-	ui.Row().Key("lens").Style(style.Position(style.Absolute), style.Left(edge), style.Bottom(foot), style.Gap(2), style.Align(style.Center)).Ref(&a.lensRow).Children(func() {
+	keepBox("lens-row", ui.Row().Key("lens").Style(style.Position(style.Absolute), style.Left(edge), style.Bottom(foot), style.Gap(2), style.Align(style.Center)).Ref(&a.lensRow)).Children(func() {
 		// Its name: a mark and two small letters, apart, and a thin line
 		// after them. Not a choice, and not to look as one.
 		ui.Row().Key("name").Style(style.Gap(5), style.Align(style.Center), style.Padding(0, 10, 0, 2)).Label("镜头").Children(func() {
@@ -637,7 +637,7 @@ func (a *app) lensBar() {
 // there is not one on the bare canvas under it, which makes a topic at a
 // double click.
 func (a *app) overLensRow() bool {
-	r := a.lensRow.Bounds()
+	r := boxOf("lens-row")
 	x, y := a.vp.X+a.pointer[0], a.vp.Y+a.pointer[1]
 	return r.W > 0 && x >= r.X && x <= r.X+r.W && y >= r.Y && y <= r.Y+r.H
 }

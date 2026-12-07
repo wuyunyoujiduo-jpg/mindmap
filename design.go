@@ -884,6 +884,20 @@ func softButton(text, tip string) ui.Element {
 // near-black ink, lines thin and warm; a violet-blue for what is chosen
 // and for the AI, used sparingly. Color is kept for small things that
 // mean something: a map's dot, a kind's pill.
+// quietThemes gives the window c the app's light and dark themes, which
+// it follows the system's appearance by (or the one chosen), and returns
+// the one it has. They are set anew only as the ground changes: a theme
+// set at each build starts its change at each, and the build again.
+func quietThemes(c *ui.Context) *ui.Theme {
+	if g, ok := themesSet[c]; !ok || g != groundKey {
+		themesSet[c] = groundKey
+		c.SetThemes(quietTheme(ui.LightTheme()), quietTheme(ui.DarkTheme()))
+	}
+	return c.Theme()
+}
+
+var themesSet = map[*ui.Context]string{}
+
 func quietTheme(base *ui.Theme) *ui.Theme {
 	t := *base
 	if t.Dark {

@@ -55,13 +55,31 @@ func (a *app) takeShared() {
 }
 
 // openURL takes a mymind:// address: mymind://add?url=…&title=…&text=…,
-// a page and the words chosen on it, or words alone.
+// a page and the words chosen on it, or words alone; mymind://note,
+// mymind://voice and mymind://today, the phone's shortcuts.
 func (a *app) openURL(raw string) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != urlScheme {
 		return
 	}
-	if what := cmpOr(u.Host, strings.Trim(u.Opaque, "/")); what != "add" {
+	switch cmpOr(u.Host, strings.Trim(u.Opaque, "/")) {
+	case "add":
+	// A phone's icon held (sharein's shortcuts, 0.115): what is done most
+	// away from a computer, straight from the home screen.
+	case "note": // 记一条: today's bar open, its line taking the words
+		a.goPlace(placeToday)
+		a.openBar()
+		return
+	case "voice": // 说一条: the microphone, as its key at the bar
+		a.goPlace(placeToday)
+		if a.listener != nil && !a.voice.on {
+			a.listen()
+		}
+		return
+	case "today":
+		a.goPlace(placeToday)
+		return
+	default:
 		a.tell("MyMind 不认识这个链接：" + raw)
 		return
 	}

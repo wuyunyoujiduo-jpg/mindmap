@@ -28,7 +28,8 @@ func (a *app) mapTree() {
 		a.sideDrawn, a.sideItems = a.sideItems, nil // the keys go by the list drawn
 		scrollView().Key("tree-scroll").Style(s.Grow(1)).Children(func() {
 			// The keys on a column in the scroll, which takes the arrows first.
-			list := ui.Column().Key("tree-list").Style(s.Padding(0, 8, 12)).Style(s.Gap(1), s.Width(s.Fill)).Label("目录").FocusBind(bind(&a.sideFocus), "side")
+			list := ui.Column().Key("tree-list").Style(s.Padding(0, 8, 12)).Style(s.Gap(1), s.Width(s.Fill)).Label("目录")
+			focusAs(list, &a.sideFocus, "side")
 			a.sideKeys(list)
 			list.Children(func() {
 				// 快捷访问: the maps starred, first and in a part of their own,
