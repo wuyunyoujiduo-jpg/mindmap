@@ -177,7 +177,9 @@ func (a *app) insertNotePicture(place string, n *model.Node, data []byte, ext st
 // notePictureButton inserts into the note edited at place the picture on
 // the clipboard, or one picked.
 func (a *app) notePictureButton(c *ui.Context, place string, n *model.Node) {
-	if !richNote(n.Note) {
+	// Over an empty note it stood for one note in many: ⌘V and a dropped
+	// file put a picture in as well; it shows once there are words (0.114.1).
+	if !richNote(n.Note) || strings.TrimSpace(n.Note) == "" {
 		return
 	}
 	if ghostButton(c, "插入图片", "插入剪贴板里的图片；没有就选择图片文件。也可以把图片文件拖进备注").Clicked() {

@@ -139,7 +139,9 @@ func (a *app) materialBar(c *ui.Context) {
 	if n == 0 {
 		return
 	}
-	ui.Text(c, fmt.Sprintf("%d 条", n)).FontSize(12).TextColor(t.TextMuted).NoWrap()
+	if a.lib != nil && n != len(a.lib.Clips) { // all of them: the head's figures say it (0.114.1)
+		mono(ui.Text(c, fmt.Sprintf("%02d 条", n)).FontSize(12).TextColor(t.TextMuted).NoWrap())
+	}
 	tip := "让 AI 建议列出的每条该放到哪张导图的哪个主题下，你确认后才放"
 	if providerKey(a.cfg) == "" {
 		tip = "先在「问 AI」的设置里填写 API Key"
