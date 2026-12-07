@@ -52,6 +52,7 @@ what the user's corrections taught.
 | Releases, updates, builds per chip, the icon | `docs/notes/release.md` |
 | The computer: screenshots, speed, the system's parts | `docs/notes/desktop.md` |
 | Android | `docs/notes/phone.md` |
+| MyGo 1.0 and the bridge (`bridge*.go`), what each part keeps to | `docs/notes/mygo1.md` |
 | The reading of the whole, and what is left of it | `docs/notes/review.md`, `docs/审查清单.md` |
 
 What holds everywhere:

@@ -7,7 +7,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 have=$(go list -m -f '{{.Version}}' github.com/egoist/mygo)
-latest=$(GOFLAGS=-mod=mod go list -m -f '{{.Version}}' github.com/egoist/mygo@latest)
+# The highest version, a pre-release among them (the app is on 1.0's
+# betas, which @latest passes over for 0.11): go lists them in order.
+latest=$(GOFLAGS=-mod=mod go list -m -versions github.com/egoist/mygo | tr ' ' '\n' | tail -1)
 if [ "$have" = "$latest" ]; then
 	echo "MyGo $have 已是最新"
 	exit 0

@@ -73,3 +73,55 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   made anew at each change, it would come in again at every click. Colors
   glide (`easeLook`, `hoverLook`), a key gives (`press`).
 - `el.Focus()` in a view is `el.AutoFocus()`.
+
+## What the tests found once it ran (0.115)
+
+- An element has one handler of each kind but `OnKey` and `OnChange`,
+  which run all given: the last `OnFocus`, `OnPointer`, `OnClick`,
+  `OnHover`, `OnPress`, `ObserveInput` given replaces the ones before. A
+  helper that sets one on an element its caller sets too loses it:
+  `onFocus(el, fn)` and `onPointer(el, fn)` run each (the field's caret
+  kept and the line it is, `focusAs`; a topic's press and a phone's
+  finger carrying it), `handleInput(el, fn, also…)` gives the observers
+  of the element's one `ObserveInput`; a row's own click beside its
+  caller's is a release seen by `onPointer` (`sideRowSub`).
+- `ui.Spans` makes its text with a pointer handler: a topic's title
+  written so took the press, and its drag never began (`ui.Text` unless
+  the title has links).
+- Nothing is made anew in a build (no `touch` in a view); a handler's
+  effect is seen as the views are made after it, not further down the
+  same making: a flag set and read in one making is set in the handler
+  (`taskdetail.go`'s `apply`), and what a popover or a window shut by
+  itself says is read at the top of the next making (`tagOfferAt`,
+  `vaultAsk.shown`, `windowFlag`), not after it is made again.
+  `bind(&v)`'s effect sets `*v` only after the handlers ran: `keepField`
+  sets the app's string first, in its own `OnChange`.
+- A string a field is bound to is the app's, kept between makings
+  (`stableStr(key, v)`): a local one is a new field each time, and the
+  focus goes (the right column's title).
+- The focus given back as the views are made anew does not scroll
+  (`PreventScroll`): only a focus sent somewhere new shows it. A list
+  made anew forgets the line it was keeping for its focus: the outline
+  keeps the line written in, and the one the focus is sent to, with
+  `List.Keep`, which builds it wherever it is; `TrackScroll` sets the
+  place back after layout, over a `ScrollTo` given as the list is made.
+- A `ScrollState` is written as the frame is presented: a wheel turn and
+  a making in one frame lost the turn (`scrollPends`).
+- A redraw is posted to every window living (`windowsLive`): posted to
+  the last made, a hidden capture window kept the main one still.
+- A menu drawn in the window (`PopoverMenuButton`, a phone's) is closed
+  by its button made anew: its `Open` is a signal kept (`menuOpen`).
+- `ui.Field` names the first control in it by its own words when the
+  control's label is its placeholder: give them apart.
+- A `Pose` has its own origin, the middle unless `OriginX`/`OriginY` are
+  set (`style.Frac(0)`); `style.Origin` does not reach it.
+- `richtext.Editor`'s paragraphs take the press: what its element wants
+  of a click is seen by `ObserveInput`. Its `CaretRect`/`ContentHeight`
+  read the editor shown: read them before making the next.
+- The tests: `Tester.Find` is the whole box, clipped by nothing, and
+  where it is shown, scrolled (0.11's was the part in view); `HasText`
+  reads no placeholder; `Menu` reads the system's menu only (`tester.Menu`
+  adds those drawn in the window). The tester's frame makes nothing anew
+  while the pointer is held or an input method composes, as the app's,
+  and runs one frame more after each input, for what it posted
+  (`testkit_test.go`). A second window of one test is `anotherTester`.
