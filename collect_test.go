@@ -512,6 +512,9 @@ func TestLargePictureCopiesByAKey(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	for _, s := range tt.Texts() {
+		if s == keyLabel("CmdOrCtrl+J") || s == keyLabel("CmdOrCtrl+K") {
+			continue // the bar's keycaps, a computer's only (kbd), not the picture's words
+		}
 		if strings.Contains(s, "右键") || strings.Contains(s, "Esc") || strings.Contains(s, "⌘") {
 			t.Fatalf("words of a device: %q", s)
 		}
