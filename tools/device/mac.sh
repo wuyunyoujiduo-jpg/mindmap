@@ -6,10 +6,14 @@
 set -u
 out=$PWD/device-out
 mkdir -p "$out"
+# lim runs a command for at most n seconds: a script of System Events
+# waits for ever on a permission no one answers on a runner (the first
+# run hung there an hour).
+lim() { n=$1; shift; perl -e 'alarm shift; exec @ARGV' "$n" "$@"; }
 log() { echo "$(date +%H:%M:%S) $*" | tee -a "$out/steps.txt"; }
-shot() { screencapture -x "$out/$1.png" 2>>"$out/steps.txt" && log "shot $1" || log "shot $1 FAILED"; }
-keys() { osascript -e "tell application \"System Events\" to $1" 2>>"$out/steps.txt" || log "keys FAILED: $1"; }
-front() { osascript -e "tell application \"$1\" to activate" 2>>"$out/steps.txt"; sleep 1; }
+shot() { lim 20 screencapture -x "$out/$1.png" 2>>"$out/steps.txt" && log "shot $1" || log "shot $1 FAILED"; }
+keys() { lim 20 osascript -e "tell application \"System Events\" to $1" 2>>"$out/steps.txt" || log "keys FAILED: $1"; }
+front() { lim 20 osascript -e "tell application \"$1\" to activate" 2>>"$out/steps.txt"; sleep 1; }
 
 v=${VERSION:-$(gh release view --json tagName -q .tagName | sed 's/^v//')}
 log "version $v on $(sw_vers -productVersion) $(uname -m)"
@@ -52,15 +56,15 @@ log "files holding what was written: $(wc -l <"$out/found-texts.txt")"
 front MyMind
 shot 05-app-front
 keys 'tell process "MyMind" to get name of every menu bar item of menu bar 2' >"$out/tray.txt" 2>&1
-osascript -e 'tell application "System Events" to tell process "MyMind" to get name of every menu bar item of menu bar 2' >>"$out/tray.txt" 2>&1
-osascript -e 'tell application "System Events" to tell process "MyMind" to click menu bar item 1 of menu bar 2' >>"$out/tray.txt" 2>&1
+lim 20 osascript -e 'tell application "System Events" to tell process "MyMind" to get name of every menu bar item of menu bar 2' >>"$out/tray.txt" 2>&1
+lim 20 osascript -e 'tell application "System Events" to tell process "MyMind" to click menu bar item 1 of menu bar 2' >>"$out/tray.txt" 2>&1
 sleep 2
 shot 06-tray-menu
 keys 'key code 53'
 
 # Login item and notifications as the system holds them.
-osascript -e 'tell application "System Events" to get the name of every login item' >"$out/login-items.txt" 2>&1
-sfltool dumpbtm 2>/dev/null | grep -i -A6 mymind >>"$out/login-items.txt"
+lim 20 osascript -e 'tell application "System Events" to get the name of every login item' >"$out/login-items.txt" 2>&1
+lim 30 sfltool dumpbtm 2>/dev/null | grep -i -A6 mymind >>"$out/login-items.txt"
 
 cp "$conf/mymind.log" "$out/" 2>/dev/null
 cp "$conf/screenshot.log" "$out/" 2>/dev/null
