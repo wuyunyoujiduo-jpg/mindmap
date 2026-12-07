@@ -28,7 +28,7 @@ sleep 2
 shot 03-back
 # The icon held lists 记一条, 说一条 and 今天 (0.115): what Android keeps of
 # them, and the addresses they open, opened as they would be.
-adb shell dumpsys shortcut 2>/dev/null | grep -E "id=(note|voice|today)|shortLabel" | head -20 | tee -a "$out/steps.txt"
+adb shell dumpsys shortcut 2>/dev/null | grep -A40 "Package: $pkg" | grep -E "id=|shortLabel" | head -20 | tee -a "$out/steps.txt"
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 4
 for to in note today; do
@@ -39,6 +39,14 @@ for to in note today; do
   sleep 2
 done
 adb logcat -d | grep -i -E "mymind|mygo|FATAL|AndroidRuntime|DEBUG|libc|panic|goroutine" | tail -400 >"$out/logcat.txt"
+# A crash whole, from its head (0.115.0's was cut to its tail), the app's
+# own lines, and what the system kept of a freeze (ANR).
+adb logcat -d -b crash >"$out/crash.txt" 2>&1
+adb logcat -d | grep -B5 -A120 -E "FATAL EXCEPTION|panic:|fatal error:|ANR in" | head -1500 >"$out/fatal.txt"
+pid=$(adb shell pidof "$pkg" | tr -d '\r')
+[ -n "$pid" ] && adb logcat -d --pid="$pid" | tail -600 >"$out/app.txt"
+adb root >/dev/null 2>&1; sleep 2
+adb shell 'for f in /data/anr/*; do echo "== $f"; head -400 "$f"; done' >"$out/anr.txt" 2>&1
 log "done"
 
 # What was kept, into the log as well: the artifacts' downloads are out of
