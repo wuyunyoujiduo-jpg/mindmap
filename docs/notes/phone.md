@@ -81,3 +81,11 @@ Code: `phone.go`, `phonesettings.go`, `apkupdate.go`, `resume.go`, `internal/apk
   系统就绪, 第一帧, each with the milliseconds since the process began), so
   that a slow start on a phone is told by 导出诊断信息 where it goes: the
   emulator's took some twenty seconds, which a phone has not been seen to.
+
+- The emulator itself went offline twice as the app opened (0.116.0's
+  device checks), and the same build ran through on a third: its own
+  fault, as 0.115.1 ran through beside it. The script now calls each adb
+  under a limit (`timeout -k`, by adb's path: timeout cannot run the
+  shell's `command`), keeps the log as it is written (`live-app.txt`,
+  `live-end.txt`) and the runner's load every five seconds (`pulse.txt`),
+  so that a run whose emulator goes away still tells what it did.
