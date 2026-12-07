@@ -322,16 +322,24 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 			return
 		}
 		// The web addresses written in it show as links: the node's mark
-		// opens them.
-		var spans []ui.Span
-		last := 0
-		for _, r := range titleLinks(n.Title) {
-			spans = append(spans, ui.Span{Text: n.Title[last:r[0]]},
-				ui.Span{Text: n.Title[r[0]:r[1]], Style: style.Of(style.TextColor(linkCol), style.Underline(true))})
-			last = r[1]
+		// opens them. Runs of looks of their own are an element that
+		// follows the pointer itself in 1.0 (its links), which a drag of
+		// the topic would not begin on: a title without one is a text.
+		var title ui.Element
+		if links := titleLinks(n.Title); len(links) == 0 {
+			title = ui.Text(n.Title)
+		} else {
+			var spans []ui.Span
+			last := 0
+			for _, r := range links {
+				spans = append(spans, ui.Span{Text: n.Title[last:r[0]]},
+					ui.Span{Text: n.Title[r[0]:r[1]], Style: style.Of(style.TextColor(linkCol), style.Underline(true))})
+				last = r[1]
+			}
+			spans = append(spans, ui.Span{Text: n.Title[last:]})
+			title = ui.Spans(spans)
 		}
-		spans = append(spans, ui.Span{Text: n.Title[last:]})
-		title := ui.Spans(spans).Style(style.FontSize(size), style.FontWeight(style.Weight(fontWeight(n, depth))), style.Width(tw*z), style.NoShrink(true))
+		title.Style(style.FontSize(size), style.FontWeight(style.Weight(fontWeight(n, depth))), style.Width(tw*z), style.NoShrink(true))
 		if a.titleOneLine(n, depth) {
 			title.Style(style.NoWrap(true)) // as measured, whatever the zoom does to the glyphs
 		}

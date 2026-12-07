@@ -148,20 +148,32 @@ func (a *app) diaImage(f *diaFile, kind string, as int) (data []byte, err error)
 	last, handle := a.figLast, a.figHandle // the window's own figure is not this one's
 	defer func() { a.figLast, a.figHandle = last, handle }()
 	a.figLast = ""
+	// Made anew by again, not by the app's redraw: the window is no
+	// window of the app's (bridge.go), and its figure is drawn as its
+	// size measured asks (keepBox), once it is.
+	again := ui.NewSignal(0)
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		t := quietTheme(c.Theme())
 		c.SetTheme(t)
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(t.Background), style.Padding(margin), style.Gap(14)).Children(func() {
-			ui.Row().Style(style.Height(head-14), style.Gap(8), style.Align(style.Center)).Children(func() {
-				ui.Text(cmpOr(f.Title, "图解")).Style(style.FontSize(textTitle+2), style.FontWeight(700), style.NoWrap(true))
-				ui.Text(diaKinds[kind]).Style(style.FontSize(textBody), style.TextColor(t.TextMuted), style.NoWrap(true))
+		ui.Dynamic(func() {
+			again.Get()
+			ui.Untrack(func() struct{} {
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(t.Background), style.Padding(margin), style.Gap(14)).Children(func() {
+					ui.Row().Style(style.Height(head-14), style.Gap(8), style.Align(style.Center)).Children(func() {
+						ui.Text(cmpOr(f.Title, "图解")).Style(style.FontSize(textTitle+2), style.FontWeight(700), style.NoWrap(true))
+						ui.Text(diaKinds[kind]).Style(style.FontSize(textBody), style.TextColor(t.TextMuted), style.NoWrap(true))
+					})
+					a.diaFigure(f, kind, as, w, 100000)
+				})
+				return struct{}{}
 			})
-			a.diaFigure(f, kind, as, w, 100000)
 		})
 	}, w+2*margin, 600)
 	tt.Frame() // drawn unseen, to be measured
 	tt.Frame() // measured
+	again.Set(1)
+	tt.Frame() // made as measured
 	key := fmt.Sprint(f.Node, kind, as, f.Updated.UnixNano(), f.Lean)
 	h := a.figNat[key]
 	if h <= 0 {

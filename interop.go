@@ -168,8 +168,11 @@ func (a *app) slidesPDF(buf *bytes.Buffer) (err error) {
 		tt := ui.NewTester(func() {
 			ui.Dynamic(func() {
 				again.Get()
-				ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-					a.slideView(a.doc, s, i, len(slides), w, h, -1) // all of it shown
+				ui.Untrack(func() struct{} { // made as again alone asks
+					ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+						a.slideView(a.doc, s, i, len(slides), w, h, -1) // all of it shown
+					})
+					return struct{}{}
 				})
 			})
 		}, w, h)

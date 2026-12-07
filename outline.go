@@ -572,7 +572,7 @@ func (a *app) outlineBlockKeys(col ui.Element, rows []outlineRow) {
 			return false
 		}
 		return true
-	})
+	}, a.stepEnds) // the list's own observer, which this one takes the place of
 	end := a.outlineIndex(rows, a.outlineEnd)
 	edit := func(id string) {
 		a.outlineBlock, a.multi, a.selected = false, nil, id

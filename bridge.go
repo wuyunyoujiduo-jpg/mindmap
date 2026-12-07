@@ -76,6 +76,11 @@ func touch() {
 			if !redrawPosted.Load() {
 				return // another window made them
 			}
+			if held() { // a press came after it was asked: after the press
+				redrawPosted.Store(false)
+				pressDeferred = true
+				return
+			}
 			if fieldsBefore() { // not while an input method composes: again soon
 				c.After(60*time.Millisecond, func() {
 					redrawPosted.Store(false)
@@ -304,6 +309,16 @@ func keepField(v *string, el textEl, base ui.Element) {
 		return
 	}
 	st.el = el
+	// The words typed are the app's at once, before its own OnChange
+	// reads them (both run, this one first): the effect of bound sets
+	// *v only after what handles the typing.
+	sig := st.sig
+	base.OnChange(func() {
+		if w := sig.Peek(); w != *v {
+			*v = w
+			touch()
+		}
+	})
 	setSel := func(from, to int) {
 		switch t := el.(type) {
 		case *ui.TextInputElement:

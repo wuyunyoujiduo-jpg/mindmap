@@ -33,7 +33,9 @@ func (t *tester) count(p ui.Point) int {
 // newTester is ui.NewTester of view, bridged.
 func newTester(view func(), w, h float32) *tester {
 	resetBridge()
-	return &tester{Tester: ui.NewTester(bridged(view), w, h)}
+	t := &tester{Tester: ui.NewTester(bridged(view), w, h)}
+	t.settle() // what its first frame asked for: the boxes laid out
+	return t
 }
 
 // anotherTester is a tester of another window of the same test: the
@@ -46,6 +48,7 @@ func anotherTester(view func(), w, h float32) *tester {
 func (t *tester) Frame() {
 	redrawNow()
 	t.Tester.Frame()
+	t.settle() // and what it asked for: a box laid out that the view reads (keepBox)
 }
 
 // clickWith clicks the text s with mods held, as 0.11's ClickWith.

@@ -698,7 +698,7 @@ func (a *app) canvasEvents(cv ui.Element, shown *model.Document) {
 			cv.Repaint()
 		}
 	})
-	cv.ObserveInput(func(ev ui.InputEvent) {
+	pressed := func(ev ui.InputEvent) {
 		if ev.Kind != ui.InputPointerDown {
 			return
 		}
@@ -718,7 +718,7 @@ func (a *app) canvasEvents(cv ui.Element, shown *model.Document) {
 				a.justFloated = true
 			})
 		}
-	})
+	}
 	cv.OnPinch(func(ev ui.Pinch) { // two fingers pinching, on a phone (the Mac's trackpad: watchPinch)
 		cam := a.cam()
 		if narrowLayout {
@@ -737,7 +737,7 @@ func (a *app) canvasEvents(cv ui.Element, shown *model.Document) {
 		touch()
 		return true
 	})
-	handleInput(cv, a.canvasKey)
+	handleInput(cv, a.canvasKey, pressed)
 }
 
 // canvasScroll takes the wheel and the touchpad on the canvas: a pan, or,

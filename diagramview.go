@@ -122,16 +122,15 @@ func (a *app) diagramView() {
 	stage := ui.Column().Key("diagram").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Focusable().FocusRing(false).Label("图解")
 	keepFocus(stage, "diagram")
 	a.diaStage = stage
-	handleInput(stage, a.diaKey)
-	if a.diaFocus {
-		a.diaFocus = false
-		stage.AutoFocus()
-	}
-	stage.ObserveInput(func(ev ui.InputEvent) {
+	handleInput(stage, a.diaKey, func(ev ui.InputEvent) {
 		if ev.Kind == ui.InputPointerDown && stage.Valid() && !stage.FocusWithin() {
 			stage.Focus()
 		}
 	})
+	if a.diaFocus {
+		a.diaFocus = false
+		stage.AutoFocus()
+	}
 	stage.Children(func() {
 		a.diaHead(f)
 		a.diaStaleBar(f)

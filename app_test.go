@@ -232,6 +232,14 @@ func clickInPanel(t *testing.T, tt *tester, label string) {
 	}
 }
 
+// shownOf is the part of r inside the box in: 1.0's Find gives the whole
+// of what is cut by the box it is in.
+func shownOf(r, in ui.Rect) ui.Rect {
+	x0, y0 := max(r.X, in.X), max(r.Y, in.Y)
+	x1, y1 := min(r.X+r.W, in.X+in.W), min(r.Y+r.H, in.Y+in.H)
+	return ui.Rect{X: x0, Y: y0, W: max(x1-x0, 0), H: max(y1-y0, 0)}
+}
+
 // clickNodeWith clicks a node holding modifier keys.
 func clickNodeWith(t *testing.T, tt *tester, a *app, mods ui.Modifiers, title string) {
 	t.Helper()
@@ -522,6 +530,7 @@ func TestDragNodeToReparent(t *testing.T) {
 	if !ok1 || !ok2 {
 		t.Fatal("nodes not found")
 	}
+	from = shownOf(from, a.vp) // its part in the canvas: it runs out of it at the left
 	// Onto its middle: near its top or bottom edge, it would go before or
 	// after it.
 	x, y := to.X+5, to.Y+to.H/2
@@ -3943,6 +3952,7 @@ func TestFloatingByHand(t *testing.T) {
 	}
 	n := find(t, a, "支持导出图片")
 	ex, ey := a.vp.X+60, a.vp.Y+a.vp.H-90
+	from = shownOf(from, a.vp) // its part in the canvas: it runs out of it at the left
 	drag(from.X+5, from.Y+5, ex, ey)
 	if !a.doc.IsFloating(n.ID) || a.selected != n.ID {
 		t.Fatalf("not floating: %+v", a.doc.Floating)
@@ -3965,15 +3975,15 @@ func TestFloatingByHand(t *testing.T) {
 		tt.MoveTo(ui.Point{X: cx + (to.X+to.W/2-cx)*f, Y: cy + (to.Y+to.H/2-cy)*f})
 	}
 	tt.Frame()
-	if a.floatOver != find(t, a, "架构").ID {
-		t.Fatalf("over %q", a.floatOver)
+	if over := floatLive.Peek().over; over != find(t, a, "架构").ID {
+		t.Fatalf("over %q", over)
 	}
 	snapshot(t, tt, "floating-over")
 	tt.Release(ui.Point{X: to.X + to.W/2, Y: to.Y + to.H/2})
 	tt.Frame()
 	tt.Frame()
 	arch := find(t, a, "架构")
-	if a.doc.IsFloating(n.ID) || !slices.Contains(arch.Children, n) || n.Pos != nil || a.floatOver != "" {
+	if a.doc.IsFloating(n.ID) || !slices.Contains(arch.Children, n) || n.Pos != nil || floatLive.Peek().over != "" {
 		t.Fatalf("not under 架构: %v, floating %v", arch.Children, a.doc.Floating)
 	}
 	// Taken back, it floats again.
