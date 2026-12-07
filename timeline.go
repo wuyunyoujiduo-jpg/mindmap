@@ -271,7 +271,7 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 			bar.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Danger))
 		}
 		days := func(dx float32) int { return int(math.Round(float64(dx / dayW))) }
-		bar.OnPointer(func(ev ui.PointerEvent) {
+		onPointer(bar, func(ev ui.PointerEvent) {
 			if edge {
 				return // its end's (below)
 			}
@@ -297,7 +297,7 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 				}
 				end := ui.Box().Key("end").Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Width(6), style.Cursor(style.CursorResizeEW)).
 					Label("调整截止 " + n.Title)
-				end.OnPointer(func(ev ui.PointerEvent) {
+				onPointer(end, func(ev ui.PointerEvent) {
 					switch ev.Kind {
 					case ui.PointerPress:
 						startX, edge = ev.Window.X, true

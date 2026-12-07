@@ -478,7 +478,7 @@ func (a *app) phoneCanvasFoot() {
 // follows the finger, as a list follows it, and a finger landing stops a
 // glide. (A topic does the same, carryTopic.)
 func (a *app) fingerPan(el ui.Element, cam *camera) {
-	el.OnPointer(func(ev ui.PointerEvent) { a.panPointer(ev, cam) })
+	onPointer(el, func(ev ui.PointerEvent) { a.panPointer(ev, cam) })
 }
 
 // panPointer pans the canvas by a finger's press, moves and release.
@@ -583,7 +583,7 @@ func (a *app) carryTopic(el ui.Element, n *model.Node, box layout.Rect, cam *cam
 	c := ui.Current()
 	z := cam.Zoom
 	id := n.ID
-	el.OnPointer(func(ev ui.PointerEvent) {
+	onPointer(el, func(ev ui.PointerEvent) {
 		switch ev.Kind {
 		case ui.PointerPress: // a finger landing on it
 			a.hold.id, a.hold.at, a.hold.moved, a.hold.from = id, time.Now(), false, ev.Window

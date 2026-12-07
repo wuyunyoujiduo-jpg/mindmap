@@ -571,7 +571,7 @@ func (a *app) relationHandle() {
 	// was pressed, the view made anew as it is let go (bridge.go).
 	var from ui.Point
 	h.Style(style.Pressed(style.Cursor(style.CursorGrabbing)))
-	h.OnPointer(func(ev ui.PointerEvent) {
+	onPointer(h, func(ev ui.PointerEvent) {
 		if ev.Kind == ui.PointerPress {
 			from = ev.Window
 			return

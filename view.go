@@ -249,7 +249,7 @@ func (a *app) panelResizer() {
 		edge.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.35))))
 		w, _ := winSize(c)
 		var last float32
-		edge.OnPointer(func(ev ui.PointerEvent) {
+		onPointer(edge, func(ev ui.PointerEvent) {
 			switch ev.Kind {
 			case ui.PointerPress:
 				a.resizingPanel, last = true, ev.Window.X

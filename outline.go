@@ -390,7 +390,7 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 		}
 		// A drag from the line selects lines whole (outlineDrag): pressed
 		// as it begins, the field holding the pointer wherever it goes.
-		in.OnPointer(func(ev ui.PointerEvent) {
+		onPointer(in, func(ev ui.PointerEvent) {
 			switch ev.Kind {
 			case ui.PointerPress:
 				if ev.Button == 0 {

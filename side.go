@@ -89,9 +89,12 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 		row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.04))))
 	}
 	if on && narrowLayout {
-		row.OnClick(func() {
-			defer touch()
-			drawerChosenAgain = true // the drawer goes, as for another row (phoneDrawer)
+		// Let go on it: the row's OnClick is its caller's (one an element).
+		onPointer(row, func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerRelease && ev.Button == 0 && ev.X >= 0 && ev.Y >= 0 && ev.X <= row.LayoutBounds().W && ev.Y <= row.LayoutBounds().H {
+				drawerChosenAgain = true // the drawer goes, as for another row (phoneDrawer)
+				touch()
+			}
 		})
 	}
 	trailOf := func() {

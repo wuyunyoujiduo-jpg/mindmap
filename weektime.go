@@ -509,7 +509,7 @@ func (a *app) weekDay(i int, d time.Time, timed []weekTask, now time.Time) {
 	})
 	// A press on the blank chooses a span; let go, a task is written there
 	// (a click, pressed and let go at once, the hour from it).
-	blank.OnPointer(func(ev ui.PointerEvent) {
+	onPointer(blank, func(ev ui.PointerEvent) {
 		if ev.Button != 0 {
 			return
 		}
@@ -673,7 +673,7 @@ func (a *app) weekBlock(w weekTask, d time.Time) {
 	// drawn to is a stretch, which the view made anew keeps.
 	foot := ui.Box().Key("foot:"+it.key()).Style(style.Position(style.Absolute), style.Top(func() float32 { return top + tall() - 2 }), style.Height(8), style.Left(style.Percent(left)), style.Width(style.Percent(width)), style.Cursor(style.CursorResizeNS), style.ZIndex(2)).Label("调整结束时间 " + it.node.Title).Tooltip("调整结束时间")
 	var startY float32
-	foot.OnPointer(func(ev ui.PointerEvent) {
+	onPointer(foot, func(ev ui.PointerEvent) {
 		switch ev.Kind {
 		case ui.PointerPress:
 			startY = ev.Window.Y

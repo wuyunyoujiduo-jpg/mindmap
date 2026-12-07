@@ -30,7 +30,7 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 
 	if sc := a.layerS; sc != 0 { // a pinch: as drawn when it began, scaled to the camera now (pinchLayer)
 		x, y := cam.X+box.X*z, cam.Y+box.Y*z
-		el.Style(style.Origin(0, 0), style.Pose(style.Transform{X: a.layerO[0] + (sc-1)*x, Y: a.layerO[1] + (sc-1)*y, Scale: sc}))
+		el.Style(style.Pose(style.Transform{X: a.layerO[0] + (sc-1)*x, Y: a.layerO[1] + (sc-1)*y, Scale: sc, OriginX: style.Frac(0), OriginY: style.Frac(0)})) // 1.0: a pose has its own origin, the middle unless set
 	} else {
 		id := n.ID
 		el.Style(style.Pose(func() style.Transform { return livePose(id) }))
@@ -707,7 +707,7 @@ func (a *app) nodeEvents(el ui.Element, n *model.Node, depth int, box layout.Rec
 	}
 	var from ui.Point // where a press began, in the window
 	dragging := false
-	el.OnPointer(func(ev ui.PointerEvent) {
+	onPointer(el, func(ev ui.PointerEvent) {
 		if ev.Button != 0 {
 			return
 		}

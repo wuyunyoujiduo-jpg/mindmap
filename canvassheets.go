@@ -108,7 +108,7 @@ func (a *app) sheetTab(d *model.Document) {
 	}
 	_, i := a.file.Sheet(d.ID)
 	id := d.ID
-	tab.OnPointer(func(ev ui.PointerEvent) {
+	onPointer(tab, func(ev ui.PointerEvent) {
 		if ev.Kind != ui.PointerPress || ev.Button != 0 {
 			return
 		}

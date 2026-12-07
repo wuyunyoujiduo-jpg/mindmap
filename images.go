@@ -186,7 +186,7 @@ func (a *app) thumbnail(n *model.Node, w, h float32) ui.Element {
 		a.selected, a.multi, a.selImage = n.ID, nil, n.ID
 		a.canvas.Focus()
 	})
-	img.OnPointer(func(ev ui.PointerEvent) {
+	onPointer(img, func(ev ui.PointerEvent) {
 		if ev.Kind == ui.PointerPress && ev.Button == 0 && clicksOf("image:"+n.ID, ev.Clicks, ev.Window) == 2 {
 			a.lightbox = n.ID
 		}

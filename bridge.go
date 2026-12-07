@@ -97,6 +97,7 @@ func touch() {
 // redrawNow makes the views anew at once (a test's frame, a posted touch).
 func redrawNow() {
 	focusFns = map[ui.Element]*[]func(bool){}
+	pointerFns = map[ui.Element]*[]func(ui.PointerEvent){}
 	redraw.Update(func(n int) int { return n + 1 })
 }
 
@@ -118,6 +119,25 @@ func onFocus(el ui.Element, fn func(bool)) {
 		})
 	}
 	*fns = append(*fns, fn)
+}
+
+// onPointer is el's OnPointer, run with the others given it, as onFocus:
+// a topic's press, and a phone's finger carrying it (carryTopic).
+var pointerFns = map[ui.Element]*[]func(ui.PointerEvent){}
+
+func onPointer(el ui.Element, fn func(ui.PointerEvent)) ui.Element {
+	fns := pointerFns[el]
+	if fns == nil {
+		fns = new([]func(ui.PointerEvent))
+		pointerFns[el] = fns
+		el.OnPointer(func(ev ui.PointerEvent) {
+			for _, f := range *fns {
+				f(ev)
+			}
+		})
+	}
+	*fns = append(*fns, fn)
+	return el
 }
 
 // building is true while a view is being made: what is asked then of
