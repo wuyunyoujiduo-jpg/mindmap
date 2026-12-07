@@ -24,23 +24,26 @@ const (
 	toolReadMap       = "read_map"
 )
 
+// isLibraryTool reports whether a tool is one the app answers by itself,
+// of 收集, the maps or the projects.
 func isLibraryTool(name string) bool {
 	switch name {
-	case toolSearchLibrary, toolReadClip, toolSearchMaps, toolReadMap:
+	case toolSearchLibrary, toolReadClip, toolSearchMaps, toolReadMap, toolListProjects, toolListTasks:
 		return true
 	}
 	return false
 }
 
-func librarySchemas() []struct {
+// toolSchema is a tool the app answers: its name, what it does and its
+// input's JSON schema.
+type toolSchema struct {
 	name, desc string
 	schema     map[string]any
-} {
+}
+
+func librarySchemas() []toolSchema {
 	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
-	return []struct {
-		name, desc string
-		schema     map[string]any
-	}{
+	return append(projectSchemas(), []toolSchema{
 		{toolSearchLibrary, "在用户的本地资料库中按关键词检索，返回最相关的资料：ID、标题、分类、标签、摘要和匹配的片段。",
 			map[string]any{
 				"type": "object",
@@ -72,7 +75,7 @@ func librarySchemas() []struct {
 				"required":             []string{"path"},
 				"additionalProperties": false,
 			}},
-	}
+	}...)
 }
 
 func libraryToolsClaude() []anthropic.BetaToolUnionParam {
@@ -123,6 +126,8 @@ func (a *app) runLibraryTool(call aiCall) (result, shown string) {
 		Category string `json:"category"`
 		ID       string `json:"id"`
 		Path     string `json:"path"`
+		Which    string `json:"which"`
+		Map      string `json:"map"`
 	}
 	if err := json.Unmarshal([]byte(call.input), &in); err != nil {
 		return "参数无法解析。", "检索收集失败"
@@ -133,6 +138,16 @@ func (a *app) runLibraryTool(call aiCall) (result, shown string) {
 		return text, fmt.Sprintf("🔎 在导图中检索「%s」：%d 张导图", in.Query, n)
 	case toolReadMap:
 		return a.readMapText(in.Path)
+	case toolListProjects:
+		text, n := a.projectsText()
+		return text, fmt.Sprintf("📋 看了 %d 个项目的进展", n)
+	case toolListTasks:
+		text, n := a.tasksText(in.Which, in.Map)
+		of := "各项目"
+		if in.Map != "" {
+			of = "「" + mapName(in.Map) + "」"
+		}
+		return text, fmt.Sprintf("📋 列出%s%s：%d 项", of, taskWhichName(in.Which), n)
 	}
 	if a.lib == nil || len(a.lib.Clips) == 0 {
 		return "收集是空的。", "收集是空的"

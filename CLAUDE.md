@@ -864,4 +864,17 @@ the accent at once (`tagSpans`). A [[ or a # offers at the caret, the
   one to download, Kaiti SC), and what the system's video player does
   is waited for by time (`framesTill`). The 7th item of that list, all
   overdue to today, was there already (已逾期's 顺延到今天).
+- 0.112.1, the AI and all the projects (`aiprojects.go`, the user's
+  "先做第2条" of a reading from the app's aims, the user saying it is
+  mainly for their own use): the AI found other maps by a word and read
+  one (`search_maps`, `read_map`) and had nothing to say which projects
+  were stuck by. `list_projects` is every map with its tasks counted,
+  `list_tasks` the tasks of all of them, answered by the app as the
+  library's tools are; asked on 今天 or 项目 a question brings the
+  projects (`aiOnProjects`, `projectsSnapshot`; it brought what 收集
+  holds), in a conversation of its own (`chatKey`). The figures are the
+  pages' (`taskItems`, `countsAsTask`, `late`, `doneAt`), never counted
+  another way; a map's last change is its topics' (`Node.Changed`), its
+  file's being the sync's. It proposes no edit there: a map is changed
+  with the map open.
 - The user writes in Chinese; the app's texts are Chinese.

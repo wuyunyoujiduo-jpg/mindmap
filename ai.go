@@ -508,7 +508,9 @@ func (a *app) aiSend() {
 	// which the next question's takes the place of; and with it what an
 	// action gives besides, which stays.
 	q := aiQuestion{text: text, files: files}
-	if a.libOpen || a.doc == nil {
+	if a.aiOnProjects() {
+		q.snapshot, q.gone = "项目概况：\n"+a.projectsSnapshot(), projectsGone
+	} else if a.libOpen || a.doc == nil {
 		q.snapshot, q.gone = "资料库：\n"+a.librarySnapshot(), libraryGone
 	} else if ai.scope == scopeNone {
 		q.extra = "（这次没有附带导图内容。要新建导图时用 propose_new_map。）"
@@ -541,6 +543,7 @@ type aiQuestion struct {
 const (
 	snapshotGone = "（当时的导图快照已省略，以最新的为准）"
 	libraryGone  = "（当时的资料库概况已省略，以最新的为准）"
+	projectsGone = "（当时的项目概况已省略，以最新的为准）"
 )
 
 // dropSnapshot puts a line in the place of the snapshot the question
@@ -698,7 +701,7 @@ func (a *app) aiTurn(q aiQuestion) {
 }
 
 // aiSystem is the system prompt: on the map, and on the library.
-func aiSystem() string { return aiSystemPrompt + "\n\n" + libraryPrompt }
+func aiSystem() string { return aiSystemPrompt + "\n\n" + libraryPrompt + "\n\n" + projectsPrompt }
 
 // aiEdits tells whether the assistant may propose edits: when the map is
 // what the conversation is about.
@@ -1159,7 +1162,9 @@ func (a *app) aiPanel(c *ui.Context) {
 			ui.Box(c).Size(16, 16).Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 14, iconSparkle, t.Accent) })
 			ui.Text(c, "问 AI").FontSize(textBody).FontWeight(700)
 			about := "收集"
-			if !a.libOpen && a.doc != nil {
+			if a.aiOnProjects() {
+				about = "所有项目"
+			} else if !a.libOpen && a.doc != nil {
 				about = "「" + mapName(a.path) + "」"
 			}
 			ui.Text(c, "· 关于"+about).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
@@ -1183,7 +1188,19 @@ func (a *app) aiPanel(c *ui.Context) {
 			return
 		}
 		ui.Scroll(c.Key("chat")).Grow(1).TrackScroll(&ai.scroll).Padding(14, 16, 12).Gap(10).Children(func() {
-			if len(ai.msgs) == 0 && a.libOpen {
+			if len(ai.msgs) == 0 && a.aiOnProjects() {
+				ui.Text(c, "问问所有项目的事：AI 看得到每张导图的任务和进展，要细看哪张会自己去读。").
+					FontSize(12).TextColor(t.TextMuted).Wrap()
+				ui.Column(c).Gap(2).Margin(4, -6, 0).Children(func() {
+					sectionHeader(c, "试着问").Margin(0, 10, 4)
+					for _, s := range []string{"这周哪些项目卡住了？", "接下来最该先做哪几件事？", "这周做完了什么？按项目说"} {
+						if listRow(c.Key(s), iconSparkle, s).Clicked() {
+							ai.draft = s
+							a.aiSend()
+						}
+					}
+				})
+			} else if len(ai.msgs) == 0 && a.libOpen {
 				ui.Text(c, "问问收集里的内容：AI 会先在本地检索相关资料，再根据它们回答，并说明依据的是哪几条。").
 					FontSize(12).TextColor(t.TextMuted).Wrap()
 				asks := []string{"我最近收藏了哪些资料？按主题归纳一下", "收集里有哪些值得深入看的内容？"}
@@ -1249,7 +1266,9 @@ func (a *app) aiPanel(c *ui.Context) {
 			case ai.busy:
 				// Before its first word: what it has read, and that it thinks.
 				read := "读了收集里相关的资料"
-				if !a.libOpen && a.path != "" {
+				if a.aiOnProjects() {
+					read = "看了所有项目的任务和进展"
+				} else if !a.libOpen && a.path != "" {
 					read = "读了「" + mapName(a.path) + "」里" + aiScopes[ai.scope].name + "的内容"
 				}
 				stageLines(c, "ai", []string{read}, "思考中…")
@@ -1259,7 +1278,9 @@ func (a *app) aiPanel(c *ui.Context) {
 			}
 		})
 		ui.Column(c).Padding(12, 16, 14).Gap(8).BorderWidth(1, 0, 0, 0).BorderColor(hairline(t)).Children(func() {
-			if a.libOpen {
+			if a.aiOnProjects() {
+				ui.Text(c, "基于所有项目的任务和进展对话；要改哪张导图，打开它再说").FontSize(11).TextColor(t.TextMuted)
+			} else if a.libOpen {
 				ui.Text(c, "基于收集的资料对话；在导图里提问时也会检索它们").FontSize(11).TextColor(t.TextMuted)
 			}
 			attachRow(c, ai.attach, nil, func(i int) {

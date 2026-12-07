@@ -261,7 +261,7 @@ func TestAISearchesLibrary(t *testing.T) {
 	for _, tool := range fake.requests[3].Tools {
 		names = append(names, tool.OfTool.Name)
 	}
-	if strings.Join(names, ",") != "propose_edits,propose_new_map,search_library,read_clip,search_maps,read_map" {
+	if strings.Join(names, ",") != "propose_edits,propose_new_map,list_projects,list_tasks,search_library,read_clip,search_maps,read_map" {
 		t.Fatalf("tools %v", names)
 	}
 	_ = ui.KeyEnter

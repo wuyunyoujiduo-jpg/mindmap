@@ -44,6 +44,9 @@ type savedChat struct {
 // chatKey is what the conversation shown is about: the library, or the
 // map open.
 func (a *app) chatKey() string {
+	if a.aiOnProjects() {
+		return "projects:" + a.dir // 今天's and 项目's: of all the projects
+	}
 	if a.libOpen || a.doc == nil {
 		return "library:" + a.dir
 	}
