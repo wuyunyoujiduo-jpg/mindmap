@@ -44,7 +44,6 @@ func relTime(now, at time.Time) string {
 	return at.Format("01-02")
 }
 
-
 func kindTile(kind string) icon {
 	if kind == kindMap {
 		return iconMap

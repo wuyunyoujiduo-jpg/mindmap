@@ -392,7 +392,7 @@ func (a *app) canvasArea(c *ui.Context) {
 		a.selected, a.multi = shown.Root.ID, nil
 	}
 	a.progress = progressOf(append([]*model.Node{shown.Root}, shown.Floating...)...) // a floating topic's tasks too
-	lens := a.lensLooks() // nil by the branches, and in a picture
+	lens := a.lensLooks()                                                            // nil by the branches, and in a picture
 	a.lensShown, a.lensQuiet = lens, lens != nil && a.lensOver()
 	r := layout.Compute(shown, a.measure(c), layoutOptions(a.drawnStructure()))
 	if shown == a.doc {
