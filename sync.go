@@ -576,7 +576,7 @@ func (a *app) syncSettings() {
 			if !dav {
 				at = 1
 			}
-			ui.Box().Style(s.Width(240)).Children(func() {
+			ui.Row().Style(s.Width(240)).Children(func() { // a row: segmented grows on a basis of 0 along it
 				if i := segmented("sync-kind", "同步存放在", []string{"坚果云", "GitHub"}, at); i != at {
 					saveDrafts()
 					a.cfg.SyncKind = "github"
