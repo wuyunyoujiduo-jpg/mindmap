@@ -41,12 +41,12 @@ done
 adb logcat -d | grep -i -E "mymind|mygo|FATAL|AndroidRuntime|DEBUG|libc|panic|goroutine" | tail -400 >"$out/logcat.txt"
 # A crash whole, from its head (0.115.0's was cut to its tail), the app's
 # own lines, and what the system kept of a freeze (ANR).
-adb logcat -d -b crash >"$out/crash.txt" 2>&1
-adb logcat -d | grep -B5 -A120 -E "FATAL EXCEPTION|panic:|fatal error:|ANR in" | head -1500 >"$out/fatal.txt"
-pid=$(adb shell pidof "$pkg" | tr -d '\r')
-[ -n "$pid" ] && adb logcat -d --pid="$pid" | tail -600 >"$out/app.txt"
-adb root >/dev/null 2>&1; sleep 2
-adb shell 'for f in /data/anr/*; do echo "== $f"; head -400 "$f"; done' >"$out/anr.txt" 2>&1
+# Each under a minute's limit: adb root hung the run once (0.115.0).
+timeout 60 adb logcat -d -b crash >"$out/crash.txt" 2>&1
+timeout 60 adb logcat -d >"$out/all.txt" 2>&1
+grep -B5 -A120 -E "FATAL EXCEPTION|panic:|fatal error:|ANR in" "$out/all.txt" | head -1500 >"$out/fatal.txt"
+rm -f "$out/all.txt"
+timeout 60 adb shell 'ls /data/anr; for f in /data/anr/*; do echo "== $f"; head -400 "$f"; done' >"$out/anr.txt" 2>&1
 log "done"
 
 # What was kept, into the log as well: the artifacts' downloads are out of
