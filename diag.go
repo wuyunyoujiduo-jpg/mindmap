@@ -143,7 +143,7 @@ func (a *app) diagnostics() string {
 	}
 	line("AI 密钥：%s", ai)
 	line("同步：%s；备份：%s；提醒：%s；菜单栏图标：%s；登录时打开：%s",
-		on(a.cfg.SyncRepo != ""), on(!a.cfg.BackupOff), on(!a.cfg.NoReminders), on(!a.cfg.NoTray), on(a.atLogin == 2))
+		on(a.syncReady() && !a.cfg.SyncOff), on(a.backupDir() != ""), on(!a.cfg.NoReminders), on(!a.cfg.NoTray), on(a.atLogin == 2))
 	line("外观：%q，底色：%q，左侧栏：%s", a.cfg.Appearance, a.cfg.Ground, on(!a.cfg.HideTree))
 	line("")
 	line("## 现在显示的错误")

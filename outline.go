@@ -143,7 +143,11 @@ func (a *app) outlineKeys(c *ui.Context) {
 		key("缩进", iconForward, func() { step(func() { _ = a.doc.Indent(id) }) })
 		key("上移", iconUp, func() { step(func() { _ = a.doc.Shift(id, -1) }) })
 		key("下移", iconDown, func() { step(func() { _ = a.doc.Shift(id, 1) }) })
-		key("记成任务", iconCheck, func() { a.later(func() { a.toggleTask(n); a.outlineFocus = id }) })
+		task := "设为任务" // as the canvas's bar says it: a key that took a task off, named as one to make
+		if n.Task != nil {
+			task = "取消任务"
+		}
+		key(task, iconCheck, func() { a.later(func() { a.toggleTask(n); a.outlineFocus = id }) })
 		ui.Spacer(c)
 		if accentButton(c, "完成", "写完了，收起键盘").Clicked() {
 			a.outlineFocus = ""
@@ -189,7 +193,7 @@ func (a *app) outlineHead(c *ui.Context, empty bool) {
 	})
 	ui.Box(c).Height(8)
 	if empty {
-		ui.Text(c, "在标题上按回车，开始写第一行").TextColor(t.TextMuted).Margin(8, 14)
+		ui.Text(c, "在标题后另起一行，写下第一行").TextColor(t.TextMuted).Margin(8, 14)
 	}
 }
 

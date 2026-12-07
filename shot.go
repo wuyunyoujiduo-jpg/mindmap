@@ -110,6 +110,9 @@ func (a *app) shotSettings(c *ui.Context) {
 				a.later(a.screenshot)
 			}
 		})
+		if runtime.GOOS != "darwin" { // a Mac's permission: elsewhere the keys come as they are
+			return
+		}
 		setLine(c)
 		setRow(c, "菜单展开时截图", "别的应用的菜单展开时，macOS 不把快捷键交给应用：给 MyMind「输入监控」权限（授权后重启）", func() {
 			if screenshot.KeysAllowed() {

@@ -72,24 +72,7 @@ func (a *app) mapTree(c *ui.Context) {
 			})
 		})
 		ui.Column(c.Key("tree-foot")).Padding(6, 8, 8).Gap(2).Shrink(0).Children(func() {
-			where := ui.Row(c.Key("folder-switch")).Height(30).Padding(0, 8).Gap(8).Radius(radiusSmall).AlignItems(ui.Center).FillWidth().
-				Cursor(ui.CursorPointer).Label("切换文件夹").Tooltip("导图所在的文件夹：" + a.dir).Background(t.Text.Alpha(0))
-			hoverLook(where)
-			if where.Hovered() {
-				where.Background(t.Text.Alpha(0.06))
-			}
-			where.Menu(func(m *ui.Menu) {
-				if m.Item("打开其他文件夹…").Shortcut(ui.Cmd, ui.KeyO).Chosen() {
-					a.pickWorkspace()
-				}
-				if !onPhone && m.Item(revealWord()).Chosen() {
-					a.plat.ShowInFolder(a.dir)
-				}
-			})
-			where.Children(func() {
-				glyph(c, iconFolder, 15, t.TextMuted)
-				ui.Text(c, filepath.Base(a.dir)).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
-			})
+			a.folderSwitch(c, true)
 			a.syncFoot(c)
 		})
 	})
@@ -254,4 +237,37 @@ func (a *app) sideKeys(list ui.Element) {
 		}
 		a.deletePath, a.confirmDelete = items[at], true
 	}
+}
+
+// folderSwitch is the key to the folder the maps are kept in, its name on
+// it, and a menu to open another or show it: at the left column's foot
+// (wide, the row's width) and at 项目's (a pill beside the sync's line).
+func (a *app) folderSwitch(c *ui.Context, wide bool) {
+	t := c.Theme()
+	where := ui.Row(c.Key("folder-switch")).Height(30).Gap(8).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).Label("切换文件夹").Tooltip("导图所在的文件夹：" + a.dir).Background(t.Text.Alpha(0))
+	if wide {
+		where.Padding(0, 8).Radius(radiusSmall).FillWidth()
+	} else {
+		where.Padding(0, 10).Radius(radiusPill).Shrink(1).MinWidth(0)
+	}
+	hoverLook(where)
+	if where.Hovered() {
+		where.Background(t.Text.Alpha(0.06))
+	}
+	where.Menu(func(m *ui.Menu) {
+		if m.Item("打开其他文件夹…").Shortcut(ui.Cmd, ui.KeyO).Chosen() {
+			a.pickWorkspace()
+		}
+		if !onPhone && m.Item(revealWord()).Chosen() {
+			a.plat.ShowInFolder(a.dir)
+		}
+	})
+	where.Children(func() {
+		glyph(c, iconFolder, 15, t.TextMuted)
+		name := ui.Text(c, filepath.Base(a.dir)).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0).PassThrough()
+		if wide {
+			name.Grow(1)
+		}
+	})
 }

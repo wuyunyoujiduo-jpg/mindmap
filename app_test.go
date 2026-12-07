@@ -4510,3 +4510,16 @@ func TestAutosaveWithoutAPause(t *testing.T) {
 // off tells whether two places differ by more than the float error of a
 // system's fonts (CI's Mac had a tab 0.0001 off between two layouts).
 func off(x, y float32) bool { return x-y > 0.01 || y-x > 0.01 }
+
+// exportImage draws the canvas shown into a PNG.
+func (a *app) exportImage() ([]byte, error) {
+	img, _, err := a.drawImage()
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}

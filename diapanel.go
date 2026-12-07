@@ -470,7 +470,7 @@ func (a *app) diaObjectPanel(c *ui.Context, o diagram.Object, head func(over, ti
 			}
 			if m.sheet != sheet && len(a.file.Sheets) > 1 { // by canvas, where the map has several
 				sheet = m.sheet
-				ui.Text(c, "画布 · "+sheet.Title).FontSize(textCaption).FontWeight(700).TextColor(t.TextMuted).Padding(10, 4, 2)
+				ui.Text(c, "画布 · "+sheet.Name()).FontSize(textCaption).FontWeight(700).TextColor(t.TextMuted).Padding(10, 4, 2)
 			}
 			row := ui.Column(c.Key(m.node.ID)).FillWidth().Padding(9, 4).Gap(2).Cursor(ui.CursorPointer).Label("提到 "+m.node.Title).
 				BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Background(t.Text.Alpha(0)).Transition(rowMotion)

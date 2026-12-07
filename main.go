@@ -314,9 +314,6 @@ func (d *desktop) SetTray(on bool) {
 	d.UpdateTray()
 }
 
-// UpdateTray brings the menu bar icon's count and menu up to date, and
-// the Dock's: the same menu under the icon's other click, and the count
-// on it when the settings ask (config.DockBadge).
 // SetAlarms hands the system the reminders to come (internal/alarms): a
 // Mac's UserNotifications; elsewhere none, and false.
 func (d *desktop) SetAlarms(list []alarms.Alarm) bool {
@@ -341,6 +338,9 @@ func (d *desktop) SetAlarms(list []alarms.Alarm) bool {
 func (d *desktop) OpenAtLogin() bool            { return mygo.App.OpenAtLogin() }
 func (d *desktop) SetOpenAtLogin(on bool) error { return mygo.App.SetOpenAtLogin(on) }
 
+// UpdateTray brings the menu bar icon's count and menu up to date, and
+// the Dock's: the same menu under the icon's other click, and the count
+// on it when the settings ask (config.DockBadge).
 func (d *desktop) UpdateTray() {
 	var items []*mygo.MenuItem
 	for _, e := range d.app.trayMenu() {
@@ -355,19 +355,20 @@ func (d *desktop) UpdateTray() {
 		}
 		items = append(items, item)
 	}
-	title := d.app.trayTitle()
+	title := d.app.trayTitle() // once: it walks every map's tasks
 	mygo.App.Dock.SetMenu(mygo.NewMenu(items))
+	badge := title
 	if !d.app.cfg.DockBadge {
-		title = ""
+		badge = ""
 	}
-	if title != mygo.App.Dock.Badge() {
-		mygo.App.Dock.SetBadge(title)
+	if badge != mygo.App.Dock.Badge() {
+		mygo.App.Dock.SetBadge(badge)
 	}
 	if d.tray == nil {
 		return
 	}
 	d.tray.SetMenu(mygo.NewMenu(items))
-	d.tray.SetTitle(d.app.trayTitle())
+	d.tray.SetTitle(title)
 }
 
 func (d *desktop) PickFolder(done func(string)) { d.pickFolderOn(d.win, done) }

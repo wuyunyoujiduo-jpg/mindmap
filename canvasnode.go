@@ -41,12 +41,8 @@ func (a *app) nodeView(c *ui.Context, n *model.Node, depth int, box layout.Rect,
 	st := styleOf(n)
 	var fill ui.Color
 	filled := false // with a fill whose text color differs from the canvas's
-	// Quietly: the central topic solid, the main topics tinted with their
-	// branch's color and written in a deep shade of it, and the topics
-	// below them all alike, on a faint gray.
 	// The central topic in the ink; the main topics on a pastel of their
 	// branch's color, written in the ink; those below on a faint tint.
-	branchText := t.Text
 	switch depth {
 	case 0:
 		fill, filled = lookOf(a.doc.Style).root(t), true
@@ -94,9 +90,6 @@ func (a *app) nodeView(c *ui.Context, n *model.Node, depth int, box layout.Rect,
 	}
 	el.Background(fill)
 	onFill := t.Text
-	if depth == 1 {
-		onFill = branchText
-	}
 	if filled {
 		onFill = textOn(fill)
 	}
@@ -559,8 +552,6 @@ func (a *app) nodeView(c *ui.Context, n *model.Node, depth int, box layout.Rect,
 	}
 }
 
-// nodeMenu is a node's context menu. Its actions wait until the map is
-// built, as they change the nodes being walked.
 // nodeMenu is what can be done with a topic, under the pointer's other
 // key. The things done every day stand at its head and alone; the rest is
 // in a submenu of its kind (插入, 任务, AI, 展开/折叠, 图片), and what a key

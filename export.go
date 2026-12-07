@@ -96,19 +96,6 @@ func (a *app) askExportImage() {
 	})
 }
 
-// exportImage draws the canvas shown into a PNG.
-func (a *app) exportImage() ([]byte, error) {
-	img, _, err := a.drawImage()
-	if err != nil {
-		return nil, err
-	}
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
-}
-
 // drawImage draws the canvas shown into a picture, and tells the scale it
 // was drawn at (exportFit).
 func (a *app) drawImage() (img *image.RGBA, scale float32, err error) {

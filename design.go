@@ -16,7 +16,7 @@ import (
 // (raise, blockFill), things of a kind are cards apart, white with a
 // hairline (wallCard), a list is rows with a thin line between them, a
 // field is a pale block that turns white with the accent's line when
-// written in. Nothing has a shadow but what floats over the page (lifted).
+// written in. Nothing has a shadow; what floats over the page has a flat edge (lifted).
 // Corners are small and alike, not pills. Type does the ranking: a page's
 // name large and bold, a part's name smaller and bold, words on things
 // small and gray. One color, the accent, flat: the key that acts, what is

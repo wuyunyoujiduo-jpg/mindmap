@@ -319,8 +319,10 @@ func (a *app) presentView(c *ui.Context) {
 			a.prevSlide()
 		case ui.KeyHome:
 			a.slideIndex, a.slideStep = 0, 0
-		case ui.KeyEnd:
-			a.slideIndex, a.slideStep = len(a.slides)-1, 0
+		case ui.KeyEnd: // the last page whole: its list's items all shown
+			if n := len(a.slides); n > 0 {
+				a.slideIndex, a.slideStep = n-1, a.slides[n-1].steps(a.doc.Present)
+			}
 		case ui.KeyEscape:
 			a.stopPresenting()
 		default:
@@ -383,7 +385,10 @@ func (a *app) presentPanel(c *ui.Context) {
 			}
 		}
 		pw := a.panelWidth - 32
-		ph := pw * 9 / 16
+		ph := pw * 9 / 16 // a screen's, where the talk fits the screen
+		if p.Aspect == "4:3" {
+			ph = pw * 3 / 4
+		}
 		ui.Box(c).Radius(10).Clip().Children(func() {
 			a.slideView(c.Key("preview"), d, slides[i], i, len(slides), pw, ph, -1)
 		})

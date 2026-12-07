@@ -18,10 +18,53 @@ var diaBlue = ui.Hex("#3B8FE0")
 
 // diaLayout places the graph shown.
 func diaLayout(g *diagram.Graph, flow bool) diagram.Layout {
-	if flow {
-		return g.LayoutFlow()
+	k := diaLaidKey{g, flow}
+	if l, ok := diaLaid[k]; ok {
+		return l
 	}
-	return g.LayoutState()
+	l := g.LayoutState()
+	if flow {
+		l = g.LayoutFlow()
+	}
+	diaForget(len(diaLaid))
+	diaLaid[k] = l
+	return l
+}
+
+// diaStepsOf is a flow as steps, and how many of its ways go back or leap.
+func diaStepsOf(g *diagram.Graph) ([]diagram.StepLine, int) {
+	if s, ok := diaStepped[g]; ok {
+		return s.steps, s.tangled
+	}
+	steps, tangled := g.Steps()
+	diaForget(len(diaStepped))
+	diaStepped[g] = diaStepsMemo{steps, tangled}
+	return steps, tangled
+}
+
+// A set's drawing and steps, worked out once and not at every frame: a
+// graph is never changed where it is, a set written anew is a graph of
+// its own. Forgotten all when many were kept.
+type diaLaidKey struct {
+	g    *diagram.Graph
+	flow bool
+}
+
+type diaStepsMemo struct {
+	steps   []diagram.StepLine
+	tangled int
+}
+
+var (
+	diaLaid    = map[diaLaidKey]diagram.Layout{}
+	diaStepped = map[*diagram.Graph]diaStepsMemo{}
+)
+
+func diaForget(n int) {
+	if n >= 64 {
+		clear(diaLaid)
+		clear(diaStepped)
+	}
 }
 
 // diaGraph draws a flow or the states: the lanes and the arrows painted,

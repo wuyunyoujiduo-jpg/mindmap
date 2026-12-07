@@ -48,11 +48,11 @@ func (a *app) nodeBar(c *ui.Context, r layout.Result, depth int) {
 			style.Background(t.SurfaceHover)
 		}
 		if style.Clicked() {
-			a.later(func() { a.panelTab, a.panelOff = tabStyle, false })
+			a.later(func() { a.panelOn(tabStyle) })
 		}
 		style.Children(func() { ui.Box(c).Size(14, 14).Radius(7).Background(col).PassThrough() })
 		if iconButton(c, iconTag, "标记", "旗标、优先级、进度等标记", 30, true).Clicked() {
-			a.later(func() { a.panelTab, a.panelOff = tabMarkers, false })
+			a.later(func() { a.panelOn(tabMarkers) })
 		}
 		task := "设为任务"
 		if n.Task != nil {

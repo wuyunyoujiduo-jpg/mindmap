@@ -452,11 +452,7 @@ func (a *app) syncLabel() string {
 }
 
 // openSyncSettings opens the settings at the sync's tab.
-func (a *app) openSyncSettings() {
-	a.openSettings()
-	a.settingsTab = 3
-	a.settingsHome = false
-}
+func (a *app) openSyncSettings() { a.openSettingsAt("同步") }
 
 // syncFootOrNil is the sync's line as a column's foot, or none while there
 // is no sync.
@@ -573,7 +569,8 @@ func (a *app) syncSettings(c *ui.Context) {
 						}
 					})
 				}
-				if busyClicked(busyKey(c, "立即同步", "现在就和 GitHub 上的对一遍", a.syncBusy, a.syncReady(), true), a.syncBusy, a.syncReady()) {
+				// By the fields as written, as 检查连接: it saves them first.
+				if busyClicked(busyKey(c, "立即同步", "现在就和 GitHub 上的对一遍", a.syncBusy, can && a.dir != "", true), a.syncBusy, can && a.dir != "") {
 					saveDrafts()
 					a.syncByHand = true // its result is said, as it was asked for
 					a.syncNow()

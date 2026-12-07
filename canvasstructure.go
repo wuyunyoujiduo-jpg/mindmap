@@ -107,39 +107,52 @@ func (a *app) structurePicker(c *ui.Context, room float32) {
 		ui.Row(c).Gap(4).Padding(6, 4, 2).Children(func() {
 			if ghostButton(c, "画布", "分支线、字体、背景等更多画布设置").Clicked() {
 				a.structureOpen = false
-				a.panelTab, a.panelOff = tabCanvas, false
+				a.panelOn(tabCanvas)
 			}
 			if ghostButton(c, "演说", "演说模式的幻灯片和讲稿").Clicked() {
 				a.structureOpen = false
-				a.panelTab, a.panelOff = tabPresent, false
+				a.panelOn(tabPresent)
 			}
 		})
 	})
 }
 
+// structurePics are the structures' little pictures, as laid out.
+var structurePics = map[model.Structure]structurePic{}
+
+type structurePic struct {
+	root string
+	laid layout.Result
+}
+
 // drawStructureIcon draws a small picture of a structure: a root and four
 // branches, joined as the structure joins them.
 func drawStructureIcon(p *ui.Painter, r ui.Rect, s model.Structure, col ui.Color) {
-	d := model.New("")
-	for range 4 {
-		d.AddChild(d.Root.ID, "")
-	}
-	measure := func(_ *model.Node, depth int) (float32, float32) {
-		if depth == 0 {
-			return 30, 12
+	pic, ok := structurePics[s]
+	if !ok { // laid out once of each structure, not at every paint of it
+		d := model.New("")
+		for range 4 {
+			d.AddChild(d.Root.ID, "")
 		}
-		return 22, 8
+		measure := func(_ *model.Node, depth int) (float32, float32) {
+			if depth == 0 {
+				return 30, 12
+			}
+			return 22, 8
+		}
+		o := layoutOptions(s)
+		o.Margin, o.GapX, o.GapY = 0, 14, 5
+		pic = structurePic{d.Root.ID, layout.Compute(d, measure, o)}
+		structurePics[s] = pic
 	}
-	o := layoutOptions(s)
-	o.Margin, o.GapX, o.GapY = 0, 14, 5
-	lr := layout.Compute(d, measure, o)
+	lr := pic.laid
 	z := min(r.W/lr.Width, r.H/lr.Height)
 	ox := r.X + (r.W-lr.Width*z)/2
 	oy := r.Y + (r.H-lr.Height*z)/2
 	drawEdges(p, lr, s, ox, oy, z, 1.5, ui.Rect{}, func(string) ui.Color { return col })
 	for id, b := range lr.Boxes {
 		box := ui.Rect{X: ox + b.X*z, Y: oy + b.Y*z, W: b.W * z, H: b.H * z}
-		if id == d.Root.ID {
+		if id == pic.root {
 			p.Fill(box, col, 3)
 		} else {
 			p.Stroke(box, col, 3, 1)

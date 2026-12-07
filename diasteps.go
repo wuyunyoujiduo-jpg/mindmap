@@ -58,7 +58,7 @@ func circled(n int) string {
 func (a *app) diaSteps(c *ui.Context, f *diaFile) {
 	t := c.Theme()
 	g := f.Flow
-	steps, _ := g.Steps()
+	steps, _ := diaStepsOf(g)
 	lit := a.diaLight(f)
 	changed := a.diaChanges(f).changed
 	nodeLit := func(id string) bool { return lit == nil || lit.nodes == nil || lit.nodes[id] }

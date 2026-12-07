@@ -200,11 +200,12 @@ func (a *app) canvasPanel(c *ui.Context) {
 
 		ui.Divider(c)
 		section("配色方案")
+		chosen := schemeOf(st.Scheme).id // a map of none has the first, as the bar's popover marks
 		ui.Grid(c).Columns(2).Gap(8).Children(func() {
 			for _, sc := range schemes {
 				card := ui.Column(c.Key("scheme:"+sc.id)).Gap(6).Padding(8).Radius(8).
 					Background(t.Background).Border(1, t.Border).Cursor(ui.CursorPointer).Label(sc.name)
-				if sc.id == st.Scheme {
+				if sc.id == chosen {
 					card.Border(2, t.Accent)
 				}
 				if card.Clicked() {

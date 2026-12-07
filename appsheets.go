@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -80,11 +81,13 @@ func (a *app) setStructure(st model.Structure) {
 }
 
 func (a *app) moveSheet(id string, delta int) {
-	_, i := a.file.Sheet(id)
-	if i < 0 {
+	d, i := a.file.Sheet(id)
+	if i < 0 || i+delta < 0 || i+delta >= len(a.file.Sheets) {
 		return
 	}
 	a.mutate("", func() { a.file.MoveSheet(i, i+delta) })
+	// Said, with the way back, as the same move dragged (dropSheet).
+	a.tellUndo("已把「"+d.Name()+"」移到第 "+strconv.Itoa(i+delta+1)+" 个", a.stepBack())
 }
 
 func (a *app) renameSheet(id, title string) {

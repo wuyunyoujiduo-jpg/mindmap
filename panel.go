@@ -19,11 +19,11 @@ const (
 	tabPresent
 )
 
-// panel is the right side: the selected node's details, or the shown
-// canvas's style.
 // panelMin is the narrowest the panel is dragged to.
 const panelMin = 260
 
+// panel is the right side: the selected node's details, or the shown
+// canvas's style.
 func (a *app) panel(c *ui.Context) {
 	t := c.Theme()
 	// The topic's page. The AI is not here: it floats over the window

@@ -398,7 +398,14 @@ func (a *app) projectSection(c *ui.Context) {
 				})
 			}
 		})
-		setLine(c)
+	})
+	a.codeSyncField(c)
+}
+
+// editorField chooses the program a code link opens in: the app's, of
+// every map (it stood on 当前导图's page, whose settings are one map's).
+func (a *app) editorField(c *ui.Context) {
+	rowsField(c, "代码", "", func() {
 		cur := a.cfg.Editor
 		if cur == "" {
 			cur = "vscode"
@@ -424,7 +431,6 @@ func (a *app) projectSection(c *ui.Context) {
 			})
 		})
 	})
-	a.codeSyncField(c)
 }
 
 // goToBacklink goes to what links: the node, or the thought or clip.

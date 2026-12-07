@@ -102,8 +102,16 @@ func templatesDir() string {
 	return filepath.Join(filepath.Dir(p), "templates")
 }
 
-// templates are the built-in templates, then the user's.
+// templates are the built-in templates, then the user's: their folder
+// read once while the window is open, not at every frame of it.
 func (a *app) templates() []template {
+	if a.tplList == nil {
+		a.tplList = a.readTemplates()
+	}
+	return a.tplList
+}
+
+func (a *app) readTemplates() []template {
 	out := slices.Clone(builtinTemplates)
 	if dir := templatesDir(); dir != "" {
 		if files, err := model.ListFiles(dir); err == nil {
@@ -174,6 +182,7 @@ func (a *app) saveAsTemplate() {
 			copyAssets(n, model.AssetsDir(a.path), model.AssetsDir(path))
 		}
 	}
+	a.tplList = nil
 	a.tell("已存为模板「" + mapName(path) + "」")
 }
 
@@ -186,17 +195,42 @@ func notOfAProject(f *model.File) {
 	f.Project, f.Repo, f.GitHub, f.Baseline, f.Log = "", "", "", nil, nil
 }
 
+// It is put aside, by the templates in a folder of their own, until the
+// next is deleted: said with 撤销, as what puts a thing away.
 func (a *app) deleteTemplate(tp template) {
 	if tp.path == "" {
 		return
 	}
-	_ = os.Remove(tp.path)
-	_ = os.RemoveAll(model.AssetsDir(tp.path))
+	aside := filepath.Join(filepath.Dir(tp.path), ".deleted")
+	_ = os.RemoveAll(aside)
+	if err := os.MkdirAll(aside, 0o755); err != nil {
+		a.tell("没能删除模板：" + err.Error())
+		return
+	}
+	to := filepath.Join(aside, filepath.Base(tp.path))
+	if err := os.Rename(tp.path, to); err != nil {
+		a.tell("没能删除模板：" + err.Error())
+		return
+	}
+	assets := model.AssetsDir(tp.path)
+	_ = os.Rename(assets, model.AssetsDir(to)) // none, as often
+	a.tplList = nil
+	a.tellUndo("已删除模板「"+tp.name+"」", func() {
+		if err := os.Rename(to, tp.path); err != nil {
+			a.tell("没能恢复模板：" + err.Error())
+			return
+		}
+		_ = os.Rename(model.AssetsDir(to), assets)
+		a.tplList = nil
+	})
 }
 
 // templatesView is the window of templates to start a map from.
 func (a *app) templatesView(c *ui.Context) {
 	t := c.Theme()
+	if !a.templatesOpen {
+		a.tplList = nil // read again as it opens: a template added outside the app
+	}
 	modal(c, "templates", &a.templatesOpen, func() {
 		ui.Column(c).Gap(14).Width(modalRoom(c, "templates", 720)).Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {

@@ -271,10 +271,11 @@ type app struct {
 	clipDocs       map[string]*clipDoc   // the words of clips edited as rich text, by field (cliprich.go)
 	writePicks     map[string]*caretPick // what a [[, a # or an @ offers in a card to write, by its key (writeCard)
 	settingsTab    int
-	settingsHome   bool // a phone's settings show the list of their parts (phonesettings.go)
-	tourStep       int  // the step of the tour shown, 0 for none
-	templatesOpen  bool // the window of templates
-	fromTextOpen   bool // the window to paste text to make nodes of
+	settingsHome   bool       // a phone's settings show the list of their parts (phonesettings.go)
+	tourStep       int        // the step of the tour shown, 0 for none
+	templatesOpen  bool       // the window of templates
+	tplList        []template // the templates while their window is open (templates)
+	fromTextOpen   bool       // the window to paste text to make nodes of
 	fromText       string
 	trayAt         time.Time // when the menu bar icon was last brought up to date
 	tlWeeks        bool      // the timeline shows weeks rather than days
@@ -316,7 +317,6 @@ type app struct {
 	lensRow        ui.Handle             // the lens's row on the canvas, and the canvas's own bar: measured,
 	canvasBar      ui.Handle             // so that the one stands over the other where both do not fit
 	nodeIdx        map[string]*nodeIndex // maps' nodes by their words (matcher.go)
-	qpending       map[string]bool       // queries whose vectors are being made
 	attachRef      string                // the material the palette places (paletteAttach)
 	placesKey      string                // what placesList was worked out for
 	placesList     []place
@@ -344,7 +344,7 @@ type app struct {
 	diaLooked     time.Time // when the sets' folder was last looked at
 	diaDueKey     string
 	diaDue        []*diaFile
-	diaIDsKey     string
+	diaIDsKey     diaIDsKey
 	diaIDsOf      map[string]*diaFile
 	diaChangeKey  string
 	diaChanged    diaChange

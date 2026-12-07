@@ -213,8 +213,8 @@ func (a *app) pageView(c *ui.Context) {
 
 // aiFloat is the AI's window, floating at the window's foot on the right,
 // over whatever page shows: it is called from the spark of the top row,
-// takes no room from the page, and stays as the places change. It is the
-// one thing on the page with a shadow, for it floats.
+// takes no room from the page, and stays as the places change. It floats
+// with a flat edge, as all that floats (lifted).
 func (a *app) aiFloat(c *ui.Context) {
 	t := c.Theme()
 	if narrowLayout { // a phone's: the whole screen, risen from its foot (the draft's), back closing it
@@ -248,7 +248,7 @@ func (a *app) panelResizer(c *ui.Context) {
 		if dx, _, ok := edge.Dragged(); ok {
 			a.resizingPanel = true
 			w, _ := c.Size()
-			a.panelWidth = max(min(a.panelWidth-dx, 720, w-a.sideWidth()-360), panelMin)
+			a.panelWidth = max(min(a.panelWidth-dx, 720, w-a.sideWidth()-panelMinCanvas), panelMin)
 		} else if a.resizingPanel {
 			a.resizingPanel = false
 			a.cfg.PanelWidth = a.panelWidth
@@ -312,7 +312,7 @@ func (a *app) toolbar(c *ui.Context) {
 	// The toolbar is the window's title bar: it drags the window, and its
 	// title is the map's, with how saving goes below it.
 	gap := float32(10)
-	if room < 820 { // the seven views take what room there is
+	if room < 820 { // the six views take what room there is
 		gap = 4
 	}
 	ui.Row(c.Key("toolbar")).Height(toolbarHeight).Padding(0, 10, 0, 16).Gap(gap).AlignItems(ui.Center).Children(func() {
@@ -384,7 +384,7 @@ func (a *app) toolbar(c *ui.Context) {
 				case !a.savedAt.IsZero():
 					status = "已保存 " + a.savedAt.Format("15:04")
 				}
-				if room >= 700 || a.saveErr != "" || col == t.Accent {
+				if room >= 700 || a.saveErr != "" {
 					ui.Row(c.Key("under-name")).Gap(6).AlignItems(ui.Center).Children(func() {
 						// Where the map is kept, when in a folder: its folder, which a
 						// click shows the maps of. The directory opens to it too
@@ -479,9 +479,22 @@ func (a *app) togglePanel() {
 		a.panelSheet = !a.panelSheet
 		return
 	}
-	a.panelOff = !a.panelOff
-	a.cfg.PanelOpen = !a.panelOff
-	a.cfg.save()
+	a.setPanelOff(!a.panelOff)
+}
+
+// panelOn shows the panel on a tab of it, and keeps that it is open, as
+// togglePanel does: a key that opened it left it to close at the next start.
+func (a *app) panelOn(tab int) {
+	a.panelTab = tab
+	a.setPanelOff(false)
+}
+
+func (a *app) setPanelOff(off bool) {
+	a.panelOff = off
+	if a.cfg.PanelOpen != !off {
+		a.cfg.PanelOpen = !off
+		a.cfg.save()
+	}
 }
 
 // The views a map's toolbar shows, the others in its 更多 menu.
@@ -621,7 +634,7 @@ func searchWidth(room float32) float32 {
 	case room >= 820:
 		return 130
 	case room >= 740:
-		return 100 // room for the seven views
+		return 100 // room for the six views
 	}
 	return 90
 }

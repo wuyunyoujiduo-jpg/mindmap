@@ -239,7 +239,7 @@ func (a *app) diaMove(f *diaFile, key ui.Key) {
 	case g == nil:
 		return
 	case a.flowSteps(f):
-		steps, _ := g.Steps()
+		steps, _ := diaStepsOf(g)
 		at := slices.IndexFunc(steps, func(s diagram.StepLine) bool { return s.Node == a.dia.pick })
 		switch {
 		case key == ui.KeyDown && at+1 < len(steps):

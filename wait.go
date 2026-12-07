@@ -354,7 +354,7 @@ func (a *app) copying(name string) (done func()) {
 }
 
 // toastLook is how a toast looks: a small card at the window's foot, in
-// its middle, told by its shadow as all that floats; a check on a green
+// its middle, told by its flat edge as all that floats; a check on a green
 // tile before its words (a cross on red for what failed), and after them
 // the key of what is next with it, as 撤销.
 func toastLook(c *ui.Context) {

@@ -18,16 +18,16 @@ import (
 // one column, the page's. So, in a window narrower than compactWidth:
 //   - the places are a row at the window's foot (phoneTabs), each its
 //     icon over its name, where the thumb is; the top row keeps the left
-//     column's key, the one bar, the AI's spark, the search and the
-//     settings (topBar);
+//     column's key, the search and the AI's spark (phoneTop), the one bar
+//     is at the foot (phoneBar), the settings at the drawer's foot;
 //   - the left column slides in over the page from the left
 //     (mobile.Drawer), from its key, and goes as what it narrows to is
 //     chosen (drawerSubject) or by a finger, a tap beside it or back;
 //   - what is chosen (sheet) and a topic's panel cover the page, under a
 //     row with the way back (sheetBack), which back also takes.
 // What a phone cannot do is not offered there (onPhone): the screenshot,
-// the shortcuts of the keyboard, the updates (the store's or the
-// release's, by hand), the agents' hooks.
+// the shortcuts of the keyboard, the agents' hooks. Its updates are the
+// package's own (apkupdate.go).
 
 // apkURL is where the newest Android package is: beside the desktops'
 // updates, under one name whatever the version (the workflow build's

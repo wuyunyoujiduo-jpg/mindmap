@@ -177,12 +177,12 @@ func (a *app) queryVector(q string) []float32 {
 	if v, ok := a.qvecs[q]; ok || q == "" || !a.embedder().On() {
 		return v
 	}
-	if a.qpending == nil {
-		a.qpending = map[string]bool{}
+	if a.qPending == nil {
+		a.qPending = map[string]bool{}
 	}
-	if !a.qpending[q] {
-		a.qpending[q] = true
-		a.embedQueries([]string{q}, func() { delete(a.qpending, q) })
+	if !a.qPending[q] { // one wait for a query, whichever asked it (libmore's too)
+		a.qPending[q] = true
+		a.embedQueries([]string{q}, func() { delete(a.qPending, q) })
 	}
 	return nil
 }

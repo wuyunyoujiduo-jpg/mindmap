@@ -36,7 +36,6 @@ func (a *app) place() int {
 	return placeCollect
 }
 
-// showProjects shows 项目, the maps by folder.
 // projectFiles are the maps of a folder and its folders as 项目's cards
 // stand: the one changed last first, in whichever folder it is, starred
 // or not (the user's: a star keeps a map at the head of 快捷访问, not
@@ -48,6 +47,7 @@ func (a *app) projectFiles(at model.Folder) []model.FileInfo {
 	return files
 }
 
+// showProjects shows 项目, the maps by folder.
 func (a *app) showProjects() {
 	a.showLibrary()
 	a.projOpen = true
@@ -440,24 +440,7 @@ func (a *app) projectsView(c *ui.Context) {
 				return
 			}
 			ui.Row(c.Key("projects-foot")).Height(36).Gap(8).AlignItems(ui.Center).Shrink(0).FillWidth().Children(func() {
-				where := ui.Row(c.Key("folder-switch")).Height(30).Padding(0, 10).Gap(8).Radius(radiusPill).AlignItems(ui.Center).Shrink(1).MinWidth(0).
-					Cursor(ui.CursorPointer).Label("切换文件夹").Tooltip("导图所在的文件夹：" + a.dir).Background(t.Text.Alpha(0))
-				hoverLook(where)
-				if where.Hovered() {
-					where.Background(t.Text.Alpha(0.06))
-				}
-				where.Menu(func(m *ui.Menu) {
-					if m.Item("打开其他文件夹…").Shortcut(ui.Cmd, ui.KeyO).Chosen() {
-						a.pickWorkspace()
-					}
-					if !onPhone && m.Item(revealWord()).Chosen() {
-						a.plat.ShowInFolder(a.dir)
-					}
-				})
-				where.Children(func() {
-					glyph(c, iconFolder, 15, t.TextMuted)
-					ui.Text(c, filepath.Base(a.dir)).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0).PassThrough()
-				})
+				a.folderSwitch(c, false)
 				ui.Spacer(c)
 				ui.Box(c.Key("sync")).Shrink(0).Children(func() { a.syncFoot(c) })
 			})
@@ -660,8 +643,7 @@ func (a *app) projectsRail(c *ui.Context) {
 				// a page's head; an icon to each before).
 				ui.Grid(c.Key("tiles")).Columns(2).FillWidth().Radius(radiusRow+2).Border(1, t.Border).Clip().Margin(0, 0, 6).Children(func() {
 					i := 0
-					tile := func(icon, name string, n int, col ui.Color) {
-						_ = icon
+					tile := func(name string, n int, col ui.Color) {
 						cell := ui.Row(c.Key(name)).Padding(10, 14).Gap(8).AlignItems(ui.End).MinWidth(0).Label(fmt.Sprintf("%d %s", n, name)).
 							BorderColor(hairline(t))
 						cell.BorderWidth(0, float32(1-i%2), float32(1-i/2), 0)
@@ -671,18 +653,18 @@ func (a *app) projectsRail(c *ui.Context) {
 							ui.Text(c, name).FontSize(textCaption).TextColor(t.TextMuted).Margin(0, 0, 2).NoWrap()
 						})
 					}
-					tile("sitemap", "张导图", len(a.files), t.Text)
-					tile("list", "件要做", open, t.Text)
+					tile("张导图", len(a.files), t.Text)
+					tile("件要做", open, t.Text)
 					doneInk := t.Text
 					if done > 0 {
 						doneInk = t.Success
 					}
-					tile("circle-check", "件做完", done, doneInk)
+					tile("件做完", done, doneInk)
 					lateInk := t.Text
 					if late > 0 {
 						lateInk = t.Danger
 					}
-					tile("calendar", "件逾期", late, lateInk)
+					tile("件逾期", late, lateInk)
 				})
 				// Those worked on lately, each with how far it is.
 				trayHead(c, "head:最近在做", "最近在做", "", nil).Margin(12, 0, 0)

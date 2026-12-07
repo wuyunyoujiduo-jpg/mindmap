@@ -874,6 +874,9 @@ func (a *app) settingsPart(c *ui.Context, name string) {
 				}
 			})
 		})
+		if !onPhone { // a phone opens no code
+			a.editorField(c)
+		}
 	default:
 		a.projectSection(c)
 	}

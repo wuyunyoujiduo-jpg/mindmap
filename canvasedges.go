@@ -8,8 +8,6 @@ import (
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
 
-// layoutOptions are the layout's spacing for a structure: the logic chart
-// and the bracket chart grow to the right only.
 // drawnStructure is how the canvas lays the map out: as its structure
 // says, but for a mind map on a phone, which grows to the right from the
 // central topic at the left (StructureLogic), down a screen narrow and
@@ -22,6 +20,8 @@ func (a *app) drawnStructure() model.Structure {
 	return a.doc.Structure
 }
 
+// layoutOptions are the layout's spacing for a structure: the logic chart
+// and the bracket chart grow to the right only.
 func layoutOptions(s model.Structure) layout.Options {
 	o := layout.DefaultOptions
 	switch s {

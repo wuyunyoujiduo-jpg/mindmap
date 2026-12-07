@@ -65,7 +65,6 @@ func (a *app) parts(n *model.Node) nodeParts {
 	return p
 }
 
-// measure sizes a node's box at zoom 1, as nodeView draws it.
 // measureKey is a text measured, with how.
 type measureKey struct {
 	text, font string
@@ -103,6 +102,7 @@ func (a *app) pictureOnly(n *model.Node) bool {
 		filesMark(n) == "" && a.progress[n.ID][1] == 0
 }
 
+// measure sizes a node's box at zoom 1, as nodeView draws it.
 func (a *app) measure(c *ui.Context) layout.Measure {
 	return func(n *model.Node, depth int) (float32, float32) {
 		if a.pictureOnly(n) {
@@ -409,8 +409,7 @@ func (a *app) canvasArea(c *ui.Context) {
 
 	// Put the map at the left middle the first time, and keep the node
 	// selected by keys in view.
-	if exporting {
-	} else if a.vp.W > 0 {
+	if !exporting && a.vp.W > 0 {
 		if root, ok := r.Boxes[shown.Root.ID]; ok && (!cam.placed || cam.placedAs != a.drawnStructure()) {
 			// The mind map centers its root; the one-sided structures
 			// center the whole map while it fits, else start at the left.
@@ -560,10 +559,9 @@ func (a *app) canvasArea(c *ui.Context) {
 		if exporting {
 			view = ui.Rect{} // all of it
 		}
-		soft := func(id string) ui.Color { return color(id) } // the lines in their branch's color
 		lines := func() {
 			a.drawBoundaries(p, r, shown, rect.X+cam.X, rect.Y+cam.Y, z, color)
-			drawEdges(p, r, a.drawnStructure(), rect.X+cam.X, rect.Y+cam.Y, z, lk.line, view, soft)
+			drawEdges(p, r, a.drawnStructure(), rect.X+cam.X, rect.Y+cam.Y, z, lk.line, view, color) // the lines in their branch's color
 			a.drawSummaries(p, r, shown, rect.X+cam.X, rect.Y+cam.Y, z, color)
 			a.drawRelations(p, r, rect.X+cam.X, rect.Y+cam.Y, z, relations)
 		}

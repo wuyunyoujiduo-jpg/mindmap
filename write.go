@@ -96,7 +96,7 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 			if w.paste != nil {
 				in.OnPaste(w.paste)
 			}
-			if !w.over { // what floats is told by its shadow, not by a line
+			if !w.over { // what floats is told by its flat edge (lifted)
 				captureFocus(c, box, in)
 			}
 			if w.focused != nil && in.Focused() {

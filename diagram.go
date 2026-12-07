@@ -171,7 +171,7 @@ const (
 // when two or more of its ways go back or leap over a step, whose lines
 // are those that cross the others.
 func stepsSuit(g *diagram.Graph) bool {
-	_, tangled := g.Steps()
+	_, tangled := diaStepsOf(g)
 	return tangled >= 2
 }
 
@@ -269,6 +269,11 @@ func (a *app) dropDia(node string) {
 	}
 }
 
+type diaIDsKey struct {
+	path           string
+	version, edits int
+}
+
 // diaIDs are the topics of the open map that have a set, worked out again
 // when the sets or the map change.
 func (a *app) diaIDs() map[string]*diaFile {
@@ -276,7 +281,7 @@ func (a *app) diaIDs() map[string]*diaFile {
 	if a.file == nil {
 		return nil
 	}
-	if key := fmt.Sprint(a.path, a.diaVersion, a.edits); key != a.diaIDsKey {
+	if key := (diaIDsKey{a.path, a.diaVersion, a.edits}); key != a.diaIDsKey { // asked of every topic drawn: no string made
 		a.diaIDsKey, a.diaIDsOf = key, map[string]*diaFile{}
 		mk := a.mapKey(a.path)
 		a.file.Walk(func(n *model.Node) {

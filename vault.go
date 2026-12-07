@@ -1029,9 +1029,12 @@ func (a *app) markSecret(f secretField, m mark, set func(full string)) {
 }
 
 // openVaultSettings opens the settings on the vault's page.
-func (a *app) openVaultSettings() {
+func (a *app) openVaultSettings() { a.openSettingsAt("加密") }
+
+// openSettingsAt opens the settings on a page of theirs, by its name.
+func (a *app) openSettingsAt(name string) {
 	a.openSettings()
-	a.settingsTab = settingsTabOf("加密")
+	a.settingsTab = settingsTabOf(name)
 	a.settingsHome = false
 }
 
