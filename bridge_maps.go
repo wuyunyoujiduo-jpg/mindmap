@@ -67,12 +67,22 @@ func livePose(id string) style.Transform {
 // value, and losing it, to none. FocusBind of 1.0 binds a signal, set to
 // none as the last of its elements goes, as all go when the views are made
 // anew.
+// focusHad is, of each *v of focusAs, the value whose element had the focus
+// when the views were last made.
+var focusHad = map[*string]string{}
+
 func focusAs(el ui.Element, v *string, value string) ui.Element {
 	el.Focusable()
 	gen := redraw.Peek()
 	onFocus(el, func(in bool) {
 		if redraw.Peek() != gen {
 			return // it left as the views were made anew
+		}
+		switch {
+		case in:
+			focusHad[v] = value
+		case focusHad[v] == value:
+			delete(focusHad, v)
 		}
 		switch {
 		case in && *v != value:
@@ -83,8 +93,13 @@ func focusAs(el ui.Element, v *string, value string) ui.Element {
 			touch()
 		}
 	})
-	if *v == value {
-		el.AutoFocus()
+	switch {
+	case *v == value && focusHad[v] == value:
+		// Given back as the views are made anew: what the user scrolled
+		// to stays (a line written in, scrolled away from).
+		el.AutoFocus(ui.FocusOptions{PreventScroll: true})
+	case *v == value:
+		el.AutoFocus() // sent here: shown
 	}
 	return el
 }

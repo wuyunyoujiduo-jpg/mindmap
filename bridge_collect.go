@@ -49,7 +49,7 @@ func keepFocus(el ui.Element, id string) bool {
 		}
 	})
 	if focusIn[id] {
-		el.AutoFocus()
+		el.AutoFocus(ui.FocusOptions{PreventScroll: true}) // given back
 	}
 	return focusIn[id]
 }
@@ -61,6 +61,20 @@ func keepFocus(el ui.Element, id string) bool {
 // field new too and take its focus (bridge.go keeps a field by the
 // address of its string).
 var stableText = map[string]*string{}
+
+// menuOpen is whether the menu of key, drawn in the window (a phone's,
+// PopoverMenuButton), shows: kept while the app runs, as the button made
+// anew as the press is let go would close it.
+func menuOpen(key string) *ui.Signal[bool] {
+	sig := menusOpen[key]
+	if sig == nil {
+		sig = ui.NewSignal(false)
+		menusOpen[key] = sig
+	}
+	return sig
+}
+
+var menusOpen = map[string]*ui.Signal[bool]{}
 
 // stableStr is key's kept string, set to v.
 func stableStr(key, v string) *string {

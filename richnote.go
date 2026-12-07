@@ -110,9 +110,10 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 		a.offerList(place, &d.caretPick, ed, ui.Placement{Offset: 6}, take)
 	}
 	// A double click on a picture (the caret by it, put there by the
-	// first click) shows it large.
-	ed.OnPointer(func(ev ui.PointerEvent) {
-		if ev.Kind == ui.PointerPress && ev.Button == 0 && clicksOf("note:"+n.ID, ev.Clicks, ev.Window) == 2 {
+	// first click) shows it large. Seen as it comes in: the paragraphs
+	// inside the editor take the press, not the editor.
+	ed.ObserveInput(func(ev ui.InputEvent) {
+		if ev.Kind == ui.InputPointerDown && ev.Button == 0 && clicksOf("note:"+n.ID, ev.Clicks, ui.Point{X: ev.X, Y: ev.Y}) == 2 {
 			if img := pictureAtCaret(d.doc); img != nil {
 				a.notePic, a.lightbox = img, "note:"+n.ID
 			}

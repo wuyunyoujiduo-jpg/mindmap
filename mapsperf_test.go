@@ -359,6 +359,7 @@ func TestLongOutline(t *testing.T) {
 	}
 	// A drag from a line onto the third above it selects the four.
 	i := a.outlineIndex(rows, a.outlineFocus)
+	a.outlineRects() // read as a drag begins (1.0)
 	b1, b2 := a.outlineRowAt[rows[i].node.ID], a.outlineRowAt[rows[i-3].node.ID]
 	if b1.H == 0 || b2.H == 0 {
 		t.Fatalf("the lines by the focus are not built: %v %v", b1, b2)
@@ -406,6 +407,7 @@ func TestOutlineDragScrolledAway(t *testing.T) {
 		tt.Frame()
 		tt.Frame()
 		i := a.outlineIndex(rows, start.ID)
+		a.outlineRects() // read as a drag begins (1.0)
 		b1, b2 := a.outlineRowAt[start.ID], a.outlineRowAt[rows[i-2].node.ID]
 		if b1.H == 0 || b2.H == 0 {
 			t.Fatalf("the lines by the focus are not built: %v %v", b1, b2)
@@ -430,6 +432,7 @@ func TestOutlineDragScrolledAway(t *testing.T) {
 		// Onto a line in view now.
 		var over string
 		var ob ui.Rect
+		a.outlineRects()
 		for id, b := range a.outlineRowAt {
 			if b.H > 0 && b.Y > 300 && b.Y < 500 {
 				over, ob = id, b

@@ -83,6 +83,23 @@ func (t *tester) isField(s string) bool {
 	return ok
 }
 
+// Menu is the items of the menu showing: the system's, or, where menus
+// are drawn in the window (a phone's, a popover's), its items there, as
+// 0.11's tester told them alike.
+func (t *tester) Menu() []string {
+	if m := t.Tester.Menu(); m != nil {
+		return m
+	}
+	var out []string
+	for _, it := range t.AccessAll() {
+		switch it.Role {
+		case ui.RoleMenuItem, ui.RoleMenuItemCheckBox, ui.RoleMenuItemRadio:
+			out = append(out, it.Name)
+		}
+	}
+	return out
+}
+
 // Resize is ui.Tester's, in whole DIPs as the tests give them.
 func (t *tester) Resize(w, h int) { t.Tester.Resize(float32(w), float32(h)) }
 

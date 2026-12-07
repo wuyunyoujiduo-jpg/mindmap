@@ -364,7 +364,8 @@ func keepField(v *string, el textEl, base ui.Element) {
 		}
 	})
 	if st.focused && focusField == v {
-		base.AutoFocus()
+		// Given back, not moved here: what the user scrolled to stays.
+		base.AutoFocus(ui.FocusOptions{PreventScroll: true})
 		from, to := st.from, st.to
 		was := sig.Peek()
 		if c := redrawCtx.Load(); c != nil {
@@ -549,7 +550,7 @@ func resetBridge() {
 		func() { clear(siteCount) }, func() { clear(scrolls) }, func() { clear(fields) },
 		func() { clear(hoverIn) }, func() { clear(binds) }, func() { clear(boxes) },
 		func() { clear(focusIn) }, func() { clear(stableText) }, func() { clear(picks) },
-		func() { clear(themesSet) }, func() { clear(chains) }, func() { clear(scrollPends) }, func() { clear(windowFlags) },
+		func() { clear(themesSet) }, func() { clear(chains) }, func() { clear(scrollPends) }, func() { clear(windowFlags) }, func() { clear(menusOpen) }, func() { clear(focusHad) },
 	} {
 		m()
 	}

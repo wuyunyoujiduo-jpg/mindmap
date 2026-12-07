@@ -462,7 +462,7 @@ func (a *app) phoneCanvasFoot() {
 		}
 		// The rest of what is done to a topic, in a short menu over the key
 		// (topicMoreMenu).
-		look := phoneMenuLook()
+		look := phoneMenuLook("topic-more")
 		look.Placement = ui.Placement{Side: ui.SideTop, Align: s.End} // over the key, at the bar's end
 		more := ui.Column().Key("更多").Style(s.Grow(1), s.Basis(0), s.Height(54), s.Gap(3), s.Radius(12), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).Label("更多").
 			PopoverMenuButton(a.topicMoreMenu(n), look)
@@ -775,8 +775,9 @@ func (a *app) phoneBack() {
 
 // phoneMenuLook is a menu's look on a phone, drawn in the window (view
 // sets every menu so): a card of the app's corners, rows a finger's height.
-func phoneMenuLook() ui.PopoverMenuButtonOptions {
+func phoneMenuLook(key string) ui.PopoverMenuButtonOptions {
 	return ui.PopoverMenuButtonOptions{
+		Open:  menuOpen(key), // open as the views are made anew
 		Panel: s.Of(s.Radius(14), s.Padding(6), s.MinWidth(176)),
 		Item:  s.Of(s.Padding(11, 14), s.Radius(10)),
 	}

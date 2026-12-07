@@ -73,6 +73,7 @@ func (a *app) outlineView() {
 	ids := make([]string, 0, len(rows)+1)
 	at := make(map[string]int, len(rows)+1)
 	ids = append(ids, a.doc.Root.ID)
+	at[a.doc.Root.ID] = 0 // the heading, the first row
 	for i, r := range rows {
 		at[r.node.ID] = i + 1
 		ids = append(ids, r.node.ID)
@@ -95,19 +96,21 @@ func (a *app) outlineView() {
 			})
 		})
 	})
+	// The line written in stays built scrolled away, as the list made
+	// anew would lose it, and the focus with it, at the next key; and the
+	// line the focus is sent to is built wherever it is, its focus
+	// scrolling the list to it (focusAs).
+	f := a.outlineFocus
+	if f != a.outlineFocusWas && focusHad[&a.outlineFocus] == f || f == outlineBlockFocus {
+		a.outlineFocusWas = f // it is on it
+	}
+	if i, ok := at[f]; ok && (f != a.outlineFocusWas || was[f].Valid()) {
+		kept := []int{i}
+		list.Keep(func() []int { return kept })
+	}
 	list.TrackScroll(a.outlineList(a.doc.ID))
 	list.Key("outline:"+a.doc.ID).Style(s.Grow(1), s.Padding(32, 0), s.Gap(4)).ObserveInput(a.stepEnds).Label("大纲")
 	focusAs(list.Element, &a.outlineFocus, outlineBlockFocus)
-	if f := a.outlineFocus; f != a.outlineFocusWas {
-		a.outlineFocusWas = f
-		if _, built := was[f]; !built && f != "" && f != outlineBlockFocus {
-			if i, ok := at[f]; ok {
-				list.ScrollTo(i, 0)
-			} else if f == a.doc.Root.ID {
-				list.ScrollTo(0, 0)
-			}
-		}
-	}
 	a.outlineBlockKeys(list.Element, rows)
 	a.outlineDrag()
 	if narrowLayout {

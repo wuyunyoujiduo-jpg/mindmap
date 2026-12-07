@@ -41,6 +41,7 @@ func TestOutlineBlock(t *testing.T) {
 	// Dragging from one line onto another selects them, and those between.
 	rows := outlineRows(a.doc)
 	first, last := rows[0].node, rows[3].node
+	a.outlineRects() // read as a drag begins (1.0)
 	b1, b2 := a.outlineRowAt[first.ID], a.outlineRowAt[last.ID]
 	tt.Press(ui.Point{X: b1.X + b1.W - 40, Y: b1.Y + b1.H/2}, 0)
 	tt.MoveTo(ui.Point{X: b1.X + b1.W - 40, Y: b2.Y + b2.H/2})

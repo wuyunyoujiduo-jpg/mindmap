@@ -563,7 +563,7 @@ func (a *app) viewTabs(room float32) {
 			// A phone's: the app's key with a chevron, its menu drawn in the
 			// app's look, rows a finger's height: the system's button and
 			// Android's gray list of check boxes the user found ugly (0.108.9).
-			dropButton("view-pick", name, "视图", "切换视图").PopoverMenuButton(views, phoneMenuLook())
+			dropButton("view-pick", name, "视图", "切换视图").PopoverMenuButton(views, phoneMenuLook("view-pick"))
 			return
 		}
 		ui.MenuButton(name, views).Label("视图").Style(s.NoShrink(true))

@@ -718,6 +718,8 @@ func (a *app) nodeEvents(el ui.Element, n *model.Node, depth int, box layout.Rec
 			switch {
 			case a.relFrom != "":
 				a.endRelation(id)
+				a.commitEditIfAny()
+				a.selected, a.multi = id, nil // its line in its right column
 			case a.selRel != "":
 				a.selRel = "" // a node pressed: the line is no longer selected
 				if !adding {

@@ -776,7 +776,7 @@ func (a *app) annotationsSection(n *model.Node) {
 				ui.Row().Key("rel:"+rel.ID).Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 					ui.Textf("%s %s", arrow, o.Title).Style(style.FontSize(12), style.Width(110), style.MaxLines(1))
 					label := stableStr("rel:"+rel.ID, rel.Label)
-					textInput(label).Placeholder("关联线标签").Style(style.FontSize(12), style.Grow(1)).Label("关联线标签").OnChange(func() {
+					textInput(label).Placeholder("标签").Style(style.FontSize(12), style.Grow(1)).Label("关联线标签").OnChange(func() {
 						defer touch()
 						typed := typedText(label)
 						a.mutate("rel:"+rel.ID, func() {
