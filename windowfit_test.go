@@ -22,7 +22,8 @@ func TestWindowHoldsWhatItShows(t *testing.T) {
 	if box.W <= 0 {
 		t.Fatal("no window of the settings")
 	}
-	for _, s := range []string{"深色", "米色", "Ctrl+Alt+V", "周日"} {
+	// The key as this system writes it: ⌃⌥V on a Mac (CI found it).
+	for _, s := range []string{"深色", "米色", keyLabel(defaultClipKey), "周日"} {
 		r, ok := tt.Find(s)
 		if !ok {
 			t.Fatalf("no %q", s)
