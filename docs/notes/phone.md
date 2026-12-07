@@ -1,0 +1,47 @@
+# Android
+
+Code: `phone.go`, `phonesettings.go`, `apkupdate.go`, `resume.go`, `internal/apkinstall`, `internal/resumecover`. What the user's first looks on a phone taught is among the corrections in `CLAUDE.md`.
+
+- Android (0.107, the user's: "mygo 支持移动端了 帮我搞个android"), by MyGo
+  0.10's phones: the same app, the window the screen. A window narrower
+  than `compactWidth` is laid out as a phone's (`phone.go`,
+  `narrowLayout`, set by `view` each frame for what has no app at hand):
+  the places at the window's foot (`phoneTabs`; 今天, 项目 and 收集: 技能 is
+  the computers', the user's, 0.107.1, and a phone neither scans for
+  the agents nor shows them, `onPhone`, `showSkills`), the left column a
+  drawer over the page (`phoneDrawer`, `mobile.Drawer`, gone once what it
+  narrows to changes, `drawerSubject`), what is chosen and a topic's
+  panel over the page under ‹ 返回 (`sheet`'s close, `sheetBack`,
+  `panelSheet`), heads stacked, pages 16 in (`pagePad`); `DESIGN.md`'s A
+  phone. What a phone has not is left out by `onPhone`: the updater, the
+  shortcuts of the system, the screenshot, the tray (`desktopReady`). The
+  data is the app's own folder (Android sets HOME to it), shared with the
+  computers by the sync. The workflow's `android` job builds an arm64
+  .apk for a release or a run by hand, and `android-publish` puts it on
+  the release, and on mindmap-models' desktop-latest with `android.json`
+  (its version, its section of CHANGELOG.md, its address on the release,
+  its SHA-256; and as MyMind.apk, which 0.107.0 linked to). Android has
+  no updater, so the app updates half by itself (0.107.1, the user's,
+  `apkupdate.go`): a look at `android.json` once a day, a window with
+  what is new, the package downloaded as a card of the long work and
+  checked, and the system's installer opened on it (`internal/apkinstall`,
+  a native module of MyGo in Kotlin; the permission
+  REQUEST_INSTALL_PACKAGES in `mygo.json`); the user allows 安装未知应用
+  once, sent there by `AllowInstall`, and the installer opens as the app
+  is come back to (`App.OnActivate`, which a phone's resume is). A
+  package installs over the app only when signed by the same key: it is
+  `.github/android-upload.sealed`, in the repository sealed to the
+  updates' Ed25519 key (`tools/androidkey`: NaCl's anonymous box, the
+  key taken as X25519, as age does), opened by the workflow with
+  `MYGO_UPDATER_PRIVATE_KEY`; the user asked for it to be set up, and
+  GitHub's secrets cannot be written from here. The environment's
+  `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`
+  come first if ever set. 0.107.0 was signed by a debug key made anew,
+  and is uninstalled once. The adaptive icon is `tools/icon/android.py`'s.
+  Tried in snapshots at 390×844 (`TestPhoneLayout`, `TestApkUpdate`),
+  not yet on a phone. 0.108 built the phone's pages to their draft,
+  https://claude.ai/artifact/5ySnmjspG48dmg8MpwcwLt (the user's, after
+  0.107's pages fitted from the desktop's): `DESIGN.md`'s A phone, token
+  by token; its settings, a list of the parts each
+  a page (`phonesettings.go`), 0.108.6, after the user's screenshot of
+  the desktop's tabs wrapped over a phone's page.

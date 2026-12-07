@@ -1,0 +1,117 @@
+# The look and the shell
+
+Code: `design.go`, `icons.go`, `view.go`, `side.go`, `bar.go`, `write.go`; `DESIGN.md` says the look token by token.
+
+- The UI's look is in `design.go` (sizes, helpers, the theme of
+  `quietTheme`) and `icons.go` (icons drawn, not glyphs, so that they sit
+  centered); `DESIGN.md` says it token by token and names its sources,
+  to be read before the look is changed and changed with it: the style
+  is Apple's (`DESIGN.apple.md`, from awesome-design-md), the icons of
+  places and lists are Kubai Icons (`kubai.go`, drawn by
+  `tools/kubai/gen.mjs`), what moves takes transitions.dev's lengths
+  (`motion*` in `design.go`, and no other), and since 0.108.20 Incipit's
+  ways (the user's choice): a spring for what moves (`springMove`,
+  `springPress`), under the pointer lit in 90 ms and faded in 200
+  (`hoverLook`; `easeLook` for what changes otherwise), and every list has its empty
+  state (`emptyState`), what loads its `skeleton`, what was done its
+  toast (`tell`; `tellUndo` where it can be taken back), and every wait
+  its sign by `DESIGN.md`'s table (`wait.go`: `busyKey` on the key
+  pressed, `jobsView` cards at the window's foot on the right (under the top row
+  they lay over a page's keys) for work that can be
+  counted, `stageLines` for work that cannot, all through `waitShown`). It is flat and exact. The user's references, in turn, were
+  flomo, https://library.aimran.es/ and TickTick: TickTick's is the one
+  for the style (and the user found shadows, gradients and glows wanting,
+  two versions of them); the structure is the app's own, thought out from
+  its functions, borrowing where a borrowing serves them and never copied.
+- The shell (`view.go`): the window is a quiet gray (`ground`, one of
+  `grounds` chosen in the settings, `config.Ground`). One row at its top,
+  on every page, a map's too (`topBar` in `places.go`): the left column's
+  key, the switch of the places, 今天, 项目, 收集 and 技能, the one bar,
+  the AI's spark, the screenshot's key, the search of everything, the settings. Under it one
+  white leaf with round corners (`leaf`), everything else on it, cut
+  into columns by thin lines: what of the place shows, the page, what is
+  chosen.
+- The left column (`side.go`, `sidePane`, `sideRow`; put away by
+  `config.HideTree`; a row's count a small tablet of one width,
+  `sideCount`, white on the row chosen, on the danger's tint for what
+  is late: bare faint figures read as left over, the user found) is
+  the one way to narrow a page: 今天's lists, what
+  waits for a place, and the maps to see the tasks of alone
+  (`todaySide`); 项目's directory (`tree.go`, `mapTree`: folders that
+  open and close and their maps, so that going from a map to another is
+  one click; a map opened opens the folders it is in there and brings
+  its row into view, `app.open`, `treeReveal`, and its bar names its
+  folder under its name, a click on which shows that folder's maps:
+  opened from elsewhere, where it is kept was not to be seen); in both, the maps starred stand first in a part of their
+  own, 快捷访问, whether or not they have a task (the user asked for
+  it at the head, apart, on 今天 too, where a click on one opens its
+  map as in the directory, not its tasks; they stay in their folders
+  with a star as well); 收集's kinds, ways to look back and the tags, the eighty most used (`libSide`): a kind,
+  a tag and 星标, 未整理 or 含密钥 narrow together, each row chosen
+  showing so, and the page says each as a chip with a ✕ of its own
+  under its head, with how many are left (`libFilters`, `filterChip`;
+  a page that said 随记和资料 (灵感和资料 before 0.107.2) over nothing found told the user nothing
+  of why, and one ✕ for all the conditions left no way to take off
+  one).
+- The one bar (`bar.go`, `oneBar`) is in the top row: one line until
+  written in, then the card to write in with its tools (`write.go`,
+  `writeCard`: a tag and a reference offered as they are written, a
+  picture, bold, lists; a link is begun with [[, which offers thoughts,
+  clips, maps and the topics of every map, and is kept as `<clip:id>`
+  or `<mindmap:map#id>`, `refToken`, `noteText`; a node's note has
+  the same [[, kept as a link of its Markdown, `noteLink`;
+  what a [[, a # or an @ offers is one list under the caret or the
+  card, wherever words are written, the arrows, Enter and Escape its
+  keys, `caretPick`, `offerList`; what is linked to says so in turn, `refIndex`:
+  `wikilinks.go`),
+  floating forward of the page, its edge drawn (`floated`), so that
+  nothing moves. A tag on it says what the words are kept as, a thought
+  or a task, and a click changes it (`barTask`: on 今天 a plain line is
+  a task). It keeps a thought, a task
+  (and how it repeats), a link; shows what there is already as it is
+  written; asks the AI after a ?.
+- What is chosen (a task, a clip) is in a column at the leaf's right
+  (`sheet`); a map's topic has its panel there.
+- The AI floats (`aiFloat` in `view.go`): a window at the foot of the
+  window on the right, called from the spark of the top row, over
+  whatever page shows and taking no room from it; the user asked whether
+  a floating window suited it, and it does, the leaf having three
+  columns already.
+- On the leaf a lone card is a pale block (`raise`, `blockFill`),
+  things of a kind are cards apart, white with a hairline (`wallCard`), a
+  card on a block is white with a hairline (`paper`), a list is rows with a thin
+  line under each (`listCardRow`, the tasks' rows), a field is a pale
+  block that turns white in the accent's line when written in
+  (`captureBox`, `area`, `focusHalo`). Nothing has a shadow; what
+  floats over the page has a line of 1 at its edge on white instead
+  (`lifted`, `floated`, `surfaceLine`: the canvas's bars, popups,
+  `modal`, the bar open), Incipit's, the user's choice at 0.108.20. Corners are small and alike (`radiusPill` is 9, not a
+  pill). The key that acts is the accent, flat (`jewel`, `inkButton`,
+  `accentButton`); other keys a shade (`key`, `textKey`); a track of tabs
+  a pale block (`well`) with a white pill that slides to what is chosen
+  (`slidePill`, a `Match` transition, behind the others' words). Type
+  does the ranking: a page's name large and bold (`pageHead`), a
+  part's name small and bold (`trayHead`), words on things small and
+  gray. The settings are rows in pale blocks, a name and a word on it at
+  the left, what sets it at the right (`rowsField`, `setRow`, `setLine`,
+  `switchRow`; `field` for what is not rows); the system's buttons take
+  the app's corners (`button`). The app is light, dark or as the
+  system is by the settings' first rows (`config.Appearance`,
+  `SetAppearance`, MyGo's `Theme.SetSource`).
+- Color is kept for small things that mean something: each map has its
+  own (`mapcolor.go`), shown as a dot or as a pastel with a deep ink
+  (`tinted`); a kind of clip has its own. The accent is for what acts,
+  what is chosen, links and the AI's spark.
+- The words of the UI are of no one device (记下, never 回车记下): a
+  phone is to come.
+A page is drawn first as an interactive draft (an HTML artifact; the
+structure's is https://claude.ai/artifact/J4Ngp4MFp9B7KnLVJhiavb, the
+style's https://claude.ai/artifact/PrnAB6DckyndB9iRduA9bN), then built
+to it, its snapshot held beside the draft: the draft uses only what
+MyGo has (stacked and inset shadows, transitions, poses, the system's
+fonts). Things move as in the drafts (`design.go`: `easeLook` for colors
+and shadows, `rowMotion` for rows that come and go, `press` for what
+gives under the pointer, a card that opens with it (`wallCard`),
+`easeDetent` the curve, `cubic-bezier(.22,1,.36,1)`); nothing may move what
+is under the pointer away from it on a click, as a part opening on
+focus would. The tests run with no motion (`app.noMotion`).
