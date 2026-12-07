@@ -16,6 +16,11 @@ pkg=$(aapt dump badging apk/*.apk 2>/dev/null | sed -n "s/package: name='\([^']*
 adb install -r apk/*.apk 2>&1 | tee -a "$out/steps.txt"
 pkg=${pkg:-com.wuyunyoujiduo.mindmap}
 log "package $pkg"
+# The log as it is written, from the start: an emulator that goes offline
+# takes what it kept with it (0.116.0's, twice, as the app opened).
+"$ADB" logcat -c 2>/dev/null
+("$ADB" logcat -v time >"$out/live.txt" 2>&1 &)
+(while [ ! -e "$out/.end" ] && sleep 5; do echo "$(date +%H:%M:%S) $(timeout 5 "$ADB" get-state 2>&1) $(cat /proc/loadavg) $(free -m | awk '/Mem/{print "free",$7"M"}')"; done >"$out/pulse.txt" 2>&1 &)
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 25
 shot 01-open
@@ -59,6 +64,11 @@ grep -B5 -A120 -E "FATAL EXCEPTION|panic:|fatal error:|ANR in" "$out/all.txt" | 
 rm -f "$out/all.txt"
 timeout -k 5 60 "$ADB" shell 'ls /data/anr; for f in /data/anr/*; do echo "== $f"; head -400 "$f"; done' >"$out/anr.txt" 2>&1
 log "done"
+touch "$out/.end"
+pkill -f "logcat -v time" 2>/dev/null
+grep -i -E "mymind|mygo|homewidget|TodayWidget|FATAL|AndroidRuntime|lowmemory|lmkd|kill" "$out/live.txt" | tail -300 >"$out/live-app.txt"
+tail -200 "$out/live.txt" >"$out/live-end.txt"
+rm -f "$out/live.txt" "$out/.end"
 
 # What was kept, into the log as well: the artifacts' downloads are out of
 # some readers' reach, the log is not. Pictures made smaller first.
