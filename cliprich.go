@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
@@ -140,25 +141,32 @@ type wordsField struct {
 // clipWords is a field of a clip's words: rich where it can be, else the
 // words plain with their secrets in their look; it reports whether it
 // drew the keys of the clip's secrets.
-func (a *app) clipWords(c *ui.Context, clip *library.Clip, w wordsField) (ui.Element, bool) {
+func (a *app) clipWords(clip *library.Clip, w wordsField) (ui.Element, bool) {
+	c := ui.Current()
 	t := c.Theme()
 	text, write := a.fieldText(clip, w.field, w.stored)
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !write {
-		el := ui.Text(c.Key(w.key+"-dots"), text).FontSize(w.size).LineHeight(1.55).Wrap()
-		a.secretKeys(c, clip)
+		// TODO(mygo 1.0): .FontSize(w.size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		el := ui.Text(text).Key(w.key+"-dots").Style(style.FontSize(w.size), style.LineHeight(1.55))
+		a.secretKeys(clip)
 		return el, true
 	}
-	if el, ok := a.clipRich(c, clip, w, text); ok {
+	if el, ok := a.clipRich(clip, w, text); ok {
 		return el, false
 	}
 	// Written in without the marks of its secrets, which show in a look of
 	// their own (secretField).
 	f := a.secretField(text)
 	text = f.shown
-	in := inlineArea(c.Key(w.key), &text, w.size, w.minLines, w.maxLines, w.hint, w.label).Margin(0, -8)
+	// TODO(mygo 1.0): inlineArea no longer takes a context: give the key to the element it makes with .Key
+	in := inlineArea(&text, w.size, w.minLines, w.maxLines, w.hint, w.label).Style(style.Margin(0, -8))
 	if w.wide {
-		in.Grow(1).Margin(0)
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
+		in.Style(style.Grow(1)).Style(style.Margin(0))
 	}
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	if in.Changed() {
 		_, caret := in.TextSelection()
 		full := f.typed(text, caret)
@@ -169,7 +177,7 @@ func (a *app) clipWords(c *ui.Context, clip *library.Clip, w wordsField) (ui.Ele
 	}
 	a.typedLeft(clip, w.field, in)
 	a.styleSecrets(in, w.field, f, t)
-	a.markKey(c, clip, w.field, in, f, func(full string) {
+	a.markKey(clip, w.field, in, f, func(full string) {
 		w.set(full)
 		a.saveClip(clip)
 	})
@@ -205,8 +213,8 @@ func (a *app) refLabel(link string) string {
 
 // clipRich edits a clip's words as rich text, and reports false where
 // they are not to be (richFits).
-func (a *app) clipRich(c *ui.Context, clip *library.Clip, w wordsField, text string) (ui.Element, bool) {
-	t := c.Theme()
+func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Element, bool) {
+	c := ui.Current()
 	if a.clipDocs == nil {
 		a.clipDocs = map[string]*clipDoc{}
 	}
@@ -246,19 +254,22 @@ func (a *app) clipRich(c *ui.Context, clip *library.Clip, w wordsField, text str
 	}
 	a.richOffers(d.doc, &d.caretPick, w.tags, clip.ID)
 	var ed, at ui.Element
-	wrap := ui.Column(c.Key(w.key+"-wrap")).FillWidth().Margin(0, -8)
+	wrap := ui.Column().Key(w.key+"-wrap").Style(style.Width(style.Fill), style.Margin(0, -8))
 	if w.wide {
-		wrap.Grow(1).Margin(0)
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
+		wrap.Style(style.Grow(1)).Style(style.Margin(0))
 	}
 	wrap.Children(func() {
+		// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 		ed = richtext.Editor(c.Key(w.key), d.doc, richtext.EditorOptions{
 			Label: w.label, Placeholder: w.hint, Font: ui.Font{Size: w.size, LineHeight: 1.5},
 			// A link goes where the app's links go: a topic, a map, a clip,
 			// a page of the web.
 			OnLink:   func(url string) { a.later(func() { a.openLink(url) }) },
-			TagStyle: func(_ string, s *ui.Span) { s.Color = t.Accent },
+			TagStyle: func(_ string, s *ui.Span) { s.Color = style.Palette.Accent },
 			OnKey:    func(k ui.Key, m ui.Modifiers) bool { return a.caretKey(d, k, m) },
-			Theme:    &richtext.Theme{Link: t.Accent},
+			Theme:    &richtext.Theme{Link: style.Palette.Accent},
 			// A #tag typed shows as one at once, as one chosen does: the
 			// words were tagged by it already (memoText), and a tag that
 			// turned blue only when the details opened again read as one
@@ -267,21 +278,21 @@ func (a *app) clipRich(c *ui.Context, clip *library.Clip, w wordsField, text str
 				if !w.tags || st.CodeBlock {
 					return spans
 				}
-				return tagSpans(spans, t.Accent)
+				return tagSpans(spans, style.Palette.Accent)
 			},
 			SpansVersion: 1,
-		}).FillWidth()
+		}).Style(style.Width(style.Fill))
 		// In inlineArea's look: nothing round the words until the pointer
 		// is over them, white in the accent's line while written in.
-		ed.Radius(radiusRow).MinHeight(0).Background(t.Text.Alpha(0)).Border(1, t.Accent.Alpha(0)).Transition(easeLook)
+		ed.Style(style.Radius(radiusRow)).Style(style.MinHeight(0)).Style(style.Background(style.Palette.Text.Alpha(0))).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0))).Transition(easeLook)
 		switch {
 		case ed.Focused():
-			ed.Background(t.Background).Border(1, t.Accent.Alpha(0.6))
+			ed.Style(style.Background(style.Palette.Background)).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.6)))
 		case ed.Hovered():
-			ed.Background(t.Text.Alpha(0.05))
+			ed.Style(style.Background(style.Palette.Text.Alpha(0.05)))
 		}
 		if w.wide {
-			ed.Grow(1).Basis(0).MinHeight(160).Background(t.Text.Alpha(0)).Border(1, t.Accent.Alpha(0))
+			ed.Style(style.Grow(1)).Style(style.Basis(0)).Style(style.MinHeight(160)).Style(style.Background(style.Palette.Text.Alpha(0))).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0)))
 		} else {
 			line := w.size * 1.5
 			h, ok := d.doc.ContentHeight()
@@ -291,11 +302,14 @@ func (a *app) clipRich(c *ui.Context, clip *library.Clip, w wordsField, text str
 					h += line
 				}
 			}
-			ed.Height(min(max(h, line*float32(w.minLines)+16), line*float32(w.maxLines)+16))
+			ed.Style(style.Height(min(max(h, line*float32(w.minLines)+16), line*float32(w.maxLines)+16)))
 		}
 		// The caret, for what shows by it.
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if r, ok := d.doc.CaretRect(); ok {
-			at = ui.Box(c.Key(w.key+"-caret")).Absolute().Left(r.X).Top(r.Y).Size(1, r.H).PassThrough()
+			// TODO(mygo 1.0): .Left(r.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Top(r.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			at = ui.Box().Key(w.key+"-caret").Style(style.Position(style.Absolute), style.Left(r.X), style.Top(r.Y)).Style(style.Width(1), style.Height(r.H)).PassThrough(true)
 		}
 	})
 	d.save()
@@ -307,20 +321,24 @@ func (a *app) clipRich(c *ui.Context, clip *library.Clip, w wordsField, text str
 			d.linking = false
 		}
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if at != (ui.Element{}) && (d.focused || d.linking) {
 		switch {
 		case d.offerOf != "":
-			a.caretOfferList(c, w.key, d, at)
+			a.caretOfferList(w.key, d, at)
 		case !w.wide:
 			if anchor, caret := d.doc.Selection(); anchor != caret || d.linking {
-				ui.Overlay(c, func() {
-					bar := a.formatBar(c, w.key+"-fmt", d, func() { a.markRich(clip, w, d) })
+				ui.Overlay(func() {
+					bar := a.formatBar(w.key+"-fmt", d, func() { a.markRich(clip, w, d) })
 					// Away from what is selected: over it selected upward,
 					// under it selected down.
 					if caret > anchor {
-						bar.AttachTo(at, ui.AnchorBottomLeft, ui.AnchorTopLeft).Margin(8, 0)
+						// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+						// TODO(mygo 1.0): .AttachTo is not in 1.0: see docs/ui/migration.md
+						bar.AttachTo(at, style.AnchorBottomLeft, style.AnchorTopLeft).Style(style.Margin(8, 0))
 					} else {
-						bar.AttachTo(at, ui.AnchorTopLeft, ui.AnchorBottomLeft).Margin(8, 0)
+						// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+						bar.AttachTo(at, style.AnchorTopLeft, style.AnchorBottomLeft).Style(style.Margin(8, 0))
 					}
 				})
 			}
@@ -454,7 +472,7 @@ func (a *app) richOffering() bool {
 // tagSpans are a paragraph's spans with its #tags in the accent: each
 // split where a tag begins and ends, its words the same. A tag begins a
 // line or follows a space, as memoTag reads it.
-func tagSpans(spans []ui.Span, accent ui.Color) []ui.Span {
+func tagSpans(spans []ui.Span, accent style.Color) []ui.Span {
 	var out []ui.Span
 	prev := ' ' // the line's start is as a space
 	for _, sp := range spans {
@@ -543,50 +561,61 @@ func (a *app) takeRich(doc *richtext.Document, p *caretPick, i int, name func(li
 }
 
 // caretOfferList shows the offers at a clip's caret.
-func (a *app) caretOfferList(c *ui.Context, key string, d *clipDoc, at ui.Element) {
-	a.offerList(c, key, &d.caretPick, func(list ui.Element) ui.Element {
-		return list.AttachTo(at, ui.AnchorBottomLeft, ui.AnchorTopLeft).Margin(6, 0)
+func (a *app) caretOfferList(key string, d *clipDoc, at ui.Element) {
+	a.offerList(key, &d.caretPick, func(list ui.Element) ui.Element {
+		return list.AttachTo(at, style.AnchorBottomLeft, style.AnchorTopLeft).Style(style.Margin(6, 0))
 	}, func(i int) { a.later(func() { a.takeOffer(d, i) }) })
 }
 
 // offerList shows what p offers, placed by place (by the caret, under a
 // field), the one the arrows are on lit, a click taking one.
-func (a *app) offerList(c *ui.Context, key string, p *caretPick, place func(list ui.Element) ui.Element, take func(i int)) {
+func (a *app) offerList(key string, p *caretPick, place func(list ui.Element) ui.Element, take func(i int)) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Overlay(c, func() {
-		list := lifted(place(ui.Column(c.Key(key+"-offers"))).
-			Width(300).Padding(5).Gap(1).Radius(radiusPill).Background(cardColor(t)).KeepFocus().
+	ui.Overlay(func() {
+		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+		list := lifted(place(ui.Column().Key(key+"-offers")).
+			Style(style.Width(300)).Style(style.Padding(5)).Style(style.Gap(1)).Style(style.Radius(radiusPill)).Style(style.Background(cardColor(t))).KeepFocus().
 			Transition(ui.ElementTransition{Enter: &ui.Motion{Y: -4}, Animation: &springMove}), t)
 		list.Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(p.offers) == 0 {
-				ui.Text(c, "没有找到可以链接的：换个词，随记、资料、导图、主题和技能都能搜").FontSize(textCaption).TextColor(faint(t)).Wrap().Padding(6, 8)
+				ui.Text("没有找到可以链接的：换个词，随记、资料、导图、主题和技能都能搜").Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.Padding(6, 8))
 				return
 			}
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, o := range p.offers {
 				on := i == p.pick
-				row := ui.Row(c.Key(fmt.Sprint("offer", i))).Height(32).Padding(0, 9).Gap(8).Radius(radiusSmall).AlignItems(ui.Center).
-					Cursor(ui.CursorPointer).KeepFocus().Label(o.label()).Tooltip(o.where + "：" + o.name).Background(t.Text.Alpha(0))
+				// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				row := ui.Row().Key(fmt.Sprint("offer", i)).Style(style.Height(32), style.Padding(0, 9), style.Gap(8), style.Radius(radiusSmall), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
+					Text.Alpha(0))).KeepFocus().Label(o.label()).Tooltip(o.where + "：" + o.name)
 				hoverLook(row)
+				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				switch {
 				case on:
-					row.Background(t.Accent.Alpha(0.12))
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+					row.Style(style.Background(style.Palette.Accent.Alpha(0.12)))
 				case row.Hovered():
-					row.Background(t.Text.Alpha(0.05))
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+					row.Style(style.Background(style.Palette.Text.Alpha(0.05)))
 				}
 				row.Children(func() {
-					ink := t.Text
+					ink := style.Palette.Text
 					if on {
-						ink = t.Accent
+						ink = style.Palette.Accent
 					}
-					ui.Text(c, o.name).FontSize(textSmall).TextColor(ink).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
-					ui.Text(c, o.where).FontSize(textCaption).TextColor(faint(t)).NoWrap().MaxWidth(110).SingleLine().PassThrough()
+					ui.Text(o.name).Style(style.FontSize(textSmall), style.TextColor(ink), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
+					ui.Text(o.where).Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.NoWrap(true), style.MaxWidth(110), style.SingleLine(true)).PassThrough(true)
 				})
-				if row.Clicked() {
+				row.OnClick(func() {
 					take(i)
-				}
+				})
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !narrowLayout { // a phone has no arrows
-				ui.Text(c, "↑↓ 选择 · 回车选中 · Esc 收起").FontSize(textCaption).TextColor(faint(t)).Padding(4, 9, 2)
+				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+				ui.Text("↑↓ 选择 · 回车选中 · Esc 收起").Style(style.FontSize(textCaption), style.TextColor(faint(t))).Style(style.Padding(4, 9, 2))
 			}
 		})
 	})
@@ -654,68 +683,80 @@ var (
 
 // formatBar is the bar of formats: of the words, a link, then of the
 // lines; or, the link asked for, the field of its address.
-func (a *app) formatBar(c *ui.Context, key string, d *clipDoc, mark func()) ui.Element {
+func (a *app) formatBar(key string, d *clipDoc, mark func()) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	f := d.doc.Formatting()
-	bar := lifted(ui.Row(c.Key(key)).Height(34).Padding(3).Gap(1).Radius(radiusPill).AlignItems(ui.Center).
-		Background(cardColor(t)).KeepFocus().
+	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+	bar := lifted(ui.Row().Key(key).Style(style.Height(34), style.Padding(3), style.Gap(1), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))).KeepFocus().
 		Transition(ui.ElementTransition{Enter: &ui.Motion{Y: 4, Scale: 0.98}, Animation: &springMove}), t)
 	bar.Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.linking {
-			in := ui.TextInputBase(c.Key("address"), &d.address).Placeholder("粘贴链接地址，回车确定").Label("链接地址").
-				FontSize(textSmall).Width(240).Height(28).Padding(0, 8).Radius(radiusSmall).AutoFocus()
+			// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep d.address in a *ui.Signal and pass it
+			in := ui.TextInputBase(&d.address).Placeholder("粘贴链接地址，回车确定").Key("address").Label("链接地址").
+				Style(style.FontSize(textSmall), style.Width(240), style.Height(28), style.Padding(0, 8), style.Radius(radiusSmall)).AutoFocus()
 			fieldFace(in, t)
 			d.typing = in.Focused()
-			if in.Submitted() {
+			// TODO(mygo 1.0): this handler changes d.address, d.typing, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			in.OnSubmit(func() {
 				if u := strings.TrimSpace(d.address); u != "" {
 					d.doc.SetLink(u)
 					d.save()
 				}
 				d.linking, d.address, d.typing = false, "", false
-			}
-			if formatKey(c, iconClose, "取消", false).Clicked() {
+			})
+			formatKey(iconClose, "取消", false).OnClick(func() {
 				d.linking, d.address, d.typing = false, "", false
-			}
+			})
 			return
 		}
 		for _, g := range charFormats {
-			if formatKey(c, g.ic, g.name, g.on(f)).Clicked() {
+			formatKey(g.ic, g.name, g.on(f)).OnClick(func() {
 				g.do(d.doc)
 				d.save()
-			}
+			})
 		}
-		if formatKey(c, iconLink, "链接", f.Link != "").Clicked() {
+		// TODO(mygo 1.0): this handler changes d.linking, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		formatKey(iconLink, "链接", f.Link != "").OnClick(func() {
 			if f.Link != "" {
 				d.doc.SetLink("") // the link taken away
 				d.save()
 			} else {
 				d.linking = true
 			}
-		}
-		ui.Box(c).Size(1, 18).Margin(0, 3).Background(t.Text.Alpha(0.1))
+		})
+		// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(1), style.Height(18)).Style(style.Margin(0, 3), style.Background(style.Palette.Text.Alpha(0.1)))
 		for _, g := range lineFormats {
-			if formatKey(c, g.ic, g.name, g.on(f)).Clicked() {
+			formatKey(g.ic, g.name, g.on(f)).OnClick(func() {
 				g.do(d.doc)
 				d.save()
-			}
+			})
 		}
 		// What is selected a password: in dots, and sealed with a second
 		// password set (markSecret), as the field of plain words has it.
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if anchor, caret := d.doc.Selection(); mark != nil && anchor != caret {
-			ui.Box(c).Size(1, 18).Margin(0, 3).Background(t.Text.Alpha(0.1))
-			k := ui.Box(c.Key("mark")).Height(28).Padding(0, 8).Radius(radiusSmall).Center().Cursor(ui.CursorPointer).KeepFocus().
-				Label("把选中的设为密码").Tooltip("选中的这一段会遮住；设了二次密码的话会加密保存").Background(t.Text.Alpha(0))
+			// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(1), style.Height(18)).Style(style.Margin(0, 3), style.Background(style.Palette.Text.Alpha(0.1)))
+			// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			k := ui.Box().Key("mark").Style(style.Height(28), style.Padding(0, 8), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
+				Text.Alpha(0))).KeepFocus().
+				Label("把选中的设为密码").Tooltip("选中的这一段会遮住；设了二次密码的话会加密保存")
 			hoverLook(k)
-			if k.Hovered() {
-				k.Background(t.Text.Alpha(0.06))
-			}
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+			k.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.06))))
 			press(k, 0.96)
 			k.Children(func() {
-				ui.Text(c, "设为密码").FontSize(textSmall).TextColor(t.Text.Alpha(0.78)).NoWrap().PassThrough()
+				// TODO(mygo 1.0): .TextColor(style.Palette.Text.Alpha(0.78)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text("设为密码").Style(style.FontSize(textSmall), style.TextColor(style.Palette.Text.Alpha(0.78)), style.NoWrap(true)).PassThrough(true)
 			})
-			if k.Clicked() {
+			k.OnClick(func() {
 				a.later(mark)
-			}
+			})
 		}
 	})
 	return bar
@@ -724,20 +765,26 @@ func (a *app) formatBar(c *ui.Context, key string, d *clipDoc, mark func()) ui.E
 // formatKey is a key of the bar of formats: its icon, lit on the
 // accent's tint while the selection has it. It leaves the keyboard to the
 // words.
-func formatKey(c *ui.Context, ic icon, name string, on bool) ui.Element {
-	t := c.Theme()
-	b := ui.Box(c.Key(name)).Size(28, 28).Radius(radiusSmall).Label(name).Tooltip(name).Shrink(0).Cursor(ui.CursorPointer).
-		KeepFocus().Background(t.Text.Alpha(0))
+func formatKey(ic icon, name string, on bool) ui.Element {
+	// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.Box().Key(name).Style(style.Width(28), style.Height(28)).Style(style.Radius(radiusSmall), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Background(style.Palette.
+		Text.Alpha(0))).Label(name).Tooltip(name).
+		KeepFocus()
 	hoverLook(b)
-	col := t.Text.Alpha(0.78)
+	col := style.Palette.Text.Alpha(0.78)
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case on:
-		b.Background(t.Accent.Alpha(0.12))
-		col = t.Accent
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Style(style.Background(style.Palette.Accent.Alpha(0.12)))
+		col = style.Palette.Accent
 	case b.Pressed():
-		b.Background(t.Text.Alpha(0.1))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Style(style.Background(style.Palette.Text.Alpha(0.1)))
 	case b.Hovered():
-		b.Background(t.Text.Alpha(0.06))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Style(style.Background(style.Palette.Text.Alpha(0.06)))
 	}
 	press(b, 0.92)
 	b.Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 15, ic, col) })
@@ -771,60 +818,68 @@ func wideKind(clip *library.Clip) bool {
 // clipWide is a clip written in a wide column of the page, in the place of
 // the wall and the details: its title and its words, large, the bar of
 // formats at the foot with how long it is. 收起 goes back to the details.
-func (a *app) clipWide(c *ui.Context, clip *library.Clip) {
+func (a *app) clipWide(clip *library.Clip) {
+	c := ui.Current()
 	t := c.Theme()
 	shut := func() { a.collect.wide = "" }
-	ui.Column(c.Key("clip-wide:" + clip.ID)).Grow(1).MinWidth(0).Label("展开写").Children(func() {
-		ui.Row(c.Key("wide-head")).Height(48).Padding(0, 16).Gap(10).AlignItems(ui.Center).Shrink(0).Children(func() {
-			back := ui.Row(c.Key("wide-back")).Height(30).Padding(0, 8).Gap(4).Radius(radiusSmall).AlignItems(ui.Center).
-				Cursor(ui.CursorPointer).Label("回到收集").Background(t.Text.Alpha(0))
+	ui.Column().Key("clip-wide:"+clip.ID).Style(style.Grow(1), style.MinWidth(0)).Label("展开写").Children(func() {
+		ui.Row().Key("wide-head").Style(style.Height(48), style.Padding(0, 16), style.Gap(10), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+			// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			back := ui.Row().Key("wide-back").Style(style.Height(30), style.Padding(0, 8), style.Gap(4), style.Radius(radiusSmall), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
+				Text.Alpha(0))).Label("回到收集")
 			hoverLook(back)
-			if back.Hovered() {
-				back.Background(t.Text.Alpha(0.06))
-			}
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+			back.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.06))))
 			back.Children(func() {
-				glyph(c, iconBack, 14, t.TextMuted)
-				ui.Text(c, "收集").FontSize(textSmall).TextColor(t.TextMuted).PassThrough()
+				glyph(iconBack, 14, style.Palette.TextMuted)
+				ui.Text("收集").Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted)).PassThrough(true)
 			})
-			if back.Clicked() {
+			// TODO(mygo 1.0): this handler changes a.libSel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			back.OnClick(func() {
 				shut()
 				a.libSel = ""
-			}
+			})
 			kind := clipKindLabel(clip)
 			if isMemo(clip) {
 				kind = "随记"
 			}
-			ui.Text(c, kind).FontSize(textCaption).Bold().TextColor(clipColor(clip.Kind)).NoWrap()
+			// TODO(mygo 1.0): .TextColor(clipColor(clip.Kind)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(kind).Style(style.FontSize(textCaption), style.FontWeight(style.Bold), style.TextColor(clipColor(clip.Kind)), style.NoWrap(true))
 			kept := "已保存"
 			if a.waitsTyped(clip.ID) {
 				kept = "保存中…"
 			}
-			ui.Text(c, clip.Created.Format("01-02 15:04")+" · "+kept).FontSize(textCaption).TextColor(t.TextMuted).NoWrap()
-			ui.Box(c).Grow(1)
-			out := ui.Row(c.Key("wide-out")).Height(30).Padding(0, 10).Gap(6).Radius(radiusSmall).AlignItems(ui.Center).
-				Cursor(ui.CursorPointer).Label("收起").Tooltip("回到详情（Esc）").Background(t.Text.Alpha(0))
+			ui.Text(clip.Created.Format("01-02 15:04")+" · "+kept).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
+			ui.Box().Style(style.Grow(1))
+			// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			out := ui.Row().Key("wide-out").Style(style.Height(30), style.Padding(0, 10), style.Gap(6), style.Radius(radiusSmall), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
+				Text.Alpha(0))).Label("收起").Tooltip("回到详情（Esc）")
 			hoverLook(out)
-			if out.Hovered() {
-				out.Background(t.Text.Alpha(0.06))
-			}
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+			out.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.06))))
 			out.Children(func() {
-				glyph(c, iconCollapse, 15, t.TextMuted)
-				ui.Text(c, "收起").FontSize(textSmall).TextColor(t.TextMuted).PassThrough()
+				glyph(iconCollapse, 15, style.Palette.TextMuted)
+				ui.Text("收起").Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted)).PassThrough(true)
 			})
+			// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 			esc := !a.richOffering() && c.Shortcut(0, ui.KeyEscape) // the offers at the caret go first
 			if esc && c.FocusTakesText() {                          // out of the words first; the next closes
 				esc, a.escLeave = false, true
 			}
-			a.escRest(c)
+			a.escRest()
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if out.Clicked() || esc {
 				shut()
 			}
 		})
-		ui.Box(c).Height(1).Shrink(0).Background(t.Text.Alpha(0.06))
-		ui.Row(c.Key("wide-body")).Grow(1).Basis(0).MinHeight(0).Justify(ui.Center).AlignItems(ui.Stretch).Padding(32, 24, 76).Children(func() {
-			ui.Column(c.Key("wide-column")).Width(680).MaxWidth(100000).Shrink(1).MinWidth(0).Gap(8).Children(func() {
+		// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0.06)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Height(1), style.NoShrink(true), style.Background(style.Palette.Text.Alpha(0.06)))
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		ui.Row().Key("wide-body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Justify(style.Center), style.Align(style.Stretch)).Style(style.Padding(32, 24, 76)).Children(func() {
+			ui.Column().Key("wide-column").Style(style.Width(680), style.MaxWidth(100000), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
 				a.lineField(t, clip, "title", clip.Title, func(title *string) ui.Element {
-					return inlineInput(c.Key("wide-title"), title, textHeadline+3, true, wordsLabel(clip), "资料标题")
+					// TODO(mygo 1.0): inlineInput no longer takes a context: give the key to the element it makes with .Key
+					return inlineInput(title, textHeadline+3, true, wordsLabel(clip), "资料标题")
 				}, func(title string) {
 					title = strings.ReplaceAll(title, "\n", " ")
 					clip.Title = title
@@ -838,14 +893,14 @@ func (a *app) clipWide(c *ui.Context, clip *library.Clip) {
 					w.label, w.hint, w.tags = "网页正文", "把网页正文粘贴到这里", false
 					w.set = func(text string) { clip.Text = text }
 				}
-				a.clipWords(c, clip, w)
+				a.clipWords(clip, w)
 			})
 		})
 		// At the foot: the bar of formats, and how long it is.
-		ui.Row(c.Key("wide-foot")).Absolute().Left(0).Right(0).Bottom(18).Gap(14).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+		ui.Row().Key("wide-foot").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(18), style.Gap(14), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
 			words := clip.Text
 			if d := a.clipDocs["wide-text"]; d != nil && d.id == clip.ID {
-				a.formatBar(c, "wide-fmt", d, nil)
+				a.formatBar("wide-fmt", d, nil)
 				words = d.doc.Text().PlainText() // the words as they show, without their marks
 			}
 			n := 0
@@ -854,7 +909,7 @@ func (a *app) clipWide(c *ui.Context, clip *library.Clip) {
 					n++
 				}
 			}
-			ui.Text(c, fmt.Sprintf("%d 字", n)).FontSize(textCaption).TextColor(faint(t)).NoWrap()
+			ui.Textf("%d 字", n).Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.NoWrap(true))
 		})
 	})
 }

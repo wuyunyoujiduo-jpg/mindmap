@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/anthropics/anthropic-sdk-go"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/alarms"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
@@ -565,7 +566,7 @@ func TestPanCanvas(t *testing.T) {
 	r, _ := tt.Find("我的项目")
 	px, py := r.X, r.Y+250 // below the map
 	tt.Move(px, py)
-	if tt.Cursor() != ui.CursorDefault {
+	if tt.Cursor() != style.CursorDefault {
 		t.Fatalf("cursor over the empty canvas is %v", tt.Cursor())
 	}
 	tt.Press(px, py)
@@ -731,14 +732,14 @@ func TestDragRootMovesMap(t *testing.T) {
 	r, _ := tt.Find("我的项目") // the root's text, not its edge
 	px, py := r.X+r.W/2, r.Y+r.H/2
 	tt.Move(px, py)
-	if tt.Cursor() != ui.CursorGrab {
+	if tt.Cursor() != style.CursorGrab {
 		t.Fatalf("cursor over the root's text is %v", tt.Cursor())
 	}
 	tt.Press(px, py)
 	for i := 1; i <= 5; i++ {
 		tt.Move(px+float32(i)*20, py+float32(i)*12)
 	}
-	if tt.Cursor() != ui.CursorGrabbing {
+	if tt.Cursor() != style.CursorGrabbing {
 		t.Fatalf("cursor while dragging the root is %v", tt.Cursor())
 	}
 	tt.Release(px+100, py+60)
@@ -755,7 +756,7 @@ func TestDragRootMovesMap(t *testing.T) {
 	// Other nodes show a hand, over their text too.
 	c, _ := tt.Find("功能")
 	tt.Move(c.X+c.W/2, c.Y+c.H/2)
-	if tt.Cursor() != ui.CursorPointer {
+	if tt.Cursor() != style.CursorPointer {
 		t.Fatalf("cursor over a node's text is %v", tt.Cursor())
 	}
 }
@@ -869,7 +870,7 @@ func TestCanvasStyle(t *testing.T) {
 		t.Fatal("rainbow still on")
 	}
 	clickInPanel(t, tt, "#7C5CE0")
-	if a.doc.Style.Color != "#7C5CE0" || lookOf(a.doc.Style).branch(3) != ui.Hex("#7C5CE0") {
+	if a.doc.Style.Color != "#7C5CE0" || lookOf(a.doc.Style).branch(3) != style.Hex("#7C5CE0") {
 		t.Fatalf("color %q", a.doc.Style.Color)
 	}
 	a.setStyle("line", func(s *model.CanvasStyle) { s.Line = "thick" })
@@ -885,11 +886,11 @@ func TestCanvasStyle(t *testing.T) {
 		t.Fatal("the other canvas changed too")
 	}
 	a.undo()
-	if a.doc.Style.Font != "" {
+	if style.Resolve(a.doc.Style).Font() != "" {
 		t.Fatal("undo did not take back the font")
 	}
 	// Text stays readable on fills.
-	if textOn(ui.Hex("#1F1F1F")) != ui.Hex("#FFFFFF") || textOn(ui.Hex("#FFE08A")) != ui.Hex("#1F2329") {
+	if textOn(style.Hex("#1F1F1F")) != style.Hex("#FFFFFF") || textOn(style.Hex("#FFE08A")) != style.Hex("#1F2329") {
 		t.Fatal("text color on fills")
 	}
 }
@@ -912,12 +913,12 @@ func TestNodeStyle(t *testing.T) {
 	}
 	tt.Click("B")
 	tt.Click("I")
-	if !n.Style.Bold || !n.Style.Italic {
+	if !n.Style.Bold || !style.Resolve(n.Style).Italic() {
 		t.Fatalf("style %+v", n.Style)
 	}
 	tt.Click("居中")
-	if n.Style.Align != "center" {
-		t.Fatalf("align %q", n.Style.Align)
+	if style.Resolve(n.Style).Align() != "center" {
+		t.Fatalf("align %q", style.Resolve(n.Style).Align())
 	}
 	a.setNodeStyle(n, "fill", func(s *model.NodeStyle) { s.Fill = "#FFE08A" })
 	a.setNodeStyle(n, "size", func(s *model.NodeStyle) { s.FontSize = 24 })
@@ -929,7 +930,7 @@ func TestNodeStyle(t *testing.T) {
 	if err := tt.Click("固定宽度"); err != nil {
 		t.Fatal(err)
 	}
-	if n.Style.Width <= 0 {
+	if style.Resolve(n.Style).Width() <= 0 {
 		t.Fatal("width not fixed")
 	}
 	a.setNodeStyle(n, "width", func(s *model.NodeStyle) { s.Width = 200 })
@@ -941,7 +942,7 @@ func TestNodeStyle(t *testing.T) {
 	a.save()
 	f, _ := model.Load(a.path)
 	got, _ := f.Sheets[0].Find(n.ID)
-	if got.Style == nil || got.Style.Shape != model.ShapePill || got.Style.Fill != "#FFE08A" || got.Style.Width != 200 {
+	if got.Style == nil || got.Style.Shape != model.ShapePill || got.Style.Fill != "#FFE08A" || style.Resolve(got.Style).Width() != 200 {
 		t.Fatalf("saved %+v", got.Style)
 	}
 	if err := tt.Click("清除样式"); err != nil {
@@ -951,7 +952,7 @@ func TestNodeStyle(t *testing.T) {
 		t.Fatalf("style %+v after clearing", n.Style)
 	}
 	a.undo()
-	if n = find(t, a, "后端"); n.Style == nil || n.Style.Width != 200 {
+	if n = find(t, a, "后端"); n.Style == nil || style.Resolve(n.Style).Width() != 200 {
 		t.Fatal("undo did not bring the style back")
 	}
 }
@@ -1796,14 +1797,14 @@ func TestGlobalTags(t *testing.T) {
 	}
 	a.refreshFiles()
 	a.setTagColor("待评审", "#dc2626")
-	if tagColor("待评审") != ui.Hex("#dc2626") {
+	if tagColor("待评审") != style.Hex("#dc2626") {
 		t.Fatal("color not used")
 	}
 	a.renameTag("待评审", "评审中")
 	if !n.HasTag("评审中") || n.HasTag("待评审") || a.libraryIndex("评审中") < 0 || a.libraryIndex("待评审") >= 0 {
 		t.Fatalf("tags %v library %v", n.Tags, a.cfg.Tags)
 	}
-	if tagColor("评审中") != ui.Hex("#dc2626") {
+	if tagColor("评审中") != style.Hex("#dc2626") {
 		t.Fatal("color lost in rename")
 	}
 	g, _ := model.Load(other)
@@ -1950,7 +1951,7 @@ func TestMarkdownInChat(t *testing.T) {
 	if !slices.Equal(kinds, want) {
 		t.Fatalf("blocks %v", kinds)
 	}
-	spans := inlineSpans("a **b** `c` [d](u) *e*", 13, ui.Color{}, ui.Color{}, ui.Color{}, mdSpanStyle{})
+	spans := inlineSpans("a **b** `c` [d](u) *e*", 13, style.Color{}, style.Color{}, style.Color{}, mdSpanStyle{})
 	var texts []string
 	for _, s := range spans {
 		texts = append(texts, s.Text)

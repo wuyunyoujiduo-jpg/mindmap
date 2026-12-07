@@ -18,6 +18,7 @@ func TestWheelNotchGlides(t *testing.T) {
 	tt.Frame()
 	cam := a.cam()
 	y := cam.Y
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	a.canvasInput(ui.InputEvent{Kind: ui.InputScroll, DY: 40, Precise: true})
 	if cam.Y != y-40 {
 		t.Fatalf("a trackpad's scroll did not move at once: %v", cam.Y-y)

@@ -148,6 +148,7 @@ type snapMark struct {
 	text, gone string
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // aiState is the conversation of the AI's window.
 type aiState struct {
 	provider  string                       // of the conversation, which stays with it

@@ -7,6 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -202,37 +203,44 @@ func (a *app) setTagColor(tag, hex string) {
 
 // tagPicker shows every tag as a chip, those on the node filled: a click
 // puts one on or takes it off. A field below makes a new one.
-func (a *app) tagPicker(c *ui.Context, n *model.Node) {
+func (a *app) tagPicker(n *model.Node) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Column(c).Gap(8).Children(func() {
-		ui.Row(c).Wrap().Gap(6).Children(func() {
+	ui.Column().Style(style.Gap(8)).Children(func() {
+		ui.Row().Style(style.Wrap(true), style.Gap(6)).Children(func() {
 			for _, tag := range a.allTags() {
 				on := slices.Contains(n.Tags, tag)
-				chip := tagChip(c.Key("pick:"+tag), tag, tag, on, 12).Label("标签 " + tag)
-				if chip.Clicked() {
+				// TODO(mygo 1.0): tagChip no longer takes a context: give the key to the element it makes with .Key
+				chip := tagChip(tag, tag, on, 12).Label("标签 " + tag)
+				chip.OnClick(func() {
 					a.toggleTag(n, tag)
-				}
+				})
 			}
 		})
 		// A pale block, as the other fields: no darker fill, no line of its own.
-		in := ui.TextInputBase(c.Key("new-tag"), &a.tagDraft).Placeholder("新标签").Label("新标签").FontSize(textSmall).
-			Height(30).Padding(0, 10).Radius(radiusPill).FillWidth()
+		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep a.tagDraft in a *ui.Signal and pass it
+		in := ui.TextInputBase(&a.tagDraft).Placeholder("新标签").Key("new-tag").Label("新标签").Style(style.FontSize(textSmall), style.Height(30), style.Padding(0, 10), style.Radius(radiusPill), style.Width(style.Fill))
 		fieldFace(in, t)
 		if in.Focused() {
-			in.Background(t.Background).InsetShadow(0, 0, 0, 1.5, t.Accent)
+			// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.InsetShadow(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			in.Style(style.Background(style.Palette.Background)).InsetShadow(0, 0, 0, 1.5, style.Palette.Accent)
 		}
 		if a.tagFocus > 0 { // asked for by the 标签 menu's 新建标签…
 			a.tagFocus = 0
+			// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 			in.Focus()
 		}
-		if in.Submitted() {
+		// TODO(mygo 1.0): this handler changes a.tagDraft, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		in.OnSubmit(func() {
 			if tag := a.addTag(a.tagDraft); tag != "" && !slices.Contains(n.Tags, tag) {
 				a.toggleTag(n, tag)
 			}
 			a.tagDraft = ""
-		}
+		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(a.allTags()) == 0 {
-			ui.Text(c, "还没有标签，输入名称来创建。").FontSize(12).TextColor(t.TextMuted)
+			ui.Text("还没有标签，输入名称来创建。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		}
 	})
 }
@@ -355,7 +363,7 @@ func (a *app) titleTagOffers(part string) []string {
 // taking one (take). The canvas's title, the right column's and the
 // outline's lines have it alike; the user asked for the two after the
 // first. Tab takes the first offered: titleTagTab, in the field's keys.
-func (a *app) titleTagOffer(c *ui.Context, in ui.Element, key, text string, take func(part, tag string)) {
+func (a *app) titleTagOffer(in ui.Element, key, text string, take func(part, tag string)) {
 	part, ok := titleTagBegun(text)
 	if !ok {
 		if strings.HasPrefix(a.tagDismissed, key+"|") {
@@ -368,12 +376,13 @@ func (a *app) titleTagOffer(c *ui.Context, in ui.Element, key, text string, take
 	if a.tagDismissed == key+"|"+part {
 		return
 	}
-	t := c.Theme()
+
 	offers := a.titleTagOffers(part)
 	a.tagOffered = true
-	ui.Popover(c, in, &a.tagOffered, func() {
-		ui.Column(c.Key("tag-offers")).Gap(6).Padding(8, 10).MaxWidth(420).KeepFocus().Children(func() {
-			ui.Row(c).Gap(6).Wrap().GapY(6).AlignItems(ui.Center).Children(func() {
+	// TODO(mygo 1.0): ui.Popover takes a signal in 1.0, not a pointer: keep a.tagOffered in a *ui.Signal and pass it
+	ui.Popover(in, &a.tagOffered, func() {
+		ui.Column().Key("tag-offers").Style(style.Gap(6), style.Padding(8, 10), style.MaxWidth(420)).KeepFocus().Children(func() {
+			ui.Row().Style(style.Gap(6), style.Wrap(true), style.GapY(6), style.Align(style.Center)).Children(func() {
 				for i, tag := range offers {
 					label, tip := "#"+tag, "设为标签"
 					if !slices.Contains(a.allTags(), tag) {
@@ -382,16 +391,16 @@ func (a *app) titleTagOffer(c *ui.Context, in ui.Element, key, text string, take
 					if i == 0 {
 						tip += "（Tab）"
 					}
-					if softTag(c, label).Cursor(ui.CursorPointer).KeepFocus().Label("设为标签 " + tag).Tooltip(tip).Clicked() {
+					softTag(label).Style(style.Cursor(style.CursorPointer)).KeepFocus().Label("设为标签 " + tag).Tooltip(tip).OnClick(func() {
 						take(part, tag)
-					}
+					})
 				}
 			})
 			say := "写标签名，选一个设为标签；不选就当文字（Esc 收起）"
 			if len(offers) > 0 {
 				say = "点一下或按 Tab 设为标签；不选就当文字（Esc 收起）"
 			}
-			ui.Text(c, say).FontSize(textCaption).TextColor(t.TextMuted).NoWrap()
+			ui.Text(say).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 		})
 	})
 	if !a.tagOffered {

@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 
-	"github.com/egoist/mygo/ui"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -184,35 +183,35 @@ func (a *app) received(kept []*library.Clip, fail string) {
 const shareMark = `javascript:(()=>{const e=encodeURIComponent;location.href='mymind://add?url='+e(location.href)+'&title='+e(document.title)+'&text='+e(String(getSelection()))})()`
 
 // shareSettings says the ways in from elsewhere, in the settings' 资料整理.
-func (a *app) shareSettings(c *ui.Context) {
-	rowsField(c, "从别处收进来", "收进来的都在收集里，标着来源「分享」。", func() {
+func (a *app) shareSettings() {
+	rowsField("从别处收进来", "收进来的都在收集里，标着来源「分享」。", func() {
 		if onPhone {
-			setRow(c, "系统分享", "在别的 App 里点分享，选「收进 MyMind」：网页、文字、图片、视频和 PDF 都行", func() {})
+			setRow("系统分享", "在别的 App 里点分享，选「收进 MyMind」：网页、文字、图片、视频和 PDF 都行", func() {})
 			return
 		}
-		setRow(c, "浏览器书签", "复制后在浏览器里新建一个书签，把网址换成它；在网页上点这个书签，就把网页和选中的文字收进来", func() {
-			if button(c, "复制书签").Clicked() {
+		setRow("浏览器书签", "复制后在浏览器里新建一个书签，把网址换成它；在网页上点这个书签，就把网页和选中的文字收进来", func() {
+			button("复制书签").OnClick(func() {
 				a.plat.CopyText(shareMark)
 				a.tell("已复制，去浏览器里新建书签粘贴进网址")
-			}
+			})
 		})
-		setLine(c)
-		setRow(c, "拖到程序坞", "把图片、PDF、视频或文本文件拖到程序坞里的 MyMind 图标上", func() {})
+		setLine()
+		setRow("拖到程序坞", "把图片、PDF、视频或文本文件拖到程序坞里的 MyMind 图标上", func() {})
 	})
-	rowsField(c, "从别的笔记应用导入", "每条笔记成为一条随记，带着时间、标签和图片；笔记之间的链接保留。不会发给 AI。", func() {
-		setRow(c, "flomo、Notion", "flomo 导出的 HTML，Notion 导出的 Markdown（zip 或解压后的文件夹）", func() {
-			if button(c, "选择文件…").Clicked() {
+	rowsField("从别的笔记应用导入", "每条笔记成为一条随记，带着时间、标签和图片；笔记之间的链接保留。不会发给 AI。", func() {
+		setRow("flomo、Notion", "flomo 导出的 HTML，Notion 导出的 Markdown（zip 或解压后的文件夹）", func() {
+			button("选择文件…").OnClick(func() {
 				a.askImportNotesFile()
-			}
+			})
 		})
 		if onPhone { // a phone's files are chosen one by one
 			return
 		}
-		setLine(c)
-		setRow(c, "Obsidian 或文件夹", "Obsidian 的库，或者任意一个放着 Markdown 笔记的文件夹", func() {
-			if button(c, "选择文件夹…").Clicked() {
+		setLine()
+		setRow("Obsidian 或文件夹", "Obsidian 的库，或者任意一个放着 Markdown 笔记的文件夹", func() {
+			button("选择文件夹…").OnClick(func() {
 				a.askImportNotesFolder()
-			}
+			})
 		})
 	})
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/diagram"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -692,7 +693,7 @@ func TestSchemeChosenInTheBarColorsTheBranches(t *testing.T) {
 	if st.Scheme != "ocean" || st.SingleColor {
 		t.Fatalf("style %+v", st)
 	}
-	if l := lookOf(st); l.branch(0) == l.branch(1) || l.branch(1) != ui.Hex("#2563EB") {
+	if l := lookOf(st); l.branch(0) == l.branch(1) || l.branch(1) != style.Hex("#2563EB") {
 		t.Fatal("the branches are of one color still")
 	}
 }

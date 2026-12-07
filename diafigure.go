@@ -8,23 +8,26 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // diaRoom is the room a kind is drawn in: one that fills the page and,
 // where scroll is set, scrolls; or, drawn bare as a figure (diaFigure), a
 // plain column as tall as what is in it.
-func (a *app) diaRoom(c *ui.Context, key string, scroll bool) ui.Element {
+func (a *app) diaRoom(key string, scroll bool) ui.Element {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.diaBare {
-		return ui.Column(c.Key(key)).FillWidth()
+		return ui.Column().Key(key).Style(style.Width(style.Fill))
 	}
 	if !scroll {
-		return ui.Column(c.Key(key)).Grow(1).Basis(0).MinHeight(0)
+		return ui.Column().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
 	}
 	if strings.HasPrefix(key, "dia-graph:") {
-		return ui.ScrollBoth(c.Key(key)).Grow(1).Basis(0).MinHeight(0).Bind(&a.diaBody)
+		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+		return ui.ScrollView().Style(style.Overflow(style.ScrollBoth), style.Grow(1), style.Basis(0), style.MinHeight(0)).Key(key).Bind(&a.diaBody)
 	}
-	return ui.Scroll(c.Key(key)).Grow(1).Basis(0).MinHeight(0).Bind(&a.diaBody)
+	return ui.ScrollView().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Bind(&a.diaBody)
 }
 
 // figWidth is how wide a kind is as a figure, at its own size: a drawing
@@ -44,7 +47,8 @@ func (a *app) figWidth(f *diaFile, kind string, as int) float32 {
 // its own size while that fits in maxW by maxH, else scaled down to (and
 // on a large slide, a little up). What it measures is known a frame after
 // it is first drawn, which it then is, unseen.
-func (a *app) diaFigure(c *ui.Context, f *diaFile, kind string, as int, maxW, maxH float32) {
+func (a *app) diaFigure(f *diaFile, kind string, as int, maxW, maxH float32) {
+	c := ui.Current()
 	was, bare := a.dia, a.diaBare
 	a.dia, a.diaBare = diaState{node: f.Node, kind: kind, as: as}, true
 	defer func() { a.dia, a.diaBare = was, bare }()
@@ -55,7 +59,7 @@ func (a *app) diaFigure(c *ui.Context, f *diaFile, kind string, as int, maxW, ma
 	}
 	natH := a.figNat[key]
 	if natH == 0 && a.figLast == key { // drawn in the frame before: as tall as it came out
-		if b := a.figHandle.Bounds(c); b.H > 0 {
+		if b := a.figHandle.Bounds(); b.H > 0 {
 			natH = b.H
 			a.figNat[key] = natH
 		}
@@ -65,32 +69,40 @@ func (a *app) diaFigure(c *ui.Context, f *diaFile, kind string, as int, maxW, ma
 	if natH > 0 {
 		s = min(maxW/natW, maxH/natH, 1.6)
 	}
-	box := ui.Box(c.Key("figure:"+key)).Size(natW*s, max(natH, 1)*s).Shrink(0)
+	box := ui.Box().Key("figure:"+key).Style(style.Width(natW*s), style.Height(max(natH, 1)*s)).Style(style.NoShrink(true))
 	box.Children(func() {
-		in := ui.Column(c.Key("own")).Absolute().Left(0).Top(0).Width(natW).Bind(&a.figHandle).TransformOrigin(0, 0).Scale(s, s)
+		// TODO(mygo 1.0): .Width(natW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
+		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+		in := ui.Column().Key("own").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(natW)).Bind(&a.figHandle).TransformOrigin(0, 0).Style(style.Scale(s, s))
 		if natH == 0 {
-			in.Opacity(0)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			in.Style(ui.LiveOpacity(0))
+			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 			c.Invalidate()
 		}
 		in.Children(func() {
 			switch {
 			case a.flowSteps(f):
-				a.diaSteps(c, f)
+				a.diaSteps(f)
 			case kind == "flow" && f.Flow != nil:
-				a.diaGraph(c, f, f.Flow, true)
+				a.diaGraph(f, f.Flow, true)
 			case kind == "state" && f.State != nil:
-				a.diaGraph(c, f, f.State, false)
+				a.diaGraph(f, f.State, false)
 			case kind == "table" && f.Table != nil:
-				a.diaTable(c, f)
+				a.diaTable(f)
 			case kind == "compare" && f.Compare != nil:
-				a.diaCompare(c, f)
+				a.diaCompare(f)
 			case kind == "objects":
-				a.diaObjects(c, f)
+				a.diaObjects(f)
 			}
 		})
 		// Over it, so that nothing of it is pressed: a press on a slide's
 		// figure goes on to the next slide, as one beside it does.
-		if still := ui.Box(c.Key("still")).Absolute().Left(0).Top(0).Size(natW*s, max(natH, 1)*s).Label("图"); still.Clicked() && a.presenting {
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if still := ui.Box().Key("still").Style(style.Position(style.Absolute), style.Left(0), style.Top(0)).Style(style.Width(natW*s), style.Height(max(natH, 1)*s)).Label("图"); still.Clicked() && a.presenting {
 			a.later(a.nextSlide)
 		}
 	})
@@ -147,15 +159,18 @@ func (a *app) diaImage(f *diaFile, kind string, as int) (data []byte, err error)
 	last, handle := a.figLast, a.figHandle // the window's own figure is not this one's
 	defer func() { a.figLast, a.figHandle = last, handle }()
 	a.figLast = ""
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		t := quietTheme(c.Theme())
 		c.SetTheme(t)
-		ui.Column(c).Fill().Background(t.Background).Padding(margin).Gap(14).Children(func() {
-			ui.Row(c).Height(head - 14).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, cmpOr(f.Title, "图解")).FontSize(textTitle + 2).FontWeight(700).NoWrap()
-				ui.Text(c, diaKinds[kind]).FontSize(textBody).TextColor(t.TextMuted).NoWrap()
+		// TODO(mygo 1.0): .Background(t.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(t.Background), style.Padding(margin), style.Gap(14)).Children(func() {
+			ui.Row().Style(style.Height(head-14), style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text(cmpOr(f.Title, "图解")).Style(style.FontSize(textTitle+2), style.FontWeight(700), style.NoWrap(true))
+				// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(diaKinds[kind]).Style(style.FontSize(textBody), style.TextColor(t.TextMuted), style.NoWrap(true))
 			})
-			a.diaFigure(c, f, kind, as, w, 100000)
+			a.diaFigure(f, kind, as, w, 100000)
 		})
 	}, int(w)+2*margin, 600)
 	tt.Frame() // drawn unseen, to be measured

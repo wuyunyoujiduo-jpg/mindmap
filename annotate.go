@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -434,7 +435,7 @@ func bentCurve(fx, fy, tx, ty, z float32, mid *[2]float32) relCurve {
 // drawRelations draws the relation lines between the nodes shown: dashed
 // curves, an arrow at the end, and the label at the middle; the one
 // selected thicker.
-func (a *app) drawRelations(p *ui.Painter, r layout.Result, ox, oy, z float32, col ui.Color) {
+func (a *app) drawRelations(p *ui.Painter, r layout.Result, ox, oy, z float32, col style.Color) {
 	for _, rel := range a.doc.Relations {
 		if k, ok := relationCurveOf(rel, r, ox, oy, z); ok {
 			drawRelationCurve(p, k, z, col, rel.Label, rel.ID == a.selRel)
@@ -450,7 +451,7 @@ func (a *app) drawRelations(p *ui.Painter, r layout.Result, ox, oy, z float32, c
 
 // drawRelationCurve draws a relation line: dashes evenly along the curve,
 // an arrow at its end and its label in the middle.
-func drawRelationCurve(p *ui.Painter, k relCurve, z float32, col ui.Color, label string, selected bool) {
+func drawRelationCurve(p *ui.Painter, k relCurve, z float32, col style.Color, label string, selected bool) {
 	if math.Hypot(float64(k.tx-k.fx), float64(k.ty-k.fy)) < 1 && k.c1x == k.fx && k.c1y == k.fy {
 		return
 	}
@@ -545,7 +546,7 @@ func (a *app) relationAt(x, y float32) string {
 
 // relationHandle is the handle of the relation line selected: at its
 // middle, dragged to bend it; its menu deletes it.
-func (a *app) relationHandle(c *ui.Context) {
+func (a *app) relationHandle() {
 	i := slices.IndexFunc(a.doc.Relations, func(r model.Relation) bool { return r.ID == a.selRel })
 	if i < 0 {
 		a.selRel = ""
@@ -558,12 +559,15 @@ func (a *app) relationHandle(c *ui.Context) {
 	if !ok {
 		return
 	}
-	t := c.Theme()
+
 	mx, my := k.at(0.5)
 	const size = 14
-	h := ui.Box(c.Key("rel-handle")).Absolute().Left(mx-size/2).Top(my-size/2).Size(size, size).Radius(999).
-		Background(t.Background).Border(2.5, ui.Hex("#6366f1")).Cursor(ui.CursorGrab).
+	// TODO(mygo 1.0): .Left(mx - size/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(my - size/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	h := ui.Box().Key("rel-handle").Style(style.Position(style.Absolute), style.Left(mx-size/2), style.Top(my-size/2), style.Radius(999), style.Background(style.Palette.
+		Background), style.BorderWidth(2.5), style.BorderColor(style.Hex("#6366f1")), style.Cursor(style.CursorGrab)).Style(style.Width(size), style.Height(size)).
 		Label("拖动改变关联线形状").Tooltip("拖动改变形状 · Delete 删除")
+	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 	if dx, dy, ok := h.Dragged(); ok {
 		id := rel.ID
 		a.mutate("bend:"+id, func() {
@@ -578,7 +582,8 @@ func (a *app) relationHandle(c *ui.Context) {
 				}
 			}
 		})
-		h.Cursor(ui.CursorGrabbing)
+		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+		h.Style(style.Cursor(style.CursorGrabbing))
 	}
 	h.ContextMenu(func(m *ui.Menu) {
 		if m.Item("删除关联线").Chosen() {
@@ -642,7 +647,7 @@ func subtreeBox(r layout.Result, n *model.Node) (layout.Rect, bool) {
 }
 
 // drawBoundaries draws the frames around branches, behind the nodes.
-func (a *app) drawBoundaries(p *ui.Painter, r layout.Result, shown *model.Document, ox, oy, z float32, colorOf func(string) ui.Color) {
+func (a *app) drawBoundaries(p *ui.Painter, r layout.Result, shown *model.Document, ox, oy, z float32, colorOf func(string) style.Color) {
 	shown.Walk(func(n, _ *model.Node, _ int) bool {
 		if n.Boundary == nil {
 			return true
@@ -669,7 +674,7 @@ func (a *app) drawBoundaries(p *ui.Painter, r layout.Result, shown *model.Docume
 
 // drawSummaries draws the summaries' braces, by the children they sum up,
 // and from their tips a line to their topics.
-func (a *app) drawSummaries(p *ui.Painter, r layout.Result, shown *model.Document, ox, oy, z float32, colorOf func(string) ui.Color) {
+func (a *app) drawSummaries(p *ui.Painter, r layout.Result, shown *model.Document, ox, oy, z float32, colorOf func(string) style.Color) {
 	for id, br := range r.Braces {
 		tb, ok := r.Boxes[br.Topic]
 		if !ok {
@@ -711,41 +716,45 @@ func (a *app) addSummary(n *model.Node) {
 
 // annotationsSection is the panel's part for a node's summary, boundary,
 // relations, and whether it floats.
-func (a *app) annotationsSection(c *ui.Context, n *model.Node) {
-	t := c.Theme()
+func (a *app) annotationsSection(n *model.Node) {
 	rels := slices.DeleteFunc(slices.Clone(a.doc.Relations), func(r model.Relation) bool { return r.From != n.ID && r.To != n.ID })
 	if n.Summary == nil && n.Boundary == nil && len(rels) == 0 {
 		return
 	}
-	ui.Field(c, "概要、外框与关联线", func() {
-		ui.Column(c).Gap(8).Children(func() {
+	ui.Field("概要、外框与关联线", func() {
+		ui.Column().Style(style.Gap(8)).Children(func() {
 			mark := func(key, name string, m **model.Mark) {
 				if *m == nil {
 					return
 				}
-				ui.Row(c.Key(key)).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, name).FontSize(12).TextColor(t.TextMuted).Width(40)
+				ui.Row().Key(key).Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					ui.Text(name).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Width(40))
 					label := (*m).Label
-					if ui.TextInput(c, &label).Placeholder("标签").FontSize(12).Grow(1).Label(name + "标签").Changed() {
+					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
+					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+					if ui.TextInput(&label).Placeholder("标签").Style(style.FontSize(12), style.Grow(1)).Label(name + "标签").Changed() {
 						a.mutate(key+":"+n.ID, func() { (*m).Label = label })
 					}
-					if iconButton(c, iconClose, "删除"+name, "删除"+name, 22, true).Clicked() {
+					iconButton(iconClose, "删除"+name, "删除"+name, 22, true).OnClick(func() {
 						a.later(func() { a.mutate("", func() { *m = nil }) })
-					}
+					})
 				})
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st := n.SummaryTopic(); st != nil { // edited as the node it is
-				ui.Row(c.Key("summary")).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "概要").FontSize(12).TextColor(t.TextMuted).Width(40)
-					if ui.Text(c, st.Title).FontSize(12).Grow(1).MaxLines(1).Cursor(ui.CursorPointer).Clicked() {
+				ui.Row().Key("summary").Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					ui.Text("概要").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Width(40))
+					// TODO(mygo 1.0): this handler changes a.selected, a.multi, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					ui.Text(st.Title).Style(style.FontSize(12), style.Grow(1), style.MaxLines(1), style.Cursor(style.CursorPointer)).OnClick(func() {
 						a.selected, a.multi = st.ID, nil
-					}
-					if iconButton(c, iconClose, "删除概要", "删除概要", 22, true).Clicked() {
+					})
+					iconButton(iconClose, "删除概要", "删除概要", 22, true).OnClick(func() {
 						a.later(func() { a.mutate("", func() { n.Summary = nil }) })
-					}
+					})
 				})
 			}
 			mark("boundary", "外框", &n.Boundary)
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i := range rels {
 				rel := rels[i]
 				other, arrow := rel.To, "→"
@@ -756,10 +765,12 @@ func (a *app) annotationsSection(c *ui.Context, n *model.Node) {
 				if o == nil {
 					continue
 				}
-				ui.Row(c.Key("rel:" + rel.ID)).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, fmt.Sprintf("%s %s", arrow, o.Title)).FontSize(12).Width(110).MaxLines(1)
+				ui.Row().Key("rel:"+rel.ID).Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					ui.Textf("%s %s", arrow, o.Title).Style(style.FontSize(12), style.Width(110), style.MaxLines(1))
 					label := rel.Label
-					if ui.TextInput(c, &label).Placeholder("关联线标签").FontSize(12).Grow(1).Label("关联线标签").Changed() {
+					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
+					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+					if ui.TextInput(&label).Placeholder("关联线标签").Style(style.FontSize(12), style.Grow(1)).Label("关联线标签").Changed() {
 						a.mutate("rel:"+rel.ID, func() {
 							for j := range a.doc.Relations {
 								if a.doc.Relations[j].ID == rel.ID {
@@ -768,10 +779,10 @@ func (a *app) annotationsSection(c *ui.Context, n *model.Node) {
 							}
 						})
 					}
-					if iconButton(c, iconClose, "删除关联线", "删除关联线", 22, true).Clicked() {
+					iconButton(iconClose, "删除关联线", "删除关联线", 22, true).OnClick(func() {
 						id := rel.ID
 						a.later(func() { a.removeRelation(id) })
-					}
+					})
 				})
 			}
 		})

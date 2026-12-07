@@ -116,7 +116,7 @@ func (a *app) drawImage() (img *image.RGBA, scale float32, err error) {
 			err = fmt.Errorf("%v", r)
 		}
 	}()
-	tt := ui.NewTester(func(c *ui.Context) { a.canvasArea(c) }, 200, 200)
+	tt := ui.NewTester(func() { a.canvasArea() }, 200, 200)
 	// The bounds of every box laid out in the first frame, floating topics
 	// too, wherever they are, with a margin.
 	const margin = 40

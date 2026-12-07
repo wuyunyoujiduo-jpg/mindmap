@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/video"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
@@ -130,7 +131,7 @@ func TestVideoSeenByTheAI(t *testing.T) {
 		// A player that comes to no picture in a test (CI's Mac: AVFoundation
 		// answering on a run loop go test may not turn) says nothing of the
 		// app; one that does, and gave none, does.
-		probe := ui.NewTester(func(c *ui.Context) { ui.Video(c, p).Fill() }, 160, 90)
+		probe := ui.NewTester(func() { ui.Video(p).Style(style.Width(style.Fill), style.Height(style.Fill)) }, 160, 90)
 		ready := framesTill(probe, 10*time.Second, p.Ready)
 		p.Close()
 		if !ready {

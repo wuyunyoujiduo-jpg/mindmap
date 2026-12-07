@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -209,7 +210,7 @@ func TestTasksGatheredWhenAMapChanges(t *testing.T) {
 	if _, ok := tt.Find("任务 别处写的"); !ok {
 		t.Fatalf("it is not on the page: %q", tt.Texts())
 	}
-	if a.mapColor(path) != ui.Hex("#3B8FE0") {
+	if a.mapColor(path) != style.Hex("#3B8FE0") {
 		t.Fatal("its color is the old one")
 	}
 	if f := a.mapFaceOf(path); f == face || f.topics != face.topics+1 {
@@ -218,7 +219,7 @@ func TestTasksGatheredWhenAMapChanges(t *testing.T) {
 	// The sync wrote maps and scanned the folder: at once, no tick waited for.
 	write("同步来的", "#3DAA7D")
 	a.refreshFiles()
-	if !titles()["同步来的"] || a.mapColor(path) != ui.Hex("#3DAA7D") {
+	if !titles()["同步来的"] || a.mapColor(path) != style.Hex("#3DAA7D") {
 		t.Fatal("what the sync brought does not show at once")
 	}
 	// An edit of the open map, and one of another map from 今天: at once.

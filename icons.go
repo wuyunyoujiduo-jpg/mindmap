@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -66,13 +67,13 @@ const (
 )
 
 // glyph is an icon drawn in a box of the given side, as a piece of text.
-func glyph(c *ui.Context, ic icon, size float32, col ui.Color) ui.Element {
-	return ui.Box(c).Size(size, size).Shrink(0).PassThrough().
+func glyph(ic icon, size float32, col style.Color) ui.Element {
+	return ui.Box().Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true)).PassThrough(true).
 		Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, size, ic, col) })
 }
 
 // drawIcon draws an icon in the square of side s centered in r.
-func drawIcon(p *ui.Painter, r ui.Rect, s float32, ic icon, col ui.Color) {
+func drawIcon(p *ui.Painter, r ui.Rect, s float32, ic icon, col style.Color) {
 	cx, cy := r.X+r.W/2, r.Y+r.H/2
 	h := s / 2
 	w := max(s/9, 1.3) // the stroke
@@ -285,7 +286,7 @@ func drawIcon(p *ui.Painter, r ui.Rect, s float32, ic icon, col ui.Color) {
 
 // drawWordIcon draws the keys of words, in the draft's box of 24 (its
 // 4 to 20 as the other icons' 0.85 of h about the middle).
-func drawWordIcon(p *ui.Painter, cx, cy, h, w float32, ic icon, col ui.Color) {
+func drawWordIcon(p *ui.Painter, cx, cy, h, w float32, ic icon, col style.Color) {
 	k := h * 0.85 / 8
 	x := func(v float32) float32 { return cx + (v-12)*k }
 	y := func(v float32) float32 { return cy + (v-12)*k }
@@ -351,26 +352,32 @@ func drawWordIcon(p *ui.Painter, cx, cy, h, w float32, ic icon, col ui.Color) {
 
 // iconButton is a button showing an icon, centered, with a tooltip; a
 // button not enabled is dimmed, and its clicks are to be ignored.
-func iconButton(c *ui.Context, ic icon, label, tip string, size float32, enabled bool) ui.Element {
-	t := c.Theme()
+func iconButton(ic icon, label, tip string, size float32, enabled bool) ui.Element {
 	// Round, as the keys of words are pills; it lights up under the
 	// pointer and gives when pressed.
-	b := ui.Box(c.Key(label)).Size(size, size).Radius(radiusPill).Label(label).Tooltip(tip).Shrink(0).
-		Background(t.Text.Alpha(0))
+	// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.Box().Key(label).Style(style.Width(size), style.Height(size)).Style(style.Radius(radiusPill), style.NoShrink(true), style.Background(style.Palette.
+		Text.Alpha(0))).Label(label).Tooltip(tip)
+
 	hoverLook(b)
-	col := t.Text
+	col := style.Palette.Text
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case !enabled:
-		col = t.Text.Alpha(0.3)
+		col = style.Palette.Text.Alpha(0.3)
 	case b.Pressed():
-		b.Background(t.Accent.Alpha(0.16))
-		col = t.Accent
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Style(style.Background(style.Palette.Accent.Alpha(0.16)))
+		col = style.Palette.Accent
 	case b.Hovered(): // a breath of the accent, the icon in it (0.114)
-		b.Background(t.Accent.Alpha(0.09))
-		col = t.Accent
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Style(style.Background(style.Palette.Accent.Alpha(0.09)))
+		col = style.Palette.Accent
 	}
 	if enabled {
-		b.Cursor(ui.CursorPointer)
+		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+		b.Style(style.Cursor(style.CursorPointer))
 		press(b, 0.92)
 	}
 	b.Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, size*0.5, ic, col) })
@@ -380,8 +387,7 @@ func iconButton(c *ui.Context, ic icon, label, tip string, size float32, enabled
 // taskCheck is a task's check box: empty in the color of its status, half
 // filled while in progress, dashed while an idea, checked when done. A
 // click marks it done, or not done again.
-func (a *app) taskCheck(c *ui.Context, n *model.Node, size float32) ui.Element {
-	t := c.Theme()
+func (a *app) taskCheck(n *model.Node, size float32) ui.Element {
 	task := n.Task
 	done := task.Status == model.StatusDone
 	tip := a.taskSummary(task) + "\n标为完成"
@@ -395,14 +401,15 @@ func (a *app) taskCheck(c *ui.Context, n *model.Node, size float32) ui.Element {
 	if narrowLayout {
 		pad = max((32-size)/2, 0)
 	}
-	b := ui.Box(c.Key("task-check")).Size(size+2*pad, size+2*pad).Margin(-pad).Shrink(0).Cursor(ui.CursorPointer).Label(label)
+	b := ui.Box().Key("task-check").Style(style.Width(size+2*pad), style.Height(size+2*pad)).Style(style.Margin(-pad), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(label)
 	if a.mode != viewMap || a.libOpen {
 		// On the canvas, the tip's dark box would sit on the topic's, the
 		// central one's as dark: the panel says the state there.
 		b.Tooltip(tip)
 	}
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hover := b.Hovered()
-	if b.Clicked() {
+	b.OnClick(func() {
 		id := n.ID
 		a.later(func() {
 			if node := a.file.Node(id); node != nil && node.Task != nil {
@@ -413,14 +420,14 @@ func (a *app) taskCheck(c *ui.Context, n *model.Node, size float32) ui.Element {
 				}
 			}
 		})
-	}
+	})
 	b.Draw(func(p *ui.Painter, r ui.Rect) {
 		r = ui.Rect{X: r.X + pad, Y: r.Y + pad, W: r.W - 2*pad, H: r.H - 2*pad}
 		// The status's progress marker, as the markers draw it.
-		p.Fill(r, t.Background, r.W/2)
+		p.Fill(r, style.Palette.Background, r.W/2)
 		drawMarker(p, r, statusMarker(task.Status))
 		if hover && task.Status != model.StatusDone { // a hint of the check a click makes
-			drawIcon(p, r, size*0.7, iconCheck, ui.Hex("#4FA374").Alpha(0.6))
+			drawIcon(p, r, size*0.7, iconCheck, style.Hex("#4FA374").Alpha(0.6))
 		}
 	})
 	return b
@@ -442,8 +449,8 @@ func statusMarker(s model.Status) string {
 }
 
 // statusIcon shows a status as its marker.
-func statusIcon(c *ui.Context, s model.Status, size float32) ui.Element {
-	return ui.Box(c).Size(size, size).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) { drawMarker(p, r, statusMarker(s)) })
+func statusIcon(s model.Status, size float32) ui.Element {
+	return ui.Box().Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) { drawMarker(p, r, statusMarker(s)) })
 }
 
 // roundedRect is the path of a rectangle with rounded corners.
@@ -456,12 +463,15 @@ func roundedRect(x, y, w, h, r float32) *ui.Path {
 
 // noteMark is the mark of a node with a note: hovering shows the note,
 // and a click opens it to edit, in a popover by the node.
-func (a *app) noteMark(c *ui.Context, n *model.Node, size float32, col ui.Color) {
+func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
+	c := ui.Current()
 	t := c.Theme()
-	mark := ui.Box(c.Key("note-mark")).Size(size, size).Shrink(0).Radius(4).Cursor(ui.CursorPointer).Label("编辑备注")
+	mark := ui.Box().Key("note-mark").Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true), style.Radius(4), style.Cursor(style.CursorPointer)).Label("编辑备注")
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hover := mark.Hovered()
 	if hover {
-		mark.Background(col.Alpha(0.15))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		mark.Style(style.Background(col.Alpha(0.15)))
 	}
 	// A few lines, lightly: it says there is a note, no more.
 	mark.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -471,50 +481,60 @@ func (a *app) noteMark(c *ui.Context, n *model.Node, size float32, col ui.Color)
 			p.Line(r.X+r.W*0.19, y, r.X+r.W*(0.19+k), y, w, ink)
 		}
 	})
-	if mark.Clicked() {
+	// TODO(mygo 1.0): this handler changes a.noteEditing, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	mark.OnClick(func() {
 		a.noteEditing = n.ID
-	}
+	})
 	peek := hover && a.noteEditing != n.ID
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if peek {
-		ui.PopoverBase(c.Key("note-peek"), mark, &peek, func(panel ui.Element) {
-			lifted(panel.Padding(14, 16).Radius(14).Background(cardColor(t)), t).
-				Width(320).PassThrough().Children(func() {
-				ui.Text(c, "备注").FontSize(11).TextColor(t.TextMuted)
+		// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep peek in a *ui.Signal and pass it
+		ui.PopoverBase(mark, &peek, func(panel ui.Element) {
+			lifted(panel.Style(style.Padding(14, 16)).Style(style.Radius(14)).Style(style.Background(cardColor(t))), t).
+				Style(style.Width(320)).PassThrough(true).Children(func() {
+				ui.Text("备注").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 				note := notePictureMark.ReplaceAllString(n.Note, "🖼")
 				if r := []rune(note); len(r) > 600 {
 					note = string(r[:600]) + "…"
 				}
-				markdownView(c.Key("peek"), note, 13)
+				// TODO(mygo 1.0): markdownView no longer takes a context: give the key to the element it makes with .Key
+				markdownView(note, 13)
 			})
-		})
+		}).Key("note-peek")
+
 	}
 }
 
 // notePopover edits a node's note by the node, each change a step of the
 // history, as in the panel.
-func (a *app) notePopover(c *ui.Context, anchor ui.Element, n *model.Node) {
+func (a *app) notePopover(anchor ui.Element, n *model.Node) {
+	c := ui.Current()
 	t := c.Theme()
 	open := true
-	ui.PopoverBase(c.Key("note-edit"), anchor, &open, func(panel ui.Element) {
-		lifted(panel.Padding(14).Radius(14).Background(cardColor(t)), t).
-			Width(380).Gap(8).Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "备注 · "+n.Title).FontSize(12).Bold().SingleLine().Grow(1).Shrink(1).MinWidth(0)
-				ui.Text(c, "# 标题  - 列表  **粗体**").FontSize(11).TextColor(t.TextMuted).Margin(0, 6, 0, 0)
-				a.notePictureButton(c, "popover", n)
+	// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+	ui.PopoverBase(anchor, &open, func(panel ui.Element) {
+		lifted(panel.Style(style.Padding(14)).Style(style.Radius(14)).Style(style.Background(cardColor(t))), t).
+			Style(style.Width(380), style.Gap(8)).Children(func() {
+			ui.Row().Style(style.Align(style.Center)).Children(func() {
+				ui.Text("备注 · "+n.Title).Style(style.FontSize(12), style.FontWeight(style.Bold), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+				ui.Text("# 标题  - 列表  **粗体**").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Margin(0, 6, 0, 0))
+				a.notePictureButton("popover", n)
 			})
-			in := a.noteEditor(c, "popover", n, 14, "实现要点、决策、注意事项…").AutoFocus().MinHeight(90).MaxHeight(360)
+			in := a.noteEditor("popover", n, 14, "实现要点、决策、注意事项…").AutoFocus().Style(style.MinHeight(90), style.MaxHeight(360))
+			// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 			if in.Shortcut(0, ui.KeyEscape) || in.Shortcut(ui.Cmd, ui.KeyEnter) {
 				open = false
 			}
-			ui.Row(c).Children(func() {
-				ui.Spacer(c)
-				if inkButton(c, "完成", true).Clicked() {
+			ui.Row().Children(func() {
+				ui.Spacer()
+				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				inkButton("完成", true).OnClick(func() {
 					open = false
-				}
+				})
 			})
 		})
-	})
+	}).Key("note-edit")
+
 	if !open {
 		a.noteEditing = ""
 	}
@@ -525,7 +545,7 @@ func (a *app) notePopover(c *ui.Context, anchor ui.Element, n *model.Node) {
 // ending in topics, in lines of one weight with round ends on a 24 grid.
 // It is what is left of the rail's set, the places' icons being Kubai's
 // since (kubai.go).
-func drawRailMap(p *ui.Painter, r ui.Rect, s float32, col ui.Color) {
+func drawRailMap(p *ui.Painter, r ui.Rect, s float32, col style.Color) {
 	k := s / 24
 	ox, oy := r.X+(r.W-s)/2, r.Y+(r.H-s)/2
 	x := func(v float32) float32 { return ox + v*k }

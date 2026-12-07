@@ -131,6 +131,9 @@ const (
 	autosaveMost  = 5 * time.Second
 )
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // app is the state of the window.
 type app struct {
 	plat platform
@@ -828,7 +831,8 @@ func (a *app) tellUndo(msg string, undo func()) { a.tellAct(msg, "撤销", undo)
 
 // toasts shows a notice not shown yet as a toast, on whatever page: with
 // 撤销 on it when what was done can be taken back.
-func (a *app) toasts(c *ui.Context) {
+func (a *app) toasts() {
+	c := ui.Current()
 	if a.notice == "" || a.noticeAt.Equal(a.noticeToasted) {
 		return
 	}
@@ -1070,7 +1074,8 @@ const saveRetry = 4 * time.Second
 
 // tick saves after a pause in editing and reloads the file when another
 // program, as an AI agent, changed it. It runs every frame.
-func (a *app) tick(c *ui.Context) {
+func (a *app) tick() {
+	c := ui.Current()
 	now := a.now()
 	if !a.dirty {
 		a.unsaved = time.Time{}
@@ -1083,6 +1088,7 @@ func (a *app) tick(c *ui.Context) {
 			wait = most
 		}
 		if wait > 0 {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(wait)
 		} else if a.syncBusy && modTime(a.path).IsZero() {
 			// The file removed by a sync under way: the map renamed or
@@ -1102,7 +1108,7 @@ func (a *app) tick(c *ui.Context) {
 	} else {
 		a.reminderCheck()
 		a.keepMeasured(now)
-		a.vaultTick(c, now)
+		a.vaultTick(now)
 		if now.Sub(a.trayAt) >= time.Minute || a.trayAt.IsZero() {
 			a.trayAt = now
 			a.plat.UpdateTray()
@@ -1124,15 +1130,17 @@ func (a *app) tick(c *ui.Context) {
 	// (an agent's hook writing the map as the user typed).
 	if a.path != "" && a.checked == now && a.editing == "" {
 		if mt := modTime(a.path); !mt.IsZero() && !mt.Equal(a.modTime) {
-			a.reloadFromDisk(c)
+			a.reloadFromDisk()
 		}
 	}
+	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 	c.After(2 * time.Second)
 }
 
 // reloadFromDisk takes the file as changed outside the app.
 // Both versions are kept: the app's before, and the file's after.
-func (a *app) reloadFromDisk(c *ui.Context) {
+func (a *app) reloadFromDisk() {
+	c := ui.Current()
 	if !a.dirty && byWindow(a.path) {
 		// Another window of the app wrote it (mapwindow.go): taken as it
 		// is, nothing said nor kept, as what is saved here is not.

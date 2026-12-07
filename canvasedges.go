@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -44,7 +45,7 @@ func layoutOptions(s model.Structure) layout.Options {
 // trunk of straight lines for the logic chart, and a curly bracket around
 // the children for the bracket chart.
 // Edges wholly outside view are not drawn.
-func drawEdges(p *ui.Painter, r layout.Result, s model.Structure, ox, oy, z, line float32, view ui.Rect, color func(to string) ui.Color) {
+func drawEdges(p *ui.Painter, r layout.Result, s model.Structure, ox, oy, z, line float32, view ui.Rect, color func(to string) style.Color) {
 	width := max(line*z, 1)
 	switch s {
 	case model.StructureOrg:
@@ -203,7 +204,7 @@ func (c curve) halves() (curve, curve) {
 // each a curve of its own. Sampled whole into points, as it was, each of
 // the five hundred branches of a topic with as many children was up to
 // two thousand points a frame, nearly all of them out of view.
-func strokeCurve(p *ui.Painter, view ui.Rect, c curve, width float32, col ui.Color) {
+func strokeCurve(p *ui.Painter, view ui.Rect, c curve, width float32, col style.Color) {
 	// A curve is within the box of its ends and controls.
 	x0, y0, x1, y1 := c[0][0], c[0][1], c[0][0], c[0][1]
 	for _, pt := range c[1:] {
@@ -230,7 +231,7 @@ var curveParts int
 
 // strokeLong draws a line that may be longer than a path can be: in
 // pieces of at most strokeChunk across, leaving out those outside view.
-func strokeLong(p *ui.Painter, view ui.Rect, l polyline, width float32, col ui.Color) {
+func strokeLong(p *ui.Painter, view ui.Rect, l polyline, width float32, col style.Color) {
 	if len(l) < 2 {
 		return
 	}
@@ -289,7 +290,7 @@ func outside(view ui.Rect, x0, y0, x1, y1 float32) bool {
 
 // drawOrgEdges joins each node to the row of its children: down from its
 // bottom, along a bar over them, and down into each.
-func drawOrgEdges(p *ui.Painter, r layout.Result, ox, oy, z, width float32, view ui.Rect, color func(string) ui.Color) {
+func drawOrgEdges(p *ui.Painter, r layout.Result, ox, oy, z, width float32, view ui.Rect, color func(string) style.Color) {
 	kids := map[string][]string{}
 	var order []string
 	for _, e := range r.Edges {
@@ -323,7 +324,7 @@ func drawOrgEdges(p *ui.Painter, r layout.Result, ox, oy, z, width float32, view
 // drawLineEdges draws a timeline's or a fishbone's line from the root, the
 // main branches' links to it, and within each branch's column the lines
 // from a node down (or up) its side to each child.
-func drawLineEdges(p *ui.Painter, r layout.Result, fishbone bool, ox, oy, z, width float32, view ui.Rect, color func(string) ui.Color) {
+func drawLineEdges(p *ui.Painter, r layout.Result, fishbone bool, ox, oy, z, width float32, view ui.Rect, color func(string) style.Color) {
 	to := map[string]bool{}
 	for _, e := range r.Edges {
 		to[e.To] = true

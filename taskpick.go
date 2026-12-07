@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -191,27 +192,30 @@ func (a *app) pickedDelete(items []taskItem) {
 
 // pickedSheet is the column at the right while several tasks are chosen:
 // how many, which, and what is done to all of them.
-func (a *app) pickedSheet(c *ui.Context, items []taskItem) {
+func (a *app) pickedSheet(items []taskItem) {
+	c := ui.Current()
 	t := c.Theme()
+	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 	if !a.barOpen && !c.FocusTakesText() && c.Shortcut(0, ui.KeyEscape) {
 		a.unpick()
 	}
 	day := today(a.now())
-	ui.Column(c.Key("picked")).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
-		ui.Row(c.Key("picked-head")).Height(pageHeadHeight).Padding(16, 12, 0, 20).Gap(10).AlignItems(ui.Center).Shrink(0).Children(func() {
-			ui.Text(c, fmt.Sprintf("已选 %d 个任务", len(items))).FontSize(textTitle).FontWeight(700).Grow(1)
-			if iconButton(c, iconClose, "取消选择", "取消选择（Esc）", 28, true).Clicked() {
+	ui.Column().Key("picked").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+		ui.Row().Key("picked-head").Style(s.Height(pageHeadHeight), s.Padding(16, 12, 0, 20), s.Gap(10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			ui.Textf("已选 %d 个任务", len(items)).Style(s.FontSize(textTitle), s.FontWeight(700), s.Grow(1))
+			iconButton(iconClose, "取消选择", "取消选择（Esc）", 28, true).OnClick(func() {
 				a.later(a.unpick)
-			}
+			})
 		})
-		ui.Scroll(c.Key("picked-body")).Grow(1).Padding(4, 20, 20).Gap(16).Children(func() {
-			ui.Column(c).Gap(6).FillWidth().Children(func() {
-				trayHead(c, "picked-do", "一起改", "", nil)
-				ui.Row(c).Wrap().Gap(6).GapY(6).Children(func() {
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		ui.ScrollView().Key("picked-body").Style(s.Grow(1), s.Gap(16)).Style(s.Padding(4, 20, 20)).Children(func() {
+			ui.Column().Style(s.Gap(6), s.Width(s.Fill)).Children(func() {
+				trayHead("picked-do", "一起改", "", nil)
+				ui.Row().Style(s.Wrap(true), s.Gap(6), s.GapY(6)).Children(func() {
 					act := func(text, tip string, fn func()) {
-						if key(textKey(c, text, text+"（所选任务）", tip), t).Clicked() {
+						key(textKey(text, text+"（所选任务）", tip), t).OnClick(func() {
 							a.later(fn)
-						}
+						})
 					}
 					act("完成", "把所选的任务都标为完成", func() { a.pickedDone(items) })
 					act("今天", "日期都改到今天", func() { a.pickedDay(items, &day) })
@@ -221,28 +225,30 @@ func (a *app) pickedSheet(c *ui.Context, items []taskItem) {
 					act("下周一", "日期都改到下周一（"+monday.Format("1月2日")+"）", func() { a.pickedDay(items, &monday) })
 					act("清除日期", "去掉所选任务的日期", func() { a.pickedDay(items, nil) })
 				})
-				if ghostButton(c, "删除这些任务", "从各自的导图里删掉，可以撤销").Clicked() {
+				ghostButton("删除这些任务", "从各自的导图里删掉，可以撤销").OnClick(func() {
 					a.later(func() { a.pickedDelete(items) })
-				}
+				})
 			})
-			ui.Column(c).Gap(2).FillWidth().Children(func() {
-				trayHead(c, "picked-list", "所选", "", nil)
+			ui.Column().Style(s.Gap(2), s.Width(s.Fill)).Children(func() {
+				trayHead("picked-list", "所选", "", nil)
 				for i, it := range items {
 					if i == 12 {
-						ui.Text(c, fmt.Sprintf("等 %d 个", len(items)-12)).FontSize(textSmall).TextColor(t.TextMuted)
+						ui.Textf("等 %d 个", len(items)-12).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted))
 						break
 					}
-					ui.Row(c.Key("pk:" + it.key())).Gap(8).MinHeight(28).AlignItems(ui.Center).Children(func() {
-						mapDot(c, a.mapColor(it.path), 6)
-						title := ui.Text(c, it.node.Title).FontSize(textSmall).SingleLine().Shrink(1).MinWidth(0)
+					ui.Row().Key("pk:"+it.key()).Style(s.Gap(8), s.MinHeight(28), s.Align(s.Center)).Children(func() {
+						mapDot(a.mapColor(it.path), 6)
+						title := ui.Text(it.node.Title).Style(s.FontSize(textSmall), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 						if it.done() {
-							title.TextColor(t.TextMuted).Strikethrough()
+							// TODO(mygo 1.0): .Strikethrough is an attribute now: put s.Strikethrough(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+							title.Style(s.TextColor(s.Palette.TextMuted)).Style(s.Strikethrough(true))
 						}
 					})
 				}
 			})
-			ui.Text(c, strings.Join([]string{"⌘ 点击：加选或取消", "⇧ 点击：选中一段", "Esc：取消选择"}, "　")).
-				FontSize(textCaption).TextColor(t.TextMuted).Wrap()
+			ui.Text(strings.Join([]string{"⌘ 点击：加选或取消", "⇧ 点击：选中一段", "Esc：取消选择"}, "　")).
+				Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted))
 		})
 	})
 }

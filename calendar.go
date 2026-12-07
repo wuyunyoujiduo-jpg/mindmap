@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/syscal"
 )
@@ -125,9 +126,9 @@ func eventSpan(e syscal.Event, d time.Time) (from, to int, on bool) {
 
 // eventColor is its calendar's color, or the text's faint where it has
 // none.
-func eventColor(t *ui.Theme, e *syscal.Event) ui.Color {
+func eventColor(t *ui.Theme, e *syscal.Event) style.Color {
 	if strings.HasPrefix(e.Color, "#") && len(e.Color) == 7 {
-		return ui.Hex(e.Color)
+		return style.Hex(e.Color)
 	}
 	return t.TextMuted
 }
@@ -147,56 +148,63 @@ func eventSaid(e *syscal.Event) string {
 
 // eventBlock is an event among a day's hours: its calendar's color, quieter
 // than a task's, its title and when; a click says it whole.
-func (a *app) eventBlock(c *ui.Context, w weekTask, d time.Time) {
+func (a *app) eventBlock(w weekTask, d time.Time) {
+	c := ui.Current()
 	t := c.Theme()
 	e := w.ev
 	col := eventColor(t, e)
 	top := float32(w.from*hourHeight) / 60
 	height := float32(w.to-w.from)*hourHeight/60 - 2
 	left, width := 100*float32(w.lane)/float32(w.lanes), 100/float32(w.lanes)
-	b := ui.Column(c.Key("event:"+e.ID+d.Format("0102"))).Absolute().Top(top+1).Height(height).LeftPercent(left).WidthPercent(width).
-		Padding(3, 6).Radius(radiusSmall).Clip().Cursor(ui.CursorPointer).Background(t.Background.MixOklab(col, 0.07)).ZIndex(1).
-		BorderWidth(0, 0, 0, 2).BorderColor(col.Alpha(0.6)).Label("日程 " + e.Title).Tooltip(eventSaid(e))
+	// TODO(mygo 1.0): .Top(top + 1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .LeftPercent(left) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LeftPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .WidthPercent(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(t.Background.MixOklab(col, 0.07)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .BorderColor(col.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.Column().Key("event:"+e.ID+d.Format("0102")).Style(style.Position(style.Absolute), style.Top(top+1), style.Height(height), style.Left(style.Percent(left)), style.Width(style.Percent(width)), style.Padding(3, 6), style.Radius(radiusSmall), style.Overflow(style.Clip), style.Cursor(style.CursorPointer), style.Background(t.Background.MixOklab(col, 0.07)), style.ZIndex(1), style.BorderColor(col.Alpha(0.6)), style.BorderWidth(0, 0, 0, 2)).Label("日程 " + e.Title).Tooltip(eventSaid(e))
 	hoverLook(b)
-	if b.Hovered() {
-		b.Background(t.Background.MixOklab(col, 0.12))
-	}
-	if b.Clicked() {
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	b.Style(style.Hover(style.Background(t.Background.MixOklab(col, 0.12))))
+	b.OnClick(func() {
 		a.tell(eventSaid(e))
-	}
+	})
 	b.Children(func() {
-		ui.Text(c, cmpOr(e.Title, "无标题")).FontSize(textCaption).TextColor(t.TextMuted).SingleLine().PassThrough()
+		ui.Text(cmpOr(e.Title, "无标题")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).PassThrough(true)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if height >= 34 {
-			ui.Text(c, e.Start.Format("15:04")+"–"+e.End.Format("15:04")).FontSize(textCaption).TextColor(faint(t)).FontFeatures("tnum").SingleLine().PassThrough()
+			ui.Text(e.Start.Format("15:04")+"–"+e.End.Format("15:04")).Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.FontFeatures("tnum"), style.SingleLine(true)).PassThrough(true)
 		}
 	})
 }
 
 // eventChip is an event of the whole day in the band.
-func (a *app) eventChip(c *ui.Context, e *syscal.Event, d time.Time) {
+func (a *app) eventChip(e *syscal.Event, d time.Time) {
+	c := ui.Current()
 	t := c.Theme()
 	col := eventColor(t, e)
-	b := ui.Row(c.Key("event:"+e.ID+d.Format("0102"))).Gap(5).Padding(2, 6).Radius(radiusSmall).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Background(t.Background.MixOklab(col, 0.07)).Label("日程 " + e.Title).Tooltip(eventSaid(e))
+	// TODO(mygo 1.0): .Background(t.Background.MixOklab(col, 0.07)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.Row().Key("event:"+e.ID+d.Format("0102")).Style(style.Gap(5), style.Padding(2, 6), style.Radius(radiusSmall), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(t.Background.MixOklab(col, 0.07))).Label("日程 " + e.Title).Tooltip(eventSaid(e))
 	hoverLook(b)
-	if b.Clicked() {
+	b.OnClick(func() {
 		a.tell(eventSaid(e))
-	}
+	})
 	b.Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(col).Shrink(0)
-		ui.Text(c, cmpOr(e.Title, "无标题")).FontSize(textCaption).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0).PassThrough()
+		// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(6), style.Height(6)).Style(style.Radius(3), style.Background(col), style.NoShrink(true))
+		ui.Text(cmpOr(e.Title, "无标题")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
 	})
 }
 
 // calendarSettings is the switch of the calendars' events, in the
 // settings' 日历.
-func (a *app) calendarSettings(c *ui.Context) {
+func (a *app) calendarSettings() {
 	if a.cal.cals == nil {
 		return
 	}
-	setLine(c)
+	setLine()
 	on := a.cfg.ShowCalendar
-	switchRow(c, &on, "显示系统日历的日程", fmt.Sprintf("周视图和日视图里显示%s日历里的日程，只读，不会修改", map[bool]string{true: "手机", false: "系统"}[onPhone]), func() {
+	switchRow(&on, "显示系统日历的日程", fmt.Sprintf("周视图和日视图里显示%s日历里的日程，只读，不会修改", map[bool]string{true: "手机", false: "系统"}[onPhone]), func() {
 		a.setShowCalendar(on)
 	})
 }

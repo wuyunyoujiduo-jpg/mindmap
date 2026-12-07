@@ -5,6 +5,7 @@ import (
 
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -12,10 +13,10 @@ import (
 // A line thousands of points long, as the bracket around a root with its
 // branches all open, shows: MyGo leaves out such a path drawn at once.
 func TestLongLines(t *testing.T) {
-	red := ui.RGB(255, 0, 0)
+	red := s.RGB(255, 0, 0)
 	view := ui.Rect{W: 400, H: 300}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Size(400, 300).Background(ui.RGB(0, 0, 0)).Draw(func(p *ui.Painter, r ui.Rect) {
+	tt := ui.NewTester(func() {
+		ui.Box().Size(400, 300).Style(s.Background(s.RGB(0, 0, 0))).Draw(func(p *ui.Painter, r ui.Rect) {
 			// Through the view, from far above it to far below.
 			p.StrokePath(new(ui.Path).MoveTo(100, -4000).LineTo(100, 4000), 4, red)
 			strokeLong(p, view, polyline{{200, -4000}, {200, 4000}}, 4, red)

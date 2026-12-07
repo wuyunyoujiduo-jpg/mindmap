@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/ghsync"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -189,48 +190,54 @@ func (a *app) mergeDone(apply bool) {
 }
 
 // mergeView is the window that asks.
-func (a *app) mergeView(c *ui.Context) {
+func (a *app) mergeView() {
+	c := ui.Current()
 	if len(a.merges) == 0 {
 		a.mergeOpen = false
 		return
 	}
-	t := c.Theme()
+
 	m := a.merges[0]
-	if modal(c, "merge", &a.mergeOpen, func() {
+	// TODO(mygo 1.0): Dismissed() is gone: overlays close by their open signal
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	if modal("merge", &a.mergeOpen, func() {
+		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		_, h := c.Size()
-		ui.Column(c).Gap(12).Width(modalRoom(c, "merge", 600)).Children(func() {
-			ui.Text(c, "合并「"+mapName(m.path)+"」").FontSize(17).Bold()
+		ui.Column().Style(style.Gap(12), style.Width(modalRoom("merge", 600))).Children(func() {
+			ui.Text("合并「"+mapName(m.path)+"」").Style(style.FontSize(17), style.FontWeight(style.Bold))
 			said := "两台电脑都改了这张导图，各自改的已合在一起。"
 			if m.outside {
 				said = "你编辑这张导图的时候，它在别处也被改了（另一台电脑同步过来的，或 AI 等其他程序）。各自改的已合在一起。"
 			}
-			ui.Text(c, said+fmt.Sprintf("下面 %d 处两边改成了不一样的：对照原来是什么、哪边较新，每处选一个留下。", len(m.clashes))).
-				FontSize(12).TextColor(t.TextMuted).Wrap()
-			ui.Scroll(c.Key("clashes")).FillWidth().MaxHeight(max(160, h-280)).Gap(10).Children(func() {
+			ui.Text(said+fmt.Sprintf("下面 %d 处两边改成了不一样的：对照原来是什么、哪边较新，每处选一个留下。", len(m.clashes))).
+				Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			// TODO(mygo 1.0): .MaxHeight(max(160, h-280)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.ScrollView().Key("clashes").Style(style.Width(style.Fill), style.MaxHeight(max(160, h-280)), style.Gap(10)).Children(func() {
 				for i := range m.clashes {
-					a.clashRow(c, m, i)
+					a.clashRow(m, i)
 				}
 			})
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 				allOurs, allTheirs := "全用这台的", "全用另一台的"
 				if m.outside {
 					allOurs, allTheirs = "全用我改的", "全用别处改的"
 				}
-				if textKey(c, allOurs, "merge-all-ours", "").Clicked() {
+				textKey(allOurs, "merge-all-ours", "").OnClick(func() {
 					clear(m.theirs)
-				}
-				if textKey(c, allTheirs, "merge-all-theirs", "").Clicked() {
+				})
+				// TODO(mygo 1.0): this handler changes m.theirs[i], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				textKey(allTheirs, "merge-all-theirs", "").OnClick(func() {
 					for i := range m.theirs {
 						m.theirs[i] = true
 					}
-				}
-				ui.Spacer(c)
+				})
+				ui.Spacer()
 				if len(a.merges) > 1 {
-					ui.Text(c, fmt.Sprintf("还有 %d 张", len(a.merges)-1)).FontSize(textCaption).TextColor(t.TextMuted)
+					ui.Textf("还有 %d 张", len(a.merges)-1).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 				}
-				if inkButton(c, "完成", true).Clicked() {
+				inkButton("完成", true).OnClick(func() {
 					a.later(func() { a.mergeDone(true) })
-				}
+				})
 			})
 		})
 	}).Dismissed() {
@@ -240,7 +247,8 @@ func (a *app) mergeView(c *ui.Context) {
 }
 
 // clashRow is one place both changed: what it is, and the two versions.
-func (a *app) clashRow(c *ui.Context, m *mergeAsk, i int) {
+func (a *app) clashRow(m *mergeAsk, i int) {
+	c := ui.Current()
 	t := c.Theme()
 	cl := m.clashes[i]
 	now := a.now()
@@ -253,11 +261,12 @@ func (a *app) clashRow(c *ui.Context, m *mergeAsk, i int) {
 			later = 2
 		}
 	}
-	ui.Column(c.Key(fmt.Sprint("clash", i))).Gap(6).FillWidth().Children(func() {
-		ui.Column(c).Gap(2).Children(func() {
-			ui.Text(c, m.where[i]).FontSize(textSmall).FontWeight(600).Wrap()
+	ui.Column().Key(fmt.Sprint("clash", i)).Style(style.Gap(6), style.Width(style.Fill)).Children(func() {
+		ui.Column().Style(style.Gap(2)).Children(func() {
+			ui.Text(m.where[i]).Style(style.FontSize(textSmall), style.FontWeight(600))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if m.under[i] != "" {
-				ui.Text(c, "在 "+m.under[i]).FontSize(textCaption).TextColor(t.TextMuted).Wrap()
+				ui.Text("在 "+m.under[i]).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 			}
 		})
 		// What it was when the two last agreed: what each side did to it.
@@ -268,36 +277,42 @@ func (a *app) clashRow(c *ui.Context, m *mergeAsk, i int) {
 		case !m.when.BaseAt.IsZero():
 			was += "（上次两边一致，" + whenLabel(m.when.BaseAt.Local(), now) + " 同步时）"
 		}
-		ui.Text(c, was).FontSize(textCaption).TextColor(t.Text.MixOklab(t.TextMuted, 0.5)).Wrap()
-		ui.Row(c).Gap(8).FillWidth().Children(func() {
+		// TODO(mygo 1.0): .TextColor(t.Text.MixOklab(t.TextMuted, 0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(was).Style(style.FontSize(textCaption), style.TextColor(t.Text.MixOklab(t.TextMuted, 0.5)))
+		ui.Row().Style(style.Gap(8), style.Width(style.Fill)).Children(func() {
 			side := func(key, name string, at time.Time, newer bool, v json.RawMessage, theirs bool) {
 				chosen := m.theirs[i] == theirs
-				b := ui.Column(c.Key(key)).Grow(1).Basis(0).Gap(3).Padding(9, 12).Radius(radiusCard).
-					Cursor(ui.CursorPointer).Label(name)
+				b := ui.Column().Key(key).Style(style.Grow(1), style.Basis(0), style.Gap(3), style.Padding(9, 12), style.Radius(radiusCard), style.Cursor(style.CursorPointer)).Label(name)
 				if chosen {
-					b.Background(t.Accent.Alpha(0.08)).InsetShadow(0, 0, 0, 1.5, t.Accent).Transition(easeLook)
+					// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+					// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.InsetShadow(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+					b.Style(style.Background(style.Palette.Accent.Alpha(0.08))).InsetShadow(0, 0, 0, 1.5, style.Palette.Accent).Transition(easeLook)
 				} else {
 					wallCard(b, t)
 				}
-				if b.Clicked() {
+				// TODO(mygo 1.0): this handler changes m.theirs[i], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				b.OnClick(func() {
 					m.theirs[i] = theirs
-				}
+				})
 				b.Children(func() {
-					col := t.TextMuted
+					col := style.Palette.TextMuted
 					if chosen {
-						col = t.Accent
+						col = style.Palette.Accent
 					}
-					ui.Row(c).Gap(6).AlignItems(ui.Center).PassThrough().Children(func() {
-						ui.Text(c, name).FontSize(textCaption).TextColor(col).NoWrap().PassThrough()
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).PassThrough(true).Children(func() {
+						ui.Text(name).Style(style.FontSize(textCaption), style.TextColor(col), style.NoWrap(true)).PassThrough(true)
 						if newer {
-							ui.Text(c, "较新").FontSize(11).TextColor(t.Accent).Padding(1, 6).Radius(5).
-								Background(t.Accent.Alpha(0.1)).NoWrap().PassThrough()
+							// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text("较新").Style(style.FontSize(11), style.TextColor(style.Palette.Accent), style.Padding(1, 6), style.Radius(5), style.Background(style.Palette.
+								Accent.Alpha(0.1)), style.NoWrap(true)).PassThrough(true)
 						}
 					})
 					if !at.IsZero() {
-						ui.Text(c, "导图最后改于 "+whenLabel(at.Local(), now)).FontSize(11).TextColor(t.TextMuted).PassThrough()
+						ui.Text("导图最后改于 "+whenLabel(at.Local(), now)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)).PassThrough(true)
 					}
-					ui.Text(c, clashValue(cl.Field, v)).FontSize(textSmall).Wrap().MaxLines(6).Margin(3, 0, 0).PassThrough()
+					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+					ui.Text(clashValue(cl.Field, v)).Style(style.FontSize(textSmall), style.MaxLines(6)).Style(style.Margin(3, 0, 0)).PassThrough(true)
 				})
 			}
 			mine, other := "这台电脑", "另一台电脑"

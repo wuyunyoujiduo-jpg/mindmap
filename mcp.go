@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/embed"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
@@ -252,9 +253,10 @@ func executable() string {
 
 // mcpView explains how to connect an AI coding agent to the maps, with
 // what to paste where.
-func (a *app) mcpView(c *ui.Context) {
+func (a *app) mcpView() {
+	c := ui.Current()
 	t := c.Theme()
-	modal(c, "mcp", &a.mcpOpen, func() {
+	modal("mcp", &a.mcpOpen, func() {
 		exe := executable()
 		json := fmt.Sprintf("{\n  \"mcpServers\": {\n    \"mymind\": {\n      \"command\": %q,\n      \"args\": [\"mcp\"]\n    }\n  }\n}", exe)
 		rule := "这个项目在 MyMind 里有一张导图（通过 mymind MCP 工具访问，不用传导图名）。\n" +
@@ -262,43 +264,45 @@ func (a *app) mcpView(c *ui.Context) {
 			"- 开始或完成任务时用 update_node 改状态；新想到的待办和发现的问题用 capture 记下，不要自己调整导图结构；\n" +
 			"- 在几个方案里做了取舍，用 log_decision 记下决定、原因和没选的方案；\n" +
 			"- 结束前用 log_session 用一两句话记下这次做了什么，留下的事放进 todos。"
-		ui.Column(c).Gap(14).Width(modalRoom(c, "mcp", 680)).Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "连接 AI 编程工具（MCP）").FontSize(17).Bold().Grow(1)
-				if iconButton(c, iconClose, "关闭", "关闭（Esc）", 28, true).Clicked() {
+		ui.Column().Style(style.Gap(14), style.Width(modalRoom("mcp", 680))).Children(func() {
+			ui.Row().Style(style.Align(style.Center)).Children(func() {
+				ui.Text("连接 AI 编程工具（MCP）").Style(style.FontSize(17), style.FontWeight(style.Bold), style.Grow(1))
+				// TODO(mygo 1.0): this handler changes a.mcpOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				iconButton(iconClose, "关闭", "关闭（Esc）", 28, true).OnClick(func() {
 					a.mcpOpen = false
-				}
+				})
 			})
-			ui.Text(c, "让 Claude Code、Codex、Grok Build、Cursor 等 AI 编程工具把做了什么记到 MyMind：一个项目一张导图，按它所在的代码仓库自动对上，没有就新建。动手前读简报，过程中改任务状态、记下待办和决策，收工记一笔。AI 记下的待办放在导图的「待整理」下，结构由你来定；每次修改都存进历史版本，可以对比和恢复。").
-				FontSize(13).Wrap()
+			ui.Text("让 Claude Code、Codex、Grok Build、Cursor 等 AI 编程工具把做了什么记到 MyMind：一个项目一张导图，按它所在的代码仓库自动对上，没有就新建。动手前读简报，过程中改任务状态、记下待办和决策，收工记一笔。AI 记下的待办放在导图的「待整理」下，结构由你来定；每次修改都存进历史版本，可以对比和恢复。").
+				Style(style.FontSize(13))
 			step := func(title, body, copyLabel string) {
-				ui.Column(c.Key(title)).Gap(6).Children(func() {
+				ui.Column().Key(title).Style(style.Gap(6)).Children(func() {
 					// Its name, and at the row's end the key that copies what is under it.
-					ui.Row(c).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-						ui.Text(c, title).FontSize(textSmall).FontWeight(700).Grow(1).Shrink(1).MinWidth(0)
-						if textKey(c, copyLabel, copyLabel, "复制到剪贴板").Clicked() {
+					ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+						ui.Text(title).Style(style.FontSize(textSmall), style.FontWeight(700), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+						textKey(copyLabel, copyLabel, "复制到剪贴板").OnClick(func() {
 							a.plat.CopyText(body)
 							a.tell("已复制")
-						}
+						})
 					})
-					ui.Box(c).Padding(10, 12).Radius(radiusRow).Background(blockFill(t)).FillWidth().Children(func() {
-						ui.Text(c, body).Font("monospace").FontSize(12).LineHeight(1.5).Wrap().Selectable()
+					ui.Box().Style(style.Padding(10, 12), style.Radius(radiusRow), style.Background(blockFill(t)), style.Width(style.Fill)).Children(func() {
+						ui.Text(body).Style(style.Font("monospace"), style.FontSize(12), style.LineHeight(1.5)).Selectable()
 					})
 				})
 			}
 			// The agents that run in a terminal: a command that connects each,
 			// and the hooks, which make the record not depend on its memory.
-			rowsField(c, "", "先在终端运行复制的命令，再点「装上」：之后每次会话开始，它自动读到项目简报；改了代码要收工时，自动记下做了什么和留下的待办。每台电脑各做一次。", func() {
+			rowsField("", "先在终端运行复制的命令，再点「装上」：之后每次会话开始，它自动读到项目简报；改了代码要收工时，自动记下做了什么和留下的待办。每台电脑各做一次。", func() {
 				for i, tool := range agentTools(exe) {
 					if i > 0 {
-						setLine(c)
+						setLine()
 					}
-					setRow(c, tool.name, tool.note, func() {
-						if textKey(c, "复制命令", "复制 "+tool.name+" 的命令", tool.cmd).Clicked() {
+					setRow(tool.name, tool.note, func() {
+						textKey("复制命令", "复制 "+tool.name+" 的命令", tool.cmd).OnClick(func() {
 							a.plat.CopyText(tool.cmd)
 							a.tell("已复制，粘贴到终端运行")
-						}
-						if button(c.Key("install:"+tool.name), "装上").Label("给 " + tool.name + " 装上").Tooltip("加到 " + tool.hooksAt + " 里").Clicked() {
+						})
+						// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
+						button("装上").Label("给 " + tool.name + " 装上").Tooltip("加到 " + tool.hooksAt + " 里").OnClick(func() {
 							a.later(func() {
 								switch changed, err := installHooks(tool.hooks, exe); {
 								case err != nil:
@@ -309,13 +313,13 @@ func (a *app) mcpView(c *ui.Context) {
 									a.tell("已经装过了")
 								}
 							})
-						}
+						})
 					})
 				}
 			})
 			step("Cursor、Claude Desktop 等：加到它的 MCP 配置文件", json, "复制配置")
 			step("不能装上的工具：把这段加到项目的规则里（CLAUDE.md、AGENTS.md、Cursor 规则）", rule, "复制说明")
-			ui.Text(c, "导图文件夹："+a.dir).FontSize(11).TextColor(t.TextMuted).Wrap()
+			ui.Text("导图文件夹："+a.dir).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 		})
 	})
 }

@@ -19,7 +19,8 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
-	updaterui "github.com/egoist/mygo/plugins/updater/native"
+
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/alarms"
@@ -53,7 +54,7 @@ func (d *desktop) ShowCapture() {
 			Hidden:      true,
 			Content:     ui.View(d.app.captureView),
 		})
-		d.capture.Center()
+		d.capture.Style(style.Align(style.Center), style.Justify(style.Center))
 	}
 	d.capture.Show()
 	d.capture.Focus()
@@ -520,7 +521,7 @@ func main() {
 	// installs it, then restarts the app (mygo.json's updates).
 	// A phone's app is updated by its package (phone.go's apkURL).
 	if !onPhone {
-		mygo.Use(updaterui.Plugin)
+		mygo.Use(updater.Plugin)
 	}
 	screenshot.Log = logShot
 	keepLog() // mymind.log and crash.log, for 导出诊断信息 (diag.go)

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/gitbase"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
@@ -130,7 +131,7 @@ type agentsOf struct {
 }
 
 // agentsView is the list's page.
-func (a *app) agentsView(c *ui.Context) {
+func (a *app) agentsView() {
 	now := a.now()
 	day := today(now)
 	one := a.tasks.onMap
@@ -150,21 +151,22 @@ func (a *app) agentsView(c *ui.Context) {
 		count[it.e.Kind]++
 		projects[it.path] = true
 	}
-	ui.Row(c.Key("agents-top")).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
+	ui.Row().Key("agents-top").Style(style.Gap(12), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 		if one == "" {
 			var names []string
 			for _, r := range agentRanges {
 				names = append(names, r.name)
 			}
-			if r := tabGroup(c, "agents-range", names, a.tasks.agentRange); r != a.tasks.agentRange {
+			if r := tabGroup("agents-range", names, a.tasks.agentRange); r != a.tasks.agentRange {
 				a.tasks.agentRange = r
 			}
-			figures(c, figure{len(projects), "个项目"}, figure{count[model.LogSession], "次会话"}, figure{count[model.LogDecision], "条决策"}, figure{count[model.LogTask], "条待办"})
+			figures(figure{len(projects), "个项目"}, figure{count[model.LogSession], "次会话"}, figure{count[model.LogDecision], "条决策"}, figure{count[model.LogTask], "条待办"})
 		} else {
-			figures(c, figure{count[model.LogSession], "次会话"}, figure{count[model.LogDecision], "条决策"}, figure{count[model.LogTask], "条待办"})
+			figures(figure{count[model.LogSession], "次会话"}, figure{count[model.LogDecision], "条决策"}, figure{count[model.LogTask], "条待办"})
 		}
-		ui.Spacer(c)
-		if len(items) > 0 && textLink(c, "复制成记录", "把这些复制成一段 Markdown").Clicked() {
+		ui.Spacer()
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if len(items) > 0 && textLink("复制成记录", "把这些复制成一段 Markdown").Clicked() {
 			a.plat.CopyText(agentsReport(items, day))
 			a.tell("已复制，可以粘贴到别处")
 		}
@@ -174,10 +176,11 @@ func (a *app) agentsView(c *ui.Context) {
 		if one != "" {
 			title = "这个项目还没有 AI 的记录"
 		}
-		emptyState(c, "agents", "sparkles", title, sub, func() {
-			if textKey(c, "连接 AI 编程工具…", "连接 AI 编程工具", "怎样让 AI 把做了什么记到这里").Clicked() {
+		emptyState("agents", "sparkles", title, sub, func() {
+			// TODO(mygo 1.0): this handler changes a.mcpOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			textKey("连接 AI 编程工具…", "连接 AI 编程工具", "怎样让 AI 把做了什么记到这里").OnClick(func() {
 				a.mcpOpen = true
-			}
+			})
 		})
 		return
 	}
@@ -190,10 +193,12 @@ func (a *app) agentsView(c *ui.Context) {
 	items = items[:min(len(items), max(a.tasks.agentsShown, agentsStep))]
 	defer func() {
 		if rest := len(all) - len(items); rest > 0 {
-			ui.Column(c.Key("agents-more")).Padding(12, 0, 4).AlignItems(ui.Center).FillWidth().Children(func() {
-				if textKey(c, fmt.Sprintf("再显示 %d 条", min(rest, agentsStep)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").Clicked() {
+			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+			ui.Column().Key("agents-more").Style(style.Padding(12, 0, 4)).Style(style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+				// TODO(mygo 1.0): this handler changes a.tasks.agentsShown, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				textKey(fmt.Sprintf("再显示 %d 条", min(rest, agentsStep)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").OnClick(func() {
 					a.tasks.agentsShown = len(items) + agentsStep
-				}
+				})
 			})
 		}
 	}()
@@ -207,8 +212,9 @@ func (a *app) agentsView(c *ui.Context) {
 		}
 		dayItems := items[i:j]
 		i = j
-		ui.Column(c.Key("day:"+d.Format("2006-01-02"))).Margin(14, 0, 0).FillWidth().Children(func() {
-			trayHead(c, "head", agentDay(d, day), fmt.Sprint(len(dayItems)), nil)
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		ui.Column().Key("day:" + d.Format("2006-01-02")).Style(style.Margin(14, 0, 0)).Style(style.Width(style.Fill)).Children(func() {
+			trayHead("head", agentDay(d, day), fmt.Sprint(len(dayItems)), nil)
 			var order []string
 			by := map[string][]agentItem{}
 			for _, it := range dayItems {
@@ -218,20 +224,22 @@ func (a *app) agentsView(c *ui.Context) {
 				by[it.path] = append(by[it.path], it)
 			}
 			for _, path := range order {
-				ui.Column(c.Key("of:"+path)).FillWidth().Margin(0, 0, 8).Children(func() {
+				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+				ui.Column().Key("of:" + path).Style(style.Width(style.Fill)).Style(style.Margin(0, 0, 8)).Children(func() {
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if one == "" {
-						ui.Row(c.Key("project")).Height(30).Padding(0, 6).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-							mapDot(c, a.mapColor(path), 8)
-							ui.Text(c, mapName(path)).FontSize(textBody).FontWeight(700).SingleLine().Shrink(1).MinWidth(0)
-							ui.Spacer(c)
-							if textLink(c, "只看它 ›", "只看 "+mapName(path)+" 的记录").Clicked() {
+						ui.Row().Key("project").Style(style.Height(30), style.Padding(0, 6), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+							mapDot(a.mapColor(path), 8)
+							ui.Text(mapName(path)).Style(style.FontSize(textBody), style.FontWeight(700), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+							ui.Spacer()
+							textLink("只看它 ›", "只看 "+mapName(path)+" 的记录").OnClick(func() {
 								a.later(func() { a.showAgents(path) })
-							}
+							})
 						})
 					}
-					listCard(c, "rows").Children(func() {
+					listCard("rows").Children(func() {
 						for _, it := range by[path] {
-							a.agentRow(c, it, now)
+							a.agentRow(it, now)
 						}
 					})
 				})
@@ -241,47 +249,61 @@ func (a *app) agentsView(c *ui.Context) {
 }
 
 // agentRow is an entry: its kind, what it says, and when.
-func (a *app) agentRow(c *ui.Context, it agentItem, now time.Time) {
+func (a *app) agentRow(it agentItem, now time.Time) {
+	c := ui.Current()
 	t := c.Theme()
 	e := it.e
-	row := listCardRow(c, "log:"+e.ID).MinHeight(42).AlignItems(ui.Start).Cursor(ui.CursorPointer).Label(agentKind(e.Kind) + " " + e.Text)
-	if row.Clicked() {
+	row := listCardRow("log:"+e.ID).Style(style.MinHeight(42), style.Align(style.Start), style.Cursor(style.CursorPointer)).Label(agentKind(e.Kind) + " " + e.Text)
+	row.OnClick(func() {
 		a.later(func() { a.openAgentItem(it) })
-	}
+	})
 	row.ContextMenu(func(m *ui.Menu) { a.agentMenu(m, it) })
 	row.Children(func() {
 		// Its kind, a small tablet of one width: a decision's in the accent,
 		// being what is looked for here.
-		bg, ink := blockFill(t), t.TextMuted
+		bg, ink := blockFill(t), style.Palette.TextMuted
 		if e.Kind == model.LogDecision {
-			bg, ink = t.Accent.Alpha(0.1), t.Accent.MixOklab(t.Text, 0.25)
+			bg, ink = style.Palette.Accent.Alpha(0.1), t.Accent.MixOklab(t.Text, 0.25)
 		}
-		ui.Box(c.Key("kind")).Size(40, 22).Radius(6).Center().Background(bg).Shrink(0).Margin(2, 0, 0).PassThrough().Children(func() {
-			ui.Text(c, agentKind(e.Kind)).FontSize(textCaption).TextColor(ink).NoWrap()
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		ui.Box().Key("kind").Style(style.Width(40), style.Height(22)).Style(style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.Background(bg), style.NoShrink(true)).Style(style.Margin(2, 0, 0)).PassThrough(true).Children(func() {
+			ui.Text(agentKind(e.Kind)).Style(style.FontSize(textCaption), style.TextColor(ink), style.NoWrap(true))
 		})
-		ui.Column(c).Gap(3).Grow(1).Shrink(1).Basis(0).MinWidth(0).Padding(3, 0, 0).PassThrough().Children(func() {
-			text := ui.Text(c, library.Mask(e.Text)).FontSize(textBody).LineHeight(1.45)
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		ui.Column().Style(style.Gap(3), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Style(style.Padding(3, 0, 0)).PassThrough(true).Children(func() {
+			text := ui.Text(library.Mask(e.Text)).Style(style.FontSize(textBody), style.LineHeight(1.45))
 			if e.Kind == model.LogSession {
-				text.Wrap().MaxLines(4)
+				// TODO(mygo 1.0): .MaxLines is an attribute now: put s.MaxLines(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Wrap is an attribute now: put s.Wrap(…) in the element's Style, given a signal or a function of the state
+				text.Style(style.Wrap(true)).Style(style.MaxLines(4))
 			} else {
-				text.SingleLine()
+				// TODO(mygo 1.0): .SingleLine is an attribute now: put s.SingleLine(…) in the element's Style, given a signal or a function of the state
+				text.Style(style.SingleLine(true))
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if under := a.agentUnder(it); under != "" {
-				ui.Text(c, under).FontSize(textCaption).TextColor(faint(t)).SingleLine()
+				ui.Text(under).Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.SingleLine(true))
 			}
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if e.At.After(a.tasks.agentsSeenWas) && !a.tasks.agentsSeenWas.IsZero() {
-			ui.Box(c.Key("new")).Size(6, 6).Radius(3).Background(t.Accent).Shrink(0).Margin(9, 0, 0).Label("新的")
+			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+			ui.Box().Key("new").Style(style.Width(6), style.Height(6)).Style(style.Radius(3), style.Background(style.Palette.Accent), style.NoShrink(true)).Style(style.Margin(9, 0, 0)).Label("新的")
 		}
-		ui.Text(c, e.At.Local().Format("15:04")).FontSize(textCaption).TextColor(t.TextMuted).FontFeatures("tnum").NoWrap().Shrink(0).Margin(5, 0, 0).PassThrough()
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		ui.Text(e.At.Local().Format("15:04")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true)).Style(style.Margin(5, 0, 0)).PassThrough(true)
 		// One key for all that can be done, as the pointer's other key.
-		more := ui.Box(c.Key("more")).Size(26, 26).Radius(radiusPill).Label("操作 " + e.Text).Tooltip("打开、删去…").Shrink(0).
-			Cursor(ui.CursorPointer).Background(t.Text.Alpha(0))
+		// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		more := ui.Box().Key("more").Style(style.Width(26), style.Height(26)).Style(style.Radius(radiusPill), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Background(style.Palette.
+			Text.Alpha(0))).Label("操作 " + e.Text).Tooltip("打开、删去…")
+
 		hoverLook(more)
-		dots := t.TextMuted.Alpha(0.7)
+		dots := style.Palette.TextMuted.Alpha(0.7)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if more.Hovered() {
-			more.Background(t.Text.Alpha(0.06))
-			dots = t.Text
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			more.Style(style.Background(style.Palette.Text.Alpha(0.06)))
+			dots = style.Palette.Text
 		}
 		more.Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 15, iconMore, dots) })
 		more.Menu(func(m *ui.Menu) { a.agentMenu(m, it) })
@@ -502,23 +524,24 @@ func agentsReport(items []agentItem, today time.Time) string {
 
 // agentsLine says, on 今天, that the agents reported something since the
 // list was last looked at, with the way to it.
-func (a *app) agentsLine(c *ui.Context) {
+func (a *app) agentsLine() {
 	n, projects := a.agentsUnseen()
 	if n == 0 {
 		return
 	}
-	t := c.Theme()
-	row := ui.Row(c.Key("agents-line")).MinHeight(36).Padding(6, 10).Gap(8).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
-		Cursor(ui.CursorPointer).Label("AI 动态").Background(t.Accent.Alpha(0.07)).Transition(rowMotion)
-	if row.Hovered() {
-		row.Background(t.Accent.Alpha(0.11))
-	}
-	if row.Clicked() {
+
+	// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.07)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+	row := ui.Row().Key("agents-line").Style(style.MinHeight(36), style.Padding(6, 10), style.Gap(8), style.Radius(radiusRow), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer), style.Background(style.Palette.
+		Accent.Alpha(0.07))).Label("AI 动态").Transition(rowMotion)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	row.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.11))))
+	row.OnClick(func() {
 		a.later(func() { a.showAgents("") })
-	}
+	})
 	row.Children(func() {
-		glyph(c, iconSparkle, 14, t.Accent).PassThrough()
-		ui.Text(c, fmt.Sprintf("AI 新记了 %d 条，在 %d 个项目里", n, projects)).FontSize(textBody).Grow(1).Shrink(1).MinWidth(0).SingleLine().PassThrough()
-		ui.Text(c, "去看 ›").FontSize(textSmall).TextColor(t.Accent).NoWrap().PassThrough()
+		glyph(iconSparkle, 14, style.Palette.Accent).PassThrough(true)
+		ui.Textf("AI 新记了 %d 条，在 %d 个项目里", n, projects).Style(style.FontSize(textBody), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).PassThrough(true)
+		ui.Text("去看 ›").Style(style.FontSize(textSmall), style.TextColor(style.Palette.Accent), style.NoWrap(true)).PassThrough(true)
 	})
 }

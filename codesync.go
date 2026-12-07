@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/gitbase"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/mcp"
@@ -92,8 +93,7 @@ func (a *app) codeStatusOf(dir string) (st codeStatus, known bool) {
 
 // codeSyncField shows the map's code baseline, how far the code has gone
 // since, and the button that has the AI bring the map up to date.
-func (a *app) codeSyncField(c *ui.Context) {
-	t := c.Theme()
+func (a *app) codeSyncField() {
 	dir := a.projectDir()
 	repo := gitbase.IsRepo(dir)
 	bl := a.file.Baseline
@@ -109,7 +109,7 @@ func (a *app) codeSyncField(c *ui.Context) {
 		sub = "导图对应 " + baselineLabel(bl) + " · 由 AI 更新于 " + bl.At.Local().Format("2006-01-02 15:04")
 		switch st, known := a.codeStatusOf(dir); {
 		case !known: // being looked at: said only if it takes long (wait.go)
-			if waitShown(c, "code-status", true) {
+			if waitShown("code-status", true) {
 				note = "正在看代码之后有没有改动…"
 			}
 		case st.err != "":
@@ -122,19 +122,20 @@ func (a *app) codeSyncField(c *ui.Context) {
 		}
 	}
 	// A row as the others: what it is, how it stands, and the key at its end.
-	rowsField(c, "代码基线", "AI 读基线之后的代码改动，提出对导图的修改；你应用后才更新基线。", func() {
-		setRow(c, "导图和代码对齐", sub, func() {
-			if button(c.Key("code-sync"), label).Disabled(!ready).Clicked() {
+	rowsField("代码基线", "AI 读基线之后的代码改动，提出对导图的修改；你应用后才更新基线。", func() {
+		setRow("导图和代码对齐", sub, func() {
+			// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
+			button(label).Disabled(!ready).OnClick(func() {
 				a.later(a.syncWithCode)
-			}
+			})
 		})
 		if note != "" {
-			setLine(c)
-			col := t.TextMuted
+			setLine()
+			col := style.Palette.TextMuted
 			if warn {
-				col = t.Warning
+				col = style.Palette.Warning
 			}
-			ui.Text(c.Key("note"), note).FontSize(textSmall).TextColor(col).Wrap().Margin(10, 0)
+			ui.Text(note).Key("note").Style(style.FontSize(textSmall), style.TextColor(col), style.Margin(10, 0))
 		}
 	})
 }

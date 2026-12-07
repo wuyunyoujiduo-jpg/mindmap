@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/png"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -66,13 +67,15 @@ func kubaiGray(name string) *ui.Bitmap {
 
 // kubaiIcon shows the icon name in a square of size: soft at rest, in the
 // accent and in its hover pose when on, one fading into the other.
-func kubaiIcon(c *ui.Context, name string, size float32, on bool) ui.Element {
-	return kubaiIconOf(c, name, size, on, false)
+func kubaiIcon(name string, size float32, on bool) ui.Element {
+	return kubaiIconOf(name, size, on, false)
 }
 
 // kubaiIconOf is kubaiIcon, gray at rest when quiet.
-func kubaiIconOf(c *ui.Context, name string, size float32, on, quiet bool) ui.Element {
-	box := ui.Box(c.Key("kubai:"+name)).Size(size, size).Shrink(0).PassThrough()
+func kubaiIconOf(name string, size float32, on, quiet bool) ui.Element {
+	c := ui.Current()
+	box := ui.Box().Key("kubai:"+name).Style(s.Width(size), s.Height(size)).Style(s.NoShrink(true)).PassThrough(true)
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	k := box.AnimateTo("on", b2f(on), ui.Animation{Duration: motionFast, Ease: easeDetent, NonMotion: true})
 	rest, lit := kubaiBitmap(name), kubaiBitmap(name+"-on")
 	dim := float32(1)
@@ -91,7 +94,7 @@ func kubaiIconOf(c *ui.Context, name string, size float32, on, quiet bool) ui.El
 				continue
 			}
 			w, h := l.b.Size()
-			p.ImageRegion(l.b, ui.Rect{W: float32(w), H: float32(h)}, r, ui.ImageOptions{Tint: ui.RGBA(255, 255, 255, l.a)})
+			p.ImageRegion(l.b, ui.Rect{W: float32(w), H: float32(h)}, r, ui.ImageOptions{Tint: s.RGBA(255, 255, 255, l.a)})
 		}
 	})
 }
@@ -99,19 +102,22 @@ func kubaiIconOf(c *ui.Context, name string, size float32, on, quiet bool) ui.El
 // kubaiKey is a key of the top row that is one of these icons: lit under
 // the pointer and while what it opens is open; quiet, it is gray till
 // then (all but the AI's spark, which alone has the color at rest).
-func kubaiKey(c *ui.Context, name, label, tip string, open, quiet bool) ui.Element {
-	t := c.Theme()
-	b := ui.Box(c.Key("key:"+label)).Size(keyHeight, keyHeight).Radius(radiusPill).Center().Cursor(ui.CursorPointer).
-		Label(label).Tooltip(tip).Background(t.Text.Alpha(0))
+func kubaiKey(name, label, tip string, open, quiet bool) ui.Element {
+	// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.Box().Key("key:"+label).Style(s.Width(keyHeight), s.Height(keyHeight)).Style(s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+		Text.Alpha(0))).Label(label).Tooltip(tip)
 	hoverLook(b)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hot := b.Hovered()
 	switch {
 	case open:
-		b.Background(t.Accent.Alpha(0.12))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Style(s.Background(s.Palette.Accent.Alpha(0.12)))
 	case hot: // a breath of the accent (0.114)
-		b.Background(t.Accent.Alpha(0.08))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Style(s.Background(s.Palette.Accent.Alpha(0.08)))
 	}
 	press(b, 0.92)
-	b.Children(func() { kubaiIconOf(c, name, 26, hot || open, quiet) })
+	b.Children(func() { kubaiIconOf(name, 26, hot || open, quiet) })
 	return b
 }

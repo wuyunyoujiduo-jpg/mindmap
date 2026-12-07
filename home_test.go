@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -320,7 +321,7 @@ func TestGroundChosen(t *testing.T) {
 	a.showLibrary()
 	a.tasks.open = true
 	tt.Frame()
-	if groundNow().key != "" || ground(a.theme()) != ui.Hex("#F2F3F6") {
+	if groundNow().key != "" || ground(a.theme()) != style.Hex("#F2F3F6") {
 		t.Fatalf("the ground is %q", groundNow().name)
 	}
 	snapshot(t, tt, "ground-gray")

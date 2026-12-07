@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -58,7 +59,7 @@ func outlineRows(d *model.Document) []outlineRow {
 // first row. The line with the focus stays built when it is scrolled away
 // (the list sees to that), and a line the focus is sent to that is not
 // built is scrolled to, where the focus finds it.
-func (a *app) outlineView(c *ui.Context) {
+func (a *app) outlineView() {
 	rows := outlineRows(a.doc)
 	if a.outlineBlock && (a.outlineIndex(rows, a.outlineAnchor) < 0 || a.outlineIndex(rows, a.outlineEnd) < 0) {
 		a.outlineBlock = false // lines deleted, or folded away
@@ -79,7 +80,8 @@ func (a *app) outlineView(c *ui.Context) {
 		}
 	}
 	root := a.doc.Root
-	list := ui.List(c.Key("outline:"+a.doc.ID), st, len(rows)+1).Grow(1).Padding(32, 0).Gap(4).ObserveInput(a.stepEnds).
+	// TODO(mygo 1.0): ItemKey is gone: a collection's key is its second argument (ui.List(items, key, row))
+	list := ui.List(st, len(rows)+1).Key("outline:"+a.doc.ID).Style(s.Grow(1), s.Padding(32, 0), s.Gap(4)).ObserveInput(a.stepEnds).
 		ItemKey(func(i int) any {
 			if i == 0 {
 				return root.ID
@@ -90,20 +92,22 @@ func (a *app) outlineView(c *ui.Context) {
 	a.outlineBlockKeys(list, rows)
 	// Where the pointer is, in the window, which a line dragged from
 	// selects to: the list sees it move over the other lines.
+	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 	if _, y, ok := list.PointerPosition(); ok {
 		a.outlineDragY = list.Bounds().Y + y
 	}
 	a.outlineDragSeen = false
+	// TODO(mygo 1.0): .Rows is not in 1.0: see docs/ui/migration.md
 	list.Rows(func(r ui.ListRow) {
 		c := r.Context
 		// The lines are a column in the page's middle, as wide as reads
 		// well, each row its part of it.
-		ui.Box(c).FillWidth().Children(func() {
+		ui.Box(c).Style(s.Width(s.Fill)).Children(func() {
 			side := float32(40)
 			if narrowLayout {
 				side = pagePad()
 			}
-			ui.Column(c).Padding(0, side).Gap(4).MaxWidth(860).Margin(0, ui.Auto).FillWidth().Children(func() {
+			ui.Column(c).Style(s.Padding(0, side), s.Gap(4), s.MaxWidth(860), s.Margin(0, s.AutoMargin), s.Width(s.Fill)).Children(func() {
 				if r.Index == 0 {
 					a.outlineHead(c, len(rows) == 0)
 					return
@@ -112,9 +116,9 @@ func (a *app) outlineView(c *ui.Context) {
 			})
 		})
 	})
-	a.outlineDrag(c, rows)
+	a.outlineDrag(rows)
 	if narrowLayout {
-		a.outlineKeys(c)
+		a.outlineKeys()
 	}
 }
 
@@ -122,7 +126,8 @@ func (a *app) outlineView(c *ui.Context) {
 // none of them: a row over the keyboard while a line is written in, to
 // put it out or in, up or down among its own, make it a task, and be done
 // (Shift-Tab, Tab, ⌘↑, ⌘↓ beside the page).
-func (a *app) outlineKeys(c *ui.Context) {
+func (a *app) outlineKeys() {
+	c := ui.Current()
 	n, _ := a.doc.Find(a.outlineFocus)
 	if n == nil || n == a.doc.Root {
 		return
@@ -132,12 +137,11 @@ func (a *app) outlineKeys(c *ui.Context) {
 	step := func(fn func()) {
 		a.later(func() { a.mutate("", fn); a.outlineFocus = id })
 	}
-	ui.Row(c.Key("outline-keys")).Height(48).Padding(0, 12, 0, 6).Gap(2).AlignItems(ui.Center).Shrink(0).FillWidth().
-		Background(ground(t)).BorderWidth(1, 0, 0, 0).BorderColor(hairline(t)).Label("大纲的键").Children(func() {
+	ui.Row().Key("outline-keys").Style(s.Height(48), s.Padding(0, 12, 0, 6), s.Gap(2), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill), s.Background(ground(t)), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Label("大纲的键").Children(func() {
 		key := func(label string, ic icon, do func()) {
-			if iconButton(c, ic, label, label, 44, true).Clicked() {
+			iconButton(ic, label, label, 44, true).OnClick(func() {
 				do()
-			}
+			})
 		}
 		key("反缩进", iconBack, func() { step(func() { _ = a.doc.Outdent(id) }) })
 		key("缩进", iconForward, func() { step(func() { _ = a.doc.Indent(id) }) })
@@ -148,13 +152,15 @@ func (a *app) outlineKeys(c *ui.Context) {
 			task = "取消任务"
 		}
 		key(task, iconCheck, func() { a.later(func() { a.toggleTask(n); a.outlineFocus = id }) })
-		ui.Spacer(c)
-		if accentButton(c, "完成", "写完了，收起键盘").Clicked() {
+		ui.Spacer()
+		// TODO(mygo 1.0): this handler changes a.outlineFocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		accentButton("完成", "写完了，收起键盘").OnClick(func() {
 			a.outlineFocus = ""
-		}
+		})
 	})
 }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // outlineList is the list of a canvas's outline: where it is scrolled to,
 // each canvas its own.
 func (a *app) outlineList(id string) *ui.ListState {
@@ -169,20 +175,25 @@ func (a *app) outlineList(id string) *ui.ListState {
 
 // outlineHead is the outline's first row: the root as a heading, and,
 // with no line under it, how to write the first.
-func (a *app) outlineHead(c *ui.Context, empty bool) {
-	t := c.Theme()
+func (a *app) outlineHead(empty bool) {
 	root := a.doc.Root
 	title := root.Title
-	head := ui.Box(c).Padding(0, 0, 4)
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	head := ui.Box().Style(s.Padding(0, 0, 4))
 	head.Children(func() {
-		in := ui.TextInputBase(c.Key("outline-root"), &title).FontSize(26).FontWeight(700).LetterSpacing(-0.7).FillWidth().
-			Placeholder("中心主题").FocusBind(&a.outlineFocus, root.ID)
+		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep title in a *ui.Signal and pass it
+		in := ui.TextInputBase(&title).
+			Placeholder("中心主题").Key("outline-root").Style(s.FontSize(26), s.FontWeight(700), s.LetterSpacing(-0.7), s.Width(s.Fill)).
+			FocusBind(&a.outlineFocus, root.ID)
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if in.Changed() {
 			a.mutate("title:"+root.ID, func() { root.Title = title })
 		}
 		if in.Focused() {
 			a.selected = root.ID
 		}
+		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 		if in.Submitted() || in.Shortcut(0, ui.KeyDown) {
 			if len(root.Children) == 0 {
 				a.outlineAdd(root.ID, true)
@@ -191,9 +202,9 @@ func (a *app) outlineHead(c *ui.Context, empty bool) {
 			}
 		}
 	})
-	ui.Box(c).Height(8)
+	ui.Box().Style(s.Height(8))
 	if empty {
-		ui.Text(c, "在标题后另起一行，写下第一行").TextColor(t.TextMuted).Margin(8, 14)
+		ui.Text("在标题后另起一行，写下第一行").Style(s.TextColor(s.Palette.TextMuted), s.Margin(8, 14))
 	}
 }
 
@@ -206,7 +217,8 @@ func (a *app) outlineHead(c *ui.Context, empty bool) {
 // list's edge, the row is built no more, and the drag ended there, the
 // selection no longer growing. While it is not built, the press lasts
 // till the pointer is let go (outlineLetGo).
-func (a *app) outlineDrag(c *ui.Context, rows []outlineRow) {
+func (a *app) outlineDrag(rows []outlineRow) {
+	c := ui.Current()
 	from := a.outlineDragFrom
 	if from == "" {
 		return
@@ -229,6 +241,7 @@ func (a *app) outlineDrag(c *ui.Context, rows []outlineRow) {
 		}
 	}
 	if a.outlineBlock != block {
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate() // the lines are drawn again, as selected or not
 	}
 }
@@ -236,90 +249,104 @@ func (a *app) outlineDrag(c *ui.Context, rows []outlineRow) {
 // outlineBuilt counts the lines built, for the tests.
 var outlineBuilt int
 
-func (a *app) outlineLine(c *ui.Context, rows []outlineRow, i int) {
+func (a *app) outlineLine(rows []outlineRow, i int) {
 	outlineBuilt++
-	t := c.Theme()
+
 	n, depth := rows[i].node, rows[i].depth
 	title := n.Title
-	line := ui.Row(c).Padding(3, 0, 3, float32(depth)*26).Gap(8).AlignItems(ui.Start).Radius(6)
+	// TODO(mygo 1.0): .Padding(float32(depth) * 26) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	line := ui.Row().Style(s.Padding(3, 0, 3, float32(depth)*26), s.Gap(8), s.Align(s.Start), s.Radius(6))
 	a.outlineRowAt[n.ID] = line.Bounds()
 	if a.outlineBlock && a.isSelected(n.ID) {
-		line.Background(t.Accent.Alpha(0.18))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		line.Style(s.Background(s.Palette.Accent.Alpha(0.18)))
 	}
 	line.Children(func() {
 		// The bullet: a dot, or, for a line with lines under it, an arrow
 		// that folds them.
-		bullet := ui.Box(c).Size(18, 18).Center().Shrink(0)
+		bullet := ui.Box().Style(s.Width(18), s.Height(18)).Style(s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true))
 		if len(n.Children) > 0 {
-			bullet.Cursor(ui.CursorPointer).Label("折叠")
-			if bullet.Clicked() {
+			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+			bullet.Style(s.Cursor(s.CursorPointer)).Label("折叠")
+			bullet.OnClick(func() {
 				a.later(func() { a.toggleCollapse(n.ID) })
-			}
+			})
 		}
 		bullet.Children(func() {
 			switch {
 			case rows[i].summary: // a brace, as the map draws it
-				ui.Text(c, "}").FontSize(15).Bold().TextColor(t.Accent)
+				ui.Text("}").Style(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent))
 			case len(n.Children) > 0 && n.Collapsed:
-				ui.Text(c, "▸").FontSize(13).TextColor(t.TextMuted)
+				ui.Text("▸").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 			case len(n.Children) > 0:
-				ui.Text(c, "▾").FontSize(13).TextColor(t.TextMuted)
+				ui.Text("▾").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 			case depth == 0: // a main topic: a dot of its branch's color
-				ui.Box(c).Size(7, 7).Radius(999).Background(lookOf(a.doc.Style).branch(rows[i].branch))
+				// TODO(mygo 1.0): .Background(lookOf(a.doc.Style).branch(rows[i].branch)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(s.Width(7), s.Height(7)).Style(s.Radius(999), s.Background(lookOf(a.doc.Style).branch(rows[i].branch)))
 			default:
-				ui.Box(c).Size(5, 5).Radius(999).Background(t.TextMuted.Alpha(0.6))
+				// TODO(mygo 1.0): .Background(s.Palette.TextMuted.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(s.Width(5), s.Height(5)).Style(s.Radius(999), s.Background(s.Palette.TextMuted.Alpha(0.6)))
 			}
 		})
 		if rows[i].summary {
-			pill(c, "概要", t.Accent.Alpha(0.14), t.Accent)
+			pill("概要", s.Palette.Accent.Alpha(0.14), s.Palette.Accent)
 		}
 		if n.Task != nil {
-			a.taskCheck(c, n, 15)
+			a.taskCheck(n, 15)
 		}
 		for _, m := range n.Markers {
 			if n.Task != nil && strings.HasPrefix(m, "task:") {
 				continue // the task's box above shows its status
 			}
-			markerView(c, m, 16)
+			markerView(m, 16)
 		}
 		if n.Image != nil {
-			if ui.Text(c, "🖼").FontSize(14).Cursor(ui.CursorPointer).Tooltip("查看图片").Clicked() {
+			// TODO(mygo 1.0): this handler changes a.lightbox, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Text("🖼").Style(s.FontSize(14), s.Cursor(s.CursorPointer)).Tooltip("查看图片").OnClick(func() {
 				a.lightbox = n.ID
-			}
+			})
 		}
 		size := float32(15)
 		if depth == 0 {
 			size = 16
 		}
 		// A long line wraps: the field grows to show it all.
-		in := ui.TextAreaBase(c.Key("line"), &title).Lines(1, 30).FontSize(size).Grow(1).Shrink(1).MinWidth(40).
-			Placeholder("输入内容").Label("大纲 "+n.Title).FocusBind(&a.outlineFocus, n.ID)
+		// TODO(mygo 1.0): ui.TextAreaBase takes a signal in 1.0, not a pointer: keep title in a *ui.Signal and pass it
+		in := ui.TextAreaBase(&title).Lines(1, 30).
+			Placeholder("输入内容").Key("line").Style(s.FontSize(size), s.Grow(1), s.Shrink(1), s.MinWidth(40)).
+			Label("大纲 "+n.Title).FocusBind(&a.outlineFocus, n.ID)
 		if depth == 0 {
-			in.FontWeight(700)
+			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
+			in.Style(s.FontWeight(700))
 		}
 		if n.Task != nil && n.Task.Status == model.StatusDone {
-			in.TextColor(t.TextMuted)
+			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+			in.Style(s.TextColor(s.Palette.TextMuted))
 		}
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if in.Changed() {
 			title = strings.ReplaceAll(strings.ReplaceAll(title, "\r", ""), "\n", " ") // a title is one line
 			a.mutate("title:"+n.ID, func() { n.Title = title })
 		}
 		if in.Focused() && !a.outlineBlock {
 			a.selected, a.multi = n.ID, nil
-			a.titleTagOffer(c, in, "outline:"+n.ID, title, func(part, tag string) { a.takeFieldTag(n, part, tag) })
+			a.titleTagOffer(in, "outline:"+n.ID, title, func(part, tag string) { a.takeFieldTag(n, part, tag) })
 		}
 		a.fieldTitleTags(in, "outline:"+n.ID, n, title, false)
 		// Its tags after it, each taken off by a click, as on the canvas.
 		for _, tag := range n.Tags {
-			chip := tagChip(c.Key("tag:"+tag), tag, tag+" ✕", false, 12).KeepFocus().Shrink(0).
+			// TODO(mygo 1.0): tagChip no longer takes a context: give the key to the element it makes with .Key
+			chip := tagChip(tag, tag+" ✕", false, 12).KeepFocus().Style(s.NoShrink(true)).
 				Label("去掉「" + n.Title + "」的标签 " + tag).Tooltip("点一下去掉这个标签")
-			if chip.Clicked() {
+			chip.OnClick(func() {
 				tg := tag
 				a.later(func() { a.toggleTag(n, tg) })
-			}
+			})
 		}
 		// A drag from the line selects lines whole (outlineDrag): pressed
 		// as it begins, held wherever the pointer goes after.
+		// TODO(mygo 1.0): PressedButton is gone: read Button of .OnPointer's ui.PointerEvent
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		switch button, held := in.PressedButton(); {
 		case in.Pressed() && a.outlineDragFrom != n.ID:
 			a.outlineDragFrom, a.outlineLetGo = n.ID, false
@@ -349,6 +376,7 @@ func (a *app) outlineLine(c *ui.Context, rows []outlineRow, i int) {
 		// comes first, makes the outline's keys. Return adds a line, Tab
 		// indents, the arrows go to the line above or below, Backspace on
 		// an empty line deletes it.
+		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 		in.HandleInput(func(ev ui.InputEvent) bool {
 			if ev.Kind != ui.InputKeyDown {
 				return false
@@ -575,7 +603,7 @@ func (a *app) outlinePaste(id string) {
 }
 
 // branchColor is the color of the branch a node is on, as the map draws it.
-func (a *app) branchColor(id string) ui.Color {
+func (a *app) branchColor(id string) s.Color {
 	lk := lookOf(a.doc.Style)
 	if p := a.doc.Path(id); len(p) > 1 {
 		for i, ch := range p[0].Children {

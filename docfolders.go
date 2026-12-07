@@ -7,6 +7,7 @@ import (
 
 // dropOnFolder takes a map dropped on a row into the folder dir.
 func (a *app) dropOnFolder(row ui.Element, dir string) {
+	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
 	if d, ok := ui.Drop[fileDrag](row); ok && d.Path != "" {
 		a.later(func() { a.moveMap(d.Path, dir) })
 	}
@@ -14,6 +15,7 @@ func (a *app) dropOnFolder(row ui.Element, dir string) {
 
 // draggedOver tells whether a map is dragged over a row.
 func draggedOver(row ui.Element) bool {
+	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
 	d, over := ui.DragOver[fileDrag](row)
 	return over && d.Path != ""
 }

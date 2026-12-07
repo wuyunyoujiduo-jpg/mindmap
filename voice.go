@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/voice"
 )
@@ -95,38 +96,43 @@ func joinHeard(base, heard string) string {
 }
 
 // micKey is the microphone's key by the bar: its line while it listens.
-func (a *app) micKey(c *ui.Context) {
+func (a *app) micKey() {
+	c := ui.Current()
 	if a.listener == nil {
 		return
 	}
 	t := c.Theme()
-	label, ink := "说一条随记", t.TextMuted
+	label, ink := "说一条随记", s.Palette.TextMuted
 	if a.voice.on {
-		label, ink = "停止听写", t.Accent
+		label, ink = "停止听写", s.Palette.Accent
 	}
-	k := ui.Box(c.Key("mic")).Size(46, 46).Radius(radiusCard).Center().Shrink(0).Cursor(ui.CursorPointer).Label(label).
-		Background(blockFill(t))
+	k := ui.Box().Key("mic").Style(s.Width(46), s.Height(46)).Style(s.Radius(radiusCard), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Cursor(s.CursorPointer), s.Background(blockFill(t))).Label(label)
+
 	if a.voice.on {
-		k.Background(t.Accent.Alpha(0.14))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		k.Style(s.Background(s.Palette.Accent.Alpha(0.14)))
 	}
 	hoverLook(k)
 	press(k, 0.94)
-	if k.Clicked() {
+	k.OnClick(func() {
 		a.listen()
-	}
-	k.Children(func() { glyph(c, iconMic, 20, ink) })
+	})
+	k.Children(func() { glyph(iconMic, 20, ink) })
 }
 
 // listeningLine says the microphone hears, over the bar, with what it has
 // heard so far.
-func (a *app) listeningLine(c *ui.Context) {
+func (a *app) listeningLine() {
 	if !a.voice.on {
 		return
 	}
-	t := c.Theme()
-	ui.Row(c.Key("listening")).Gap(8).AlignItems(ui.Center).Padding(0, 4).FillWidth().
+
+	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+	ui.Row().Key("listening").Style(s.Gap(8), s.Align(s.Center), s.Padding(0, 4), s.Width(s.Fill)).
 		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 8}}).Children(func() {
-		ui.Box(c).Size(8, 8).Radius(4).Background(t.Accent).Shrink(0)
-		ui.Text(c, cmpOr(a.voice.heard, "正在听…")).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+		ui.Box().Style(s.Width(8), s.Height(8)).Style(s.Radius(4), s.Background(s.Palette.Accent), s.NoShrink(true))
+		ui.Text(cmpOr(a.voice.heard, "正在听…")).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 	})
 }

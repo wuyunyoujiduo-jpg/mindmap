@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -34,10 +35,12 @@ func (a *app) pickWorkspace() {
 
 // rowMore is the "···" of a row of the list, shown while the pointer is on
 // the row: its menu, which a right click opens too.
-func (a *app) rowMore(c *ui.Context, hover bool, label string, menu func(m *ui.Menu)) {
-	more := iconButton(c, iconMore, label, "重命名、移动、删除…", 22, true)
+func (a *app) rowMore(hover bool, label string, menu func(m *ui.Menu)) {
+	more := iconButton(iconMore, label, "重命名、移动、删除…", 22, true)
 	if !hover {
-		more.Width(0).Opacity(0) // no room taken, and its menu, if open, stays
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
+		more.Style(s.Width(0)).Style(ui.LiveOpacity(0)) // no room taken, and its menu, if open, stays
 	}
 	more.Menu(menu)
 }
@@ -166,8 +169,12 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 }
 
 // renameInput edits the name of the map or folder being renamed.
-func (a *app) renameInput(c *ui.Context) {
-	in := ui.TextInputBase(c.Key("rename"), &a.renameText).FontSize(13).Grow(1).AutoFocus()
+func (a *app) renameInput() {
+	// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep a.renameText in a *ui.Signal and pass it
+	in := ui.TextInputBase(&a.renameText).Key("rename").Style(s.FontSize(13), s.Grow(1)).AutoFocus()
+	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
+	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+	// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
 	switch {
 	case in.Shortcut(0, ui.KeyEscape):
 		a.renaming = ""
@@ -364,8 +371,7 @@ func b2i(b bool) int {
 // how many nodes of the open map carry it. Choosing one highlights its
 // nodes and filters the tasks; its context menu renames, recolors and
 // deletes it. Past a few tags, a field filters the list.
-func (a *app) tagList(c *ui.Context) {
-	t := c.Theme()
+func (a *app) tagList() {
 	tags := a.allTags()
 	counts := map[string]int{}
 	a.file.Walk(func(n *model.Node) {
@@ -377,20 +383,35 @@ func (a *app) tagList(c *ui.Context) {
 	if len(tags) > 0 {
 		title = fmt.Sprintf("本导图标签 %d", len(tags))
 	}
-	section(c, iconTag, title, nil, func() {
+	section(iconTag, title, nil, func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(tags) > 8 {
-			ui.TextInput(c.Key("tag-query"), &a.tagQuery).Placeholder("筛选标签").Margin(2, 6, 4)
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.tagQuery in a *ui.Signal and pass it
+			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+			ui.TextInput(&a.tagQuery).Placeholder("筛选标签").Key("tag-query").Style(s.Margin(2, 6, 4))
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.tagFilter != "" {
-			if ui.Link(c, "清除筛选：#"+a.tagFilter, "").FontSize(12).Margin(0, 12, 4).Clicked() {
+			// TODO(mygo 1.0): this handler changes a.tagFilter, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+			ui.Link("清除筛选：#"+a.tagFilter, "").Style(s.FontSize(12)).Style(s.Margin(0, 12, 4)).OnClick(func() {
 				a.tagFilter = ""
-			}
+			})
 		}
 		for _, tag := range filterTags(tags, a.tagQuery) {
-			a.tagRow(c.Key("tag:"+tag), tag, counts[tag])
+			// TODO(mygo 1.0): tagRow no longer takes a context: give the key to the element it makes with .Key
+			a.tagRow(tag, counts[tag])
 		}
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.tagAdding {
-			in := ui.TextInput(c.Key("tag-new"), &a.tagNew).Placeholder("标签名").AutoFocus().Margin(2, 6, 4)
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.tagNew in a *ui.Signal and pass it
+			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+			in := ui.TextInput(&a.tagNew).Placeholder("标签名").Key("tag-new").AutoFocus().Style(s.Margin(2, 6, 4))
+			// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
+			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+			// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
 			switch {
 			case in.Shortcut(0, ui.KeyEscape):
 				a.tagAdding, a.tagNew = false, ""
@@ -401,20 +422,25 @@ func (a *app) tagList(c *ui.Context) {
 				a.addTag(a.tagNew)
 				a.tagAdding, a.tagNew = false, ""
 			}
-		} else if ui.Link(c, "＋ 新建标签", "").FontSize(12).Margin(2, 12, 4).Clicked() {
+		} else if ui.Link("＋ 新建标签", "").Style(s.FontSize(12)).Style(s.Margin(2, 12, 4)).Clicked() {
 			a.tagAdding = true
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(tags) == 0 {
-			ui.Text(c, "标签在所有导图间共用。选中主题后，在它的面板或菜单里打标签，也可以在标题里写 #。").
-				FontSize(12).TextColor(t.TextMuted).Wrap().Margin(2, 12)
+			ui.Text("标签在所有导图间共用。选中主题后，在它的面板或菜单里打标签，也可以在标题里写 #。").
+				Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Margin(2, 12))
 		}
 	})
 }
 
-func (a *app) tagRow(c *ui.Context, tag string, count int) {
-	t := c.Theme()
+func (a *app) tagRow(tag string, count int) {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.tagRenaming == tag {
-		in := ui.TextInput(c.Key("tag-rename"), &a.tagRenameText).AutoFocus().Margin(2, 6)
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.tagRenameText in a *ui.Signal and pass it
+		in := ui.TextInput(&a.tagRenameText).Key("tag-rename").AutoFocus().Style(s.Margin(2, 6))
+		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
+		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+		// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
 		switch {
 		case in.Shortcut(0, ui.KeyEscape):
 			a.tagRenaming = ""
@@ -426,21 +452,24 @@ func (a *app) tagRow(c *ui.Context, tag string, count int) {
 		return
 	}
 	active := a.tagFilter == tag
-	row := ui.Row(c).Padding(4, 8, 4, 12).Gap(8).Radius(radiusSmall).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Label("筛选标签 " + tag).Tooltip("只看带这个标签的主题")
+	row := ui.Row().Style(s.Padding(4, 8, 4, 12), s.Gap(8), s.Radius(radiusSmall), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label("筛选标签 " + tag).Tooltip("只看带这个标签的主题")
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case active:
-		row.Background(tagColor(tag).Alpha(0.18))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		row.Style(s.Background(tagColor(tag).Alpha(0.18)))
 	case row.Hovered():
-		row.Background(t.Text.Alpha(0.06))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		row.Style(s.Background(s.Palette.Text.Alpha(0.06)))
 	}
-	if row.Clicked() {
+	// TODO(mygo 1.0): this handler changes a.tagFilter, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	row.OnClick(func() {
 		if active {
 			a.tagFilter = ""
 		} else {
 			a.tagFilter = tag
 		}
-	}
+	})
 	// What can be done with a tag is one menu, under the ⋯ the pointer
 	// shows at its row's end and under the pointer's other key: that key
 	// alone was the way to it, and a tip said so.
@@ -468,22 +497,26 @@ func (a *app) tagRow(c *ui.Context, tag string, count int) {
 		}
 	}
 	row.ContextMenu(menu)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hover := row.Hovered()
 	row.Children(func() {
-		ui.Box(c).Size(8, 8).Radius(999).Background(tagColor(tag))
-		text := ui.Text(c, tag).FontSize(13).Grow(1).SingleLine()
+		ui.Box().Style(s.Width(8), s.Height(8)).Style(s.Radius(999), s.Background(tagColor(tag)))
+		text := ui.Text(tag).Style(s.FontSize(13), s.Grow(1), s.SingleLine(true))
 		if active {
-			text.Bold()
+			// TODO(mygo 1.0): .Bold is an attribute now: put s.Bold(…) in the element's Style, given a signal or a function of the state
+			text.Style(s.FontWeight(s.Bold))
 		}
 		// Under the pointer its count gives way to the ⋯, which lies over
 		// the row's end and takes no room of it: the row is as it was.
 		if count > 0 {
-			ui.Text(c, fmt.Sprint(count)).FontSize(11).TextColor(t.TextMuted).Opacity(1 - b2f(hover))
+			// TODO(mygo 1.0): .Opacity(1 - b2f(hover)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(fmt.Sprint(count)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Opacity(1-b2f(hover)))
 		}
-		ui.Box(c.Key("more")).Absolute().Top(0).Bottom(0).Right(2).Center().Children(func() {
-			more := iconButton(c, iconMore, "标签菜单 "+tag, "重命名、改颜色、删除…", 22, true)
+		ui.Box().Key("more").Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(2), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			more := iconButton(iconMore, "标签菜单 "+tag, "重命名、改颜色、删除…", 22, true)
 			if !hover {
-				more.Opacity(0) // its menu, if open, stays
+				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+				more.Style(ui.LiveOpacity(0)) // its menu, if open, stays
 			}
 			more.Menu(menu)
 		})
@@ -508,15 +541,14 @@ func filterTags(tags []string, query string) []string {
 // sideTile is a row's icon in the maps' list, of the rail's family: thin
 // lines in the muted ink. A map's carries a dot of the map's color, the
 // one place its color shows there.
-func sideTile(c *ui.Context, ic icon, col ui.Color) {
-	t := c.Theme()
-	ui.Box(c).Size(18, 18).Shrink(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+func sideTile(ic icon, col s.Color) {
+	ui.Box().Style(s.Width(18), s.Height(18)).Style(s.NoShrink(true)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		switch ic {
 		case iconMap:
-			drawRailMap(p, r, 17, t.TextMuted)
+			drawRailMap(p, r, 17, s.Palette.TextMuted)
 			p.FillPath(new(ui.Path).Circle(r.X+r.W*0.29, r.Y+r.H/2, 2.6), col) // its topic, in its color
 		default:
-			drawIcon(p, r, 15, ic, t.TextMuted)
+			drawIcon(p, r, 15, ic, s.Palette.TextMuted)
 		}
 	})
 }

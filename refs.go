@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"strings"
@@ -496,11 +497,11 @@ func (a *app) dropOnMap(path string, d fileDrag) {
 // mapMaterialSection is the canvas panel's account of the map's material:
 // the clips and maps it links, the maps linking to it, and links to what
 // is no more, which a click takes off.
-func (a *app) mapMaterialSection(c *ui.Context) {
+func (a *app) mapMaterialSection() {
 	if a.file == nil {
 		return
 	}
-	t := c.Theme()
+
 	// Worked out once for the maps and the clips as they are: every topic
 	// of the map was gone through at each frame its panel showed, each
 	// link to a map looked up by a look at that map's file.
@@ -546,42 +547,45 @@ func (a *app) mapMaterialSection(c *ui.Context) {
 	if clips+maps+len(from)+len(gone)+len(thoughts) == 0 {
 		return
 	}
-	section(c, iconLibrary, "本图资料", nil, func() {
-		ui.Column(c).Gap(6).Children(func() {
-			line := func(text string) { ui.Text(c, text).FontSize(12).Wrap() }
+	section(iconLibrary, "本图资料", nil, func() {
+		ui.Column().Style(s.Gap(6)).Children(func() {
+			line := func(text string) { ui.Text(text).Style(s.FontSize(12)) }
 			if clips > 0 {
 				line(fmt.Sprintf("挂着 %d 条资料", clips))
 			}
 			if maps > 0 {
 				line(fmt.Sprintf("链接了 %d 张别的导图", maps))
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(thoughts) > 0 {
 				line(fmt.Sprintf("被 %d 条随记或资料提到", len(thoughts)))
 				for _, b := range thoughts {
-					row := ui.Row(c.Key("thought:" + b.clip)).Gap(6).Cursor(ui.CursorPointer).Label("前往 " + b.title).MinHeight(fingerRow()).AlignItems(ui.Center)
-					if row.Clicked() {
+					row := ui.Row().Key("thought:"+b.clip).Style(s.Gap(6), s.Cursor(s.CursorPointer), s.MinHeight(fingerRow()), s.Align(s.Center)).Label("前往 " + b.title)
+					row.OnClick(func() {
 						a.later(func() { a.showClip(b.clip) })
-					}
+					})
 					row.Children(func() {
-						ui.Text(c, "↩").FontSize(12).TextColor(c.Theme().TextMuted)
-						ui.Text(c, b.title).FontSize(12).TextColor(c.Theme().Accent).MaxLines(1)
+						ui.Text("↩").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+						ui.Text(b.title).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
 					})
 				}
 			}
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, path := range from {
 				path := path
-				row := ui.Row(c.Key("from:" + path)).Gap(6).Cursor(ui.CursorPointer).Label("打开 " + mapName(path))
-				if row.Clicked() {
+				row := ui.Row().Key("from:"+path).Style(s.Gap(6), s.Cursor(s.CursorPointer)).Label("打开 " + mapName(path))
+				row.OnClick(func() {
 					a.later(func() { _ = a.open(path) })
-				}
+				})
 				row.Children(func() {
-					ui.Text(c, "↩ 被「"+mapName(path)+"」引用").FontSize(12).TextColor(t.Accent).MaxLines(1)
+					ui.Text("↩ 被「"+mapName(path)+"」引用").Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
 				})
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(gone) > 0 {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, fmt.Sprintf("%d 个链接指向已不存在的资料或主题", len(gone))).FontSize(12).TextColor(t.Danger).Grow(1).Wrap()
-					if button(c, "清理").FontSize(11).Tooltip("从主题上去掉这些失效的链接（可撤销）").Clicked() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Textf("%d 个链接指向已不存在的资料或主题", len(gone)).Style(s.FontSize(12), s.TextColor(s.Palette.Danger), s.Grow(1))
+					button("清理").Style(s.FontSize(11)).Tooltip("从主题上去掉这些失效的链接（可撤销）").OnClick(func() {
 						dead := map[string]bool{}
 						for _, l := range gone {
 							dead[l] = true
@@ -599,7 +603,7 @@ func (a *app) mapMaterialSection(c *ui.Context) {
 								})
 							})
 						})
-					}
+					})
 				})
 			}
 		})

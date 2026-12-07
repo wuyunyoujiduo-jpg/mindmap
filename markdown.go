@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -130,7 +131,7 @@ var mdInline = regexp.MustCompile("\\\\[!-/:-@\\[-`{-~]|`[^`]+`|\\*\\*[^*]+\\*\\
 // inlineSpans styles the runs of a line: **bold**, *italic*, ~~struck~~,
 // `code` and [links](url), which show their text; a backslash before a
 // punctuation mark, as \_, shows the mark as it is.
-func inlineSpans(text string, size float32, color, accent, codeBg ui.Color, base mdSpanStyle) []ui.Span {
+func inlineSpans(text string, size float32, color, accent, codeBg style.Color, base mdSpanStyle) []ui.Span {
 	var spans []ui.Span
 	add := func(s string, st mdSpanStyle) {
 		if !st.code {
@@ -139,7 +140,7 @@ func inlineSpans(text string, size float32, color, accent, codeBg ui.Color, base
 		if s == "" {
 			return
 		}
-		sp := ui.Span{Text: s, Size: size, Color: color, Italic: st.italic, Strikethrough: st.strike}
+		sp := ui.Span{Text: s, Style: style.Of(style.FontSize(size), style.TextColor(color), style.Italic(st.italic), style.Strikethrough(st.strike))}
 		if st.bold {
 			sp.Weight = 700
 		}
@@ -184,64 +185,73 @@ func inlineSpans(text string, size float32, color, accent, codeBg ui.Color, base
 // mdColors are the colors a Markdown text shows in: its words, what is
 // quieter (a list's marks, a quote), its links, the ground of its code,
 // and the lines of its quotes and tables.
-type mdColors struct{ text, muted, accent, code, line ui.Color }
+type mdColors struct{ text, muted, accent, code, line style.Color }
 
 // markdownView shows a Markdown text at the font size, in the theme's
 // colors.
-func markdownView(c *ui.Context, src string, size float32) {
-	t := c.Theme()
-	markdownIn(c, src, size, mdColors{t.Text, t.TextMuted, t.Accent, t.Text.Alpha(0.08), t.Border})
+func markdownView(src string, size float32) {
+	markdownIn(src, size, mdColors{style.Palette.Text, style.Palette.TextMuted, style.Palette.Accent, style.Palette.Text.Alpha(0.08), style.Palette.Border})
 }
 
 // markdownIn shows a Markdown text at the font size in colors of its
 // own, as on a slide, whose ground is not the theme's; its gaps and
 // indents grow with a size larger than a page's text.
-func markdownIn(c *ui.Context, src string, size float32, col mdColors) {
+func markdownIn(src string, size float32, col mdColors) {
+	c := ui.Current()
 	t := c.Theme()
 	u := max(1, size/13) // how much larger than a page's text
-	line := func(c *ui.Context, text string, size float32, color ui.Color, bold bool) ui.Element {
+	line := func(text string, size float32, color style.Color, bold bool) ui.Element {
 		spans := inlineSpans(text, size, color, col.accent, col.code, mdSpanStyle{bold: bold})
 		if len(spans) == 0 {
-			spans = []ui.Span{{Text: " ", Size: size}}
+			spans = []ui.Span{{Text: " ", Style: style.FontSize(size)}}
 		}
-		return ui.RichText(c, spans...).Wrap().Selectable()
+		return ui.Spans(spans).Style(style.Wrap(true)).Selectable()
 	}
-	ui.Column(c).Gap(6 * u).FillWidth().Children(func() {
+	ui.Column().Style(style.Gap(6*u), style.Width(style.Fill)).Children(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, b := range parseMarkdown(src) {
+			// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 			c := c.Key(i)
 			switch b.kind {
 			case "h":
 				hs := size + max(0, float32(4-b.level))*u
-				line(c, b.text, hs, col.text, true).Margin(4*u, 0, 0)
+				line(c, b.text, hs, col.text, true).Style(style.Margin(4*u, 0, 0))
 			case "li", "ol":
 				mark := "•"
 				if b.kind == "ol" {
 					mark = b.mark
 				}
-				ui.Row(c).Gap(6*u).Padding(0, 0, 0, float32(b.level)*14*u).Children(func() {
-					ui.Text(c, mark).FontSize(size).TextColor(col.muted).Shrink(0)
-					line(c, b.text, size, col.text, false).Grow(1)
+				// TODO(mygo 1.0): .Padding(float32(b.level) * 14 * u) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row(c).Style(style.Gap(6*u), style.Padding(0, 0, 0, float32(b.level)*14*u)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(col.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(c, mark).Style(style.FontSize(size), style.TextColor(col.muted), style.NoShrink(true))
+					line(c, b.text, size, col.text, false).Style(style.Grow(1))
 				})
 			case "quote":
-				ui.Box(c).Padding(2*u, 0, 2*u, 10*u).BorderWidth(0, 0, 0, 3*u).BorderColor(col.line).FillWidth().Children(func() {
+				// TODO(mygo 1.0): .BorderColor(col.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box(c).Style(style.Padding(2*u, 0, 2*u, 10*u), style.BorderColor(col.line), style.Width(style.Fill), style.BorderWidth(0, 0, 0, 3*u)).Children(func() {
 					line(c, b.text, size, col.muted, false)
 				})
 			case "code":
-				ui.Box(c).Padding(8*u, 10*u).Radius(6 * u).Background(col.code).FillWidth().Children(func() {
-					ui.RichText(c, highlight(b.text, b.mark, size-1, t)...).Font("monospace").Wrap().Selectable()
+				// TODO(mygo 1.0): .Background(col.code) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box(c).Style(style.Padding(8*u, 10*u), style.Radius(6*u), style.Background(col.code), style.Width(style.Fill)).Children(func() {
+					// TODO(mygo 1.0): ui.RichText(func() { … }) is made of the elements inside it in 1.0: give runs as data with ui.Spans(spans)
+					ui.RichText(c, highlight(b.text, b.mark, size-1, t)...).Style(style.Font("monospace"), style.Wrap(true)).Selectable()
 				})
 			case "hr":
 				ui.Divider(c)
 			case "table":
-				ui.Column(c).Radius(6*u).Border(1, col.line).FillWidth().Children(func() {
+				// TODO(mygo 1.0): .Border(col.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Column(c).Style(style.Radius(6*u), style.BorderWidth(1), style.BorderColor(col.line), style.Width(style.Fill)).Children(func() {
 					for r, row := range b.rows {
-						rr := ui.Row(c.Key(r)).Padding(4*u, 8*u).Gap(8 * u)
+						rr := ui.Row(c.Key(r)).Style(style.Padding(4*u, 8*u), style.Gap(8*u))
 						if r == 0 {
-							rr.Background(col.code)
+							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+							rr.Style(style.Background(col.code))
 						}
 						rr.Children(func() {
 							for k, cell := range row {
-								line(c.Key(k), cell, size-1, col.text, r == 0).Grow(1).Basis(0)
+								line(c.Key(k), cell, size-1, col.text, r == 0).Style(style.Grow(1)).Style(style.Basis(0))
 							}
 						})
 					}
@@ -265,7 +275,7 @@ func markdownPlain(src string) string {
 		case "code":
 		default:
 			var s strings.Builder
-			for _, sp := range inlineSpans(b.text, 12, ui.Color{}, ui.Color{}, ui.Color{}, mdSpanStyle{}) {
+			for _, sp := range inlineSpans(b.text, 12, style.Color{}, style.Color{}, style.Color{}, mdSpanStyle{}) {
 				s.WriteString(sp.Text)
 			}
 			text = s.String()

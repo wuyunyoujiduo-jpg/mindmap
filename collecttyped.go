@@ -77,7 +77,8 @@ func (a *app) keepTyped() {
 
 // typedDue keeps what was typed once the typing has paused, or the clip
 // it was typed in is no more the one shown; it runs at every frame.
-func (a *app) typedDue(c *ui.Context, now time.Time) {
+func (a *app) typedDue(now time.Time) {
+	c := ui.Current()
 	t := &a.collect.typed
 	if len(t.ids) == 0 {
 		return
@@ -87,5 +88,6 @@ func (a *app) typedDue(c *ui.Context, now time.Time) {
 		a.keepTyped()
 		return
 	}
+	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 	c.After(wait)
 }

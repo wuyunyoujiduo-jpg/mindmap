@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
@@ -46,7 +47,9 @@ var onPhone = runtime.GOOS == "android" || runtime.GOOS == "ios"
 var narrowLayout bool
 
 // narrow tells whether the window is laid out as a phone's.
-func (a *app) narrow(c *ui.Context) bool {
+func (a *app) narrow() bool {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, _ := c.Size()
 	return w < compactWidth
 }
@@ -62,29 +65,35 @@ var phonePlaces = []struct {
 
 // phoneTabs is the row of the places at the window's foot: on the
 // window's gray under a hairline, the place shown in the accent.
-func (a *app) phoneTabs(c *ui.Context) {
+func (a *app) phoneTabs() {
+	c := ui.Current()
 	t := c.Theme()
 	now := a.place()
-	ui.Row(c.Key("phone-tabs")).Height(56).Padding(2, 6, 2).Shrink(0).FillWidth().AlignItems(ui.Stretch).Label("位置").
-		Background(ground(t)).BorderWidth(1, 0, 0, 0).BorderColor(hairline(t)).Children(func() {
-		for _, p := range phonePlaces {
-			on := p.place == now
-			b := ui.Column(c.Key("tab:" + p.name)).Grow(1).Basis(0).Gap(2).Center().Cursor(ui.CursorPointer).Label(p.name).Radius(radiusRow)
-			if b.Clicked() {
-				a.later(func() { a.goPlace(p.place) })
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	ui.Row().Key("phone-tabs").Style(s.Height(56), s.NoShrink(true), s.Width(s.Fill), s.Align(s.Stretch), s.Background(ground(t)), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Style(s.Padding(2, 6, 2)).Label("位置").
+		Children(func() {
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			for _, p := range phonePlaces {
+				on := p.place == now
+				b := ui.Column().Key("tab:"+p.name).Style(s.Grow(1), s.Basis(0), s.Gap(2), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Radius(radiusRow)).Label(p.name)
+				b.OnClick(func() {
+					a.later(func() { a.goPlace(p.place) })
+				})
+				press(b, 0.94)
+				b.Children(func() {
+					kubaiIconOf(p.icon, 26, on, true)
+					txt := ui.Text(p.name).Style(s.FontSize(textCaption)).PassThrough(true)
+					if on {
+						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+						// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
+						txt.Style(s.FontWeight(700)).Style(s.TextColor(s.Palette.Accent))
+					} else {
+						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+						txt.Style(s.TextColor(s.Palette.TextMuted))
+					}
+				})
 			}
-			press(b, 0.94)
-			b.Children(func() {
-				kubaiIconOf(c, p.icon, 26, on, true)
-				txt := ui.Text(c, p.name).FontSize(textCaption).PassThrough()
-				if on {
-					txt.FontWeight(700).TextColor(t.Accent)
-				} else {
-					txt.TextColor(t.TextMuted)
-				}
-			})
-		}
-	})
+		})
 }
 
 // goPlace shows a place, as its tab of the top row does.
@@ -103,7 +112,8 @@ func (a *app) goPlace(p int) {
 // page while a.drawer: it goes once what it shows has changed, a list, a
 // map or a kind chosen in it, so that the page is seen; a folder opened
 // in the directory keeps it.
-func (a *app) phoneDrawer(c *ui.Context) {
+func (a *app) phoneDrawer() {
+	c := ui.Current()
 	if a.presenting {
 		a.drawer = false
 	}
@@ -118,12 +128,15 @@ func (a *app) phoneDrawer(c *ui.Context) {
 	if drawerChosenAgain { // the row of what the page shows, tapped: the drawer has done its work too
 		drawerChosenAgain, a.drawer = false, false
 	}
-	mobile.Drawer(c, &a.drawer, mobile.DrawerOptions{Width: drawerWidth}, func() {
+	mobile.Drawer(&a.drawer, mobile.DrawerOptions{Width: drawerWidth}, func() {
 		// It is drawn over the system's bars: what it holds is under them.
+		// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 		top, _, bottom, _ := c.SafeArea()
-		ui.Column(c.Key("drawer")).Fill().Padding(top, 0, bottom).Background(cardColor(c.Theme())).Children(func() {
-			ui.Column(c.Key("side")).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() { a.sideColumn(c) })
-			a.drawerFoot(c)
+		// TODO(mygo 1.0): .Background(cardColor(c.Theme())) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		ui.Column().Key("drawer").Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(cardColor(c.Theme()))).Style(s.Padding(top, 0, bottom)).Children(func() {
+			ui.Column().Key("side").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Children(func() { a.sideColumn() })
+			a.drawerFoot()
 		})
 	})
 }
@@ -138,16 +151,16 @@ var drawerChosenAgain bool
 const drawerWidth = 288
 
 // sideColumn is the left column of the place shown.
-func (a *app) sideColumn(c *ui.Context) {
+func (a *app) sideColumn() {
 	switch a.place() {
 	case placeMaps:
-		a.mapTree(c)
+		a.mapTree()
 	case placeToday:
-		a.todaySide(c)
+		a.todaySide()
 	case placeSkills:
-		a.skillsSide(c)
+		a.skillsSide()
 	default:
-		a.libSide(c)
+		a.libSide()
 	}
 }
 
@@ -170,47 +183,50 @@ func (a *app) drawerSubject() string {
 // sheetBack is the row over what is chosen when it covers the page on a
 // phone: the way back to the page. Escape, and so back, puts it away as
 // each page has it do beside the page.
-func sheetBack(c *ui.Context, close func()) { sheetBackTo(c, "返回", close) }
+func sheetBack(close func()) { sheetBackTo("返回", close) }
 
 // sheetBackTo is sheetBack saying where it goes back to.
-func sheetBackTo(c *ui.Context, to string, close func()) {
+func sheetBackTo(to string, close func()) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Row(c.Key("sheet-back")).Height(44).Padding(0, 8).Shrink(0).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Children(func() {
-		b := ui.Row(c.Key("back")).Height(36).Padding(0, 10, 0, 4).Gap(2).Radius(radiusRow).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(to)
-		if b.Clicked() {
+	ui.Row().Key("sheet-back").Style(s.Height(44), s.Padding(0, 8), s.NoShrink(true), s.Align(s.Center), s.BorderColor(hairline(t)), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+		b := ui.Row().Key("back").Style(s.Height(36), s.Padding(0, 10, 0, 4), s.Gap(2), s.Radius(radiusRow), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label(to)
+		b.OnClick(func() {
 			close()
-		}
+		})
 		press(b, 0.96)
 		b.Children(func() {
-			glyph(c, iconBack, 18, t.Accent)
-			ui.Text(c, to).FontSize(textTitle).TextColor(t.Accent).PassThrough()
+			glyph(iconBack, 18, s.Palette.Accent)
+			ui.Text(to).Style(s.FontSize(textTitle), s.TextColor(s.Palette.Accent)).PassThrough(true)
 		})
 	})
 }
 
 // drawerFoot is the drawer's foot: how the sync stands, which opens its
 // settings, and the settings, which a phone's top row has no room for.
-func (a *app) drawerFoot(c *ui.Context) {
+func (a *app) drawerFoot() {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Column(c.Key("drawer-foot")).Padding(6, 10, 8).Gap(1).Shrink(0).FillWidth().BorderWidth(1, 0, 0, 0).BorderColor(hairline(t)).Children(func() {
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	ui.Column().Key("drawer-foot").Style(s.Padding(6, 10, 8)).Style(s.Gap(1), s.NoShrink(true), s.Width(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.syncReady() {
-			ink := t.TextMuted
+			ink := s.Palette.TextMuted
 			if a.syncErr != "" {
-				ink = t.Danger
+				ink = s.Palette.Danger
 			}
-			row := ui.Row(c.Key("sync")).Height(44).Padding(0, 12).Gap(12).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
-				Cursor(ui.CursorPointer).Label("同步：" + a.syncLabel())
-			if row.Clicked() {
+			row := ui.Row().Key("sync").Style(s.Height(44), s.Padding(0, 12), s.Gap(12), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer)).Label("同步：" + a.syncLabel())
+			row.OnClick(func() {
 				a.later(a.openSyncSettings)
-			}
+			})
 			row.Children(func() {
-				glyph(c, iconCloud, 18, ink)
-				ui.Text(c, "GitHub "+a.syncLabel()).FontSize(textSmall).TextColor(ink).PassThrough()
+				glyph(iconCloud, 18, ink)
+				ui.Text("GitHub "+a.syncLabel()).Style(s.FontSize(textSmall), s.TextColor(ink)).PassThrough(true)
 			})
 		}
-		if sideRow(c, "settings", "设置", "", false, sideIcon(c, "settings")).Clicked() {
+		sideRow("settings", "设置", "", false, sideIcon("settings")).OnClick(func() {
 			a.later(a.openSettings)
-		}
+		})
 	})
 }
 
@@ -218,14 +234,15 @@ func (a *app) drawerFoot(c *ui.Context) {
 // column's, and at the right the search of everything and the AI's spark
 // (the settings are at the drawer's foot, the one bar at the window's,
 // phoneBar).
-func (a *app) phoneTop(c *ui.Context) {
-	ui.Row(c.Key("phone-top")).Height(44).Padding(0, 8).Gap(4).AlignItems(ui.Center).Shrink(0).FillWidth().Children(func() {
-		if kubaiKey(c, "sidebar", "侧栏", "侧栏", a.drawer, true).Clicked() {
+func (a *app) phoneTop() {
+	ui.Row().Key("phone-top").Style(s.Height(44), s.Padding(0, 8), s.Gap(4), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill)).Children(func() {
+		// TODO(mygo 1.0): this handler changes a.drawer, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		kubaiKey("sidebar", "侧栏", "侧栏", a.drawer, true).OnClick(func() {
 			a.drawer = !a.drawer
-		}
-		ui.Spacer(c)
+		})
+		ui.Spacer()
 		if a.place() == placeMaps {
-			iconButton(c, iconPlus, "新建", "新建导图或文件夹", 34, true).Menu(func(m *ui.Menu) {
+			iconButton(iconPlus, "新建", "新建导图或文件夹", 34, true).Menu(func(m *ui.Menu) {
 				if m.Item("新建导图").Chosen() {
 					a.later(func() { a.newMapIn(cmpOr(a.projFolder, a.dir)) })
 				}
@@ -237,12 +254,13 @@ func (a *app) phoneTop(c *ui.Context) {
 				}
 			})
 		}
-		if kubaiKey(c, "search", "搜索全部", "搜索导图、主题、随记和资料", false, true).Clicked() {
+		kubaiKey("search", "搜索全部", "搜索导图、主题、随记和资料", false, true).OnClick(func() {
 			a.later(func() { a.openPalette(paletteAll) })
-		}
-		if kubaiKey(c, "sparkles", "AI 助手", "问 AI：问问导图和资料里的内容", a.aiOpen, false).Clicked() {
+		})
+		// TODO(mygo 1.0): this handler changes a.aiOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		kubaiKey("sparkles", "AI 助手", "问 AI：问问导图和资料里的内容", a.aiOpen, false).OnClick(func() {
 			a.aiOpen = !a.aiOpen
-		}
+		})
 	})
 }
 
@@ -253,18 +271,23 @@ func (a *app) phoneTop(c *ui.Context) {
 // keyboard under it and the places put away meanwhile (view): not a
 // sheet over a dimmed page, which the user found not good to look at.
 // A tap beside it with nothing written puts it back.
-func (a *app) phoneBar(c *ui.Context) {
-	t := c.Theme()
+func (a *app) phoneBar() {
 	text := strings.TrimSpace(a.homeDraft)
-	ui.Column(c.Key("phone-bar-room")).Padding(4, 12, 8).Gap(8).Shrink(0).FillWidth().Children(func() {
-		a.listeningLine(c)
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	ui.Column().Key("phone-bar-room").Style(s.Padding(4, 12, 8)).Style(s.Gap(8), s.NoShrink(true), s.Width(s.Fill)).Children(func() {
+		a.listeningLine()
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.barOpen {
-			card := ui.Column(c.Key("phone-bar-open")).Gap(8).FillWidth().
+			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+			// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+			card := ui.Column().Key("phone-bar-open").Style(s.Gap(8), s.Width(s.Fill)).
 				Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 12}})
+			// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
 			if card.PressedOutside() && text == "" {
 				a.barOpen = false
 			}
-			card.Children(func() { a.barCard(c, text) })
+			card.Children(func() { a.barCard(text) })
 			return
 		}
 		hint, kind := "记一条随记、加任务…", "随记"
@@ -274,20 +297,22 @@ func (a *app) phoneBar(c *ui.Context) {
 		if text != "" {
 			hint = text // what was written and not kept, waiting
 		}
-		ui.Row(c.Key("phone-bar-line")).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-			line := captureBox(c, "phone-bar").MinHeight(46).Radius(radiusCard).Cursor(ui.CursorText).Label("记一条随记或任务").Grow(1).MinWidth(0)
-			if line.Clicked() {
+		ui.Row().Key("phone-bar-line").Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+			line := captureBox("phone-bar").Style(s.MinHeight(46), s.Radius(radiusCard), s.Cursor(s.CursorText), s.Grow(1), s.MinWidth(0)).Label("记一条随记或任务")
+			// TODO(mygo 1.0): this handler changes a.barOpen, a.writeRefocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			line.OnClick(func() {
 				a.barOpen, a.writeRefocus = true, "home-line"
-			}
-			line.Children(func() {
-				glyph(c, iconPlus, 15, t.Accent)
-				txt := ui.Text(c, hint).FontSize(textTitle).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
-				if text == "" {
-					txt.TextColor(t.TextMuted)
-				}
-				pill(c, kind, t.Accent.Alpha(0.1), t.Accent)
 			})
-			a.micKey(c) // a thought said (voice.go)
+			line.Children(func() {
+				glyph(iconPlus, 15, s.Palette.Accent)
+				txt := ui.Text(hint).Style(s.FontSize(textTitle), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
+				if text == "" {
+					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+					txt.Style(s.TextColor(s.Palette.TextMuted))
+				}
+				pill(kind, s.Palette.Accent.Alpha(0.1), s.Palette.Accent)
+			})
+			a.micKey() // a thought said (voice.go)
 		})
 	})
 }
@@ -297,47 +322,52 @@ func (a *app) phoneBar(c *ui.Context) {
 // the Chinese calendar, the day shown on the accent's tint, today in the
 // accent, a day of rest on the rest's ground (restFill); the weeks before
 // and after at its ends.
-func (a *app) phoneWeek(c *ui.Context) {
+func (a *app) phoneWeek() {
+	c := ui.Current()
 	t := c.Theme()
 	now := today(a.now())
 	start := a.weekOf(a.tasks.day)
-	ui.Row(c.Key("phone-week")).Padding(2, 4, 8).Gap(2).AlignItems(ui.Center).Shrink(0).FillWidth().
-		BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Children(func() {
-		if iconButton(c, iconBack, "上一周", "上一周", 28, true).Clicked() {
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	ui.Row().Key("phone-week").Style(s.Padding(2, 4, 8)).Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+		// TODO(mygo 1.0): this handler changes a.tasks.day, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		iconButton(iconBack, "上一周", "上一周", 28, true).OnClick(func() {
 			a.tasks.day = a.tasks.day.AddDate(0, 0, -7)
-		}
+		})
 		for i := range 7 {
 			d := start.AddDate(0, 0, i)
 			on, isToday := sameDay(d, a.tasks.day), sameDay(d, now)
-			cell := ui.Column(c.Key(i)).Grow(1).Basis(0).MinWidth(0).Padding(6, 0).Gap(1).Radius(10).AlignItems(ui.Center).
-				Cursor(ui.CursorPointer).Label(fmt.Sprintf("%d月%d日", d.Month(), d.Day()))
+			cell := ui.Column().Key(i).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(6, 0), s.Gap(1), s.Radius(10), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label(fmt.Sprintf("%d月%d日", d.Month(), d.Day()))
 			switch {
 			case on:
-				cell.Background(t.Accent.Alpha(0.1))
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+				cell.Style(s.Background(s.Palette.Accent.Alpha(0.1)))
 			case restDay(d):
-				cell.Background(restFill(t))
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+				cell.Style(s.Background(restFill(t)))
 			}
-			if cell.Clicked() {
+			cell.OnClick(func() {
 				a.tasks.day = d
-			}
+			})
 			press(cell, 0.95)
 			cell.Children(func() {
-				ui.Text(c, weekdayName(d)[len("周"):]).FontSize(textCaption - 1).TextColor(t.TextMuted).PassThrough()
-				day := ui.Text(c, fmt.Sprint(d.Day())).FontSize(17).FontFeatures("tnum").PassThrough()
+				ui.Text(weekdayName(d)[len("周"):]).Style(s.FontSize(textCaption-1), s.TextColor(s.Palette.TextMuted)).PassThrough(true)
+				day := ui.Text(fmt.Sprint(d.Day())).Style(s.FontSize(17), s.FontFeatures("tnum")).PassThrough(true)
 				if on || isToday {
-					day.FontWeight(700).TextColor(t.Accent)
+					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
+					day.Style(s.FontWeight(700)).Style(s.TextColor(s.Palette.Accent))
 				}
 				word, feast := lunarLabel(d)
 				ink := faint(t)
 				if feast {
 					ink = t.Accent.MixOklab(t.Text, 0.2)
 				}
-				ui.Text(c, word).FontSize(10).TextColor(ink).SingleLine().PassThrough()
+				ui.Text(word).Style(s.FontSize(10), s.TextColor(ink), s.SingleLine(true)).PassThrough(true)
 			})
 		}
-		if iconButton(c, iconForward, "下一周", "下一周", 28, true).Clicked() {
+		iconButton(iconForward, "下一周", "下一周", 28, true).OnClick(func() {
 			a.tasks.day = a.tasks.day.AddDate(0, 0, 7)
-		}
+		})
 	})
 }
 
@@ -345,29 +375,38 @@ func (a *app) phoneWeek(c *ui.Context) {
 // phone, where the left column is a drawer away: 全部, the kinds, and 星标;
 // the one chosen on the accent's tint. The tags and the rest stay in the
 // drawer.
-func (a *app) phoneKinds(c *ui.Context) {
+func (a *app) phoneKinds() {
+	c := ui.Current()
 	t := c.Theme()
 	counts := a.kindCounts()
-	ui.ScrollHorizontal(c.Key("phone-kinds")).Shrink(0).FillWidth().Children(func() {
-		ui.Row(c.Key("chips")).Gap(8).Padding(2, 0, 10).Children(func() {
+	ui.ScrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.NoShrink(true), s.Width(s.Fill)).Key("phone-kinds").Children(func() {
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		ui.Row().Key("chips").Style(s.Gap(8)).Style(s.Padding(2, 0, 10)).Children(func() {
 			chip := func(key, name string, on bool, click func()) {
-				b := ui.Box(c.Key(key)).Height(32).Padding(0, 13).Radius(radiusPill).Center().Cursor(ui.CursorPointer).Label(name).
+				// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+				b := ui.Box().Key(key).Style(s.Height(32), s.Padding(0, 13), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).Label(name).
 					Transition(easeLook)
 				if on { // the accent's breath and line; the others a key's face (0.114)
-					b.Background(t.Accent.Alpha(0.1)).InsetShadow(0, 0, 0, 1, t.Accent.Alpha(0.45))
+					// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.InsetShadow(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+					b.Style(s.Background(s.Palette.Accent.Alpha(0.1))).InsetShadow(0, 0, 0, 1, s.Palette.Accent.Alpha(0.45))
 				} else {
+					// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 					keyFace(b, t, false, b.Pressed())
 				}
-				if b.Clicked() {
+				b.OnClick(func() {
 					a.later(click)
-				}
+				})
 				press(b, 0.96)
 				b.Children(func() {
-					txt := ui.Text(c, name).FontSize(textBody).NoWrap().PassThrough()
+					txt := ui.Text(name).Style(s.FontSize(textBody), s.NoWrap(true)).PassThrough(true)
 					if on {
-						txt.FontWeight(700).TextColor(t.Accent)
+						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+						// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
+						txt.Style(s.FontWeight(700)).Style(s.TextColor(s.Palette.Accent))
 					} else {
-						txt.TextColor(ink2(t))
+						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+						txt.Style(s.TextColor(ink2(t)))
 					}
 				})
 			}
@@ -392,13 +431,16 @@ func (a *app) phoneKinds(c *ui.Context) {
 // each (a topic under it, one beside it, its words, a task, its details
 // in the sheet from the foot); and a round key back to the middle. The
 // zoom is the fingers'; the lenses and the rest are the desktop's.
-func (a *app) phoneCanvasFoot(c *ui.Context) {
+func (a *app) phoneCanvasFoot() {
+	c := ui.Current()
 	t := c.Theme()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.carry != "" { // a topic taken up: its ghost under the finger
 		if n, _ := a.doc.Find(a.carry); n != nil {
-			lifted(ui.Box(c.Key("carried")).Absolute().Left(a.carryAt[0]-60).Top(a.carryAt[1]-44).Width(120).Height(36).
-				Padding(0, 12).Radius(10).Center().Background(cardColor(t)).PassThrough().Label("拿起的主题"), t).Children(func() {
-				ui.Text(c, n.Title).FontSize(textBody).FontWeight(700).SingleLine().PassThrough()
+			// TODO(mygo 1.0): .Left(a.carryAt[0] - 60) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Top(a.carryAt[1] - 44) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			lifted(ui.Box().Key("carried").Style(s.Position(s.Absolute), s.Left(a.carryAt[0]-60), s.Top(a.carryAt[1]-44), s.Width(120), s.Height(36), s.Padding(0, 12), s.Radius(10), s.Align(s.Center), s.Justify(s.Center), s.Background(cardColor(t))).PassThrough(true).Label("拿起的主题"), t).Children(func() {
+				ui.Text(n.Title).Style(s.FontSize(textBody), s.FontWeight(700), s.SingleLine(true)).PassThrough(true)
 			})
 		}
 		return
@@ -409,13 +451,13 @@ func (a *app) phoneCanvasFoot(c *ui.Context) {
 	if bar {
 		foot = 88
 	}
-	home := lifted(ui.Box(c.Key("recenter")).Absolute().Right(14).Bottom(foot).Size(44, 44).Radius(22).Center().
-		Background(cardColor(t)).Cursor(ui.CursorPointer).Label("回到中心"), t)
-	if home.Clicked() {
+	home := lifted(ui.Box().Key("recenter").Style(s.Position(s.Absolute), s.Right(14), s.Bottom(foot), s.Radius(22), s.Align(s.Center), s.Justify(s.Center), s.Background(cardColor(t)), s.Cursor(s.CursorPointer)).Style(s.Width(44), s.Height(44)).
+		Label("回到中心"), t)
+	home.OnClick(func() {
 		a.recenter()
-	}
+	})
 	press(home, 0.94)
-	home.Children(func() { glyph(c, iconTarget, 18, ink2(t)) })
+	home.Children(func() { glyph(iconTarget, 18, ink2(t)) })
 	if !bar {
 		return
 	}
@@ -434,34 +476,37 @@ func (a *app) phoneCanvasFoot(c *ui.Context) {
 		{task, iconCheck, func() { a.toggleTask(n) }},
 		{"详情", iconPanel, func() { a.panelSheet = true }},
 	}
-	lifted(ui.Row(c.Key("phone-node-bar")).Absolute().Left(12).Right(12).Bottom(16).Height(62).Padding(0, 4).Radius(16).
-		AlignItems(ui.Center).Background(cardColor(t)).Label("主题操作"), t).
+	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+	lifted(ui.Row().Key("phone-node-bar").Style(s.Position(s.Absolute), s.Left(12), s.Right(12), s.Bottom(16), s.Height(62), s.Padding(0, 4), s.Radius(16), s.Align(s.Center), s.Background(cardColor(t))).Label("主题操作"), t).
 		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 16}}).Children(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, k := range keys {
-			b := ui.Column(c.Key(k.name)).Grow(1).Basis(0).Height(54).Gap(3).Radius(12).Center().Cursor(ui.CursorPointer).Label(k.name)
-			if b.Clicked() {
+			b := ui.Column().Key(k.name).Style(s.Grow(1), s.Basis(0), s.Height(54), s.Gap(3), s.Radius(12), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).Label(k.name)
+			b.OnClick(func() {
 				a.later(k.do)
-			}
+			})
 			press(b, 0.94)
 			b.Children(func() {
-				ink := t.Text
+				ink := s.Palette.Text
 				if k.name == "详情" {
-					ink = t.Accent
+					ink = s.Palette.Accent
 				}
-				glyph(c, k.ic, 18, ink)
-				ui.Text(c, k.name).FontSize(textCaption - 1).TextColor(ink).PassThrough()
+				glyph(k.ic, 18, ink)
+				ui.Text(k.name).Style(s.FontSize(textCaption-1), s.TextColor(ink)).PassThrough(true)
 			})
 		}
 		// The rest of what is done to a topic, in a short menu over the key
 		// (topicMoreMenu).
 		look := phoneMenuLook()
-		look.At, look.Self = ui.AnchorTopEnd, ui.AnchorBottomEnd // over the key, at the bar's end
-		more := ui.Column(c.Key("更多")).Grow(1).Basis(0).Height(54).Gap(3).Radius(12).Center().Cursor(ui.CursorPointer).Label("更多").
+		look.At, look.Self = s.AnchorTopEnd, s.AnchorBottomEnd // over the key, at the bar's end
+		more := ui.Column().Key("更多").Style(s.Grow(1), s.Basis(0), s.Height(54), s.Gap(3), s.Radius(12), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).Label("更多").
 			PopoverMenuButton(a.topicMoreMenu(n), look)
 		press(more, 0.94)
 		more.Children(func() {
-			glyph(c, iconMore, 18, t.Text)
-			ui.Text(c, "更多").FontSize(textCaption - 1).PassThrough()
+			glyph(iconMore, 18, s.Palette.Text)
+			ui.Text("更多").Style(s.FontSize(textCaption - 1)).PassThrough(true)
 		})
 	})
 }
@@ -469,7 +514,7 @@ func (a *app) phoneCanvasFoot(c *ui.Context) {
 // fingerPan moves the canvas with a finger dragging its blank: the map
 // follows the finger, as a list follows it, and a finger landing stops a
 // glide. (A topic does the same, carryTopic.)
-func (a *app) fingerPan(c *ui.Context, el ui.Element, cam *camera) {
+func (a *app) fingerPan(el ui.Element, cam *camera) {
 	if dx, dy, pressed := el.Dragged(); pressed {
 		a.panBy(cam, dx, dy, el)
 	}
@@ -491,7 +536,8 @@ func (a *app) panBy(cam *camera, dx, dy float32, el ui.Element) {
 
 // panGlide carries the canvas on after a flick, slowing as a list does,
 // and stops it when slow. A pan let go is one no frame since moved.
-func (a *app) panGlide(c *ui.Context, cam *camera) {
+func (a *app) panGlide(cam *camera) {
+	c := ui.Current()
 	if a.panning && a.panSeen < a.frameN-1 {
 		a.panning = false
 		if math.Hypot(float64(a.panV[0]), float64(a.panV[1])) > 250 {
@@ -511,6 +557,7 @@ func (a *app) panGlide(c *ui.Context, cam *camera) {
 	if math.Hypot(float64(a.glide[0]), float64(a.glide[1])) < 30 {
 		a.glide = [2]float32{}
 	}
+	// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 	c.Invalidate()
 }
 
@@ -520,7 +567,8 @@ func (a *app) panGlide(c *ui.Context, cam *camera) {
 // under it, said with 撤销; a finger that moves at once pans the map.
 // The desktop's drag of a topic (Drag) would hold every finger on a topic
 // till a long press, so that the map could not be panned from one.
-func (a *app) carryTopic(c *ui.Context, el ui.Element, n *model.Node, box layout.Rect, cam *camera) {
+func (a *app) carryTopic(el ui.Element, n *model.Node, box layout.Rect, cam *camera) {
+	c := ui.Current()
 	z := cam.Zoom
 	// Asked every frame, so that MyGo hands the topic a finger's moves,
 	// and, held still, its moves after (rather than scrolling what is
@@ -557,6 +605,7 @@ func (a *app) carryTopic(c *ui.Context, el ui.Element, n *model.Node, box layout
 		a.selected, a.multi = n.ID, nil
 		a.glide = [2]float32{}
 	case !a.hold.moved:
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate() // till the half second is up
 	}
 }
@@ -584,19 +633,26 @@ func (a *app) carryDrop(id, to string) {
 // (modal): a page of its own over the place's, under a row with the way
 // back, which back and Escape take too. A window there ran past the
 // screen's edge with what it held, the user saw (0.108.1).
-func phonePage(c *ui.Context, key string, open *bool, fn func()) ui.Element {
+func phonePage(key string, open *bool, fn func()) ui.Element {
+	c := ui.Current()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !*open {
-		return ui.Box(c.Key(key)).Size(0, 0)
+		return ui.Box().Key(key).Style(s.Width(0), s.Height(0))
 	}
 	t := c.Theme()
-	page := ui.Column(c.Key(key)).Absolute().Left(0).Top(0).Right(0).Bottom(0).ZIndex(40).Background(cardColor(t)).
+	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+	page := ui.Column().Key(key).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.ZIndex(40), s.Background(cardColor(t))).
 		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{X: 24}})
-	if c.Shortcut(0, ui.KeyEscape) {
+	// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	ui.Shortcut(0, ui.KeyEscape, func() {
 		*open = false
-	}
+	})
 	page.Children(func() {
-		sheetBack(c, func() { *open = false })
-		ui.Column(c.Key("body")).Grow(1).Basis(0).MinHeight(0).Padding(12, pagePad(), 0).FillWidth().Children(fn)
+		sheetBack(func() { *open = false })
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		ui.Column().Key("body").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Style(s.Padding(12, pagePad(), 0)).Children(fn)
 	})
 	return page
 }
@@ -657,31 +713,34 @@ func (a *app) topicMoreMenu(n *model.Node) func(m *ui.Menu) {
 // (MyGo hands it to Escape, then to the back key, and leaves the app when
 // neither is taken): a map goes back to the place it was opened from, a
 // clip's page to 收集. It left the app from a map (the user's, 0.108.5).
-func (a *app) phoneBack(c *ui.Context) {
+func (a *app) phoneBack() {
 	if a.libOpen {
 		a.backTo = a.place() // where a map opened now is gone back to
 	}
+	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case a.phoneCovered():
-		if c.Shortcut(0, ui.KeyBack) {
+		// TODO(mygo 1.0): this handler changes a.libSel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		ui.Shortcut(0, ui.KeyBack, func() {
 			a.libSel = ""
-		}
+		})
 	case a.libOpen && a.barOpen: // the bar open goes back to its line, what is written kept
-		if c.Shortcut(0, ui.KeyEscape) {
+		// TODO(mygo 1.0): this handler changes a.barOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		ui.Shortcut(0, ui.KeyEscape, func() {
 			a.barOpen = false
-		}
+		})
 	case a.libOpen && (a.place() != placeToday || a.tasks.view != tasksToday || a.tasks.onMap != ""):
 		// A place or a list other than today's goes back to it, and from
 		// there out of the app, as Android's apps with places at their
 		// foot do: back on 项目 left the app (0.108.8).
-		if c.Shortcut(0, ui.KeyBack) {
+		ui.Shortcut(0, ui.KeyBack, func() {
 			a.later(func() {
 				a.goPlace(placeToday)
 				a.tasks.view, a.tasks.onMap = tasksToday, ""
 			})
-		}
+		})
 	case !a.libOpen && a.doc != nil && !a.presenting && a.editing == "":
-		if c.Shortcut(0, ui.KeyBack) {
+		ui.Shortcut(0, ui.KeyBack, func() {
 			to := a.backTo
 			a.later(func() {
 				if to == placeToday || to == placeCollect {
@@ -690,7 +749,7 @@ func (a *app) phoneBack(c *ui.Context) {
 				}
 				a.showProjects()
 			})
-		}
+		})
 	}
 }
 
@@ -698,8 +757,8 @@ func (a *app) phoneBack(c *ui.Context) {
 // sets every menu so): a card of the app's corners, rows a finger's height.
 func phoneMenuLook() ui.PopoverMenuButtonOptions {
 	return ui.PopoverMenuButtonOptions{
-		Panel: func(panel ui.Element) { panel.Radius(14).Padding(6).MinWidth(176) },
-		Item:  func(item ui.Element) { item.Padding(11, 14).Radius(10) },
+		Panel: func(panel ui.Element) { panel.Style(s.Radius(14)).Style(s.Padding(6)).Style(s.MinWidth(176)) },
+		Item:  func(item ui.Element) { item.Style(s.Padding(11, 14)).Style(s.Radius(10)) },
 	}
 }
 

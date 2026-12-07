@@ -1,8 +1,11 @@
 package screenshot
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// tool 是当前选中的标注工具，toolNone 时拖动的是选区本身。
+)
 
-// tool 是当前选中的标注工具，toolNone 时拖动的是选区本身。
 type tool int
 
 const (
@@ -18,7 +21,7 @@ type mark struct {
 	tool tool
 	pts  []pt
 	text string
-	col  ui.Color // the zero color is markColor
+	col  s.Color // the zero color is markColor
 }
 
 func (m mark) first() pt { return m.pts[0] }
@@ -56,7 +59,7 @@ const textLineHeight = 26
 // editor 是一块屏幕上的截图编辑状态，不涉及绘制，方便测试。
 type editor struct {
 	bounds ui.Rect
-	color  ui.Color // of the marks drawn next; the zero color is markColor
+	color  s.Color // of the marks drawn next; the zero color is markColor
 
 	sel    ui.Rect
 	hasSel bool
@@ -198,36 +201,36 @@ func (e *editor) visibleMarks() []mark {
 }
 
 // cursor 返回指针在 p 时该显示的形状。
-func (e *editor) cursor(p pt) ui.Cursor {
+func (e *editor) cursor(p pt) s.CursorShape {
 	if !e.hasSel || e.drag == dragCreate {
-		return ui.CursorCrosshair
+		return s.CursorCrosshair
 	}
 	if e.tool != toolNone {
 		if !contains(e.sel, p) {
-			return ui.CursorDefault
+			return s.CursorDefault
 		}
 		if e.tool == toolText {
-			return ui.CursorText
+			return s.CursorText
 		}
-		return ui.CursorCrosshair
+		return s.CursorCrosshair
 	}
 	if h, ok := hitHandle(e.sel, p); ok {
 		switch {
 		case h.X == 0:
-			return ui.CursorResizeNS
+			return s.CursorResizeNS
 		case h.Y == 0:
-			return ui.CursorResizeEW
+			return s.CursorResizeEW
 		case h.X == h.Y:
-			return ui.CursorResizeNWSE
+			return s.CursorResizeNWSE
 		default:
-			return ui.CursorResizeNESW
+			return s.CursorResizeNESW
 		}
 	}
 	if contains(e.sel, p) {
-		return ui.CursorMove
+		return s.CursorMove
 	}
 	if len(e.marks) == 0 {
-		return ui.CursorCrosshair
+		return s.CursorCrosshair
 	}
-	return ui.CursorDefault
+	return s.CursorDefault
 }

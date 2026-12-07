@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -41,10 +42,13 @@ func richNote(note string) bool { return !tableLine.MatchString(note) }
 
 // noteEditor edits n's note at place, as rich text, or as Markdown text
 // where the note has what the editor does not show.
-func (a *app) noteEditor(c *ui.Context, place string, n *model.Node, size float32, placeholder string) ui.Element {
+func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder string) ui.Element {
+	c := ui.Current()
 	if !richNote(n.Note) {
 		note := n.Note
-		in := area(c.Key(place+"-text"), &note).Lines(4, 16).Label("备注内容").Placeholder(placeholder)
+		// TODO(mygo 1.0): area no longer takes a context: give the key to the element it makes with .Key
+		in := area(&note).Lines(4, 16).Label("备注内容").Placeholder(placeholder)
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if in.Changed() {
 			a.mutate("note:"+n.ID, func() { n.Note = note })
 		}
@@ -75,20 +79,21 @@ func (a *app) noteEditor(c *ui.Context, place string, n *model.Node, size float3
 			}, func() { a.saveNoteDoc(d, n) })
 		})
 	}
+	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 	ed := richtext.Editor(c.Key(place+"-rich"), d.doc, richtext.EditorOptions{
 		Label: "备注内容", Placeholder: placeholder, Font: ui.Font{Size: size},
 		// A link of the note goes where the app's links go: to a topic, a
 		// map, a clip, as to a page of the web.
 		OnLink: func(url string) { a.later(func() { a.openLink(url) }) },
 		OnKey:  func(k ui.Key, m ui.Modifiers) bool { return d.key(k, m, take) },
-	}).Clip().Height(noteHeight(d.doc.Text(), size))
+	}).Style(s.Overflow(s.Clip)).Style(s.Height(noteHeight(d.doc.Text(), size)))
 	// In the app's look, as area: a pale shade, white with the accent's
 	// line and halo while written in.
 	th := c.Theme()
-	ed.Radius(radiusRow + 2).Transition(easeLook)
+	ed.Style(s.Radius(radiusRow + 2)).Transition(easeLook)
 	fieldFace(ed, th)
 	if ed.Focused() {
-		focusHalo(ed.Background(cardColor(th)), th)
+		focusHalo(ed.Style(s.Background(cardColor(th))), th)
 	}
 	// A picture file dropped on the note goes into it.
 	for _, f := range ed.DroppedFiles() {
@@ -103,8 +108,8 @@ func (a *app) noteEditor(c *ui.Context, place string, n *model.Node, size float3
 	}
 	d.focused = ed.Focused()
 	if r, ok := d.doc.CaretRect(); ok && d.focused && d.offerOf != "" {
-		a.offerList(c, place, &d.caretPick, func(list ui.Element) ui.Element {
-			return list.AttachTo(ed, ui.AnchorTopLeft, ui.AnchorTopLeft).Left(r.X).Top(r.Y + r.H + 6)
+		a.offerList(place, &d.caretPick, func(list ui.Element) ui.Element {
+			return list.AttachTo(ed, s.AnchorTopLeft, s.AnchorTopLeft).Style(s.Left(r.X)).Style(s.Top(r.Y + r.H + 6))
 		}, take)
 	}
 	// A double click on a picture (the caret by it) shows it large.
@@ -176,13 +181,14 @@ func (a *app) insertNotePicture(place string, n *model.Node, data []byte, ext st
 
 // notePictureButton inserts into the note edited at place the picture on
 // the clipboard, or one picked.
-func (a *app) notePictureButton(c *ui.Context, place string, n *model.Node) {
+func (a *app) notePictureButton(place string, n *model.Node) {
 	// Over an empty note it stood for one note in many: ⌘V and a dropped
 	// file put a picture in as well; it shows once there are words (0.114.1).
 	if !richNote(n.Note) || strings.TrimSpace(n.Note) == "" {
 		return
 	}
-	if ghostButton(c, "插入图片", "插入剪贴板里的图片；没有就选择图片文件。也可以把图片文件拖进备注").Clicked() {
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
+	if ghostButton("插入图片", "插入剪贴板里的图片；没有就选择图片文件。也可以把图片文件拖进备注").Clicked() {
 		if data := a.plat.ClipboardImage(); len(data) > 0 {
 			a.insertNotePicture(place, n, data, ".png")
 			return

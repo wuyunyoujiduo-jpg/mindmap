@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/embed"
 )
@@ -240,59 +241,62 @@ func (a *app) pluginState() (installed bool, m *pluginManifest) {
 }
 
 // pluginSettings is the plugin's part of the library's settings.
-func (a *app) pluginSettings(c *ui.Context) {
-	t := c.Theme()
+func (a *app) pluginSettings() {
 	installed, manifest := a.pluginState()
-	ui.Column(c).Gap(6).Children(func() {
+	ui.Column().Style(s.Gap(6)).Children(func() {
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case a.pluginBusy:
-			a.pluginProgress(c)
+			a.pluginProgress()
 		case installed:
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				label := "✓ 语义检索插件已安装"
 				if m := manifest; m != nil {
 					label += fmt.Sprintf("（版本 %d）", m.Version)
 				}
-				ui.Text(c, label).FontSize(12).TextColor(t.Success).Grow(1)
-				if busyClicked(busyKey(c, "检查更新", "看看有没有更新的插件", a.pluginChecking, true, false), a.pluginChecking, true) {
+				ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.Success), s.Grow(1))
+				if busyClicked(busyKey("检查更新", "看看有没有更新的插件", a.pluginChecking, true, false), a.pluginChecking, true) {
 					a.checkPluginUpdate()
 				}
-				if button(c, "删除").FontSize(12).Tooltip("删除后收集只按关键词搜索，可以随时再下载").Clicked() {
+				button("删除").Style(s.FontSize(12)).Tooltip("删除后收集只按关键词搜索，可以随时再下载").OnClick(func() {
 					a.removePlugin()
-				}
+				})
 			})
 		case a.localModel() != nil:
-			ui.Text(c, "✓ 正在使用应用自带的模型").FontSize(12).TextColor(t.Success)
+			ui.Text("✓ 正在使用应用自带的模型").Style(s.FontSize(12), s.TextColor(s.Palette.Success))
 		default:
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "语义检索插件：离线、免费、不上传内容，按意思搜资料并推荐相关资料。约 23MB，下载一次即可。").
-					FontSize(12).TextColor(t.TextMuted).Wrap().Grow(1)
-				if inkButton(c, "下载插件", true).Clicked() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text("语义检索插件：离线、免费、不上传内容，按意思搜资料并推荐相关资料。约 23MB，下载一次即可。").
+					Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+				inkButton("下载插件", true).OnClick(func() {
 					a.downloadPlugin()
-				}
+				})
 			})
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.pluginErr != "" {
-			ui.Text(c, "下载失败："+a.pluginErr).FontSize(12).TextColor(t.Danger).Wrap()
+			ui.Text("下载失败："+a.pluginErr).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.pluginNote != "" {
-			ui.Text(c, a.pluginNote).FontSize(12).TextColor(t.TextMuted).Wrap()
+			ui.Text(a.pluginNote).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		}
 	})
 }
 
 // pluginProgress shows how far the download got, with a way to stop it.
-func (a *app) pluginProgress(c *ui.Context) {
-	t := c.Theme()
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Spinner(c)
+func (a *app) pluginProgress() {
+	ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+		ui.Spinner()
 		label := "正在下载语义检索插件…"
 		if a.pluginSize > 0 {
 			label = fmt.Sprintf("正在下载语义检索插件… %.1f / %.1f MB", float64(a.pluginDone)/1e6, float64(a.pluginSize)/1e6)
-			progressBar(c, float32(a.pluginDone)/float32(a.pluginSize), 120)
+			progressBar(float32(a.pluginDone)/float32(a.pluginSize), 120)
 		}
-		ui.Text(c, label).FontSize(12).TextColor(t.TextMuted).Grow(1)
-		if a.pluginCancel != nil && ui.Link(c, "取消", "").FontSize(12).Clicked() {
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if a.pluginCancel != nil && ui.Link("取消", "").Style(s.FontSize(12)).Clicked() {
 			a.pluginCancel()
 		}
 	})
@@ -327,27 +331,30 @@ func (a *app) checkPluginUpdate() {
 
 // pluginBanner offers the plugin in the library once, until downloaded or
 // declined.
-func (a *app) pluginBanner(c *ui.Context) {
+func (a *app) pluginBanner() {
 	if a.cfg.PluginDeclined || a.cfg.NoEmbed || a.cfg.EmbedURL != "" || (a.localModel() != nil && !a.pluginBusy) || a.noLocalModel {
 		return
 	}
-	t := c.Theme()
-	ui.Row(c.Key("plugin-banner")).Padding(8, 12).Gap(10).AlignItems(ui.Center).Background(t.Accent.Alpha(0.08)).Children(func() {
+
+	// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("plugin-banner").Style(s.Padding(8, 12), s.Gap(10), s.Align(s.Center), s.Background(s.Palette.Accent.Alpha(0.08))).Children(func() {
 		if a.pluginBusy {
-			a.pluginProgress(c)
+			a.pluginProgress()
 			return
 		}
-		ui.Text(c, "✦ 下载语义检索插件（约 23MB，离线免费），就能按意思搜资料，比如搜「数据库变慢」找到「SQL 优化」。").
-			FontSize(12).Wrap().Grow(1)
+		ui.Text("✦ 下载语义检索插件（约 23MB，离线免费），就能按意思搜资料，比如搜「数据库变慢」找到「SQL 优化」。").
+			Style(s.FontSize(12), s.Grow(1))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.pluginErr != "" {
-			ui.Text(c, "下载失败，可以重试").FontSize(12).TextColor(t.Danger).Tooltip(a.pluginErr)
+			ui.Text("下载失败，可以重试").Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Tooltip(a.pluginErr)
 		}
-		if inkButton(c, "下载", true).Clicked() {
+		inkButton("下载", true).OnClick(func() {
 			a.downloadPlugin()
-		}
-		if button(c, "不用了").Tooltip("以后可以在设置 → 资料整理里下载").Clicked() {
+		})
+		// TODO(mygo 1.0): this handler changes a.cfg.PluginDeclined, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		button("不用了").Tooltip("以后可以在设置 → 资料整理里下载").OnClick(func() {
 			a.cfg.PluginDeclined = true
 			a.cfg.save()
-		}
+		})
 	})
 }

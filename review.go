@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 )
@@ -14,7 +15,8 @@ import (
 // figures, then what was done in it, what is late and still to do (put on
 // today in one go), the thoughts kept in it, and how much still waits for
 // a place. Nothing is asked of an AI: it is what the maps and 收集 hold.
-func (a *app) weekReview(c *ui.Context, all []taskItem) {
+func (a *app) weekReview(all []taskItem) {
+	c := ui.Current()
 	t := c.Theme()
 	now := a.now()
 	day := today(now)
@@ -57,82 +59,93 @@ func (a *app) weekReview(c *ui.Context, all []taskItem) {
 	}
 	// Which week, the way to the one before and back, and the week as a
 	// report to paste elsewhere.
-	ui.Row(c.Key("review-week")).Gap(4).AlignItems(ui.Center).FillWidth().Children(func() {
-		if iconButton(c, iconBack, "上一周", "往前一周", 24, true).Clicked() {
+	ui.Row().Key("review-week").Style(s.Gap(4), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+		// TODO(mygo 1.0): this handler changes a.tasks.reviewBack, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		iconButton(iconBack, "上一周", "往前一周", 24, true).OnClick(func() {
 			a.tasks.reviewBack++
-		}
-		if iconButton(c, iconForward, "下一周", "往后一周", 24, back > 0).Clicked() && back > 0 {
+		})
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if iconButton(iconForward, "下一周", "往后一周", 24, back > 0).Clicked() && back > 0 {
 			a.tasks.reviewBack--
 		}
-		ui.Text(c, fmt.Sprintf("%s：%d月%d日 – %d月%d日", which, from.Month(), from.Day(), last.Month(), last.Day())).FontSize(textSmall).TextColor(t.TextMuted).Margin(0, 0, 0, 4)
-		ui.Spacer(c)
-		if len(done)+len(late)+len(kept) > 0 && textLink(c, "复制成周报", "把这一周复制成一段 Markdown").Clicked() {
+		ui.Textf("%s：%d月%d日 – %d月%d日", which, from.Month(), from.Day(), last.Month(), last.Day()).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.Margin(0, 0, 0, 4))
+		ui.Spacer()
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if len(done)+len(late)+len(kept) > 0 && textLink("复制成周报", "把这一周复制成一段 Markdown").Clicked() {
 			a.plat.CopyText(weekReport(which, from, last, done, late, kept))
 			a.tell("周报已复制，可以粘贴到别处")
 		}
 	})
-	figures(c, figure{len(done), "件做完"}, figure{len(late), "件拖着"}, figure{len(kept), "条随记"}, figure{waiting, "条等着归位"})
+	figures(figure{len(done), "件做完"}, figure{len(late), "件拖着"}, figure{len(kept), "条随记"}, figure{waiting, "条等着归位"})
 	if len(done)+len(late)+len(kept) == 0 {
-		emptyState(c, "review", "history", which+"没有可以回顾的", "做完的任务、逾期没做的任务和"+which+"记下的随记，会汇总在这里。", nil)
+		emptyState("review", "history", which+"没有可以回顾的", "做完的任务、逾期没做的任务和"+which+"记下的随记，会汇总在这里。", nil)
 		return
 	}
 	part := func(key, title string, n int, right func(), body func()) {
 		if n == 0 {
 			return
 		}
-		ui.Column(c.Key(key)).Margin(14, 0, 0).FillWidth().Children(func() {
-			trayHead(c, "head", title, fmt.Sprint(n), right)
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		ui.Column().Key(key).Style(s.Margin(14, 0, 0)).Style(s.Width(s.Fill)).Children(func() {
+			trayHead("head", title, fmt.Sprint(n), right)
 			body()
 		})
 	}
 	part("review-done", which+"做完的", len(done), nil, func() {
-		listCard(c, "rows").Children(func() {
+		listCard("rows").Children(func() {
 			for _, it := range done {
-				a.doneRow(c, it)
+				a.doneRow(it)
 			}
 		})
 	})
 	part("review-late", "拖着的", len(late), func() {
-		if textLink(c, "顺延到今天", "把拖着的都改到今天").Clicked() {
+		textLink("顺延到今天", "把拖着的都改到今天").OnClick(func() {
 			items := late
 			a.later(func() { a.postponeToToday(items) })
-		}
+		})
 	}, func() {
-		listCard(c, "rows").Children(func() {
+		listCard("rows").Children(func() {
 			for _, it := range late {
-				a.taskRow(c, it, true)
+				a.taskRow(it, true)
 			}
 		})
 	})
 	part("review-kept", which+"记下的随记", len(kept), nil, func() {
 		for i, cl := range kept {
 			if i == 12 {
-				ui.Text(c, fmt.Sprintf("还有 %d 条，在收集里", len(kept)-i)).FontSize(textCaption).TextColor(faint(t)).Margin(6, 8, 0)
+				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+				ui.Textf("还有 %d 条，在收集里", len(kept)-i).Style(s.FontSize(textCaption), s.TextColor(faint(t))).Style(s.Margin(6, 8, 0))
 				break
 			}
 			id := cl.ID
 			text, _, _ := strings.Cut(strings.TrimSpace(library.Mask(cl.Text)), "\n")
-			row := ui.Row(c.Key("kept:"+id)).MinHeight(40).Padding(6, 8).Gap(10).AlignItems(ui.Center).FillWidth().Cursor(ui.CursorPointer).
-				Label("随记 "+cl.Label()).BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(0.55)).Background(t.Text.Alpha(0)).Transition(rowMotion)
-			if row.Hovered() {
-				row.Background(t.Text.Alpha(0.035))
-			}
-			if row.Clicked() {
+			// TODO(mygo 1.0): .BorderColor(s.Palette.Border.Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+			row := ui.Row().Key("kept:"+id).Style(s.MinHeight(40), s.Padding(6, 8), s.Gap(10), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.BorderColor(s.Palette.
+				Border.Alpha(0.55)), s.Background(s.Palette.
+				Text.Alpha(0)), s.BorderWidth(0, 0, 1, 0)).Label("随记 " + cl.Label()).Transition(rowMotion)
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+			row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.035))))
+			row.OnClick(func() {
 				a.later(func() { a.showClip(id) })
-			}
+			})
 			row.Children(func() {
-				ui.Box(c).Size(6, 6).Radius(3).Background(clipColor(cl.Kind)).Shrink(0)
-				ui.Text(c, text).FontSize(textBody).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
-				ui.Text(c, reviewDay(cl.Created, now)).FontSize(textCaption).TextColor(t.TextMuted).NoWrap().PassThrough()
+				// TODO(mygo 1.0): .Background(clipColor(cl.Kind)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(s.Width(6), s.Height(6)).Style(s.Radius(3), s.Background(clipColor(cl.Kind)), s.NoShrink(true))
+				ui.Text(text).Style(s.FontSize(textBody), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
+				ui.Text(reviewDay(cl.Created, now)).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.NoWrap(true)).PassThrough(true)
 			})
 		}
 	})
 	if waiting > 0 {
-		ui.Row(c.Key("review-waiting")).Margin(16, 0, 0).Padding(0, 8).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-			ui.Text(c, fmt.Sprintf("还有 %d 条等着归位", waiting)).FontSize(textSmall).TextColor(t.TextMuted)
-			if textLink(c, "去整理 ›", "去整理").Clicked() {
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		ui.Row().Key("review-waiting").Style(s.Margin(16, 0, 0)).Style(s.Padding(0, 8), s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+			ui.Textf("还有 %d 条等着归位", waiting).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted))
+			// TODO(mygo 1.0): this handler changes a.tasks.view, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			textLink("去整理 ›", "去整理").OnClick(func() {
 				a.tasks.view = tasksWaiting
-			}
+			})
 		})
 	}
 }

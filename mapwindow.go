@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -61,21 +62,24 @@ func (a *app) toMain(fn func(m *app)) {
 
 // secondBar is the top row of a map's own window: the directory's key,
 // and the search of everything, which opens a map here.
-func (a *app) secondBar(c *ui.Context) {
+func (a *app) secondBar() {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.TitleBar() returns a ui.Reader[ui.TitleBar] in 1.0: read it with Get in a binding to follow it
 	bar := c.TitleBar()
-	ui.Row(c.Key("top-bar")).Height(toolbarHeight).Padding(0, max(10, bar.Right), 0, max(12, bar.Left+6)).Gap(10).AlignItems(ui.Center).
-		Shrink(0).FillWidth().DragWindow().ZIndex(20).Children(func() {
+	// TODO(mygo 1.0): .Padding(max(10, bar.Right)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("top-bar").Style(s.Height(toolbarHeight), s.Padding(0, max(10, bar.Right), 0, max(12, bar.Left+6)), s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill), s.ZIndex(20)).DragWindow().Children(func() {
 		side := "收起侧栏"
 		if a.cfg.HideTree {
 			side = "显示侧栏"
 		}
-		if kubaiKey(c, "sidebar", side, side, false, true).Clicked() {
+		// TODO(mygo 1.0): this handler changes a.cfg.HideTree, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		kubaiKey("sidebar", side, side, false, true).OnClick(func() {
 			a.cfg.HideTree = !a.cfg.HideTree
-		}
-		ui.Spacer(c)
-		if kubaiKey(c, "search", "搜索全部", "搜索导图和主题", false, true).Clicked() {
+		})
+		ui.Spacer()
+		kubaiKey("search", "搜索全部", "搜索导图和主题", false, true).OnClick(func() {
 			a.later(func() { a.openPalette(paletteAll) })
-		}
+		})
 	})
 }
 
@@ -172,7 +176,7 @@ func (d *desktop) OpenMapWindow(path string) {
 		delete(d.maps, w)
 		d.win.Update(func() {}) // the main window reads what it wrote
 	})
-	w.Center()
+	w.Style(s.Align(s.Center), s.Justify(s.Center))
 	w.Show()
 	w.Focus()
 }

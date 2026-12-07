@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -300,21 +301,25 @@ func (a *app) askRepo() {
 }
 
 // fromTextView is the window to paste text into, to make nodes of.
-func (a *app) fromTextView(c *ui.Context) {
-	t := c.Theme()
-	modal(c, "from-text", &a.fromTextOpen, func() {
+func (a *app) fromTextView() {
+	c := ui.Current()
+	modal("from-text", &a.fromTextOpen, func() {
+		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		_, h := c.Size()
-		ui.Column(c).Gap(12).Width(modalRoom(c, "from-text", 640)).Children(func() {
-			ui.Text(c, "从文本生成导图").FontSize(17).Bold()
-			ui.Text(c, "粘贴需求文档、会议记录或和 AI 的对话，AI 会整理成主题挂在当前画布的中心主题下，你确认后才添加。没有设置 AI 时，按缩进 / 列表直接转成主题。").
-				FontSize(12).TextColor(t.TextMuted).Wrap()
-			area(c.Key("text"), &a.fromText).Lines(10, int(max(10, (h-320)/18))).Placeholder("粘贴文本…").AutoFocus().FillWidth()
-			ui.Row(c).Gap(8).Children(func() {
-				ui.Spacer(c)
-				if button(c, "取消").Clicked() {
+		ui.Column().Style(s.Gap(12), s.Width(modalRoom("from-text", 640))).Children(func() {
+			ui.Text("从文本生成导图").Style(s.FontSize(17), s.FontWeight(s.Bold))
+			ui.Text("粘贴需求文档、会议记录或和 AI 的对话，AI 会整理成主题挂在当前画布的中心主题下，你确认后才添加。没有设置 AI 时，按缩进 / 列表直接转成主题。").
+				Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			// TODO(mygo 1.0): area no longer takes a context: give the key to the element it makes with .Key
+			area(&a.fromText).Lines(10, int(max(10, (h-320)/18))).Placeholder("粘贴文本…").AutoFocus().Style(s.Width(s.Fill))
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				ui.Spacer()
+				// TODO(mygo 1.0): this handler changes a.fromTextOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				button("取消").OnClick(func() {
 					a.fromTextOpen = false
-				}
-				if button(c, "按缩进直接转换").Disabled(strings.TrimSpace(a.fromText) == "").Clicked() {
+				})
+				// TODO(mygo 1.0): this handler changes a.fromText, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				button("按缩进直接转换").Disabled(strings.TrimSpace(a.fromText) == "").OnClick(func() {
 					text := a.fromText
 					a.fromTextOpen, a.fromText = false, ""
 					a.later(func() {
@@ -323,12 +328,12 @@ func (a *app) fromTextView(c *ui.Context) {
 						a.clip = nil
 						a.paste()
 					})
-				}
-				if inkButton(c, "用 AI 整理", strings.TrimSpace(a.fromText) != "" && providerKey(a.cfg) != "").Clicked() {
+				})
+				inkButton("用 AI 整理", strings.TrimSpace(a.fromText) != "" && providerKey(a.cfg) != "").OnClick(func() {
 					text := a.fromText
 					a.fromTextOpen, a.fromText = false, ""
 					a.later(func() { a.aiFromText(text) })
-				}
+				})
 			})
 		})
 	})

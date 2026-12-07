@@ -3,6 +3,7 @@ package screenshot
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -147,17 +148,17 @@ func TestDoubleClickCopies(t *testing.T) {
 
 func TestCursor(t *testing.T) {
 	e := newEditor()
-	if e.cursor(pt{10, 10}) != ui.CursorCrosshair {
+	if e.cursor(pt{10, 10}) != s.CursorCrosshair {
 		t.Error("没有选区时是十字")
 	}
 	drag(e, pt{100, 100}, pt{300, 200})
-	cases := map[pt]ui.Cursor{
-		{100, 100}: ui.CursorResizeNWSE,
-		{300, 100}: ui.CursorResizeNESW,
-		{200, 100}: ui.CursorResizeNS,
-		{300, 150}: ui.CursorResizeEW,
-		{200, 150}: ui.CursorMove,
-		{500, 500}: ui.CursorCrosshair,
+	cases := map[pt]s.CursorShape{
+		{100, 100}: s.CursorResizeNWSE,
+		{300, 100}: s.CursorResizeNESW,
+		{200, 100}: s.CursorResizeNS,
+		{300, 150}: s.CursorResizeEW,
+		{200, 150}: s.CursorMove,
+		{500, 500}: s.CursorCrosshair,
 	}
 	for p, want := range cases {
 		if got := e.cursor(p); got != want {
