@@ -56,3 +56,30 @@ func livePose(id string) style.Transform {
 	}
 	return t
 }
+
+// focusAs is 0.11's FocusBind of an app's string: el has the focus while
+// *v is value, as soon as it is made, and it taking the focus sets *v to
+// value, and losing it, to none. FocusBind of 1.0 binds a signal, set to
+// none as the last of its elements goes, as all go when the views are made
+// anew.
+func focusAs(el ui.Element, v *string, value string) ui.Element {
+	el.Focusable()
+	gen := redraw.Peek()
+	el.OnFocus(func(in bool) {
+		if redraw.Peek() != gen {
+			return // it left as the views were made anew
+		}
+		switch {
+		case in && *v != value:
+			*v = value
+			touch()
+		case !in && *v == value:
+			*v = ""
+			touch()
+		}
+	})
+	if *v == value {
+		el.AutoFocus()
+	}
+	return el
+}

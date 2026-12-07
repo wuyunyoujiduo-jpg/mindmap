@@ -265,7 +265,6 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 		bar := ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(left), style.X(func() float32 { return shift.Get() }), style.Top(6), style.Height(tlRowH-12), style.Width(func() float32 { return max(w+grow.Get(), dayW) }), style.Radius(4), style.Background(col.Alpha(0.85)), style.Cursor(style.CursorGrab)).Tooltip(n.Title + " · " + dateRange(task)).Label("条 " + n.Title)
 		if milestone {
 			const m = 13 // a diamond on the due day
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			bar.Style(style.Width(m), style.Height(m)).Style(style.Top((tlRowH - m) / 2)).Style(style.Left(left + dayW/2 - m/2)).Style(style.Radius(2)).Style(style.Rotate(45))
 		}
 		if task.Overdue(a.now()) {

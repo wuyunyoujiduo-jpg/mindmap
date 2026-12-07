@@ -66,57 +66,50 @@ func (a *app) outlineView() {
 	}
 	// Where the lines were drawn: those built in the last frame, and no
 	// others.
-	was := a.outlineRowAt
-	a.outlineRowAt = make(map[string]ui.Rect, len(was))
-	st := a.outlineList(a.doc.ID)
-	if f := a.outlineFocus; f != a.outlineFocusWas {
-		a.outlineFocusWas = f
-		if _, built := was[f]; !built && f != "" && f != outlineBlockFocus {
-			if i := a.outlineIndex(rows, f); i >= 0 {
-				st.ScrollIntoView(i + 1)
-			} else if f == a.doc.Root.ID {
-				st.ScrollIntoView(0)
-			}
-		}
+	// The lines built when the views were made last: one the focus goes
+	// to that is not is scrolled to.
+	was := outlineEls
+	outlineEls = make(map[string]ui.Element, len(was))
+	ids := make([]string, 0, len(rows)+1)
+	at := make(map[string]int, len(rows)+1)
+	ids = append(ids, a.doc.Root.ID)
+	for i, r := range rows {
+		at[r.node.ID] = i + 1
+		ids = append(ids, r.node.ID)
 	}
-	root := a.doc.Root
-	// TODO(mygo 1.0): ItemKey is gone: a collection's key is its second argument (ui.List(items, key, row))
-	list := ui.List(st, len(rows)+1).Key("outline:"+a.doc.ID).Style(s.Grow(1), s.Padding(32, 0), s.Gap(4)).ObserveInput(a.stepEnds).
-		ItemKey(func(i int) any {
-			if i == 0 {
-				return root.ID
-			}
-			return rows[i-1].node.ID
-		}).
-		FocusBind(&a.outlineFocus, outlineBlockFocus).Label("大纲")
-	a.outlineBlockKeys(list, rows)
-	// Where the pointer is, in the window, which a line dragged from
-	// selects to: the list sees it move over the other lines.
-	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-	if _, y, ok := list.PointerPosition(); ok {
-		a.outlineDragY = list.Bounds().Y + y
-	}
-	a.outlineDragSeen = false
-	// TODO(mygo 1.0): .Rows is not in 1.0: see docs/ui/migration.md
-	list.Rows(func(r ui.ListRow) {
-		c := r.Context
+	list := ui.List(ids, func(id string) string { return id }, func(id string, _ ui.ListRow) {
+		i := at[id]
 		// The lines are a column in the page's middle, as wide as reads
 		// well, each row its part of it.
-		ui.Box(c).Style(s.Width(s.Fill)).Children(func() {
+		ui.Box().Style(s.Width(s.Fill)).Children(func() {
 			side := float32(40)
 			if narrowLayout {
 				side = pagePad()
 			}
-			ui.Column(c).Style(s.Padding(0, side), s.Gap(4), s.MaxWidth(860), s.Margin(0, s.AutoMargin), s.Width(s.Fill)).Children(func() {
-				if r.Index == 0 {
-					a.outlineHead(c, len(rows) == 0)
+			ui.Column().Style(s.Padding(0, side), s.Gap(4), s.MaxWidth(860), s.Margin(0, s.AutoMargin), s.Width(s.Fill)).Children(func() {
+				if i == 0 {
+					a.outlineHead(len(rows) == 0)
 					return
 				}
-				a.outlineLine(c.Key(rows[r.Index-1].node.ID), rows, r.Index-1)
+				a.outlineLine(rows, i-1)
 			})
 		})
 	})
-	a.outlineDrag(rows)
+	list.TrackScroll(a.outlineList(a.doc.ID))
+	list.Key("outline:"+a.doc.ID).Style(s.Grow(1), s.Padding(32, 0), s.Gap(4)).ObserveInput(a.stepEnds).Label("大纲")
+	focusAs(list.Element, &a.outlineFocus, outlineBlockFocus)
+	if f := a.outlineFocus; f != a.outlineFocusWas {
+		a.outlineFocusWas = f
+		if _, built := was[f]; !built && f != "" && f != outlineBlockFocus {
+			if i, ok := at[f]; ok {
+				list.ScrollTo(i, 0)
+			} else if f == a.doc.Root.ID {
+				list.ScrollTo(0, 0)
+			}
+		}
+	}
+	a.outlineBlockKeys(list.Element, rows)
+	a.outlineDrag()
 	if narrowLayout {
 		a.outlineKeys()
 	}
@@ -159,15 +152,14 @@ func (a *app) outlineKeys() {
 	})
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-// outlineList is the list of a canvas's outline: where it is scrolled to,
+// outlineList is where the list of a canvas's outline is scrolled to,
 // each canvas its own.
-func (a *app) outlineList(id string) *ui.ListState {
+func (a *app) outlineList(id string) *ui.ScrollState {
 	if a.outlineLists == nil || len(a.outlineLists) > 64 && a.outlineLists[id] == nil { // of canvases long left
-		a.outlineLists = map[string]*ui.ListState{}
+		a.outlineLists = map[string]*ui.ScrollState{}
 	}
 	if a.outlineLists[id] == nil {
-		a.outlineLists[id] = &ui.ListState{}
+		a.outlineLists[id] = ui.NewScrollState()
 	}
 	return a.outlineLists[id]
 }
@@ -176,26 +168,28 @@ func (a *app) outlineList(id string) *ui.ListState {
 // with no line under it, how to write the first.
 func (a *app) outlineHead(empty bool) {
 	root := a.doc.Root
-	title := root.Title
+	title := a.outlineWords(root)
 	head := ui.Box().Style(s.Padding(0, 0, 4))
 	head.Children(func() {
-		in := textInputBase(&title).
-			Placeholder("中心主题").Key("outline-root").Style(s.FontSize(26), s.FontWeight(700), s.LetterSpacing(-0.7), s.Width(s.Fill)).
-			FocusBind(&a.outlineFocus, root.ID)
-		in.OnChange(func() {
+		down := func() {
 			defer touch()
-			a.mutate("title:"+root.ID, func() { root.Title = title })
-		})
-		if in.Focused() {
-			a.selected = root.ID
-		}
-		if in.Submitted() || in.Shortcut(0, ui.KeyDown) {
 			if len(root.Children) == 0 {
 				a.outlineAdd(root.ID, true)
 			} else {
 				a.outlineFocus = root.Children[0].ID
 			}
 		}
+		ti := textInputBase(title).Placeholder("中心主题").OnSubmit(down)
+		in := ti.Key("outline-root").Style(s.FontSize(26), s.FontWeight(700), s.LetterSpacing(-0.7), s.Width(s.Fill))
+		focusAs(in, &a.outlineFocus, root.ID)
+		in.OnChange(func() {
+			defer touch()
+			a.mutate("title:"+root.ID, func() { root.Title = *title })
+		})
+		if a.outlineFocus == root.ID {
+			a.selected = root.ID
+		}
+		in.OnShortcut(0, ui.KeyDown, down)
 	})
 	ui.Box().Style(s.Height(8))
 	if empty {
@@ -212,31 +206,83 @@ func (a *app) outlineHead(empty bool) {
 // list's edge, the row is built no more, and the drag ended there, the
 // selection no longer growing. While it is not built, the press lasts
 // till the pointer is let go (outlineLetGo).
-func (a *app) outlineDrag(rows []outlineRow) {
-	c := ui.Current()
-	from := a.outlineDragFrom
-	if from == "" {
+//
+// The line's field hears the drag (outlineLineDrag), and the lines it
+// selects show it at once (outlineLive). The views are made anew only as
+// it is let go (bridge.go's held), when this ends it: there, or, the line
+// it began on gone from view, wherever.
+func (a *app) outlineDrag() {
+	if a.outlineDragFrom == "" || held() {
 		return
 	}
-	if !a.outlineDragSeen {
-		a.outlinePressed = !a.outlineLetGo && a.outlineIndex(rows, from) >= 0
+	a.outlineDragFrom, a.outlineLetGo = "", false
+	outlineLive.Set(outlineSpan{})
+	if a.outlineBlock {
+		a.outlineFocus = outlineBlockFocus // the drag ended: the lines take the keys
 	}
-	// Up to where it was let go: the pointer's place may come a frame
-	// after the press it moves with.
-	block := a.outlineBlock
-	if over := a.outlineRowUnder(a.outlineDragY); over != "" && over != from {
-		a.outlineSelect(rows, from, over)
-	} else if over == from && a.outlineBlock {
-		a.outlineBlock, a.multi, a.selected = false, nil, from
+}
+
+// outlineSpan is what a drag from a line selects as it goes: the rows
+// from lo to hi, once it has said (set).
+type outlineSpan struct {
+	lo, hi   int
+	set, any bool
+}
+
+// What the outline keeps outside the views made anew: each line's words,
+// by its topic, so that its field stays the same field to the bridge (its
+// caret kept); the lines built, whose places outlineRects reads; and the
+// lines a drag selects, shown as it goes.
+var (
+	outlineWordsOf = map[string]*string{}
+	outlineEls     = map[string]ui.Element{}
+	outlineLive    = ui.NewSignal(outlineSpan{})
+)
+
+// outlineWords is the words of the field of n's line, as its title says.
+func (a *app) outlineWords(n *model.Node) *string {
+	p := outlineWordsOf[n.ID]
+	if p == nil {
+		if len(outlineWordsOf) > 4096 {
+			clear(outlineWordsOf)
+		}
+		p = new(string)
+		outlineWordsOf[n.ID] = p
 	}
-	if !a.outlinePressed {
-		a.outlineDragFrom, a.outlineLetGo = "", false
-		if a.outlineBlock {
-			a.outlineFocus = outlineBlockFocus // the drag ended: the lines take the keys
+	*p = n.Title
+	if a.outlineFocus != n.ID && focusField == p {
+		leaveField() // the focus went to another line: this one does not take it back
+	}
+	return p
+}
+
+// outlineRects reads where the lines built are, in the window.
+func (a *app) outlineRects() {
+	a.outlineRowAt = make(map[string]ui.Rect, len(outlineEls))
+	for id, el := range outlineEls {
+		if el.Valid() {
+			a.outlineRowAt[id] = el.Bounds()
 		}
 	}
-	if a.outlineBlock != block {
-		touch() // the lines are drawn again, as selected or not
+}
+
+// outlineLineDrag is a drag from the line of from, at a height of the
+// window: onto others it selects the lines whole; back on the line, its
+// text is selected again.
+func (a *app) outlineLineDrag(rows []outlineRow, from string, y float32) {
+	a.outlineDragY = y
+	a.outlineRects()
+	over := a.outlineRowUnder(y)
+	switch {
+	case over != "" && over != from:
+		a.outlineSelect(rows, from, over)
+		i, j := a.outlineIndex(rows, from), a.outlineIndex(rows, over)
+		outlineLive.Set(outlineSpan{lo: min(i, j), hi: max(i, j), set: true, any: true})
+	case over == from:
+		if a.outlineBlock {
+			a.outlineBlock, a.multi, a.selected = false, nil, from
+		}
+		outlineLive.Set(outlineSpan{set: true})
 	}
 }
 
@@ -247,12 +293,16 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 	outlineBuilt++
 
 	n, depth := rows[i].node, rows[i].depth
-	title := n.Title
+	title := a.outlineWords(n)
 	line := ui.Row().Style(s.Padding(3, 0, 3, float32(depth)*26), s.Gap(8), s.Align(s.Start), s.Radius(6))
-	a.outlineRowAt[n.ID] = line.Bounds()
-	if a.outlineBlock && a.isSelected(n.ID) {
-		line.Style(s.Background(s.Palette.Accent.Alpha(0.18)))
-	}
+	outlineEls[n.ID] = line
+	chosen := a.outlineBlock && a.isSelected(n.ID)
+	line.Style(s.When(func() bool {
+		if l := outlineLive.Get(); l.set {
+			return l.any && l.lo <= i && i <= l.hi
+		}
+		return chosen
+	}, s.Background(s.Palette.Accent.Alpha(0.18))))
 	line.Children(func() {
 		// The bullet: a dot, or, for a line with lines under it, an arrow
 		// that folds them.
@@ -299,9 +349,17 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 			size = 16
 		}
 		// A long line wraps: the field grows to show it all.
-		in := textAreaBase(&title).Lines(1, 30).
-			Placeholder("输入内容").Key("line").Style(s.FontSize(size), s.Grow(1), s.Shrink(1), s.MinWidth(40)).
-			Label("大纲 "+n.Title).FocusBind(&a.outlineFocus, n.ID)
+		// Lines pasted, as copied from here or another outliner, come in
+		// as lines after this one, nested as they were.
+		ta := textAreaBase(title).Lines(1, 30).Placeholder("输入内容").OnPaste(func(text string) bool {
+			if !strings.Contains(strings.TrimSpace(text), "\n") {
+				return false
+			}
+			a.later(func() { a.outlinePaste(n.ID) })
+			return true
+		})
+		in := ta.Key("line").Style(s.FontSize(size), s.Grow(1), s.Shrink(1), s.MinWidth(40)).Label("大纲 " + n.Title)
+		focusAs(in, &a.outlineFocus, n.ID)
 		if depth == 0 {
 			in.Style(s.FontWeight(700))
 		}
@@ -310,14 +368,14 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 		}
 		in.OnChange(func() {
 			defer touch()
-			title = strings.ReplaceAll(strings.ReplaceAll(title, "\r", ""), "\n", " ") // a title is one line
-			a.mutate("title:"+n.ID, func() { n.Title = title })
+			*title = strings.ReplaceAll(strings.ReplaceAll(*title, "\r", ""), "\n", " ") // a title is one line
+			a.mutate("title:"+n.ID, func() { n.Title = *title })
 		})
-		if in.Focused() && !a.outlineBlock {
+		if a.outlineFocus == n.ID && !a.outlineBlock {
 			a.selected, a.multi = n.ID, nil
-			a.titleTagOffer(in, "outline:"+n.ID, title, func(part, tag string) { a.takeFieldTag(n, part, tag) })
+			a.titleTagOffer(in, "outline:"+n.ID, *title, func(part, tag string) { a.takeFieldTag(n, part, tag) })
 		}
-		a.fieldTitleTags(in, "outline:"+n.ID, n, title, false)
+		a.fieldTitleTags(in, "outline:"+n.ID, n, *title, false)
 		// Its tags after it, each taken off by a click, as on the canvas.
 		for _, tag := range n.Tags {
 			chip := tagChip(tag, tag+" ✕", false, 12).KeepFocus().Style(s.NoShrink(true)).
@@ -328,23 +386,28 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 			})
 		}
 		// A drag from the line selects lines whole (outlineDrag): pressed
-		// as it begins, held wherever the pointer goes after.
-		// TODO(mygo 1.0): PressedButton is gone: read Button of .OnPointer's ui.PointerEvent
-		switch button, held := in.PressedButton(); {
-		case in.Pressed() && a.outlineDragFrom != n.ID:
-			a.outlineDragFrom, a.outlineLetGo = n.ID, false
-			a.outlineDragSeen, a.outlinePressed = true, true
-		case n.ID == a.outlineDragFrom:
-			a.outlineDragSeen, a.outlinePressed = true, held && button == 0
-		}
-		// Lines pasted, as copied from here or another outliner, come in
-		// as lines after this one, nested as they were.
-		in.OnPaste(func(text string) bool {
-			if !strings.Contains(strings.TrimSpace(text), "\n") {
-				return false
+		// as it begins, the field holding the pointer wherever it goes.
+		in.OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				if ev.Button == 0 {
+					a.outlineDragFrom, a.outlineLetGo = n.ID, false
+					outlineLive.Set(outlineSpan{})
+				}
+			case ui.PointerMove:
+				if a.outlineDragFrom == n.ID && ev.Button == 0 {
+					a.outlineLineDrag(rows, n.ID, ev.Window.Y)
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				if a.outlineDragFrom == n.ID {
+					a.outlineDragFrom = ""
+					outlineLive.Set(outlineSpan{})
+					if a.outlineBlock {
+						a.outlineFocus = outlineBlockFocus
+					}
+					touch()
+				}
 			}
-			a.later(func() { a.outlinePaste(n.ID) })
-			return true
 		})
 		prev, next := "", ""
 		if i > 0 {
@@ -359,8 +422,7 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 		// comes first, makes the outline's keys. Return adds a line, Tab
 		// indents, the arrows go to the line above or below, Backspace on
 		// an empty line deletes it.
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		in.HandleInput(func(ev ui.InputEvent) bool {
+		handleInput(in, func(ev ui.InputEvent) bool {
 			if ev.Kind != ui.InputKeyDown {
 				return false
 			}
@@ -489,7 +551,7 @@ func (a *app) outlineBlockKeys(col ui.Element, rows []outlineRow) {
 	}
 	// ⌘C, ⌘X and ⌘A come as the Edit menu's commands, which take the keys
 	// first, as Delete may.
-	col.HandleInput(func(ev ui.InputEvent) bool {
+	handleInput(col, func(ev ui.InputEvent) bool {
 		if ev.Kind != ui.InputCommand || !a.outlineBlock {
 			return false
 		}
@@ -516,32 +578,44 @@ func (a *app) outlineBlockKeys(col ui.Element, rows []outlineRow) {
 		a.outlineBlock, a.multi, a.selected = false, nil, id
 		a.outlineFocus = id
 	}
-	switch {
-	case col.Shortcut(ui.Shift, ui.KeyUp) && end > 0:
-		a.outlineSelect(rows, a.outlineAnchor, rows[end-1].node.ID)
-	case col.Shortcut(ui.Shift, ui.KeyDown) && end+1 < len(rows):
-		a.outlineSelect(rows, a.outlineAnchor, rows[end+1].node.ID)
-	case col.Shortcut(ui.Cmd, ui.KeyC):
-		a.copyNodes(false)
-	case col.Shortcut(ui.Cmd, ui.KeyX):
+	on := func(mods ui.Modifiers, k ui.Key, fn func()) {
+		col.OnShortcut(mods, k, func() {
+			defer touch()
+			fn()
+		})
+	}
+	on(ui.Shift, ui.KeyUp, func() {
+		if end > 0 {
+			a.outlineSelect(rows, a.outlineAnchor, rows[end-1].node.ID)
+		}
+	})
+	on(ui.Shift, ui.KeyDown, func() {
+		if end+1 < len(rows) {
+			a.outlineSelect(rows, a.outlineAnchor, rows[end+1].node.ID)
+		}
+	})
+	on(ui.Cmd, ui.KeyC, func() { a.copyNodes(false) })
+	on(ui.Cmd, ui.KeyX, func() {
 		a.copyNodes(true)
 		a.outlineBlock = false
 		a.outlineFocus = a.selected
-	case col.Shortcut(0, ui.KeyBackspace), col.Shortcut(0, ui.KeyDelete):
-		a.deleteSelection()
-		a.outlineBlock = false
-		a.outlineFocus = a.selected
-	case col.Shortcut(ui.Cmd, ui.KeyA):
+	})
+	for _, k := range []ui.Key{ui.KeyBackspace, ui.KeyDelete} {
+		on(0, k, func() {
+			a.deleteSelection()
+			a.outlineBlock = false
+			a.outlineFocus = a.selected
+		})
+	}
+	on(ui.Cmd, ui.KeyA, func() {
 		if len(rows) > 0 {
 			a.outlineSelect(rows, rows[0].node.ID, rows[len(rows)-1].node.ID)
 		}
-	case col.Shortcut(0, ui.KeyEscape), col.Shortcut(0, ui.KeyEnter):
-		edit(a.outlineEnd)
-	case col.Shortcut(0, ui.KeyUp):
-		edit(rows[max(end-1, 0)].node.ID)
-	case col.Shortcut(0, ui.KeyDown):
-		edit(rows[min(end+1, len(rows)-1)].node.ID)
-	}
+	})
+	on(0, ui.KeyEscape, func() { edit(a.outlineEnd) })
+	on(0, ui.KeyEnter, func() { edit(a.outlineEnd) })
+	on(0, ui.KeyUp, func() { edit(rows[max(end-1, 0)].node.ID) })
+	on(0, ui.KeyDown, func() { edit(rows[min(end+1, len(rows)-1)].node.ID) })
 }
 
 // outlinePaste puts what is on the clipboard after a line, as lines at its

@@ -155,7 +155,7 @@ func scrollView() ui.Element {
 		st = ui.NewScrollState()
 		scrolls[id] = st
 	}
-	return scrollView().TrackScroll(st)
+	return ui.ScrollView().TrackScroll(st)
 }
 
 // A field's words are the app's *string, as before 1.0: bound gives the

@@ -170,7 +170,7 @@ func TestTagSpans(t *testing.T) {
 	var words, tags []string
 	for _, s := range spans {
 		words = append(words, s.Text)
-		if s.Color == accent {
+		if style.Resolve(s.Style).TextColor() == accent {
 			tags = append(tags, s.Text)
 		}
 	}
@@ -178,7 +178,7 @@ func TestTagSpans(t *testing.T) {
 		t.Fatalf("words %q, tags %q", words, tags)
 	}
 	spans = tagSpans([]ui.Span{{Text: "开会 "}, {Text: "#设计", Style: style.FontWeight(700)}}, accent)
-	if len(spans) != 2 || spans[1].Color != accent || spans[1].Weight != 700 {
+	if len(spans) != 2 || style.Resolve(spans[1].Style).TextColor() != accent || style.Resolve(spans[1].Style).FontWeight() != 700 {
 		t.Fatalf("a tag after a space in the span before: %+v", spans)
 	}
 }

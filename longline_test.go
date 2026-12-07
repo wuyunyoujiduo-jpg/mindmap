@@ -16,7 +16,7 @@ func TestLongLines(t *testing.T) {
 	red := s.RGB(255, 0, 0)
 	view := ui.Rect{W: 400, H: 300}
 	tt := newTester(func() {
-		ui.Box().Size(400, 300).Style(s.Background(s.RGB(0, 0, 0))).Draw(func(p *ui.Painter, r ui.Rect) {
+		ui.Box().Style(s.Width(400), s.Height(300), s.Background(s.RGB(0, 0, 0))).Draw(func(p *ui.Painter, r ui.Rect) {
 			// Through the view, from far above it to far below.
 			p.StrokePath(new(ui.Path).MoveTo(100, -4000).LineTo(100, 4000), 4, red)
 			strokeLong(p, view, polyline{{200, -4000}, {200, 4000}}, 4, red)

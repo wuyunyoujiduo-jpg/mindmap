@@ -23,10 +23,9 @@ func (a *app) diaRoom(key string, scroll bool) ui.Element {
 		return ui.Column().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
 	}
 	if strings.HasPrefix(key, "dia-graph:") {
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		return scrollView().Style(style.Overflow(style.ScrollBoth), style.Grow(1), style.Basis(0), style.MinHeight(0)).Key(key).Bind(&a.diaBody)
+		return scrollView().Style(style.Overflow(style.ScrollBoth), style.Grow(1), style.Basis(0), style.MinHeight(0)).Key(key).Ref(&a.diaBody)
 	}
-	return scrollView().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Bind(&a.diaBody)
+	return scrollView().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Ref(&a.diaBody)
 }
 
 // figWidth is how wide a kind is as a figure, at its own size: a drawing
@@ -47,7 +46,6 @@ func (a *app) figWidth(f *diaFile, kind string, as int) float32 {
 // on a large slide, a little up). What it measures is known a frame after
 // it is first drawn, which it then is, unseen.
 func (a *app) diaFigure(f *diaFile, kind string, as int, maxW, maxH float32) {
-	c := ui.Current()
 	was, bare := a.dia, a.diaBare
 	a.dia, a.diaBare = diaState{node: f.Node, kind: kind, as: as}, true
 	defer func() { a.dia, a.diaBare = was, bare }()
@@ -70,12 +68,9 @@ func (a *app) diaFigure(f *diaFile, kind string, as int, maxW, maxH float32) {
 	}
 	box := ui.Box().Key("figure:"+key).Style(style.Width(natW*s), style.Height(max(natH, 1)*s)).Style(style.NoShrink(true))
 	box.Children(func() {
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		in := ui.Column().Key("own").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(natW)).Bind(&a.figHandle).TransformOrigin(0, 0).Style(style.Scale(s, s))
+		in := ui.Column().Key("own").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(natW)).Ref(&a.figHandle).Style(style.Origin(0, 0), style.Scale(s))
 		if natH == 0 {
-			in.Style(ui.LiveOpacity(0))
+			in.Style(style.Opacity(float32(0)))
 			touch()
 		}
 		in.Children(func() {
@@ -96,8 +91,8 @@ func (a *app) diaFigure(f *diaFile, kind string, as int, maxW, maxH float32) {
 		})
 		// Over it, so that nothing of it is pressed: a press on a slide's
 		// figure goes on to the next slide, as one beside it does.
-		if still := ui.Box().Key("still").Style(style.Position(style.Absolute), style.Left(0), style.Top(0)).Style(style.Width(natW*s), style.Height(max(natH, 1)*s)).Label("图"); still.Clicked() && a.presenting {
-			a.later(a.nextSlide)
+		if still := ui.Box().Key("still").Style(style.Position(style.Absolute), style.Left(0), style.Top(0)).Style(style.Width(natW*s), style.Height(max(natH, 1)*s)).Label("图"); a.presenting {
+			still.OnClick(func() { a.later(a.nextSlide) })
 		}
 	})
 }
@@ -164,7 +159,7 @@ func (a *app) diaImage(f *diaFile, kind string, as int) (data []byte, err error)
 			})
 			a.diaFigure(f, kind, as, w, 100000)
 		})
-	}, int(w)+2*margin, 600)
+	}, w+2*margin, 600)
 	tt.Frame() // drawn unseen, to be measured
 	tt.Frame() // measured
 	key := fmt.Sprint(f.Node, kind, as, f.Updated.UnixNano(), f.Lean)
@@ -172,7 +167,7 @@ func (a *app) diaImage(f *diaFile, kind string, as int) (data []byte, err error)
 	if h <= 0 {
 		return nil, fmt.Errorf("没有可导出的图")
 	}
-	tt.SetSize(int(w)+2*margin, int(h+0.5)+2*margin+head)
+	tt.Resize(w+2*margin, float32(int(h+0.5))+2*margin+head)
 	tt.SetScale(exportScale)
 	tt.Frame()
 	tt.Frame()

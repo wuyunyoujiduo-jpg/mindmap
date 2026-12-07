@@ -547,7 +547,7 @@ func (a *app) syncSettings() {
 				// Each shows its wait on itself, its words and width as they
 				// were; what comes of it stays said under them.
 				can := a.syncDrafts[0] != "" && a.syncDrafts[1] != ""
-				onBusyClick(busyKey("检查连接", "看看仓库和令牌对不对", a.syncChecking, can, false), a.syncChecking, can, func() {
+				busyClick(busyKey("检查连接", "看看仓库和令牌对不对", a.syncChecking, can, false), a.syncChecking, can, func() {
 					saveDrafts()
 					a.syncChecking, a.syncCheck = true, ""
 					cfg, check := a.syncConfig(), a.syncCheckRepo
@@ -565,7 +565,7 @@ func (a *app) syncSettings() {
 					})
 				})
 				// By the fields as written, as 检查连接: it saves them first.
-				onBusyClick(busyKey("立即同步", "现在就和 GitHub 上的对一遍", a.syncBusy, can && a.dir != "", true), a.syncBusy, can && a.dir != "", func() {
+				busyClick(busyKey("立即同步", "现在就和 GitHub 上的对一遍", a.syncBusy, can && a.dir != "", true), a.syncBusy, can && a.dir != "", func() {
 					saveDrafts()
 					a.syncByHand = true // its result is said, as it was asked for
 					a.syncNow()

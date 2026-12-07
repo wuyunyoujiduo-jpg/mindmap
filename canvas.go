@@ -707,7 +707,7 @@ func (a *app) canvasEvents(cv ui.Element, shown *model.Document) {
 		if a.editing == "" && a.canvas.Valid() {
 			a.canvas.Focus()
 		}
-		a.selImage = "" // its click, inside, selects it again
+		a.selImage = ""      // its click, inside, selects it again
 		if a.relFrom == "" { // a relation line near the pointer is selected
 			a.selRel = a.relationAt(ev.X, ev.Y)
 		}

@@ -207,7 +207,9 @@ func clickNodeMods(t *testing.T, tt *tester, a *app, mods ui.Modifiers, title st
 	cam.X += keepIn(cam.X+b.X*cam.Zoom, b.W*cam.Zoom, a.vp.W)
 	cam.Y += keepIn(cam.Y+b.Y*cam.Zoom, b.H*cam.Zoom, a.vp.H)
 	tt.Frame()
-	tt.ClickAtWith(mods, a.vp.X+cam.X+(b.X+b.W/2)*cam.Zoom, a.vp.Y+cam.Y+(b.Y+b.H/2)*cam.Zoom)
+	p := ui.Point{X: a.vp.X + cam.X + (b.X+b.W/2)*cam.Zoom, Y: a.vp.Y + cam.Y + (b.Y+b.H/2)*cam.Zoom}
+	tt.Press(p, mods)
+	tt.Release(p)
 	return nil
 }
 
@@ -886,7 +888,7 @@ func TestCanvasStyle(t *testing.T) {
 		t.Fatal("the other canvas changed too")
 	}
 	a.undo()
-	if style.Resolve(a.doc.Style).Font() != "" {
+	if a.doc.Style.Font != "" {
 		t.Fatal("undo did not take back the font")
 	}
 	// Text stays readable on fills.
@@ -913,12 +915,12 @@ func TestNodeStyle(t *testing.T) {
 	}
 	tt.Click("B")
 	tt.Click("I")
-	if !n.Style.Bold || !style.Resolve(n.Style).Italic() {
+	if !n.Style.Bold || !n.Style.Italic {
 		t.Fatalf("style %+v", n.Style)
 	}
 	tt.Click("居中")
-	if style.Resolve(n.Style).Align() != "center" {
-		t.Fatalf("align %q", style.Resolve(n.Style).Align())
+	if n.Style.Align != "center" {
+		t.Fatalf("align %q", n.Style.Align)
 	}
 	a.setNodeStyle(n, "fill", func(s *model.NodeStyle) { s.Fill = "#FFE08A" })
 	a.setNodeStyle(n, "size", func(s *model.NodeStyle) { s.FontSize = 24 })
@@ -930,7 +932,7 @@ func TestNodeStyle(t *testing.T) {
 	if err := tt.Click("固定宽度"); err != nil {
 		t.Fatal(err)
 	}
-	if style.Resolve(n.Style).Width() <= 0 {
+	if n.Style.Width <= 0 {
 		t.Fatal("width not fixed")
 	}
 	a.setNodeStyle(n, "width", func(s *model.NodeStyle) { s.Width = 200 })
@@ -942,7 +944,7 @@ func TestNodeStyle(t *testing.T) {
 	a.save()
 	f, _ := model.Load(a.path)
 	got, _ := f.Sheets[0].Find(n.ID)
-	if got.Style == nil || got.Style.Shape != model.ShapePill || got.Style.Fill != "#FFE08A" || style.Resolve(got.Style).Width() != 200 {
+	if got.Style == nil || got.Style.Shape != model.ShapePill || got.Style.Fill != "#FFE08A" || got.Style.Width != 200 {
 		t.Fatalf("saved %+v", got.Style)
 	}
 	if err := tt.Click("清除样式"); err != nil {
@@ -952,7 +954,7 @@ func TestNodeStyle(t *testing.T) {
 		t.Fatalf("style %+v after clearing", n.Style)
 	}
 	a.undo()
-	if n = find(t, a, "后端"); n.Style == nil || style.Resolve(n.Style).Width() != 200 {
+	if n = find(t, a, "后端"); n.Style == nil || n.Style.Width != 200 {
 		t.Fatal("undo did not bring the style back")
 	}
 }
@@ -1956,7 +1958,7 @@ func TestMarkdownInChat(t *testing.T) {
 	for _, s := range spans {
 		texts = append(texts, s.Text)
 	}
-	if !slices.Equal(texts, []string{"a ", "b", " ", "c", " ", "d", " ", "e"}) || spans[1].Weight != 700 || !spans[7].Italic {
+	if !slices.Equal(texts, []string{"a ", "b", " ", "c", " ", "d", " ", "e"}) || style.Resolve(spans[1].Style).FontWeight() != 700 || !style.Resolve(spans[7].Style).Italic() {
 		t.Fatalf("spans %q", texts)
 	}
 
@@ -2984,7 +2986,7 @@ func TestHighlight(t *testing.T) {
 		}
 	}
 	for _, s := range spans {
-		if s.Text == "func" && s.Color == th.Text {
+		if s.Text == "func" && style.Resolve(s.Style).TextColor() == th.Text {
 			t.Error("keyword not colored")
 		}
 	}

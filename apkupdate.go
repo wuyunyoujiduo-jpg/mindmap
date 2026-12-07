@@ -346,7 +346,7 @@ func (a *app) apkUpdateView() {
 func (a *app) apkSettings() {
 	rowsField("版本", "有新版本时下载安装包，在系统的窗口里点「安装」就更新好了，导图和收集都还在。", func() {
 		setRow(appName+" "+version, "", func() {
-			onBusyClick(busyKey("检查更新…", "看看有没有新版本", a.apk.checking, !a.apk.busy, false), a.apk.checking, !a.apk.busy, func() {
+			busyClick(busyKey("检查更新…", "看看有没有新版本", a.apk.checking, !a.apk.busy, false), a.apk.checking, !a.apk.busy, func() {
 				a.apkCheck(true)
 			})
 		})

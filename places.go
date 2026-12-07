@@ -246,7 +246,7 @@ func (a *app) projectsView() {
 			}
 		})
 		dropLook[fileDrag](el, nil, s.Shadow(s.BoxShadow{Spread: 1.5, Color: t.Accent})) // chosenCard's
-		el.OnClick(func() {                                                    // not on a press, which may start dragging it
+		el.OnClick(func() {                                                              // not on a press, which may start dragging it
 			if a.renaming != path {
 				a.later(func() { _ = a.open(path) })
 			}

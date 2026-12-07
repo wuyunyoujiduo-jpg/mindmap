@@ -579,7 +579,7 @@ func (a *app) skillsPage() {
 						}
 					}
 					pageHead("skills-head", "AI 技能", sub, fs, func() {
-						onBusyClick(busyKey("重新扫描", "再看一遍各个工具的技能目录", a.skills.busy, true, false), a.skills.busy, true, func() {
+						busyClick(busyKey("重新扫描", "再看一遍各个工具的技能目录", a.skills.busy, true, false), a.skills.busy, true, func() {
 							a.later(func() {
 								a.skills.say = true // said when the scan is in (skillsRescan)
 								a.skillsRescan()
@@ -621,12 +621,10 @@ func (a *app) skillsView() {
 	ui.Row().Key("skills-filters").Style(style.Gap(6), style.GapY(6), style.Wrap(true), style.Align(style.Center), style.Width(style.Fill)).Style(style.Margin(10, 0, 2)).Children(func() {
 		if a.skills.side != "" {
 			name := map[string]string{"needs": "要处理", "unused": "30 天没用过", "global": "全局", "plugin": "插件带的", "bundled": "工具自带的", "others": "别的电脑上的"}[a.skills.side]
-			if filterChip(name) {
-				a.skills.side = ""
-			}
+			filterChip(name, func() { a.skills.side = "" })
 		}
-		if tl, ok := r.Tool(a.skills.tool); ok && filterChip(tl.Name) {
-			a.skills.tool = ""
+		if tl, ok := r.Tool(a.skills.tool); ok {
+			filterChip(tl.Name, func() { a.skills.tool = "" })
 		}
 		ui.Spacer()
 		searchBox("skills-find", &a.skills.find, "找技能", "找技能", "按名字和说明找", 180)

@@ -126,14 +126,3 @@ func carryMoved() { carryLive.Update(func(n int) int { return n + 1 }) }
 // (panelResizer): the column follows it, nothing being made anew while
 // the pointer is held.
 var panelLive = ui.NewSignal(float32(300))
-
-// onBusyClick runs fn when b, a key that may be busy, is clicked while it
-// is neither busy nor disabled, as busyClicked asked of it before 1.0.
-func onBusyClick(b ui.Element, busy, enabled bool, fn func()) ui.Element {
-	return b.OnClick(func() {
-		if !busy && enabled {
-			fn()
-			touch()
-		}
-	})
-}

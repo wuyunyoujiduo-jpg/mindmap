@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 )
 
 // fakeInstaller is the system's installer of a test.

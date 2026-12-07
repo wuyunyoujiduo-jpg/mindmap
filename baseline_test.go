@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // proposeReply is a reply of Claude's proposing edits.

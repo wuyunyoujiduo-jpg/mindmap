@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // TestStressCollect (MINDMAP_STRESS=1) is 收集 with five thousand clips:

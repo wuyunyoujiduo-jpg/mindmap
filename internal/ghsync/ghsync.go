@@ -89,8 +89,19 @@ type Config struct {
 	// the other, whose side that deleted it has a new file that is the
 	// same, is merged into that (Merge) and not brought back.
 	Same func(from, to string, old, renamed []byte) bool
+	// Store, when not nil, is where the commits are kept in place of
+	// GitHub (WebDAV): Repo then only tells its state from another's.
+	Store Store
 	// meter is what GitHub says of the calls left, through one Sync.
 	meter *meter
+}
+
+// where is what the sync is with, as the user knows it.
+func (cfg Config) where() string {
+	if cfg.Store != nil {
+		return cfg.Store.Name()
+	}
+	return "GitHub"
 }
 
 // Reserve is how many of the hour's calls a sync leaves the token's user:
@@ -143,12 +154,16 @@ func (m *meter) stop() *LimitError {
 type LimitError struct {
 	Reset  time.Time
 	Spared bool
+	By     string // a store's name (Store), "" for GitHub
 }
 
 func (e *LimitError) Error() string {
 	when := "稍后"
 	if !e.Reset.IsZero() {
 		when = e.Reset.Local().Format("15:04") + " 后"
+	}
+	if e.By != "" {
+		return e.By + " 限制了一段时间里的请求次数，" + when + "自动接着同步"
 	}
 	if e.Spared {
 		return "这个 GitHub 账号这一小时的调用次数快用完了，剩下的留给别的用途，" + when + "自动接着同步"
@@ -673,7 +688,7 @@ func syncOnce(ctx context.Context, dir string, cfg Config, progress func(string)
 		s.Commit, s.Tree, s.Base, s.Sent, s.Exec = "", "", map[string]string{}, nil, nil
 	}
 
-	progress("正在读取 GitHub 仓库…")
+	progress("正在读取" + cfg.where() + "上的文件…")
 	// Not found here is the repository or the token, which explain tells
 	// apart; a blob or a tree not found later is not.
 	head, err := cfg.head(ctx)
@@ -688,6 +703,16 @@ func syncOnce(ctx context.Context, dir string, cfg Config, progress func(string)
 	var remote map[string]string
 	var rexec map[string]bool // the repository's files that may be run
 	var tree string
+	if cfg.Store != nil && s.Commit != "" && head != s.Commit {
+		// A store whose last commit can be written over: one that does not
+		// come from this computer's last is two computers' writes crossed,
+		// and what the other side lacks of here was not deleted there.
+		if ok, err := cfg.Store.descends(ctx, head, s.Commit); err != nil {
+			return fail(err)
+		} else if !ok {
+			s.Commit, s.Tree, s.Base, s.Sent = "", "", map[string]string{}, nil
+		}
+	}
 	if head == s.Commit {
 		remote, rexec = s.Base, s.Exec // unchanged since the last sync
 	} else {
@@ -1221,7 +1246,7 @@ func syncOnce(ctx context.Context, dir string, cfg Config, progress func(string)
 				}
 				return fail(err)
 			}
-			if err := cfg.move(ctx, commit); err != nil {
+			if err := cfg.move(ctx, head, commit); err != nil {
 				return fail(err)
 			}
 			head, tree = commit, made
@@ -1421,6 +1446,9 @@ func (cfg Config) merge(ctx context.Context, dir, p, local string, remote []byte
 // which computer, as the sync's message names it ("…（host）"); zero
 // when not found, which is no failure of the sync.
 func (cfg Config) lastCommit(ctx context.Context, head, p string) (time.Time, string) {
+	if cfg.Store != nil {
+		return cfg.Store.lastCommit(ctx, head, p)
+	}
 	var commits []struct {
 		Commit struct {
 			Message   string `json:"message"`
@@ -1697,6 +1725,9 @@ func status(err error) int {
 // head is the branch's commit, "" when the repository is empty or has no
 // such branch.
 func (cfg Config) head(ctx context.Context) (string, error) {
+	if cfg.Store != nil {
+		return cfg.Store.head(ctx)
+	}
 	var ref struct {
 		Object struct{ SHA string } `json:"object"`
 	}
@@ -1710,6 +1741,9 @@ func (cfg Config) head(ctx context.Context) (string, error) {
 // start makes the branch, with a first commit holding the marker file:
 // the Git database API does not work in an empty repository.
 func (cfg Config) start(ctx context.Context) (string, error) {
+	if cfg.Store != nil {
+		return cfg.Store.start(ctx)
+	}
 	var out struct {
 		Commit struct{ SHA string } `json:"commit"`
 	}
@@ -1722,6 +1756,9 @@ func (cfg Config) start(ctx context.Context) (string, error) {
 }
 
 func (cfg Config) treeOf(ctx context.Context, commit string) (string, error) {
+	if cfg.Store != nil {
+		return cfg.Store.treeOf(ctx, commit)
+	}
 	var c struct {
 		Tree struct{ SHA string } `json:"tree"`
 	}
@@ -1732,6 +1769,9 @@ func (cfg Config) treeOf(ctx context.Context, commit string) (string, error) {
 // tree lists the files of a commit that are synced, and which of them
 // may be run.
 func (cfg Config) tree(ctx context.Context, commit string) (files map[string]string, exec map[string]bool, sha string, err error) {
+	if cfg.Store != nil {
+		return cfg.Store.tree(ctx, commit)
+	}
 	if sha, err = cfg.treeOf(ctx, commit); err != nil {
 		return nil, nil, "", err
 	}
@@ -1760,6 +1800,9 @@ func (cfg Config) tree(ctx context.Context, commit string) (files map[string]str
 }
 
 func (cfg Config) blob(ctx context.Context, sha string) ([]byte, error) {
+	if cfg.Store != nil {
+		return cfg.Store.blob(ctx, sha)
+	}
 	var b struct {
 		Content, Encoding string
 	}
@@ -1773,6 +1816,9 @@ func (cfg Config) blob(ctx context.Context, sha string) ([]byte, error) {
 }
 
 func (cfg Config) putBlob(ctx context.Context, data []byte) (string, error) {
+	if cfg.Store != nil {
+		return cfg.Store.putBlob(ctx, data)
+	}
 	var out struct{ SHA string }
 	err := cfg.call(ctx, "POST", "/git/blobs", map[string]string{
 		"content":  base64.StdEncoding.EncodeToString(data),
@@ -1822,6 +1868,9 @@ func inline(data []byte) bool {
 // commit makes a commit of the tree base with the entries changed, on
 // parent.
 func (cfg Config) commit(ctx context.Context, parent, base string, entries []treeEntry, msg string) (commit, tree string, err error) {
+	if cfg.Store != nil {
+		return cfg.Store.commit(ctx, parent, base, entries, msg)
+	}
 	var t struct{ SHA string }
 	t.SHA = base
 	// One tree for all, or one upon another when the texts are many.
@@ -1845,8 +1894,12 @@ func (cfg Config) commit(ctx context.Context, parent, base string, entries []tre
 	return c.SHA, t.SHA, err
 }
 
-// move points the branch at commit, unless another device moved it since.
-func (cfg Config) move(ctx context.Context, commit string) error {
+// move points the branch at commit, unless another device moved it since
+// parent.
+func (cfg Config) move(ctx context.Context, parent, commit string) error {
+	if cfg.Store != nil {
+		return cfg.Store.move(ctx, parent, commit)
+	}
 	err := cfg.call(ctx, "PATCH", "/git/refs/heads/"+cfg.branch(), map[string]any{"sha": commit, "force": false}, nil)
 	if status(err) == 422 {
 		return errMoved

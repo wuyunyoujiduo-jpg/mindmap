@@ -34,3 +34,6 @@ func clickWith(t *tester, mods ui.Modifiers, s string) error {
 type errNoText string
 
 func (e errNoText) Error() string { return "no text " + string(e) }
+
+// Resize is ui.Tester's, in whole DIPs as the tests give them.
+func (t *tester) Resize(w, h int) { t.Tester.Resize(float32(w), float32(h)) }

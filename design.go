@@ -669,7 +669,7 @@ func propRow(name string, fn func()) {
 func segmented(key, label string, names []string, chosenPart int) int {
 	c := ui.Current()
 	t := c.Theme()
-	out := chosenPart
+	out := picked(key, chosenPart)
 	well(ui.Row().Key(key).Style(s.Padding(2), s.Gap(2), s.Radius(radiusRow), s.Grow(1), s.Basis(0), s.MinWidth(0)), t).Children(func() {
 		for i, name := range names {
 			on := i == chosenPart
@@ -679,9 +679,7 @@ func segmented(key, label string, names []string, chosenPart int) int {
 			if !on {
 				b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 			}
-			b.OnClick(func() {
-				out = i
-			})
+			b.OnClick(func() { pick(key, i) })
 			b.Children(func() {
 				if on {
 					slidePill(key, radiusSmall)
@@ -697,6 +695,26 @@ func segmented(key, label string, names []string, chosenPart int) int {
 		}
 	})
 	return out
+}
+
+// picks are the parts chosen by a click, which the next making of the
+// view returns from segmented or tabGroup, as a click was polled before
+// 1.0: a caller sets what it chose the build after the click.
+var picks = map[string]int{}
+
+func pick(key string, i int) {
+	picks[key] = i
+	touch()
+}
+
+// picked is what was picked of key since the last build, once, else at.
+func picked(key string, at int) int {
+	if i, ok := picks[key]; ok {
+		delete(picks, key)
+		touch() // what the caller sets now shows in the next
+		return i
+	}
+	return at
 }
 
 // chipButton is a small round button of a word, as a day to choose.
@@ -923,7 +941,7 @@ func tinted(t *ui.Theme, col s.Color) (bg, ink s.Color) {
 func tabGroup(key string, names []string, chosenTab int) int {
 	c := ui.Current()
 	t := c.Theme()
-	out := chosenTab
+	out := picked(key, chosenTab)
 	well(ui.Row().Key(key).Style(s.Padding(2), s.Gap(2), s.Radius(radiusPill), s.NoShrink(true)), t).Children(func() {
 		for i, name := range names {
 			on := i == chosenTab
@@ -934,9 +952,7 @@ func tabGroup(key string, names []string, chosenTab int) int {
 			if !on {
 				b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 			}
-			b.OnClick(func() {
-				out = i
-			})
+			b.OnClick(func() { pick(key, i) })
 			b.Children(func() {
 				if on {
 					slidePill(key, radiusPill)

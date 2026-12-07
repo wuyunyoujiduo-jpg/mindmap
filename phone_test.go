@@ -115,7 +115,7 @@ func TestPhoneLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.panelShown(nil) {
+	if a.panelShown() {
 		t.Fatal("the panel over the canvas from the start")
 	}
 	// The chosen topic's keys at the canvas's foot; its details from there.

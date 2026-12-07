@@ -595,7 +595,7 @@ func TestHoursMakeTasks(t *testing.T) {
 		t.Fatalf("no %q", label)
 	}
 	// Find gives the blank where it is laid out, before it is scrolled.
-	at := func(min int) float32 { return r.Y - a.tasks.weekScroll.Y + float32(min)*hourHeight/60 + 4 }
+	at := func(min int) float32 { return r.Y - a.tasks.weekScroll.Y() + float32(min)*hourHeight/60 + 4 }
 	x := r.X + r.W/2
 	find := func(title string) *model.Task {
 		for _, it := range a.taskItems() {
