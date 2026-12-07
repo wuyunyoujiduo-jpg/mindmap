@@ -149,3 +149,17 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   `Watch` or a text of a function (`video.go`'s `vidState`, its time and
   slider), not the views made anew at each picture. A signal is set in
   a handler or a `Watch`'s apply, not in a view nor an `Effect`.
+- A `List` measures a row at the width its content asks (fit-content),
+  places it at its own: a text area asks for no width, and its words
+  were measured a few a line, the outline's lines of tasks standing 20,
+  40, 60 too high. A row a text area grows in is given the list's
+  width, as last laid out (`outlineView`'s `rowW`, `keepBox`); a `Fill`
+  is no width there, nor a grid, nor a column round the area.
+- A virtual list past the side of a page sideways (the board's columns
+  on a phone) builds no row till it is scrolled to: a test scrolls there
+  before it looks (`TestPhonePages`).
+- `ui.Dialog`'s panel is at most 560 wide: what a window holds wider ran
+  past its side over the page, unclipped (the settings). `modal` sets
+  its limit to the window less 40 (`TestWindowHoldsWhatItShows`).
+- A press beside the one bar puts it away, a right click's too (0.11
+  kept it open under a row's menu): `home-kept`'s picture differs so.

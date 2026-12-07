@@ -1053,8 +1053,11 @@ func modal(key string, open *bool, fn func()) {
 		return
 	}
 	t := c.Theme()
+	w, _ := winSize(c)
 	ui.Dialog(bind(open), func(panel ui.Element) { // over the dimmed window, its edge drawn
-		lifted(observed(panel.Key(key).Style(s.Radius(radiusCard+2), ui.Animate(nil))), t)
+		// As wide as what it holds asks (modalRoom), within the window:
+		// MyGo 1.0's dialog is at most 560, and the settings ran past it.
+		lifted(observed(panel.Key(key).Style(s.Radius(radiusCard+2), s.MaxWidth(max(w-40, 280)), ui.Animate(nil))), t)
 		fn()
 	})
 }

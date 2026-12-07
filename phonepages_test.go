@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
@@ -94,7 +95,16 @@ func TestPhonePages(t *testing.T) {
 	shot("outline")
 	a.showView(viewBoard)
 	shot("board")
-	if r, ok := tt.Find("访销订单详情页"); !ok || r.H > 40 { // a card's words a word a line, as once
+	// Its columns past the screen's side are swiped to: a column's cards
+	// are a virtual list, built as they come in view.
+	if h, ok := tt.Find("待做"); ok {
+		tt.Scroll(ui.Point{X: 200, Y: 400}, h.X-16, 0)
+		tt.Frame()
+		snapshot(t, tt, "p-board-todo")
+	}
+	// A card is a card's width, its words not a word a line, as once: Find
+	// is the card's box, which the task's name labels.
+	if r, ok := tt.Find("访销订单详情页"); !ok || r.W < 200 || r.H > 120 {
 		t.Fatalf("the board's card: %+v %v", r, ok)
 	}
 	a.showView(viewMap)

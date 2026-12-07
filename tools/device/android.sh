@@ -26,6 +26,18 @@ done
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 shot 03-back
+# The icon held lists 记一条, 说一条 and 今天 (0.115): what Android keeps of
+# them, and the addresses they open, opened as they would be.
+adb shell dumpsys shortcut 2>/dev/null | grep -E "id=(note|voice|today)|shortLabel" | head -20 | tee -a "$out/steps.txt"
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 4
+for to in note today; do
+  adb shell am start -a android.intent.action.VIEW -d "mymind://$to" "$pkg" >>"$out/steps.txt" 2>&1
+  sleep 5
+  shot "04-shortcut-$to"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+done
 adb logcat -d | grep -i -E "mymind|mygo|FATAL|AndroidRuntime|DEBUG|libc|panic|goroutine" | tail -400 >"$out/logcat.txt"
 log "done"
 

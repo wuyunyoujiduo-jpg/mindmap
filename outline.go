@@ -78,11 +78,20 @@ func (a *app) outlineView() {
 		at[r.node.ID] = i + 1
 		ids = append(ids, r.node.ID)
 	}
+	// A row is as wide as the list, a width it is given: the list
+	// measures a row at the width its content asks, and a text area asks
+	// for none, its words measured a few a line and its line too high
+	// (MyGo 1.0's List).
+	rowW := boxOf("outline-list").W
 	list := ui.List(ids, func(id string) string { return id }, func(id string, _ ui.ListRow) {
 		i := at[id]
 		// The lines are a column in the page's middle, as wide as reads
 		// well, each row its part of it.
-		ui.Box().Style(s.Width(s.Fill)).Children(func() {
+		row := ui.Box().Style(s.Width(s.Fill))
+		if rowW > 0 {
+			row.Style(s.Width(rowW))
+		}
+		row.Children(func() {
 			side := float32(40)
 			if narrowLayout {
 				side = pagePad()
@@ -110,6 +119,7 @@ func (a *app) outlineView() {
 	}
 	list.TrackScroll(a.outlineList(a.doc.ID))
 	list.Key("outline:"+a.doc.ID).Style(s.Grow(1), s.Padding(32, 0), s.Gap(4)).ObserveInput(a.stepEnds).Label("大纲")
+	keepBox("outline-list", list.Element)
 	focusAs(list.Element, &a.outlineFocus, outlineBlockFocus)
 	a.outlineBlockKeys(list.Element, rows)
 	a.outlineDrag()
