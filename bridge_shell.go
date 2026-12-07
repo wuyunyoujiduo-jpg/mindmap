@@ -113,3 +113,27 @@ func setTextRanges(in ui.Element, rs []ui.TextRange) {
 		el.TextRanges(rs)
 	}
 }
+
+// carryLive changes as a topic a finger carries on a phone moves, is
+// taken up or let go (carryTopic): what shows of it (its ghost, the topic
+// it would go under) reads it, as nothing is made anew while it is held.
+var carryLive = ui.NewSignal(0)
+
+// carryMoved tells what reads carryLive that the carry moved.
+func carryMoved() { carryLive.Update(func(n int) int { return n + 1 }) }
+
+// panelLive is the right column's width as the line left of it drags
+// (panelResizer): the column follows it, nothing being made anew while
+// the pointer is held.
+var panelLive = ui.NewSignal(float32(300))
+
+// onBusyClick runs fn when b, a key that may be busy, is clicked while it
+// is neither busy nor disabled, as busyClicked asked of it before 1.0.
+func onBusyClick(b ui.Element, busy, enabled bool, fn func()) ui.Element {
+	return b.OnClick(func() {
+		if !busy && enabled {
+			fn()
+			touch()
+		}
+	})
+}

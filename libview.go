@@ -634,20 +634,21 @@ func (a *app) clipFilters() {
 	// Which kind and which tag show is chosen in the left column (libSide);
 	// here, what narrows further, and how many are found.
 	ui.Row().Key("lib-tags").Style(style.Padding(2, 0, 8)).Style(style.MinHeight(40), style.Gap(6), style.Wrap(true), style.GapY(6), style.Align(style.Center)).Children(func() {
-		chip := func(key, label string) bool {
+		chip := func(key, label string, act func()) {
 			b := ui.Box().Key("cat:"+key).Style(style.Height(26), style.Padding(0, 10), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
 				Accent.Alpha(0.12))).Label(label).
-				Transition(easeLook)
+				Style(easeLook)
 			b.Children(func() {
 				ui.Text(label).Style(style.FontSize(textCaption), style.FontWeight(700), style.TextColor(t.Accent.MixOklab(t.Text, 0.3)), style.NoWrap(true))
 			})
-			return b.Clicked()
+			b.OnClick(func() {
+				defer touch()
+				act()
+			})
 		}
 		if a.libReview != reviewOff {
 			name := map[int]string{reviewDaily: "每日回顾", reviewWalk: "随机漫步"}[a.libReview]
-			if chip("review", name+" ✕") {
-				a.libReview = reviewOff
-			}
+			chip("review", name+" ✕", func() { a.libReview = reviewOff })
 			if a.libReview == reviewWalk {
 				softButton("换一条", "再随机看一条").OnClick(func() {
 					defer touch()
@@ -660,9 +661,7 @@ func (a *app) clipFilters() {
 		// with more than one, the way out of them all after them.
 		fs := a.libFilters()
 		for _, f := range fs {
-			if filterChip(f.word) {
-				a.later(f.clear)
-			}
+			filterChip(f.word, func() { a.later(f.clear) })
 		}
 		if len(fs) > 1 {
 			textLink("全部清除", "清除筛选").OnClick(func() {
@@ -707,8 +706,7 @@ func (a *app) clipRow(clip *library.Clip) {
 	if a.libSel == clip.ID {
 		chosenCard(row, t)
 		if a.libReveal == clip.ID { // gone to by the keyboard
-			// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-			row.ScrollIntoView()
+			row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 			a.libReveal = ""
 		}
 	}
@@ -734,7 +732,7 @@ func (a *app) clipRow(clip *library.Clip) {
 				}
 			})
 			if isVideo(clip) {
-				a.videoCard(clip, row.Hovered())
+				a.videoCard(clip, hovered(row))
 			}
 			if clip.Kind == library.KindImage {
 				// Its picture small, read away from the window's work; a
@@ -812,8 +810,8 @@ func (a *app) clipMenu(m *ui.Menu, clip *library.Clip) {
 			a.plat.OpenURL(clip.URL)
 		})
 	}
-	if p := a.lib.FilePath(clip); p != "" && m.Item("打开文件").Chosen() {
-		a.plat.OpenPath(p)
+	if p := a.lib.FilePath(clip); p != "" {
+		m.Item("打开文件").OnClick(func() { a.plat.OpenPath(p) })
 	}
 	star := "加星标"
 	if clip.Starred {
@@ -966,13 +964,22 @@ func (a *app) clipDetail(clip *library.Clip) {
 			a.openCard(clip)
 		})
 		iconButton(iconMore, "资料菜单", "更多", 28, true).Menu(func(m *ui.Menu) { a.clipMenu(m, clip) })
-		esc := !a.barOpen && a.videoBig == "" && !a.richOffering() && c.Shortcut(0, ui.KeyEscape) // the video larger closes first, the offers at the caret go first
-		if esc && c.FocusTakesText() {                                                            // out of the field first; the next closes
-			esc, a.escLeave = false, true
+		if !a.barOpen && a.videoBig == "" && !a.richOffering() { // the video larger closes first, the offers at the caret go first
+			ui.Shortcut(0, ui.KeyEscape, func() {
+				defer touch()
+				if c.FocusTakesText() { // out of the field first; the next closes
+					a.escLeave = true
+					return
+				}
+				a.libSel = ""
+			})
 		}
 		a.escRest()
-		if !narrowLayout && iconButton(iconClose, "关闭详情", "关闭", 28, true).Clicked() || esc { // a phone's is ‹ 收集
-			a.libSel = ""
+		if !narrowLayout { // a phone's is ‹ 收集
+			iconButton(iconClose, "关闭详情", "关闭", 28, true).OnClick(func() {
+				defer touch()
+				a.libSel = ""
+			})
 		}
 	})
 	status, failed := a.libStatus[clip.ID], strings.Contains(a.libStatus[clip.ID], "失败")
@@ -1121,11 +1128,22 @@ func (a *app) clipDetail(clip *library.Clip) {
 						defer touch()
 						a.libSynEditing = true
 					})
-					if a.libSynEditing && (in.Submitted() || in.PressedOutside()) {
-						clip.Synonyms = cleanTags(strings.FieldsFunc(a.libSynText, func(r rune) bool { return r == '、' || r == ',' || r == '，' || r == ';' || r == '；' }))
+					keep := func() { // as it is submitted or left
+						if !a.libSynEditing {
+							return
+						}
+						clip.Synonyms = cleanTags(strings.FieldsFunc(typedText(&a.libSynText), func(r rune) bool { return r == '、' || r == ',' || r == '，' || r == ';' || r == '；' }))
 						a.libSynEditing = false
 						a.saveClip(clip)
+						touch()
 					}
+					in.OnKey(func(ev ui.KeyEvent) bool {
+						if ev.Key == ui.KeyEnter && ev.Mods == 0 {
+							keep()
+							return true
+						}
+						return false
+					}).OnPressOutside(keep)
 					if len(clip.Keywords) > 0 {
 						ui.Text("关键词："+strings.Join(clip.Keywords, "、")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted)).Style(style.Margin(4, 0, 0))
 					}
@@ -1167,9 +1185,12 @@ func (a *app) clipDetail(clip *library.Clip) {
 			in := content("clip-page", "没读到网页正文时（需要登录的页面、公众号文章等），可以把正文复制粘贴到这里", "网页正文", textBody, 16, false, func(text string) {
 				clip.Text = text
 			})
-			if in.PressedOutside() && clip.Text != "" && clip.Organized == nil && providerKey(a.cfg) != "" && !a.cfg.LibraryManual {
-				a.enqueueClip(clip.ID, true)
-			}
+			in.OnPressOutside(func() {
+				if clip.Text != "" && clip.Organized == nil && providerKey(a.cfg) != "" && !a.cfg.LibraryManual {
+					a.enqueueClip(clip.ID, true)
+					touch()
+				}
+			})
 		})
 	case clip.Text != "":
 		label := "文件内容"
@@ -1221,13 +1242,15 @@ func (a *app) clipDetail(clip *library.Clip) {
 			if st.catFor != clip.ID || strings.TrimSpace(st.catText) != clip.Category {
 				st.catFor, st.catText = clip.ID, clip.Category
 			}
-			in := inlineInput(&st.catText, textBody, false, "未分类", "资料分类")
-			if in.Changed() {
-				clip.Category = strings.TrimSpace(st.catText)
-				a.clipTyped(clip, "cat")
-			} else if !in.Focused() {
+			if focusField != &st.catText { // left, it shows the clip's
 				st.catText = clip.Category
 			}
+			in := inlineInput(&st.catText, textBody, false, "未分类", "资料分类")
+			in.OnChange(func() {
+				defer touch()
+				clip.Category = strings.TrimSpace(typedText(&st.catText))
+				a.clipTyped(clip, "cat")
+			})
 			a.typedLeft(clip, "cat", in)
 		})
 		propRow("标签", func() {
@@ -1237,14 +1260,11 @@ func (a *app) clipDetail(clip *library.Clip) {
 					clip.Tags = slices.DeleteFunc(slices.Clone(clip.Tags), func(s string) bool { return s == tag })
 					a.saveClip(clip)
 				}
-				chip, x := clipTagChip(tag)
+				chip := clipTagChip(tag, func() { a.later(off) })
 				chip.OnClick(func() {
 					defer touch()
 					a.libTag = tag
 				})
-				if x {
-					a.later(off)
-				}
 				chip.ContextMenu(func(m *ui.Menu) {
 					m.Item("移除标签").OnClick(func() {
 						defer touch()
@@ -1252,22 +1272,18 @@ func (a *app) clipDetail(clip *library.Clip) {
 					})
 				})
 			}
-			in := textInputBase(&a.libTagText).Placeholder("+ 添加").Key("clip-tag").Label("添加标签").
-				Style(style.FontSize(textSmall), style.Width(80), style.Padding(3, 6), style.Radius(6))
-			if in.Focused() {
-				in.Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.6)))
-			} else {
-				in.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
-			}
-			in.OnSubmit(func() {
-				for _, tag := range cleanTags(strings.Fields(strings.ReplaceAll(a.libTagText, "#", " "))) {
+			textInputBase(&a.libTagText).Placeholder("+ 添加").OnSubmit(func() {
+				defer touch()
+				for _, tag := range cleanTags(strings.Fields(strings.ReplaceAll(typedText(&a.libTagText), "#", " "))) {
 					if !slices.Contains(clip.Tags, tag) {
 						clip.Tags = append(clip.Tags, tag)
 					}
 				}
 				a.libTagText = ""
 				a.saveClip(clip)
-			})
+			}).Key("clip-tag").Label("添加标签").
+				Style(style.FontSize(textSmall), style.Width(80), style.Padding(3, 6), style.Radius(6),
+					style.Hover(style.Background(style.Palette.Text.Alpha(0.05))), style.Focused(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.6))))
 		})
 		if clip.URL != "" {
 			propRow("链接", func() {
@@ -1299,7 +1315,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 // 收集 to it, and a ✕ of its own that takes it off the clip. It was taken
 // off by the pointer's other key alone, which a phone has not, and which
 // nothing on the tag said. It reports the ✕ pressed.
-func clipTagChip(tag string) (chip ui.Element, off bool) {
+func clipTagChip(tag string, off func()) (chip ui.Element) {
 	c := ui.Current()
 	t := c.Theme()
 	size := float32(textSmall)
@@ -1315,9 +1331,12 @@ func clipTagChip(tag string) (chip ui.Element, off bool) {
 		x.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.1))))
 		press(x, 0.9)
 		x.Children(func() { glyph(iconClose, 7, ink) })
-		off = x.Clicked()
+		x.OnClick(func() {
+			defer touch()
+			off()
+		})
 	})
-	return chip, off
+	return chip
 }
 
 // showLibrary opens the library in the main area.
@@ -1391,11 +1410,10 @@ func (a *app) clearLibFilters() {
 // filterChip is a condition that narrows a page, with the ✕ that takes it
 // off: the word in the accent on its tint, the ✕ a key of its own that
 // darkens under the pointer. It reports the ✕ pressed.
-func filterChip(word string) bool {
+func filterChip(word string, off func()) {
 	c := ui.Current()
 	t := c.Theme()
 	ink := t.Accent.MixOklab(t.Text, 0.3)
-	off := false
 	ui.Row().Key("filter:"+word).Style(style.Height(28), style.Padding(0, 4, 0, 11), style.Gap(3), style.Radius(radiusSmall), style.Align(style.Center), style.NoShrink(true), style.Background(style.Palette.
 		Accent.Alpha(0.12))).Label("条件 " + word).Children(func() {
 		ui.Text(word).Style(style.FontSize(textSmall), style.FontWeight(700), style.TextColor(ink), style.NoWrap(true), style.MaxWidth(220), style.SingleLine(true))
@@ -1406,9 +1424,11 @@ func filterChip(word string) bool {
 		x.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.2))))
 		press(x, 0.9)
 		x.Children(func() { glyph(iconClose, 9, ink) })
-		off = x.Clicked()
+		x.OnClick(func() {
+			defer touch()
+			off()
+		})
 	})
-	return off
 }
 
 // foldKey is a part folded under a quiet line, its name and how many it
@@ -1425,7 +1445,7 @@ func (a *app) foldKey(key, name, count string) bool {
 		a.folds[key] = !open
 	})
 	ink := style.Palette.TextMuted
-	if row.Hovered() {
+	if hovered(row) {
 		ink = style.Palette.Text
 	}
 	row.Children(func() {

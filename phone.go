@@ -122,10 +122,10 @@ func (a *app) phoneDrawer() {
 	if drawerChosenAgain { // the row of what the page shows, tapped: the drawer has done its work too
 		drawerChosenAgain, a.drawer = false, false
 	}
-	mobile.Drawer(&a.drawer, mobile.DrawerOptions{Width: drawerWidth}, func() {
+	mobile.Drawer(bind(&a.drawer), mobile.DrawerOptions{Width: drawerWidth}, func() {
 		// It is drawn over the system's bars: what it holds is under them.
-		// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
-		top, _, bottom, _ := c.SafeArea()
+		safe := c.SafeArea().Get()
+		top, bottom := safe.Top, safe.Bottom
 		ui.Column().Key("drawer").Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(cardColor(c.Theme()))).Style(s.Padding(top, 0, bottom)).Children(func() {
 			ui.Column().Key("side").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Children(func() { a.sideColumn() })
 			a.drawerFoot()
@@ -267,11 +267,13 @@ func (a *app) phoneBar() {
 	ui.Column().Key("phone-bar-room").Style(s.Padding(4, 12, 8)).Style(s.Gap(8), s.NoShrink(true), s.Width(s.Fill)).Children(func() {
 		a.listeningLine()
 		if a.barOpen {
-			card := ui.Column().Key("phone-bar-open").Style(s.Gap(8), s.Width(s.Fill)).
-				Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 12}})
-			if card.PressedOutside() && text == "" {
-				a.barOpen = false
-			}
+			card := ui.Column().Key("phone-bar-open").Style(s.Gap(8), s.Width(s.Fill))
+			card.OnPressOutside(func() {
+				if text == "" {
+					a.barOpen = false
+					touch()
+				}
+			})
 			card.Children(func() { a.barCard(text) })
 			return
 		}
@@ -360,11 +362,11 @@ func (a *app) phoneKinds() {
 		ui.Row().Key("chips").Style(s.Gap(8)).Style(s.Padding(2, 0, 10)).Children(func() {
 			chip := func(key, name string, on bool, click func()) {
 				b := ui.Box().Key(key).Style(s.Height(32), s.Padding(0, 13), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).Label(name).
-					Transition(easeLook)
+					Style(easeLook)
 				if on { // the accent's breath and line; the others a key's face (0.114)
 					b.Style(s.Background(s.Palette.Accent.Alpha(0.1))).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: s.Palette.Accent.Alpha(0.45), Inset: true}))
 				} else {
-					keyFace(b, t, false, b.Pressed())
+					keyFace(b, t, false)
 				}
 				b.OnClick(func() {
 					a.later(click)
@@ -442,8 +444,7 @@ func (a *app) phoneCanvasFoot() {
 		{task, iconCheck, func() { a.toggleTask(n) }},
 		{"详情", iconPanel, func() { a.panelSheet = true }},
 	}
-	lifted(ui.Row().Key("phone-node-bar").Style(s.Position(s.Absolute), s.Left(12), s.Right(12), s.Bottom(16), s.Height(62), s.Padding(0, 4), s.Radius(16), s.Align(s.Center), s.Background(cardColor(t))).Label("主题操作"), t).
-		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 16}}).Children(func() {
+	lifted(ui.Row().Key("phone-node-bar").Style(s.Position(s.Absolute), s.Left(12), s.Right(12), s.Bottom(16), s.Height(62), s.Padding(0, 4), s.Radius(16), s.Align(s.Center), s.Background(cardColor(t))).Label("主题操作"), t).Children(func() {
 		for _, k := range keys {
 			b := ui.Column().Key(k.name).Style(s.Grow(1), s.Basis(0), s.Height(54), s.Gap(3), s.Radius(12), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).Label(k.name)
 			b.OnClick(func() {
@@ -462,7 +463,7 @@ func (a *app) phoneCanvasFoot() {
 		// The rest of what is done to a topic, in a short menu over the key
 		// (topicMoreMenu).
 		look := phoneMenuLook()
-		look.At, look.Self = s.AnchorTopEnd, s.AnchorBottomEnd // over the key, at the bar's end
+		look.Placement = ui.Placement{Side: ui.SideTop, Align: s.End} // over the key, at the bar's end
 		more := ui.Column().Key("更多").Style(s.Grow(1), s.Basis(0), s.Height(54), s.Gap(3), s.Radius(12), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).Label("更多").
 			PopoverMenuButton(a.topicMoreMenu(n), look)
 		press(more, 0.94)
@@ -477,97 +478,157 @@ func (a *app) phoneCanvasFoot() {
 // follows the finger, as a list follows it, and a finger landing stops a
 // glide. (A topic does the same, carryTopic.)
 func (a *app) fingerPan(el ui.Element, cam *camera) {
-	if dx, dy, pressed := el.Dragged(); pressed {
-		a.panBy(cam, dx, dy, el)
-	}
+	el.OnPointer(func(ev ui.PointerEvent) { a.panPointer(ev, cam) })
 }
 
-// panBy moves the canvas by what a finger pressing el moved since the
-// last frame, keeping how fast for the glide after it lets go.
-func (a *app) panBy(cam *camera, dx, dy float32, el ui.Element) {
-	if !a.panning || a.panSeen < a.frameN-1 { // a finger landing
-		a.glide, a.panV = [2]float32{}, [2]float32{}
-	}
-	cam.X += dx
-	cam.Y += dy
-	if vx, vy := el.DragVelocity(); vx != 0 || vy != 0 {
-		a.panV = [2]float32{vx, vy}
-	}
-	a.panning, a.panSeen = true, a.frameN
-}
-
-// panGlide carries the canvas on after a flick, slowing as a list does,
-// and stops it when slow. A pan let go is one no frame since moved.
-func (a *app) panGlide(cam *camera) {
-	c := ui.Current()
-	if a.panning && a.panSeen < a.frameN-1 {
-		a.panning = false
-		if math.Hypot(float64(a.panV[0]), float64(a.panV[1])) > 250 {
-			a.glide = a.panV
+// panPointer pans the canvas by a finger's press, moves and release.
+// Nothing is made anew while it is held (bridge.go's held): the map shows
+// moved by canvasPan as the finger moves, and is put there as it lets go,
+// gliding on after a flick.
+func (a *app) panPointer(ev ui.PointerEvent, cam *camera) {
+	switch ev.Kind {
+	case ui.PointerPress:
+		a.stopGlide(cam) // a finger landing stops a glide
+		a.panning, a.panLast, a.panAt, a.panV = true, ev.Window, time.Now(), [2]float32{}
+	case ui.PointerMove:
+		if !a.panning {
+			return
 		}
+		dx, dy := ev.Window.X-a.panLast.X, ev.Window.Y-a.panLast.Y
+		now := time.Now()
+		if dt := float32(now.Sub(a.panAt).Seconds()); dt > 0 {
+			// How fast, a little smoothed: the glide after a flick goes by it.
+			a.panV = [2]float32{0.6*dx/dt + 0.4*a.panV[0], 0.6*dy/dt + 0.4*a.panV[1]}
+		}
+		a.panLast, a.panAt = ev.Window, now
+		p := canvasPan.Peek()
+		canvasPan.Set(ui.Point{X: p.X + dx, Y: p.Y + dy})
+	case ui.PointerRelease, ui.PointerCancel:
+		if !a.panning {
+			return
+		}
+		a.panning = false
+		v := a.panV
 		a.panV = [2]float32{}
+		if time.Since(a.panAt) < 80*time.Millisecond && math.Hypot(float64(v[0]), float64(v[1])) > 250 && !a.noMotion {
+			a.glideOn(cam, v)
+			return
+		}
+		a.commitPan(cam)
+		touch()
 	}
-	if a.glide == [2]float32{} || a.noMotion {
-		a.glide = [2]float32{}
+}
+
+// commitPan puts the canvas where it shows moved: the camera takes the
+// pan shown, which goes back to none.
+func (a *app) commitPan(cam *camera) {
+	p := canvasPan.Peek()
+	cam.X += p.X
+	cam.Y += p.Y
+	canvasPan.Set(ui.Point{})
+}
+
+// glideOn carries the canvas on after a flick, slowing as a list does,
+// and stops it when slow: moved by canvasPan, a step every frame, and
+// the camera set where it stops.
+func (a *app) glideOn(cam *camera, v [2]float32) {
+	c := redrawCtx.Load()
+	if c == nil {
+		a.commitPan(cam)
 		return
 	}
+	a.glide = v
 	const step = 1.0 / 60
-	cam.X += a.glide[0] * step
-	cam.Y += a.glide[1] * step
-	a.glide[0] *= 0.93
-	a.glide[1] *= 0.93
-	if math.Hypot(float64(a.glide[0]), float64(a.glide[1])) < 30 {
-		a.glide = [2]float32{}
+	var next func()
+	next = func() {
+		if a.glide == [2]float32{} { // stopped (stopGlide)
+			return
+		}
+		p := canvasPan.Peek()
+		canvasPan.Set(ui.Point{X: p.X + a.glide[0]*step, Y: p.Y + a.glide[1]*step})
+		a.glide[0] *= 0.93
+		a.glide[1] *= 0.93
+		if math.Hypot(float64(a.glide[0]), float64(a.glide[1])) < 30 {
+			a.glide = [2]float32{}
+			a.commitPan(cam)
+			touch()
+			return
+		}
+		c.After(16*time.Millisecond, next)
 	}
-	touch()
+	next()
 }
+
+// stopGlide stops a glide where it is.
+func (a *app) stopGlide(cam *camera) {
+	if a.glide != [2]float32{} {
+		a.glide = [2]float32{}
+		a.commitPan(cam)
+	}
+}
+
+// panGlide was the glide's step at each frame: it goes by itself now
+// (glideOn). The canvas still calls it as it is made.
+func (a *app) panGlide(cam *camera) {}
 
 // carryTopic is a topic under a finger on a phone: held still for half a
 // second (a long press) it is taken up, its ghost following the finger
 // and the topic it would go under outlined, and let go there it goes
 // under it, said with 撤销; a finger that moves at once pans the map.
 // The desktop's drag of a topic (Drag) would hold every finger on a topic
-// till a long press, so that the map could not be panned from one.
+// till a long press, so that the map could not be panned from one. What
+// moves under the finger shows by carryLive, the views made anew as it
+// lets go.
 func (a *app) carryTopic(el ui.Element, n *model.Node, box layout.Rect, cam *camera) {
 	c := ui.Current()
 	z := cam.Zoom
-	// Asked every frame, so that MyGo hands the topic a finger's moves,
-	// and, held still, its moves after (rather than scrolling what is
-	// under it, or taking the press for a long press of its own, which
-	// would leave no move to carry the topic by).
-	dx, dy, pressed := el.Dragged()
-	if !pressed {
-		if a.hold.id == n.ID {
-			a.hold.id = ""
-		}
-		if a.carry == n.ID { // let go
-			id, to := n.ID, a.carryOver
-			a.carry, a.carryOver = "", ""
-			if to != "" {
-				a.later(func() { a.carryDrop(id, to) })
+	id := n.ID
+	el.OnPointer(func(ev ui.PointerEvent) {
+		switch ev.Kind {
+		case ui.PointerPress: // a finger landing on it
+			a.hold.id, a.hold.at, a.hold.moved, a.hold.from = id, time.Now(), false, ev.Window
+			a.panPointer(ev, cam)
+			c.After(carryAfter, func() {
+				if a.hold.id != id || a.hold.moved || a.carry != "" || !held() {
+					return
+				}
+				a.carry, a.carryOver = id, ""
+				a.carryAt = [2]float32{cam.X + (box.X+box.W/2)*z, cam.Y + (box.Y+box.H/2)*z}
+				a.selected, a.multi = id, nil
+				a.panning = false
+				carryMoved()
+			})
+		case ui.PointerMove:
+			if a.carry == id {
+				dx, dy := ev.Window.X-a.panLast.X, ev.Window.Y-a.panLast.Y
+				a.panLast = ev.Window
+				a.carryAt[0] += dx
+				a.carryAt[1] += dy
+				a.carryOver = a.nodeAt((a.carryAt[0]-cam.X)/z, (a.carryAt[1]-cam.Y)/z, n)
+				carryMoved()
+				return
 			}
+			if !a.hold.moved && math.Hypot(float64(ev.Window.X-a.hold.from.X), float64(ev.Window.Y-a.hold.from.Y)) > 4 {
+				a.hold.moved = true
+			}
+			if a.hold.moved {
+				a.panPointer(ev, cam)
+			}
+		case ui.PointerRelease, ui.PointerCancel:
+			a.hold.id = ""
+			if a.carry == id { // let go
+				to := a.carryOver
+				a.carry, a.carryOver = "", ""
+				carryMoved()
+				if to != "" && ev.Kind == ui.PointerRelease {
+					a.carryDrop(id, to)
+				}
+				touch()
+				return
+			}
+			a.panPointer(ev, cam)
 		}
-		return
-	}
-	if a.hold.id != n.ID { // a finger landing on it
-		a.hold.id, a.hold.at, a.hold.moved = n.ID, c.Now(), false
-	}
-	switch {
-	case a.carry == n.ID:
-		a.carryAt[0] += dx
-		a.carryAt[1] += dy
-		a.carryOver = a.nodeAt((a.carryAt[0]-cam.X)/z, (a.carryAt[1]-cam.Y)/z, n)
-	case dx != 0 || dy != 0:
-		a.hold.moved = true
-		a.panBy(cam, dx, dy, el)
-	case !a.hold.moved && a.carry == "" && c.Now().Sub(a.hold.at) >= carryAfter:
-		a.carry, a.carryOver = n.ID, ""
-		a.carryAt = [2]float32{cam.X + (box.X+box.W/2)*z, cam.Y + (box.Y+box.H/2)*z}
-		a.selected, a.multi = n.ID, nil
-		a.glide = [2]float32{}
-	case !a.hold.moved:
-		touch() // till the half second is up
-	}
+	})
 }
 
 // carryAfter is how long a finger holds a topic still to take it up: a
@@ -602,6 +663,7 @@ func phonePage(key string, open *bool, fn func()) ui.Element {
 	page := ui.Column().Key(key).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.ZIndex(40), s.Background(cardColor(t)))
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		*open = false
+		touch()
 	})
 	page.Children(func() {
 		sheetBack(func() { *open = false })
@@ -715,8 +777,8 @@ func (a *app) phoneBack() {
 // sets every menu so): a card of the app's corners, rows a finger's height.
 func phoneMenuLook() ui.PopoverMenuButtonOptions {
 	return ui.PopoverMenuButtonOptions{
-		Panel: func(panel ui.Element) { panel.Style(s.Radius(14)).Style(s.Padding(6)).Style(s.MinWidth(176)) },
-		Item:  func(item ui.Element) { item.Style(s.Padding(11, 14)).Style(s.Radius(10)) },
+		Panel: s.Of(s.Radius(14), s.Padding(6), s.MinWidth(176)),
+		Item:  s.Of(s.Padding(11, 14), s.Radius(10)),
 	}
 }
 

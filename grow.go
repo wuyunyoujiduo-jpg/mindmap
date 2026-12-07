@@ -569,12 +569,19 @@ func (a *app) growSheet() {
 	part := func(name string) {
 		ui.Text(name).Style(style.FontSize(textSmall), style.FontWeight(700)).Style(style.Margin(4, 0, 0))
 	}
-	esc := !a.barOpen && !a.paletteOpen && !c.FocusTakesText() && c.Shortcut(0, ui.KeyEscape)
+	if !a.barOpen && !a.paletteOpen {
+		ui.Shortcut(0, ui.KeyEscape, func() {
+			if !c.FocusTakesText() {
+				a.closeGrow()
+				touch()
+			}
+		})
+	}
 	ui.Row().Key("grow-head").Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.Text("长成分支").Style(style.FontSize(textHeadline), style.FontWeight(700), style.LetterSpacing(-0.3), style.Grow(1))
-		if iconButton(iconClose, "关闭长成分支", "关闭", 28, true).Clicked() || esc {
+		iconButton(iconClose, "关闭长成分支", "关闭", 28, true).OnClick(func() {
 			a.later(a.closeGrow)
-		}
+		})
 	})
 	from := fmt.Sprintf("从 #%s 的 %d 条资料", g.tag, len(g.ids))
 	if g.more > 0 {
@@ -684,11 +691,15 @@ func (a *app) growLines(live bool) {
 					txt.Style(style.FontWeight(700))
 				}
 				if len(tp.Src) > 0 {
-					col := style.Palette.TextMuted
-					if can && (row.Hovered() || g.open == i) {
+					col, hot := style.Palette.TextMuted, style.Palette.TextMuted
+					if can {
+						hot = style.Palette.Accent
+						row.Group()
+					}
+					if can && g.open == i {
 						col = style.Palette.Accent
 					}
-					ui.Textf("%d 条来源", len(tp.Src)).Style(style.FontSize(textCaption), style.TextColor(col), style.FontFeatures("tnum"), style.NoWrap(true)).PassThrough(true)
+					ui.Textf("%d 条来源", len(tp.Src)).Style(style.FontSize(textCaption), style.TextColor(col), style.GroupHover(style.TextColor(hot)), style.FontFeatures("tnum"), style.NoWrap(true)).PassThrough(true)
 				}
 			})
 			if !can || g.open != i {
@@ -703,13 +714,10 @@ func (a *app) growLines(live bool) {
 					name := firstSentence(cl.Label())
 					src := ui.Row().Key(id).Style(style.Gap(6), style.Align(style.Center), style.Padding(2, 0), style.Width(style.Fill), style.Cursor(style.CursorPointer)).
 						Label("资料 " + name).Tooltip("看这条资料")
-					ink := style.Palette.TextMuted
-					if src.Hovered() {
-						ink = style.Palette.Text
-					}
+					src.Group()
 					src.Children(func() {
 						mapDot(clipColor(cl.Kind), 5).PassThrough(true)
-						ui.Text(name).Style(style.FontSize(textCaption), style.TextColor(ink), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
+						ui.Text(name).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.GroupHover(style.TextColor(style.Palette.Text)), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
 					})
 					src.OnClick(func() {
 						a.libSel, a.libTagText = id, ""

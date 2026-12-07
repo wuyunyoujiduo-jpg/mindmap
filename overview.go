@@ -64,11 +64,10 @@ func (a *app) overviewView() {
 				ui.Text("总览 · "+mapName(a.path)).Style(s.FontSize(18), s.FontWeight(s.Bold), s.Grow(1))
 				on := !a.cfg.NoReminders
 				ui.Text("到期提醒").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Margin(0, 8, 0, 0))
-				// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-				// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-				ui.Switch(&on).Label("到期提醒").Tooltip("任务今天到期或已逾期时，每天提醒一次（系统通知）").OnChange(func() {
+				onS := ui.NewSignal(on)
+				ui.SwitchBase(onS).Label("到期提醒").Tooltip("任务今天到期或已逾期时，每天提醒一次（系统通知）").OnChange(func() {
 					defer touch()
-					a.cfg.NoReminders = !on
+					a.cfg.NoReminders = !onS.Peek()
 					a.cfg.save()
 				})
 			})

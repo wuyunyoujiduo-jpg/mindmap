@@ -199,10 +199,10 @@ func (a *app) hoursView(items []taskItem, days []time.Time) {
 				first = max(m-60, 0)
 			}
 		}
-		a.tasks.weekScroll.X, a.tasks.weekScroll.Y = 0, max(float32(first/60*hourHeight)-12, 0) // its name in sight
+		a.weekScrolls().ScrollTo(0, max(float32(first/60*hourHeight)-12, 0)) // its name in sight
 	}
 	if !now.Before(start) && now.Before(end) { // now's line goes on with the minutes
-		c.After(time.Minute - time.Duration(now.Second())*time.Second)
+		wake(c, time.Minute-time.Duration(now.Second())*time.Second)
 	}
 	// Leaving the hours, what was being written is let go.
 	if d := a.tasks.draft; d != nil && (d.day.Before(start) || !d.day.Before(end)) {
@@ -220,7 +220,7 @@ func (a *app) hoursView(items []taskItem, days []time.Time) {
 			a.weekHead(days, now)
 		}
 		a.weekAllDay(days, allDay)
-		scrollView().Key("week-hours").Style(style.Grow(1), style.MinHeight(0)).TrackScroll(&a.tasks.weekScroll).Children(func() {
+		ui.ScrollView().TrackScroll(a.weekScrolls()).Key("week-hours").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 			ui.Row().Style(style.Width(style.Fill), style.Height(24*hourHeight)).Children(func() {
 				a.weekHours(days, now)
 				for i, d := range days {
@@ -229,6 +229,14 @@ func (a *app) hoursView(items []taskItem, days []time.Time) {
 			})
 		})
 	})
+}
+
+// weekScrolls is where the week's hours are scrolled to.
+func (a *app) weekScrolls() *ui.ScrollState {
+	if a.tasks.weekScroll == nil {
+		a.tasks.weekScroll = ui.NewScrollState()
+	}
+	return a.tasks.weekScroll
 }
 
 // weekHead names the days: the weekday, small, over the date and its day
@@ -257,11 +265,8 @@ func (a *app) weekHead(days []time.Time, now time.Time) {
 			}
 			if len(days) > 1 {
 				col.Style(style.Cursor(style.CursorPointer)).Tooltip("只看这一天")
-				// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-				if col.DoubleClicked() {
-					day := d
-					a.later(func() { a.tasks.day, a.tasks.view = day, tasksDay })
-				}
+				day := d
+				onDouble(col, func() { a.tasks.day, a.tasks.view = day, tasksDay })
 			}
 			// A day of rest is on its ground, its date in the muted ink; a
 			// weekend day worked is as any day. Today's is the accent's on
@@ -423,19 +428,34 @@ func (a *app) weekDay(i int, d time.Time, timed []weekTask, now time.Time) {
 		Border.Alpha(0.55)), style.BorderWidth(0, 0, 0, 1))
 	isToday := sameDay(d, now)
 	dayGround(col, t, d, now)
-	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-	_, py, _ := col.PointerPosition()
-	at := minuteAt(py)
-	dragOver := false
-	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	if _, over := ui.DragOver[taskDrag](col); over {
-		dragOver = true
+	// Nothing is made anew while the pointer is held (bridge.go): where a
+	// task dragged would go, and the span a press chooses, are shaded by
+	// signals of their own. dropAt is the minute it would go at, -1 none.
+	dropAt, dropLong := ui.NewSignal(-1), ui.NewSignal(slotMinutes)
+	local := func(at ui.Point) float32 { // a point of the window, down the column
+		_, y0 := col.LocalToWindow(0, 0)
+		return at.Y - y0
 	}
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	if dd, ok := ui.Drop[taskDrag](col); ok {
-		a.moveTaskWhen(dd, d, at/slotMinutes*slotMinutes)
-	}
-	onBlock := false
+	col.OnDragOver(func(dd taskDrag, over bool) {
+		if !over {
+			dropAt.Set(-1)
+			return
+		}
+		long := slotMinutes
+		if it, ok := a.dragged(dd); ok && it.node.Task.Time != "" && it.node.Task.EndTime != "" {
+			long = max(clockMinutes(it.node.Task.EndTime)-clockMinutes(it.node.Task.Time), stretchStep)
+		}
+		dropLong.Set(long)
+	})
+	col.OnDragMove(func(dd taskDrag, at ui.Point) {
+		dropAt.Set(minuteAt(local(at)) / slotMinutes * slotMinutes)
+	})
+	col.OnDrop(func(dd taskDrag, at ui.Point) {
+		dropAt.Set(-1)
+		a.moveTaskWhen(dd, d, minuteAt(local(at))/slotMinutes*slotMinutes)
+		touch()
+	})
+	pick := ui.NewSignal[*hourPick](nil)
 	var blank ui.Element
 	col.Children(func() {
 		// The blank, under all: pressed, it chooses where to write a task.
@@ -454,25 +474,24 @@ func (a *app) weekDay(i int, d time.Time, timed []weekTask, now time.Time) {
 				a.eventBlock(w, d)
 				continue
 			}
-			if a.weekBlock(w, d) {
-				onBlock = true
-			}
+			a.weekBlock(w, d)
 		}
 		// Where a press is choosing, or a task dragged would go.
-		if p := a.tasks.pick; p != nil && !p.onBlock && sameDay(p.day, d) {
-			from, to := pickSpan(*p)
-			a.hourShade(from, to, clockText(from)+"–"+clockText(to))
-		}
-		if dragOver {
-			from := at / slotMinutes * slotMinutes
-			long := slotMinutes
-			if dd, ok := ui.DragOver[taskDrag](col); ok {
-				if it, ok := a.dragged(dd); ok && it.node.Task.Time != "" && it.node.Task.EndTime != "" {
-					long = max(clockMinutes(it.node.Task.EndTime)-clockMinutes(it.node.Task.Time), stretchStep)
-				}
+		a.hourShade("pick", func() (int, int, string) {
+			p := pick.Get()
+			if p == nil {
+				return -1, -1, ""
 			}
-			a.hourShade(from, min(from+long, 24*60), "移到 "+strings.TrimPrefix(clockText(from), "0"))
-		}
+			from, to := pickSpan(*p)
+			return from, to, clockText(from) + "–" + clockText(to)
+		})
+		a.hourShade("drop", func() (int, int, string) {
+			from := dropAt.Get()
+			if from < 0 {
+				return -1, -1, ""
+			}
+			return from, min(from+dropLong.Get(), 24*60), "移到 " + strings.TrimPrefix(clockText(from), "0")
+		})
 		if dr := a.tasks.draft; dr != nil && dr.from >= 0 && sameDay(dr.day, d) {
 			ui.Box().Key("draft").Style(style.Position(style.Absolute), style.Top(float32(dr.from*hourHeight)/60+1), style.Height(max(float32((dr.to-dr.from)*hourHeight)/60-2, 30)), style.Left(2), style.Right(2), style.Padding(3, 4), style.Radius(radiusSmall), style.Background(style.Palette.
 				Background), style.BorderWidth(1), style.BorderColor(style.Palette.
@@ -488,23 +507,30 @@ func (a *app) weekDay(i int, d time.Time, timed []weekTask, now time.Time) {
 			ui.Box().Key("now-dot").Style(style.Position(style.Absolute), style.Top(y-3.25), style.Left(-4), style.Radius(4), style.Background(style.Palette.Danger), style.ZIndex(4)).Style(style.Width(8), style.Height(8)).PassThrough(true)
 		}
 	})
-	// A press on the blank chooses a span; let go, a task is written there.
-	_, by, _ := blank.PointerPosition()
-	m := minuteAt(by)
-	p := a.tasks.pick
-	switch pressed := blank.Pressed(); {
-	case pressed && p == nil:
-		a.tasks.pick = &hourPick{day: d, from: m, to: m, onBlock: onBlock || a.tasks.stretch != nil}
-	case pressed && sameDay(p.day, d):
-		p.to = m
-	case !pressed && p != nil && sameDay(p.day, d):
-		a.tasks.pick = nil
-		if !p.onBlock {
-			a.hourDraftAt(d, *p)
+	// A press on the blank chooses a span; let go, a task is written there
+	// (a click, pressed and let go at once, the hour from it).
+	blank.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Button != 0 {
+			return
 		}
-	case p == nil && blank.Clicked() && !onBlock: // a click, pressed and let go at once
-		a.hourDraftAt(d, hourPick{day: d, from: m, to: m})
-	}
+		m := minuteAt(ev.Y)
+		switch ev.Kind {
+		case ui.PointerPress:
+			pick.Set(&hourPick{day: d, from: m, to: m})
+		case ui.PointerMove:
+			if p := pick.Peek(); p != nil {
+				pick.Set(&hourPick{day: d, from: p.from, to: m})
+			}
+		case ui.PointerRelease:
+			if p := pick.Peek(); p != nil {
+				pick.Set(nil)
+				a.hourDraftAt(d, *p)
+				touch()
+			}
+		case ui.PointerCancel:
+			pick.Set(nil)
+		}
+	})
 }
 
 // hourDraftAt opens the line to write a task in where p chose.
@@ -514,13 +540,17 @@ func (a *app) hourDraftAt(d time.Time, p hourPick) {
 }
 
 // hourShade is a span of a day's hours shown as chosen: where a task will
-// be written, or go.
-func (a *app) hourShade(from, to int, label string) {
+// be written, or go. span gives it as it changes under the pointer, and
+// from -1 while there is none.
+func (a *app) hourShade(key string, span func() (from, to int, label string)) {
 	c := ui.Current()
 	t := c.Theme()
-	ui.Box().Key("shade").Style(style.Position(style.Absolute), style.Top(float32(from*hourHeight)/60+1), style.Height(float32((to-from)*hourHeight)/60-2), style.Left(2), style.Right(2), style.Padding(3, 6), style.Radius(radiusSmall), style.Background(style.Palette.
-		Accent.Alpha(0.14)), style.ZIndex(3)).PassThrough(true).Children(func() {
-		ui.Text(label).Style(style.FontSize(textCaption), style.FontWeight(600), style.TextColor(t.Accent.MixOklab(t.Text, 0.25)), style.FontFeatures("tnum"), style.NoWrap(true))
+	ui.Box().Key("shade:"+key).Style(style.Position(style.Absolute),
+		style.Top(func() float32 { from, _, _ := span(); return float32(from*hourHeight)/60 + 1 }),
+		style.Height(func() float32 { from, to, _ := span(); return max(float32((to-from)*hourHeight)/60-2, 0) }),
+		style.Left(2), style.Right(2), style.Padding(3, 6), style.Radius(radiusSmall), style.Background(style.Palette.
+			Accent.Alpha(0.14)), style.ZIndex(3)).Hidden(func() bool { from, _, _ := span(); return from < 0 }).PassThrough(true).Children(func() {
+		ui.Text(func() string { _, _, label := span(); return label }).Style(style.FontSize(textCaption), style.FontWeight(600), style.TextColor(t.Accent.MixOklab(t.Text, 0.25)), style.FontFeatures("tnum"), style.NoWrap(true))
 	})
 }
 
@@ -528,7 +558,6 @@ func (a *app) hourShade(from, to int, label string) {
 // kept as it is written (记下) or when it is left with words in it; let go
 // by Escape or left blank.
 func (a *app) hourDraftInput(dr *hourDraft) {
-	c := ui.Current()
 	in := textInputBase(&dr.text).Placeholder("写下要做的事").Key("draft-text").Label("新任务").AutoFocus().
 		Style(style.FontSize(textSmall), style.Width(style.Fill), style.Padding(3, 4), style.Radius(radiusSmall), style.Background(style.Palette.Background))
 	keep := func() {
@@ -547,12 +576,9 @@ func (a *app) hourDraftInput(dr *hourDraft) {
 		}
 		a.later(func() { a.addTaskAt(text, &day, at, till) })
 	}
+	fieldEnds(in, func() { a.tasks.draft = nil }, keep, nil)
 	switch {
-	case in.Focused() && c.Shortcut(0, ui.KeyEscape):
-		a.tasks.draft = nil
-	case in.Submitted():
-		keep()
-	case in.Focused():
+	case fieldFocused(&dr.text):
 		dr.focused = true
 	case dr.focused: // left
 		keep()
@@ -562,8 +588,8 @@ func (a *app) hourDraftInput(dr *hourDraft) {
 // weekBlock is a timed task on its hours: on its map's pastel, its title
 // and, with room, its time; a click shows it, dragged it goes to another
 // hour, and its foot drawn is when it ends. One that comes again is faint,
-// its title after ↻. It tells whether the pointer is on it.
-func (a *app) weekBlock(w weekTask, d time.Time) bool {
+// its title after ↻.
+func (a *app) weekBlock(w weekTask, d time.Time) {
 	c := ui.Current()
 	t := c.Theme()
 	it := w.it
@@ -573,6 +599,10 @@ func (a *app) weekBlock(w weekTask, d time.Time) bool {
 	}
 	top := float32(w.from*hourHeight) / 60
 	height := (to-float32(w.from))*hourHeight/60 - 2
+	// Its foot drawn, it grows by minutes (grow) as the pointer moves:
+	// nothing is made anew while the pointer is held (bridge.go).
+	grow := ui.NewSignal(float32(0))
+	tall := func() float32 { return max(height+grow.Get()*hourHeight/60, 10) }
 	key := "block:" + it.key()
 	if w.ghost {
 		key = "again:" + it.key() + d.Format("0102")
@@ -586,11 +616,14 @@ func (a *app) weekBlock(w weekTask, d time.Time) bool {
 		strength = 0.22
 	}
 	bg := t.Background.MixOklab(a.mapColor(it.path), strength)
-	b := ui.Column().Key(key).Style(style.Position(style.Absolute), style.Top(top+1), style.Height(height), style.Left(style.Percent(left)), style.Width(style.Percent(width)), style.Padding(3, 6), style.Radius(radiusSmall), style.Overflow(style.Clip), style.Cursor(style.CursorPointer), style.Background(bg), style.ZIndex(1), style.BorderColor(a.mapColor(it.path)), style.BorderWidth(0, 0, 0, 3))
+	b := ui.Column().Key(key).Style(style.Position(style.Absolute), style.Top(top+1), style.Height(tall), style.Left(style.Percent(left)), style.Width(style.Percent(width)), style.Padding(3, 6), style.Radius(radiusSmall), style.Overflow(style.Clip), style.Cursor(style.CursorPointer), style.Background(bg), style.ZIndex(1), style.BorderColor(a.mapColor(it.path)), style.BorderWidth(0, 0, 0, 3))
 	hoverLook(b)
 	span := it.node.Task.Span()
-	if s := a.tasks.stretch; s != nil && s.key == it.key() && !w.ghost {
-		span = strings.TrimPrefix(it.node.Task.Time, "0") + "–" + strings.TrimPrefix(clockText(stretchTo(s.to, w.from)), "0")
+	spanNow := func() string { // as its foot is drawn
+		if g := grow.Get(); g != 0 {
+			return strings.TrimPrefix(it.node.Task.Time, "0") + "–" + strings.TrimPrefix(clockText(stretchTo(to+g, w.from)), "0")
+		}
+		return span
 	}
 	b.Tooltip(it.mapName + " · " + it.node.Title + "  " + span)
 	if w.ghost {
@@ -604,13 +637,13 @@ func (a *app) weekBlock(w weekTask, d time.Time) bool {
 	} else {
 		b.Style(style.Hover(style.Background(bg.MixOklab(ink, 0.06))))
 	}
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	switch {
-	case b.DoubleClicked() && !w.ghost:
-		a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
-	case b.Clicked():
-		a.later(func() { a.showTask(it) })
+	if !w.ghost {
+		onDouble(b, func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
 	}
+	b.OnClick(func() {
+		a.showTask(it)
+		touch()
+	})
 	title := it.node.Title
 	if w.ghost {
 		title = "↻ " + title
@@ -626,27 +659,35 @@ func (a *app) weekBlock(w weekTask, d time.Time) bool {
 				txt.Style(style.Strikethrough(true))
 			}
 			if !roomy {
-				ui.Text(span).Style(style.FontSize(textCaption), style.TextColor(ink.Alpha(0.7)), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true)).PassThrough(true)
+				ui.Text(spanNow).Style(style.FontSize(textCaption), style.TextColor(ink.Alpha(0.7)), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true)).PassThrough(true)
 			}
 		})
 		if roomy {
-			ui.Text(span).Style(style.FontSize(textCaption), style.TextColor(ink.Alpha(0.7)), style.FontFeatures("tnum"), style.SingleLine(true)).PassThrough(true)
+			ui.Text(spanNow).Style(style.FontSize(textCaption), style.TextColor(ink.Alpha(0.7)), style.FontFeatures("tnum"), style.SingleLine(true)).PassThrough(true)
 		}
 	})
-	on := b.Hovered() || b.Pressed()
 	if w.ghost || it.node.Task.Time == "" {
-		return on
+		return
 	}
-	// Its foot, drawn: when it ends, by the quarter hour.
-	foot := ui.Box().Key("foot:"+it.key()).Style(style.Position(style.Absolute), style.Top(top+height-4), style.Height(8), style.Left(style.Percent(left)), style.Width(style.Percent(width)), style.Cursor(style.CursorResizeNS), style.ZIndex(2)).Label("调整结束时间 " + it.node.Title).Tooltip("调整结束时间")
-	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-	if _, dy, ok := foot.Dragged(); ok {
-		if a.tasks.stretch == nil || a.tasks.stretch.key != it.key() {
-			a.tasks.stretch = &hourStretch{key: it.key(), to: float32(w.to)}
+	// Its foot, drawn: when it ends, by the quarter hour. Let go, the end
+	// drawn to is a stretch, which the view made anew keeps.
+	foot := ui.Box().Key("foot:"+it.key()).Style(style.Position(style.Absolute), style.Top(func() float32 { return top + tall() - 2 }), style.Height(8), style.Left(style.Percent(left)), style.Width(style.Percent(width)), style.Cursor(style.CursorResizeNS), style.ZIndex(2)).Label("调整结束时间 " + it.node.Title).Tooltip("调整结束时间")
+	var startY float32
+	foot.OnPointer(func(ev ui.PointerEvent) {
+		switch ev.Kind {
+		case ui.PointerPress:
+			startY = ev.Window.Y
+		case ui.PointerMove:
+			grow.Set((ev.Window.Y - startY) * 60 / hourHeight)
+		case ui.PointerRelease:
+			a.tasks.stretch = &hourStretch{key: it.key(), to: to + grow.Peek()}
+			grow.Set(0)
+			touch()
+		case ui.PointerCancel:
+			grow.Set(0)
 		}
-		a.tasks.stretch.to += dy * 60 / hourHeight
-	}
-	if s := a.tasks.stretch; s != nil && s.key == it.key() && !foot.Pressed() {
+	})
+	if s := a.tasks.stretch; s != nil && s.key == it.key() {
 		a.tasks.stretch = nil
 		end := stretchTo(s.to, w.from)
 		if end != clockMinutes(it.node.Task.EndTime) {
@@ -664,7 +705,6 @@ func (a *app) weekBlock(w weekTask, d time.Time) bool {
 			})
 		}
 	}
-	return on || foot.Hovered() || foot.Pressed()
 }
 
 // stretchTo is where a block's end drawn to to rests: on the quarter
@@ -723,14 +763,8 @@ const (
 // first two had a copy of it).
 func (a *app) dropTaskAt(el ui.Element, day time.Time, at int) {
 	t := a.theme()
-	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	if _, over := ui.DragOver[taskDrag](el); over {
-		el.Style(style.Background(t.Accent.Alpha(0.12)))
-	}
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	if d, ok := ui.Drop[taskDrag](el); ok {
-		a.moveTaskWhen(d, day, at)
-	}
+	overLook[taskDrag](el, nil, style.Background(t.Accent.Alpha(0.12)))
+	onDrop(el, func(d taskDrag, _ ui.Point) { a.moveTaskWhen(d, day, at) })
 }
 
 // moveTaskWhen puts the task dragged on the day: at the minute at,

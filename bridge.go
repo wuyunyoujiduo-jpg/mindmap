@@ -273,6 +273,15 @@ func textAreaBase(v *string) *ui.TextAreaElement {
 	return t
 }
 
+// leaveField has no field take the focus back as the views are made anew:
+// the focus went elsewhere on purpose (Escape).
+func leaveField() {
+	if st := fields[focusField]; st != nil {
+		st.focused = false
+	}
+	focusField = nil
+}
+
 // fieldsBefore keeps the focused field's caret before the views are made
 // anew, and tells whether an input method composes in it: then they wait.
 func fieldsBefore() (composing bool) {

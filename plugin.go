@@ -254,9 +254,9 @@ func (a *app) pluginSettings() {
 					label += fmt.Sprintf("（版本 %d）", m.Version)
 				}
 				ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.Success), s.Grow(1))
-				if busyClicked(busyKey("检查更新", "看看有没有更新的插件", a.pluginChecking, true, false), a.pluginChecking, true) {
+				onBusyClick(busyKey("检查更新", "看看有没有更新的插件", a.pluginChecking, true, false), a.pluginChecking, true, func() {
 					a.checkPluginUpdate()
-				}
+				})
 				button("删除").Style(s.FontSize(12)).Tooltip("删除后收集只按关键词搜索，可以随时再下载").OnClick(func() {
 					a.removePlugin()
 				})

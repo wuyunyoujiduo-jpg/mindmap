@@ -32,7 +32,10 @@ func (a *app) panel() {
 	if narrowLayout {
 		col.Style(style.Grow(1)).Style(style.Basis(0)).Style(style.MinHeight(0)).Style(style.Width(style.Fill)) // the page's, over it (phone.go)
 	} else {
-		col.Style(style.Width(a.panelWidth))
+		if panelLive.Peek() != a.panelWidth {
+			panelLive.Set(a.panelWidth)
+		}
+		col.Style(style.Width(func() float32 { return panelLive.Get() })) // as the line left of it drags (panelResizer)
 	}
 	col.Children(func() {
 		if a.mode == viewDiagram && a.doc != nil && a.diaOf(a.dia.node) != nil {

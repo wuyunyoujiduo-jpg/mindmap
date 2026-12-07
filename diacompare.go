@@ -193,10 +193,9 @@ func (a *app) diaCompare(f *diaFile) {
 			for _, i := range shown {
 				r := tb.Rows[i]
 				row := ui.Row().Key(fmt.Sprint("row:", i+1)).Style(s.Width(s.Fill), s.Align(s.Stretch), s.BorderColor(hairline(t)), s.BorderWidth(0, 0, 1, 0)).
-					Transition(rowMotion)
+					Style(rowMotion)
 				if reveal == "row:"+strconv.Itoa(i+1) {
-					// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-					row.ScrollIntoView()
+					row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 				}
 				row.Children(func() {
 					a.compareDimCell(r.Dim, lit != nil && lit.rows != nil && !lit.rows[i+1])
@@ -252,9 +251,7 @@ func (a *app) compareCellView(f *diaFile, lit *diaLit, changed map[string]bool, 
 
 	hoverLook(el)
 	if !a.diaBare && (!quiz || covered) {
-		if el.Style(s.Cursor(s.CursorPointer)); el.Hovered() {
-			el.Style(s.Background(blockFill(t)))
-		}
+		el.Style(s.Cursor(s.CursorPointer), s.Hover(s.Background(blockFill(t))))
 	}
 	if a.dia.pick == pick && !quiz {
 		el.Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1.5, Color: s.Palette.Accent, Inset: true}))
@@ -410,9 +407,11 @@ func (a *app) compareWays(f *diaFile) {
 		switch a.dia.way {
 		case diaTell:
 			step := min(a.dia.step, len(shown)-1)
-			if iconButton(iconBack, "上一行", "上一行 ←", 30, step > 0).Clicked() && step > 0 {
-				a.tellStep(f, -1)
-			}
+			iconButton(iconBack, "上一行", "上一行 ←", 30, step > 0).OnClick(func() {
+				if step > 0 {
+					a.tellStep(f, -1)
+				}
+			})
 			ui.Textf("%d / %d", step+1, len(shown)).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.FontFeatures("tnum"), s.NoWrap(true))
 			ui.Text(compareSay(tb, shown[step])).Style(s.FontSize(textSmall+0.5), s.Shrink(1), s.MinWidth(0), s.MaxLines(3), s.LineHeight(1.4))
 			next := "下一行"
@@ -545,7 +544,7 @@ func (a *app) compareNext(f *diaFile) {
 				name := tb.Options[k] + "的" + r.Dim
 				row := ui.Row().Key(comparePick(i, k)).Style(s.Width(s.Fill), s.Padding(9, 4), s.Gap(10), s.Align(s.Center), s.Cursor(s.CursorPointer), s.BorderColor(hairline(t)), s.Background(s.Palette.
 					Text.Alpha(0)), s.BorderWidth(0, 0, 1, 0)).Label("没说 " + name).
-					Transition(rowMotion)
+					Style(rowMotion)
 				row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.035))))
 				row.OnClick(func() {
 					a.dia.pick, a.dia.way, a.diaReveal = comparePick(i, k), diaRead, "row:"+strconv.Itoa(i+1)

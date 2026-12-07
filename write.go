@@ -43,8 +43,7 @@ func (a *app) writeCard(w writeCard) {
 	}
 	if w.over {
 		// It floats: come forward from the line it was, its edge drawn.
-		floated(box.Style(style.Shadow(style.BoxShadow{})), t).Transition(ui.ElementTransition{Animation: &springMove,
-			Enter: &ui.Motion{Y: -4, Scale: 0.97}})
+		floated(box.Style(style.Shadow(style.BoxShadow{})), t)
 	}
 	// What a #, an @ or a [[ at the words' end offers: a list under the
 	// card, as at a caret in a clip's words (offerList).
@@ -88,27 +87,48 @@ func (a *app) writeCard(w writeCard) {
 		if w.lines > 0 {
 			lines = w.lines
 		}
-		keep := false
+		save := func() {
+			if strings.TrimSpace(*w.draft) != "" {
+				w.save()
+				touch()
+			}
+		}
 		input := func() {
-			in := textAreaBase(w.draft).Lines(lines, 6).
-				Placeholder(w.placeholder).Key(w.key+"-input").
+			field := textAreaBase(w.draft).Lines(lines, 6).Placeholder(w.placeholder)
+			if w.paste != nil {
+				field.OnPaste(w.paste)
+			}
+			in := field.Key(w.key+"-input").
 				Style(style.FontSize(textTitle), style.LineHeight(1.5), style.Width(style.Fill)).Label(w.label)
 			if w.inline {
 				in.Style(style.FontSize(textBody)).Style(style.Grow(1)).Style(style.Basis(0)).Style(style.MinWidth(60)).Style(style.Margin(0, 0, 4.5))
 			}
-			if w.paste != nil {
-				in.OnPaste(w.paste)
-			}
 			if !w.over { // what floats is told by its flat edge (lifted)
 				captureFocus(box, in)
 			}
-			if w.focused != nil && in.Focused() {
+			focused := fieldFocused(w.draft)
+			if w.focused != nil && focused {
 				w.focused()
 			}
-			p.focused = in.Focused()
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			in.HandleInput(func(ev ui.InputEvent) bool {
-				return ev.Kind == ui.InputKeyDown && p.key(ev.Key, ev.Mods, take)
+			p.focused = focused
+			// The keys of what is offered come first (OnKey runs the last
+			// given first: given after Return's, this one).
+			if w.enterSaves {
+				in.OnKey(func(ev ui.KeyEvent) bool {
+					if ev.Key == ui.KeyEnter && ev.Mods&ui.Shift == 0 {
+						a.later(w.save)
+						touch()
+						return true
+					}
+					return false
+				})
+			}
+			in.OnKey(func(ev ui.KeyEvent) bool {
+				if p.key(ev.Key, ev.Mods, take) {
+					touch()
+					return true
+				}
+				return false
 			})
 			if w.esc != nil && !offering {
 				in.OnShortcut(0, ui.KeyEscape, func() {
@@ -118,19 +138,9 @@ func (a *app) writeCard(w writeCard) {
 			}
 			if a.writeRefocus == w.key {
 				a.writeRefocus = ""
-				// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-				in.Focus()
+				in.AutoFocus()
 			}
-			keep = in.Shortcut(ui.Cmd, ui.KeyEnter)
-			if w.enterSaves {
-				in.HandleInput(func(ev ui.InputEvent) bool {
-					if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEnter && ev.Mods&ui.Shift == 0 {
-						a.later(w.save)
-						return true
-					}
-					return false
-				})
-			}
+			in.OnShortcut(ui.Cmd, ui.KeyEnter, save)
 		}
 		text := strings.TrimSpace(*w.draft)
 		size := float32(32)
@@ -143,14 +153,15 @@ func (a *app) writeCard(w writeCard) {
 					Text.Alpha(0))).Label(key).Tooltip(tip)
 
 				hoverLook(b)
+				b.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
 				ink := style.Palette.TextMuted
-				if b.Hovered() {
-					b.Style(style.Background(style.Palette.Text.Alpha(0.05)))
+				if hovered(b) {
 					ink = style.Palette.Text
 				}
 				b.OnClick(func() {
 					click()
 					a.writeRefocus = w.key // writing goes on
+					touch()
 				})
 				b.Children(func() {
 					if mark != "" {
@@ -212,13 +223,11 @@ func (a *app) writeCard(w writeCard) {
 			// cheat sheet's (shortcuts), and a phone has none.
 			send := ui.Box().Key("send").Style(style.Width(52-(32-size)*2), style.Height(size)).Style(style.NoShrink(true), style.Radius(radiusPill), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
 				Text.Alpha(0.12))).Label(w.sendLabel).Tooltip(cmpOr(w.sendLabel, "记下")).
-				Transition(easeLook)
+				Style(easeLook)
 			press(send, 0.94)
 			if text != "" {
 				jewel(send, t, true).Style(style.Cursor(style.CursorPointer))
-				send.OnClick(func() {
-					keep = true
-				})
+				send.OnClick(save)
 				press(send, 0.94)
 			}
 			send.Children(func() { glyph(iconSend, 16, style.Hex("#FFFFFF")) })
@@ -242,14 +251,9 @@ func (a *app) writeCard(w writeCard) {
 				sendKey()
 			})
 		}
-		if keep && text != "" {
-			a.later(w.save)
-		}
 	})
 	if p.focused && p.offerOf != "" {
-		a.offerList(w.key, p, func(list ui.Element) ui.Element {
-			return list.AttachTo(box, style.AnchorBottomLeft, style.AnchorTopLeft).Style(style.Margin(6, 0))
-		}, take)
+		a.offerList(w.key, p, box, ui.Placement{Offset: 6}, take)
 	}
 }
 
@@ -367,10 +371,7 @@ func (a *app) noteText(text string, size float32, lines int) {
 	}
 	for _, cl := range refs {
 		b := ui.Row().Key("ref:"+cl.ID).Style(style.Gap(6), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label("前往引用 " + refName(cl)).Tooltip("打开这条")
-		ink := style.Palette.TextMuted
-		if b.Hovered() {
-			ink = style.Palette.Accent
-		}
+		b.Style(style.TextColor(style.Palette.TextMuted), style.Hover(style.TextColor(style.Palette.Accent)))
 		b.OnClick(func() {
 			a.later(func() {
 				a.openList(kindAll, "")
@@ -378,8 +379,8 @@ func (a *app) noteText(text string, size float32, lines int) {
 			})
 		})
 		b.Children(func() {
-			ui.Text("↗").Style(style.FontSize(textSmall), style.TextColor(ink))
-			ui.Text(cl.Label()).Style(style.FontSize(textSmall), style.TextColor(ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Text("↗").Style(style.FontSize(textSmall))
+			ui.Text(cl.Label()).Style(style.FontSize(textSmall), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})
 	}
 	// The topics, maps and skills it links to, each going there.
@@ -393,16 +394,13 @@ func (a *app) noteText(text string, size float32, lines int) {
 		}
 		_, label := a.linkLabel(link)
 		b := ui.Row().Key("ref:"+link).Style(style.Gap(6), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label("前往链接 " + label).Tooltip(tip)
-		ink := style.Palette.TextMuted
-		if b.Hovered() {
-			ink = style.Palette.Accent
-		}
+		b.Style(style.TextColor(style.Palette.TextMuted), style.Hover(style.TextColor(style.Palette.Accent)))
 		b.OnClick(func() {
 			a.later(func() { a.openLink(link) })
 		})
 		b.Children(func() {
-			ui.Text("↗").Style(style.FontSize(textSmall), style.TextColor(ink))
-			ui.Text(label).Style(style.FontSize(textSmall), style.TextColor(ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Text("↗").Style(style.FontSize(textSmall))
+			ui.Text(label).Style(style.FontSize(textSmall), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})
 	}
 }

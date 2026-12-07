@@ -36,8 +36,7 @@ func (a *app) phoneSettings(tabs []string) {
 			a.settingsHome = true
 		}
 	}
-	page := ui.Column().Key("settings").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.ZIndex(40), s.Background(cardColor(t))).
-		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{X: 24}})
+	page := ui.Column().Key("settings").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.ZIndex(40), s.Background(cardColor(t)))
 	ui.Shortcut(0, ui.KeyEscape, func // a phone's back: a part to the list, the list away
 	() {
 		back()

@@ -163,12 +163,12 @@ func drawMarker(p *ui.Painter, r ui.Rect, m string) {
 	disc := func(hex string) { p.Fill(r, style.Hex(hex), r.W/2) }
 	text := func(s string, hex string) {
 		disc(hex)
-		span := ui.Span{Text: s, Style: style.Of(style.FontSize(r.H*0.62), style.FontWeight(800), style.TextColor(white))}
+		size := r.H * 0.62
 		if len(s) > 1 {
-			span.Size = r.H * 0.42
+			size = r.H * 0.42
 		}
-		w, h := p.MeasureText(0, span)
-		p.RichText(r.X+(r.W-w)/2, r.Y+(r.H-h)/2, 0, span)
+		l := p.ShapeText(s, style.Of(style.FontSize(size), style.FontWeight(800)), 0)
+		p.Text(l, r.X+(r.W-l.Width)/2, r.Y+(r.H-l.Height)/2, white)
 	}
 	switch group {
 	case "dot":
@@ -298,8 +298,11 @@ func (a *app) markerPanel() {
 					} else {
 						b.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 					}
-					if b.Clicked() && n != nil {
-						a.toggleMarker(n, m)
+					if n != nil {
+						b.OnClick(func() {
+							defer touch()
+							a.toggleMarker(n, m)
+						})
 					}
 					b.Children(func() { markerView(m, 26).PassThrough(true) })
 				}

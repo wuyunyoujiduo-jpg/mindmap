@@ -124,7 +124,7 @@ func (a *app) slideView(d *model.Document, s slide, index, count int, w, h float
 	p := d.Present
 	col := colorsOf(p, lookOf(d.Style), s)
 	k := h / 720 // a slide is designed 720 DIPs high
-	font := drawnFont(style.Resolve(d.Style).Font())
+	font := drawnFont(d.Style.Font)
 	box := ui.Column().Style(style.Width(w), style.Height(h)).Style(style.Background(col.bg), style.Overflow(style.Clip), style.Font(font), style.TextColor(col.text))
 	box.Children(func() {
 		switch s.kind {
@@ -185,7 +185,7 @@ func (a *app) slideList(s slide, col slideColors, k float32, shown int) {
 		for i, it := range s.items {
 			row := ui.Row().Key(it.ID).Style(style.Gap(18*k), style.Align(style.Center))
 			if i >= shown {
-				row.Invisible() // keeps its room, so the list does not move as it shows
+				row.Style(style.Opacity(float32(0))) // keeps its room, so the list does not move as it shows
 			}
 			row.Children(func() {
 				ui.Box().Style(style.Width(12*k), style.Height(12*k)).Style(style.Radius(999), style.Background(col.accent), style.NoShrink(true))
@@ -210,7 +210,7 @@ func (a *app) slideCards(s slide, col slideColors, k float32, shown int) {
 		for i, it := range s.items {
 			card := ui.Column().Key(it.ID).Style(style.Padding(24*k), style.Gap(10*k), style.Radius(16*k), style.Background(col.text.Alpha(0.08)))
 			if i >= shown {
-				card.Invisible()
+				card.Style(style.Opacity(float32(0)))
 			}
 			card.Children(func() {
 				ui.Box().Style(style.Width(36*k), style.Height(5*k)).Style(style.Radius(3*k), style.Background(col.accent))
@@ -310,8 +310,7 @@ func (a *app) presentView() {
 	w, h := winSize(c)
 	stage := ui.Box().Key("stage").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Hex("#000000")), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).Focusable().FocusRing(false).AutoFocus().
 		Label("演说")
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	stage.HandleInput(func(ev ui.InputEvent) bool {
+	handleInput(stage, func(ev ui.InputEvent) bool {
 		if ev.Kind != ui.InputKeyDown || ev.Mods != 0 {
 			return false
 		}
@@ -408,9 +407,10 @@ func (a *app) presentPanel() {
 		aspect := map[string]string{"": "自动", "16:9": "16:9", "4:3": "4:3"}[p.Aspect]
 		ui.Row().Style(style.Align(style.Center)).Children(func() {
 			ui.Text("长宽比").Style(style.Grow(1))
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep aspect in a *ui.Signal and pass it
-			ui.Select(&aspect, []string{"自动", "16:9", "4:3"}).Label("长宽比").Style(style.Width(110)).OnChange(func() {
+			aspectS := ui.NewSignal(aspect)
+			ui.Select(aspectS, []string{"自动", "16:9", "4:3"}).Label("长宽比").Style(style.Width(110)).OnChange(func() {
 				defer touch()
+				aspect = aspectS.Peek()
 				v := map[string]string{"自动": "", "16:9": "16:9", "4:3": "4:3"}[aspect]
 				set("aspect", func(p *model.Present) { p.Aspect = v })
 			})
@@ -428,11 +428,10 @@ func (a *app) presentPanel() {
 		reveal := p.Reveal
 		ui.Row().Style(style.Align(style.Center)).Children(func() {
 			ui.Text("逐条出现").Style(style.Grow(1))
-			// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep reveal in a *ui.Signal and pass it
-			// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-			ui.Switch(&reveal).Label("逐条出现").OnChange(func() {
+			revealS := ui.NewSignal(reveal)
+			ui.SwitchBase(revealS).Label("逐条出现").OnChange(func() {
 				defer touch()
-				v := reveal
+				v := revealS.Peek()
 				set("reveal", func(p *model.Present) { p.Reveal = v })
 			})
 		})

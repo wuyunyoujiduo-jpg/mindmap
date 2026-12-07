@@ -1259,6 +1259,7 @@ func (a *app) escRest() {
 	rest := ui.Box().Key("esc-rest").Style(s.Width(0), s.Height(0)).Focusable().FocusRing(false).Label("详情")
 	if a.escLeave {
 		a.escLeave = false
+		leaveField() // the field is not given the focus back as the view is made anew
 		rest.AutoFocus()
 	}
 }

@@ -201,7 +201,7 @@ func (a *app) pageView() {
 			if narrowLayout {
 				// From the foot, over the canvas, which a finger pulls away (phone.go).
 				if a.panelShown() {
-					mobile.Sheet(&a.panelSheet, mobile.SheetOptions{Detents: []float32{0.6, 0.92}, Label: "主题面板"}, func() {
+					mobile.Sheet(bind(&a.panelSheet), mobile.SheetOptions{Detents: []float32{0.6, 0.92}, Label: "主题面板"}, func() {
 						ui.Column().Key("panel-sheet").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false).Children(func() { a.panel() })
 					})
 				}
@@ -223,16 +223,14 @@ func (a *app) aiFloat() {
 	if narrowLayout { // a phone's: the whole screen, risen from its foot (the draft's), back closing it
 		ui.Shortcut(0, ui.KeyEscape, func() {
 			a.aiOpen = false
+			touch()
 		})
 		ui.Column().Key("ai-float").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.ZIndex(40), s.Background(cardColor(t))).Label("AI 窗口").
-			Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 40}}).
 			Children(func() { a.aiPanel() })
 		return
 	}
 	w, h := winSize(c)
 	lifted(ui.Column().Key("ai-float").Style(s.Position(s.Absolute), s.Right(16), s.Bottom(16), s.Width(min(392, w-32)), s.Height(min(580, (h-toolbarHeight)*0.78)), s.Radius(16), s.Overflow(s.Clip), s.ZIndex(25), s.Background(cardColor(t))).Label("AI 窗口"), t).
-		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 16, Scale: 0.96},
-			Exit: &ui.Motion{Y: 12, Scale: 0.96}, ExitDuration: motionQuick}).
 		Children(func() { a.aiPanel() })
 }
 
@@ -243,19 +241,28 @@ func (a *app) panelResizer() {
 	line := ui.Box().Style(s.Width(1), s.Height(s.Fill), s.Background(s.Palette.Border))
 	line.Children(func() {
 		edge := ui.Box().Key("panel-resizer").Style(s.Position(s.Absolute), s.Left(-3), s.Top(0), s.Width(7), s.Height(s.Fill), s.Cursor(s.CursorResizeEW)).Label("调整面板宽度")
-		if edge.Hovered() || a.resizingPanel {
-			edge.Style(s.Background(s.Palette.Accent.Alpha(0.35)))
-		}
-		// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-		if dx, _, ok := edge.Dragged(); ok {
-			a.resizingPanel = true
-			w, _ := winSize(c)
-			a.panelWidth = max(min(a.panelWidth-dx, 720, w-a.sideWidth()-panelMinCanvas), panelMin)
-		} else if a.resizingPanel {
-			a.resizingPanel = false
-			a.cfg.PanelWidth = a.panelWidth
-			a.cfg.save()
-		}
+		// Under the pointer and while it drags (the element pressed is
+		// hovered on): the panel's width follows it (panelLive), and the
+		// views are made anew as it lets go.
+		edge.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.35))))
+		w, _ := winSize(c)
+		var last float32
+		edge.OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				a.resizingPanel, last = true, ev.Window.X
+			case ui.PointerMove:
+				dx := ev.Window.X - last
+				last = ev.Window.X
+				a.panelWidth = max(min(a.panelWidth-dx, 720, w-a.sideWidth()-panelMinCanvas), panelMin)
+				panelLive.Set(a.panelWidth)
+			case ui.PointerRelease, ui.PointerCancel:
+				a.resizingPanel = false
+				a.cfg.PanelWidth = a.panelWidth
+				a.cfg.save()
+				touch()
+			}
+		})
 	})
 }
 
@@ -395,7 +402,7 @@ func (a *app) toolbar() {
 							where := ui.Row().Key("map-folder").Style(s.Gap(4), s.Align(s.Center), s.Cursor(s.CursorPointer), s.Shrink(1), s.MinWidth(0)).
 								Label("所在文件夹 " + a.relDir(a.path)).Tooltip("这张导图在文件夹「" + a.relDir(a.path) + "」里：去看这个文件夹的导图")
 							ink := s.Palette.TextMuted
-							if where.Hovered() {
+							if hovered(where) {
 								ink = s.Palette.Text
 							}
 							where.OnClick(func() {
@@ -413,7 +420,7 @@ func (a *app) toolbar() {
 						// A click on how saving goes shows the versions kept.
 						st := ui.Box().Key("save-status").Style(s.Cursor(s.CursorPointer)).Label("历史版本").
 							Tooltip("自动保存，无需手动保存 · 查看历史版本")
-						if st.Hovered() && col == s.Palette.TextMuted {
+						if col == s.Palette.TextMuted && hovered(st) {
 							col = s.Palette.Text
 						}
 						st.OnClick(func() {
@@ -572,8 +579,8 @@ func (a *app) viewTabs(room float32) {
 				Text.Alpha(0))).Label(name)
 
 			hoverLook(b)
-			if !on && b.Hovered() {
-				b.Style(s.Background(s.Palette.Text.Alpha(0.05)))
+			if !on {
+				b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 			}
 			b.Children(func() {
 				if on {
@@ -637,7 +644,8 @@ func (a *app) searchField(width float32) {
 		defer touch()
 		a.search, a.searchOpen = "", false
 	})
-	search.OnSubmit(func() {
+	search.OnShortcut(0, ui.KeyEnter, func() {
+		defer touch()
 		a.mode = viewMap
 		a.nextMatch()
 	})

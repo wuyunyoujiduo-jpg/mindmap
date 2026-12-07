@@ -75,9 +75,11 @@ func (a *app) nodeBar(r layout.Result, depth int) {
 			})
 		} else if diaWorth(n) {
 			busy := a.diaBusy == n.ID
-			if iconButton(iconDiagram, "画成图解", "让 AI 把这一支画成流程、状态、判定表和名词，帮你看懂、记住", 30, !busy).Clicked() && !busy {
-				a.later(func() { a.drawDia(n.ID, "") })
-			}
+			iconButton(iconDiagram, "画成图解", "让 AI 把这一支画成流程、状态、判定表和名词，帮你看懂、记住", 30, !busy).OnClick(func() {
+				if !busy {
+					a.later(func() { a.drawDia(n.ID, "") })
+				}
+			})
 		}
 		iconButton(iconMore, "更多操作", "概要、关联线、复制…", 30, true).Menu(func(m *ui.Menu) {
 			a.nodeMenu(m, n, depth)

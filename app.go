@@ -417,9 +417,11 @@ type app struct {
 	backTo int
 	// A finger panning a map's canvas (fingerPan): the frames counted,
 	// the last one it moved in, how fast, and the glide after a flick.
-	frameN, panSeen int
-	panning         bool
-	panV, glide     [2]float32
+	frameN      int
+	panning     bool
+	panLast     ui.Point
+	panAt       time.Time
+	panV, glide [2]float32
 	// What a mouse's notches have still to move the canvas, and when it
 	// last moved (wheelGlide).
 	wheelLeft [2]float32
@@ -432,6 +434,7 @@ type app struct {
 		id    string
 		at    time.Time
 		moved bool
+		from  ui.Point
 	}
 	sideItems     []string // the list's maps, in order
 	sideDrawn     []string // as the frame before drew them

@@ -579,12 +579,12 @@ func (a *app) skillsPage() {
 						}
 					}
 					pageHead("skills-head", "AI 技能", sub, fs, func() {
-						if busyClicked(busyKey("重新扫描", "再看一遍各个工具的技能目录", a.skills.busy, true, false), a.skills.busy, true) {
+						onBusyClick(busyKey("重新扫描", "再看一遍各个工具的技能目录", a.skills.busy, true, false), a.skills.busy, true, func() {
 							a.later(func() {
 								a.skills.say = true // said when the scan is in (skillsRescan)
 								a.skillsRescan()
 							})
-						}
+						})
 					})
 					a.skillsView()
 				})

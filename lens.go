@@ -530,10 +530,7 @@ func (a *app) lensPanel() {
 			}
 			for _, l := range d.lines {
 				row := ui.Row().Key(l.id).Style(style.Gap(8), style.Padding(9, 2), style.Align(style.Center), style.Width(style.Fill), style.BorderColor(hairline(t)), style.Cursor(style.CursorPointer), style.BorderWidth(0, 0, 1, 0)).Label("到主题 " + l.title)
-				col := style.Palette.Text
-				if row.Hovered() {
-					col = style.Palette.Accent
-				}
+				row.Group()
 				row.OnClick(func() {
 					id := l.id
 					a.later(func() { a.lensGo(id) })
@@ -543,7 +540,7 @@ func (a *app) lensPanel() {
 					if strings.TrimSpace(title) == "" {
 						title = "无标题"
 					}
-					ui.Text(title).Style(style.FontSize(textBody), style.TextColor(col), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
+					ui.Text(title).Style(style.FontSize(textBody), style.TextColor(style.Palette.Text), style.GroupHover(style.TextColor(style.Palette.Accent)), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
 					if l.cap != "" {
 						cap := style.Palette.TextMuted
 						if l.late {
@@ -582,8 +579,7 @@ func (a *app) lensBar() {
 	case bar.H > row.H && row.H > 0:
 		foot = edge + (bar.H-row.H)/2 // in the bar's middle
 	}
-	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-	ui.Row().Key("lens").Style(style.Position(style.Absolute), style.Left(edge), style.Bottom(foot), style.Gap(2), style.Align(style.Center)).Bind(&a.lensRow).Children(func() {
+	ui.Row().Key("lens").Style(style.Position(style.Absolute), style.Left(edge), style.Bottom(foot), style.Gap(2), style.Align(style.Center)).Ref(&a.lensRow).Children(func() {
 		// Its name: a mark and two small letters, apart, and a thin line
 		// after them. Not a choice, and not to look as one.
 		ui.Row().Key("name").Style(style.Gap(5), style.Align(style.Center), style.Padding(0, 10, 0, 2)).Label("镜头").Children(func() {
@@ -599,19 +595,18 @@ func (a *app) lensBar() {
 			b := ui.Box().Key("lens:"+l.id).Style(style.Padding(3, 8), style.MinWidth(float32(math.Ceil(float64(w)))+17), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).Label("镜头：" + l.name).Tooltip(l.tip)
 			hoverLook(b)
 			col := style.Palette.TextMuted
-			switch {
-			case on:
+			hot := ink2(t)
+			if on {
 				b.Style(style.Background(blockFill(t)))
-				col = style.Palette.Text
-			case b.Hovered():
-				col = ink2(t)
+				col, hot = style.Palette.Text, style.Palette.Text
 			}
+			b.Group()
 			b.OnClick(func() {
 				id := l.id
 				a.later(func() { a.setLens(id) })
 			})
 			b.Children(func() {
-				word := ui.Text(l.name).Style(style.FontSize(textCaption), style.TextColor(col), style.NoWrap(true)).PassThrough(true)
+				word := ui.Text(l.name).Style(style.FontSize(textCaption), style.TextColor(col), style.GroupHover(style.TextColor(hot)), style.NoWrap(true)).PassThrough(true)
 				if on {
 					word.Style(style.FontWeight(700))
 				}

@@ -550,9 +550,9 @@ func (a *app) backupSettings() {
 	// each on its own, not run together in a word under a name.
 	rowsField("手动", "", func() {
 		setRow("立即备份", "把导图文件夹（含收集的资料、图片和附件）打包成一个 zip", func() {
-			if busyClicked(busyKey("立即备份…", "选一个地方，存下一份 zip", a.backupBusy, true, false), a.backupBusy, true) {
+			onBusyClick(busyKey("立即备份…", "选一个地方，存下一份 zip", a.backupBusy, true, false), a.backupBusy, true, func() {
 				a.backupNow()
-			}
+			})
 		})
 	})
 	pick := func() {

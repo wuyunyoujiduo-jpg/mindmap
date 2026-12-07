@@ -81,9 +81,12 @@ func (a *app) mapSwitchMenu(m *ui.Menu) {
 		if a.starred(path) {
 			name = "★ " + name
 		}
-		if m.Item(name).Checked(path == a.path).Chosen() && path != a.path {
-			a.later(func() { _ = a.open(path) })
-		}
+		m.Item(name).Checked(path == a.path).OnClick(func() {
+			defer touch()
+			if path != a.path {
+				_ = a.open(path)
+			}
+		})
 	}
 	m.Separator()
 	if !onPhone && !a.second {

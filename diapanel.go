@@ -278,7 +278,7 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 			for i, g := range f.Gaps {
 				row := ui.Row().Key(i).Style(style.Width(style.Fill), style.Padding(9, 4), style.Gap(10), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
 					Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label(g.Say).
-					Transition(rowMotion)
+					Style(rowMotion)
 				row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
 				row.OnClick(func() {
 					if g.Row > 0 && f.Table != nil {
@@ -335,15 +335,18 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 		box := captureBox("dia-told").Style(style.MinHeight(38), style.Padding(2, 8, 2, 10))
 		var in ui.Element
 		box.Children(func() {
-			in = textInputBase(&a.dia.told).Placeholder("比如：把验收拆成两步").Key("told").Style(style.FontSize(textSmall+0.5), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label("告诉 AI 怎么改这张图")
-
-			if in.Submitted() && strings.TrimSpace(a.dia.told) != "" {
+			in = textInputBase(&a.dia.told).Placeholder("比如：把验收拆成两步").OnSubmit(func() {
+				if strings.TrimSpace(a.dia.told) == "" {
+					return
+				}
 				told := a.dia.told
 				if a.diaBusy == "" { // kept while another is being drawn, which is said
 					a.dia.told = ""
 				}
-				a.later(func() { a.drawDia(f.Node, told) })
-			}
+				a.drawDia(f.Node, told)
+				touch()
+			}).Key("told").Style(style.FontSize(textSmall+0.5), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label("告诉 AI 怎么改这张图")
+
 		})
 		captureFocus(box, in)
 		ui.Text("写一句，记下后 AI 照着重画。图是照导图画的：规则变了就改导图，再重画。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.5))
@@ -357,7 +360,7 @@ func diaRow(k, name, sub string, on bool) ui.Element {
 	t := c.Theme()
 	row := ui.Row().Key(k).Style(style.MinHeight(42), style.Width(style.Fill), style.Padding(0, 4), style.Gap(10), style.Align(style.Center), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
 		Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label(name).
-		Transition(rowMotion)
+		Style(rowMotion)
 	row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
 	row.Children(func() {
 		txt := ui.Text(name).Style(style.FontSize(textBody), style.NoWrap(true)).PassThrough(true)
@@ -477,7 +480,7 @@ func (a *app) diaObjectPanel(o diagram.Object, head func(over, title string), sa
 			}
 			row := ui.Column().Key(m.node.ID).Style(style.Width(style.Fill), style.Padding(9, 4), style.Gap(2), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
 				Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label("提到 " + m.node.Title).
-				Transition(rowMotion)
+				Style(rowMotion)
 			row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
 			row.OnClick(func() {
 				id := m.node.ID

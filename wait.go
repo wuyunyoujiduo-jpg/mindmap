@@ -372,26 +372,22 @@ func toastLook() {
 		viewport.Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, 16, 22), style.Align(style.Center), style.Gap(8))
 	}, func(toast ui.ToastParts) {
 		one := toast.Toast
-		{
-			lifted(toast.Root.Style(style.Direction(style.Horizontal), style.Gap(10), style.Padding(7, 14, 7, 8), style.Radius(14), style.Align(style.Center), style.Background(cardColor(t))), t)
-			{
-				tile := ui.Box().Style(style.Width(24), style.Height(24)).Style(style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true))
-				if one.Type == "error" {
-					tile.Style(style.Background(style.Palette.Danger.Alpha(0.14))).Children(func() { glyph(iconClose, 12, style.Palette.Danger) })
-				} else {
-					tile.Style(style.Background(style.Palette.Success.Alpha(0.16))).Children(func() { glyph(iconCheck, 13, style.Palette.Success) })
-				}
-				ui.Text(one.Title).Style(style.FontSize(textSmall), style.MaxWidth(420), style.MaxLines(2))
-				if one.Action != "" {
-					act := toast.ActionButton().Style(style.Height(26)).Style(style.Padding(0, 10)).Style(style.Radius(radiusSmall)).Style(style.Align(style.Center), style.Justify(style.Center)).Style(style.Cursor(style.CursorPointer)).
-						Style(style.Background(style.Palette.Accent.Alpha(0.1)))
-					hoverLook(act)
-					act.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.18))))
-					act.Children(func() {
-						ui.Text(one.Action).Style(style.FontSize(textSmall), style.FontWeight(700), style.TextColor(style.Palette.Accent), style.NoWrap(true))
-					})
-				}
-			}
+		lifted(toast.Root.Style(style.Direction(style.Horizontal), style.Gap(10), style.Padding(7, 14, 7, 8), style.Radius(14), style.Align(style.Center), style.Background(cardColor(t))), t)
+		tile := ui.Box().Style(style.Width(24), style.Height(24)).Style(style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true))
+		if one.Type == "error" {
+			tile.Style(style.Background(style.Palette.Danger.Alpha(0.14))).Children(func() { glyph(iconClose, 12, style.Palette.Danger) })
+		} else {
+			tile.Style(style.Background(style.Palette.Success.Alpha(0.16))).Children(func() { glyph(iconCheck, 13, style.Palette.Success) })
+		}
+		ui.Text(one.Title).Style(style.FontSize(textSmall), style.MaxWidth(420), style.MaxLines(2))
+		if one.Action != "" {
+			act := toast.ActionButton().Style(style.Height(26)).Style(style.Padding(0, 10)).Style(style.Radius(radiusSmall)).Style(style.Align(style.Center), style.Justify(style.Center)).Style(style.Cursor(style.CursorPointer)).
+				Style(style.Background(style.Palette.Accent.Alpha(0.1)))
+			hoverLook(act)
+			act.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.18))))
+			act.Children(func() {
+				ui.Text(one.Action).Style(style.FontSize(textSmall), style.FontWeight(700), style.TextColor(style.Palette.Accent), style.NoWrap(true))
+			})
 		}
 	})
 }

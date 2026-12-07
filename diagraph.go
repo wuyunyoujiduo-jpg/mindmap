@@ -110,8 +110,7 @@ func (a *app) diaGraph(f *diaFile, g *diagram.Graph, flow bool) {
 			}
 		}
 	}
-	hover := a.diaHover
-	a.diaHover = ""
+	a.diaHover = "" // set again as its node is made, under the pointer (diaNode)
 	a.diaRoom("dia-graph-room", false).Children(func() {
 		a.diaRoom("dia-graph:"+a.dia.kind, true).Children(func() {
 			cv := ui.Box().Key("dia-canvas").Style(style.Width(w), style.Height(h)).Style(style.NoShrink(true)).Label("图")
@@ -163,7 +162,7 @@ func (a *app) diaGraph(f *diaFile, g *diagram.Graph, flow bool) {
 					dia := new(ui.Path).MoveTo(x(b.X), y(b.Y+b.H/2)).LineTo(x(b.X+b.W/2), y(b.Y)).LineTo(x(b.X+b.W), y(b.Y+b.H/2)).LineTo(x(b.X+b.W/2), y(b.Y+b.H)).Close()
 					o := dim(nodeLit(n.ID))
 					fill := style.Palette.Background
-					if hover == n.ID {
+					if a.diaHover == n.ID {
 						fill = diaBlue.Alpha(0.09)
 					}
 					p.FillPath(dia, fill)
@@ -193,7 +192,7 @@ func (a *app) diaGraph(f *diaFile, g *diagram.Graph, flow bool) {
 					b := l.Boxes[n.ID]
 					if !flow && n.Kind == diagram.KindStart { // the dot the states begin at
 						ui.Box().Key(n.ID).Style(style.Position(style.Absolute), style.Left(b.X*z), style.Top(b.Y*z), style.Radius(b.W*z), style.Background(style.Palette.Text), style.Opacity(dim(nodeLit(n.ID)))).Style(style.Width(b.W*z), style.Height(b.H*z)).
-							Transition(easeLook).PassThrough(true)
+							Style(easeLook).PassThrough(true)
 						continue
 					}
 					a.diaNode(n, b, z, flow, lit, dim(nodeLit(n.ID)), slices.ContainsFunc(n.Src, func(id string) bool { return changed[id] }), order[n.ID])
@@ -262,10 +261,9 @@ func (a *app) diaNode(n diagram.Node, b diagram.Rect, z float32, flow bool, lit 
 	hoverLook(el)
 	if a.diaReveal == n.ID { // told or walked to, and maybe off the page
 		a.diaReveal = ""
-		// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-		el.ScrollIntoView()
+		el.ScrollIntoView(ui.ScrollIntoViewOptions{})
 	}
-	hovered := el.Hovered()
+	hovered := hovered(el)
 	if hovered {
 		a.diaHover = n.ID
 	}
@@ -315,7 +313,7 @@ func (a *app) diaNode(n diagram.Node, b diagram.Rect, z float32, flow bool, lit 
 	if len([]rune(n.Title)) > 2*line || len([]rune(n.Sub)) > 12 {
 		el.Tooltip(strings.TrimSpace(n.Title + "\n" + n.Sub))
 	}
-	if el.Clicked() {
+	el.OnClick(func() {
 		switch {
 		case a.dia.way == diaTell && flow: // to the step that tells it
 			if f := a.diaOf(a.dia.node); f != nil && f.Flow != nil {
@@ -331,7 +329,7 @@ func (a *app) diaNode(n diagram.Node, b diagram.Rect, z float32, flow bool, lit 
 		default:
 			a.dia.pick = n.ID
 		}
-	}
+	})
 	el.Children(func() {
 		wide := (b.W - 14) * z
 		if n.Kind == diagram.KindDecision {

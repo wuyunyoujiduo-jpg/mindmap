@@ -25,8 +25,8 @@ func (a *app) flowAsKeys(f *diaFile) {
 		case on:
 			b.Style(style.Background(style.Palette.Accent.Alpha(0.12)))
 			ink = style.Palette.Accent
-		case b.Hovered():
-			b.Style(style.Background(style.Palette.SurfaceHover))
+		default:
+			b.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 		}
 		b.OnClick(func() {
 			a.dia.as = as
@@ -173,8 +173,7 @@ func (a *app) diaSteps(f *diaFile) {
 					}
 					r := ui.Row().Key(n.ID).Style(style.Width(style.Fill), style.Gap(12), style.Align(style.Stretch))
 					if i == reveal { // told, walked or gone to, and maybe off the page
-						// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-						r.ScrollIntoView()
+						r.ScrollIntoView(ui.ScrollIntoViewOptions{})
 					}
 					r.Children(func() {
 						// The rail: the step's number on the line of the order, and
@@ -241,7 +240,7 @@ func (a *app) diaStepBox(n diagram.Node, lit *diaLit, opacity float32, stale boo
 	if t.Dark {
 		tint = 0.24
 	}
-	if el.Hovered() {
+	if hovered(el) {
 		tint += 0.09
 	}
 	ink, sub := style.Palette.Text, ink2(t)
@@ -271,7 +270,7 @@ func (a *app) diaStepBox(n diagram.Node, lit *diaLit, opacity float32, stale boo
 		edge = style.Palette.Accent
 	}
 	el.Style(style.BorderWidth(1.5), style.BorderColor(edge))
-	if el.Clicked() {
+	el.OnClick(func() {
 		switch {
 		case a.dia.way == diaTell:
 			if f := a.diaOf(a.dia.node); f != nil && f.Flow != nil {
@@ -287,7 +286,7 @@ func (a *app) diaStepBox(n diagram.Node, lit *diaLit, opacity float32, stale boo
 		default:
 			a.dia.pick = n.ID
 		}
-	}
+	})
 	el.Children(func() {
 		title := ui.Text(n.Title).Style(style.FontSize(textBody), style.TextColor(ink)).PassThrough(true)
 		if bold {

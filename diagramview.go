@@ -119,14 +119,18 @@ func (a *app) diagramView() {
 	if !slices.Contains(f.Kinds(), a.dia.kind) { // drawn again without it
 		a.dia.kind, a.dia.pick, a.dia.way = f.Kinds()[0], "", diaRead
 	}
-	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-	stage := ui.Column().Key("diagram").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Focusable().FocusRing(false).Bind(&a.diaStage).Label("图解")
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	stage.HandleInput(a.diaKey)
-	if a.diaFocus || stage.Pressed() {
+	stage := ui.Column().Key("diagram").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Focusable().FocusRing(false).Label("图解")
+	a.diaStage = stage
+	handleInput(stage, a.diaKey)
+	if a.diaFocus {
 		a.diaFocus = false
-		a.diaStage.Focus()
+		stage.AutoFocus()
 	}
+	stage.ObserveInput(func(ev ui.InputEvent) {
+		if ev.Kind == ui.InputPointerDown && stage.Valid() && !stage.FocusWithin() {
+			stage.Focus()
+		}
+	})
 	stage.Children(func() {
 		a.diaHead(f)
 		a.diaStaleBar(f)
@@ -348,10 +352,13 @@ func (a *app) diaHead(f *diaFile) {
 				if d := a.file.SheetOf(o.Node); d != nil && len(a.file.Sheets) > 1 {
 					label += "  ·  " + d.Name()
 				}
-				if m.Item(label).Checked(o.Node == f.Node).Chosen() && o.Node != f.Node {
-					id := o.Node
-					a.later(func() { a.openDia(id, "") })
-				}
+				id := o.Node
+				m.Item(label).Checked(o.Node == f.Node).OnClick(func() {
+					defer touch()
+					if id != f.Node {
+						a.openDia(id, "")
+					}
+				})
 			}
 			m.Separator()
 			m.Item("全部图解，和画新的").OnClick(func() {
@@ -374,14 +381,16 @@ func (a *app) diaHead(f *diaFile) {
 			case on:
 				tab.Style(style.Background(style.Palette.Accent.Alpha(0.1)))
 				ink = style.Palette.Accent
-			case tab.Hovered():
-				tab.Style(style.Background(style.Palette.Text.Alpha(0.05)))
+			default:
+				tab.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
 			}
-			if tab.Clicked() && !on {
-				a.dia.kind, a.dia.pick = k, ""
-				if a.dia.way == diaTell || a.dia.way == diaQuiz || k == "objects" || k == "compare" {
-					a.dia.way = diaRead // told and asked on the kind it was begun on
-				}
+			if !on {
+				tab.OnClick(func() {
+					a.dia.kind, a.dia.pick = k, ""
+					if a.dia.way == diaTell || a.dia.way == diaQuiz || k == "objects" || k == "compare" {
+						a.dia.way = diaRead // told and asked on the kind it was begun on
+					}
+				})
 			}
 			tab.Children(func() {
 				txt := ui.Text(diaKinds[k]).Style(style.FontSize(textSmall), style.TextColor(ink), style.NoWrap(true)).PassThrough(true)
@@ -393,9 +402,7 @@ func (a *app) diaHead(f *diaFile) {
 		ui.Spacer()
 		busy := a.diaBusy != ""
 		again := busyKey("重画", "照现在的导图再画一遍", busy, true, false)
-		if busyClicked(again, busy, true) {
-			a.later(func() { a.drawDia(f.Node, f.Told) })
-		}
+		busyClick(again, busy, true, func() { a.drawDia(f.Node, f.Told) })
 		iconButton(iconMore, "图解的更多操作", "更多", 30, true).Menu(func(m *ui.Menu) {
 			m.Item("回到导图").OnClick(func() {
 				defer touch()
@@ -452,9 +459,7 @@ func (a *app) diaHome() {
 					})
 					busy := a.diaBusy != ""
 					draw := busyKey("画成图解", "让 AI 读这一支，画成流程、状态、判定表、名词和对比", busy, true, true)
-					if busyClicked(draw, busy, true) {
-						a.later(func() { a.drawDia(n.ID, "") })
-					}
+					busyClick(draw, busy, true, func() { a.drawDia(n.ID, "") })
 				})
 				if a.diaErr != "" && a.diaErrFor == n.ID && a.diaBusy == "" {
 					ui.Text(a.diaErr).Style(style.FontSize(textSmall), style.TextColor(style.Palette.Danger)).Style(style.Margin(-10, 0, 0))
@@ -579,8 +584,8 @@ func (a *app) diaTable(f *diaFile) {
 					row.Style(style.Background(style.Palette.Accent.Alpha(0.1)))
 				case r.Gap:
 					row.Style(style.Background(style.Palette.Warning.Alpha(0.07)))
-				case row.Hovered():
-					row.Style(style.Background(style.Palette.Text.Alpha(0.035)))
+				default:
+					row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
 				}
 				if lit != nil && lit.rows != nil && !hit {
 					row.Style(ui.LiveOpacity(0.25))
@@ -645,14 +650,14 @@ func (a *app) diaTable(f *diaFile) {
 					switch {
 					case a.dia.pick == pick:
 						row.Style(style.Background(style.Palette.Accent.Alpha(0.1)))
-					case row.Hovered():
-						row.Style(style.Background(style.Palette.Text.Alpha(0.04)))
+					default:
+						row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.04))))
 					}
 					if lit != nil && lit.rows != nil {
 						row.Style(ui.LiveOpacity(0.25))
 					}
-					if row.Clicked() && !quiz {
-						a.dia.pick = pick
+					if !quiz {
+						row.OnClick(func() { a.dia.pick = pick })
 					}
 					row.Children(func() {
 						ui.Text(n.Text).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.5)).PassThrough(true)
@@ -742,10 +747,8 @@ func (a *app) diaWays(f *diaFile) {
 		case on:
 			b.Style(style.Background(style.Palette.Accent.Alpha(0.12)))
 			ink = style.Palette.Accent
-		case b.Hovered():
-			b.Style(style.Background(style.Palette.Text.Alpha(0.09)))
 		default:
-			b.Style(style.Background(style.Palette.Text.Alpha(0.05)))
+			b.Style(style.Background(style.Palette.Text.Alpha(0.05)), style.Hover(style.Background(style.Palette.Text.Alpha(0.09))))
 		}
 		b.Children(func() {
 			txt := ui.Text(text).Style(style.FontSize(textSmall), style.TextColor(ink), style.NoWrap(true)).PassThrough(true)
@@ -767,9 +770,11 @@ func (a *app) diaWays(f *diaFile) {
 				return
 			}
 			step := min(a.dia.step, len(f.Flow.Tell)-1)
-			if iconButton(iconBack, "上一步", "上一步 ←", 30, step > 0).Clicked() && step > 0 {
-				a.tellStep(f, -1)
-			}
+			iconButton(iconBack, "上一步", "上一步 ←", 30, step > 0).OnClick(func() {
+				if step > 0 {
+					a.tellStep(f, -1)
+				}
+			})
 			ui.Textf("%d / %d", step+1, len(f.Flow.Tell)).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.FontFeatures("tnum"), style.NoWrap(true))
 			ui.Text(f.Flow.Tell[step].Say).Style(style.FontSize(textSmall+0.5), style.Shrink(1), style.MinWidth(0), style.MaxLines(2), style.LineHeight(1.4))
 			next := "下一步"
