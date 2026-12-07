@@ -237,18 +237,18 @@ func (a *app) templatesView() {
 		ui.Column().Style(s.Gap(14), s.Width(modalRoom("templates", 720))).Children(func() {
 			ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
 				ui.Text("从模板新建").Style(s.FontSize(17), s.FontWeight(s.Bold), s.Grow(1))
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if a.file != nil && button("把当前导图存为模板").Clicked() {
-					a.saveAsTemplate()
+				if a.file != nil {
+					button("把当前导图存为模板").OnClick(func() {
+						defer touch()
+						a.saveAsTemplate()
+					})
 				}
 				modalClose(&a.templatesOpen)
 			})
 			ui.Box().Style(s.Columns(s.Repeat(2, s.Fr(1))), s.Gap(10)).Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, tp := range a.templates() {
 					card := ui.Column().Key(tp.name+tp.path).Style(s.Padding(14, 16), s.Gap(6), s.Radius(radiusCard), s.Cursor(s.CursorPointer)).Label("模板 " + tp.name)
 					wallCard(card, t) // white, a hairline round it (0.114)
-					// TODO(mygo 1.0): this handler changes a.templatesOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					card.OnClick(func() {
 						tp := tp
 						a.templatesOpen = false
@@ -256,9 +256,10 @@ func (a *app) templatesView() {
 					})
 					if tp.path != "" {
 						card.ContextMenu(func(m *ui.Menu) {
-							if m.Item("删除模板").Chosen() {
+							m.Item("删除模板").OnClick(func() {
+								defer touch()
 								a.deleteTemplate(tp)
-							}
+							})
 						})
 					}
 					card.Children(func() {

@@ -244,7 +244,6 @@ func (a *app) pluginState() (installed bool, m *pluginManifest) {
 func (a *app) pluginSettings() {
 	installed, manifest := a.pluginState()
 	ui.Column().Style(s.Gap(6)).Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case a.pluginBusy:
 			a.pluginProgress()
@@ -273,11 +272,9 @@ func (a *app) pluginSettings() {
 				})
 			})
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.pluginErr != "" {
 			ui.Text("下载失败："+a.pluginErr).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.pluginNote != "" {
 			ui.Text(a.pluginNote).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		}
@@ -294,10 +291,11 @@ func (a *app) pluginProgress() {
 			progressBar(float32(a.pluginDone)/float32(a.pluginSize), 120)
 		}
 		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if a.pluginCancel != nil && ui.Link("取消", "").Style(s.FontSize(12)).Clicked() {
-			a.pluginCancel()
+		if a.pluginCancel != nil {
+			ui.Link("取消", "").Style(s.FontSize(12)).OnClick(func() {
+				defer touch()
+				a.pluginCancel()
+			})
 		}
 	})
 }
@@ -336,7 +334,6 @@ func (a *app) pluginBanner() {
 		return
 	}
 
-	// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("plugin-banner").Style(s.Padding(8, 12), s.Gap(10), s.Align(s.Center), s.Background(s.Palette.Accent.Alpha(0.08))).Children(func() {
 		if a.pluginBusy {
 			a.pluginProgress()
@@ -344,14 +341,12 @@ func (a *app) pluginBanner() {
 		}
 		ui.Text("✦ 下载语义检索插件（约 23MB，离线免费），就能按意思搜资料，比如搜「数据库变慢」找到「SQL 优化」。").
 			Style(s.FontSize(12), s.Grow(1))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.pluginErr != "" {
 			ui.Text("下载失败，可以重试").Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Tooltip(a.pluginErr)
 		}
 		inkButton("下载", true).OnClick(func() {
 			a.downloadPlugin()
 		})
-		// TODO(mygo 1.0): this handler changes a.cfg.PluginDeclined, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		button("不用了").Tooltip("以后可以在设置 → 资料整理里下载").OnClick(func() {
 			a.cfg.PluginDeclined = true
 			a.cfg.save()

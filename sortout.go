@@ -370,9 +370,7 @@ func (a *app) placeBar(open int) {
 	if !a.tasks.placing {
 		stageOver("place-tasks")
 	}
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	ui.Row().Key("place-bar").Style(style.Padding(6, 4, 2)).Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case a.tasks.placing:
 			// What it is doing, by its steps: a wait that cannot be counted.
@@ -382,7 +380,6 @@ func (a *app) placeBar(open int) {
 			ghostButton("全部放过去", "按建议把这些任务移到对应的主题下").OnClick(func() {
 				a.later(func() { a.takePlaces(true, false) })
 			})
-			// TODO(mygo 1.0): this handler changes a.tasks.places, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			addButton("不用了", "不采纳这些建议").OnClick(func() {
 				a.tasks.places = nil
 			})
@@ -575,7 +572,6 @@ func (a *app) clipPlaceBar() {
 		stageOver("place-clips")
 	}
 	ui.Row().Key("clip-place-bar").Style(style.Padding(4, 4), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case a.clipPlacing:
 			stageLines("place-clips", []string{"读了这些资料和各导图的主题"}, "AI 正在给每条找去处…")
@@ -586,7 +582,6 @@ func (a *app) clipPlaceBar() {
 					a.takePlaces(false, true)
 				})
 			})
-			// TODO(mygo 1.0): this handler changes a.clipPlaces, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			addButton("不用了", "不采纳这些建议").OnClick(func() {
 				a.clipPlaces = nil
 			})
@@ -596,11 +591,12 @@ func (a *app) clipPlaceBar() {
 				col = style.Palette.Danger
 			}
 			ui.Text(a.clipPlaceErr).Style(style.FontSize(textSmall), style.TextColor(col), style.Shrink(1), style.MinWidth(0))
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if placeFailed(a.clipPlaceErr) && sparkKey("重试", "再让 AI 看一遍").Clicked() {
-				a.later(a.askAllPlaces)
+			if placeFailed(a.clipPlaceErr) {
+				sparkKey("重试", "再让 AI 看一遍").OnClick(func() {
+					defer touch()
+					a.later(a.askAllPlaces)
+				})
 			}
-			// TODO(mygo 1.0): this handler changes a.clipPlaceErr, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			addButton("知道了", "").OnClick(func() {
 				a.clipPlaceErr = ""
 			})
@@ -618,11 +614,9 @@ func (a *app) clipPlaceLine(cl *library.Clip) {
 
 	ui.Row().Key("clip-place:"+cl.ID).Style(style.Gap(6), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 		ui.Text("→ "+p.label).Style(style.FontSize(textSmall), style.TextColor(style.Palette.Accent), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-		// TODO(mygo 1.0): ghostButton no longer takes a context: give the key to the element it makes with .Key
 		ghostButton("放过去", "在「"+p.label+"」下加一个主题，链接到它").Label("放过去 " + cl.Label()).OnClick(func() {
 			a.later(func() { a.takeClipPlace(cl) })
 		})
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		iconButton(iconClose, "不放 "+cl.Label(), "不采纳这个建议", 22, true).OnClick(func() {
 			delete(a.clipPlaces, cl.ID)
 		})

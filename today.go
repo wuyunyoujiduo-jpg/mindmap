@@ -27,13 +27,8 @@ func softTag(text string) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
 	bg, ink := s.Palette.Accent.Alpha(0.1), t.Accent.MixOklab(t.Text, 0.25)
-	// TODO(mygo 1.0): .Background(bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 	return ui.Box().Key("tag:"+text).Style(s.Height(24), s.Padding(0, 8), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.Background(bg), s.NoShrink(true)).
 		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Scale: 0.85}}).Children(func() {
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(text).Style(s.FontSize(textSmall), s.TextColor(ink), s.NoWrap(true))
 	})
 }
@@ -155,10 +150,8 @@ func (a *app) doneToday(now time.Time) []taskItem {
 func siteChip(site string) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): .Border(s.Palette.Text.Alpha(0.13)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(s.Height(22), s.Padding(0, 7), s.Gap(5), s.Radius(4), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(s.Palette.Text.Alpha(0.13)), s.NoShrink(true), s.MaxWidth(170)).Children(func() {
 		ui.Box().Style(s.Width(6), s.Height(6)).Style(s.Radius(2), s.Background(s.Palette.TextMuted), s.NoShrink(true))
-		// TODO(mygo 1.0): .TextColor(t.Text.MixOklab(t.TextMuted, 0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(site).Style(s.FontSize(12.5), s.TextColor(t.Text.MixOklab(t.TextMuted, 0.5)), s.SingleLine(true))
 	})
 }
@@ -256,18 +249,15 @@ func (a *app) homeWaiting() {
 		if !placing {
 			stageOver("place-all")
 		}
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch failed := cmpOr(a.tasks.placeErr, a.clipPlaceErr); {
 		case placing:
 			stageLines("place-all", []string{fmt.Sprintf("读了 %d 条等着归位的，和各导图的主题", len(items))}, "AI 正在给每条找去处…")
 		case placeFailed(failed):
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			ui.Row().Key("place-failed").Style(s.Padding(2, 4, 8)).Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 				ui.Text(failed).Style(s.FontSize(textSmall), s.TextColor(s.Palette.Danger), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 				sparkKey("重试", "再让 AI 看一遍").OnClick(func() {
 					a.later(a.askAllPlaces)
 				})
-				// TODO(mygo 1.0): this handler changes a.tasks.placeErr, a.clipPlaceErr, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				addButton("知道了", "").OnClick(func() {
 					a.tasks.placeErr, a.clipPlaceErr = "", ""
 				})
@@ -288,7 +278,6 @@ func (a *app) homeWaiting() {
 				a.waitingCard(w, i)
 			}
 			if rest := len(items) - shown; rest > 0 {
-				// TODO(mygo 1.0): this handler changes a.waitingShown, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				textKey(fmt.Sprintf("再显示 %d 条", min(rest, homeWaitingCount)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").OnClick(func() {
 					a.waitingShown = shown + homeWaitingCount
 				})
@@ -321,8 +310,6 @@ func (a *app) keptLastRow() {
 	if cl == nil || cl.ToPlace {
 		return
 	}
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Row().Key("kept-last").Style(s.MinHeight(36), s.Padding(4, 12, 4, 20), s.Gap(8), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Background(blockFill(t))).Style(s.Margin(0, 0, 8)).
 		Transition(rowMotion).Children(func() {
 		ui.Text("不用归位了，它还在收集里：").Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
@@ -357,8 +344,7 @@ const railRoom = 1180
 // column and the details of a task chosen.
 func (a *app) todayRoom() float32 {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w, _ := winSize(c)
 	room := w - 12
 	if a.sideShown() {
 		room -= sideWidthOf
@@ -380,7 +366,6 @@ func (a *app) waitingHead(n int) {
 		// (busyKey): its words and its width stay, a spinner over them, a
 		// second press does nothing. A bare spinner stood in its place.
 		busy := a.tasks.placing || a.clipPlacing
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if sparkKeyBusy("AI 归位", "让 AI 建议每条该放到哪张导图的哪个主题下；到「等着归位」里逐条确认后才放", busy).Clicked() && !busy {
 			a.later(func() {
 				a.askAllPlaces()
@@ -398,7 +383,6 @@ func (a *app) waitingMore(more int) {
 	if more <= 0 {
 		return
 	}
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	ui.Box().Style(s.Padding(6, 4, 0)).Children(func() {
 		textLink(fmt.Sprintf("还有 %d 条 ›", more), "还有更多").OnClick(func() {
 			a.later(func() { a.tasks.view, a.tasks.onMap = tasksWaiting, "" })
@@ -419,8 +403,6 @@ func (a *app) waitingBand(shown []taskItem) {
 	if cl := a.lib.Find(a.keptLast); len(items) == 0 && (cl == nil || cl.ToPlace) {
 		return
 	}
-	// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0.018)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	ui.Column().Key("waiting-band").Style(s.Width(s.Fill), s.BorderColor(hairline(t)), s.Background(s.Palette.
 		Text.Alpha(0.018)), s.BorderWidth(1, 0, 0, 0)).Style(s.Padding(14, 0, 28)).
 		Children(func() {
@@ -449,11 +431,9 @@ func (a *app) waitingRail(shown []taskItem) {
 	c := ui.Current()
 	t := c.Theme()
 	items := a.waitingOnToday(shown)
-	// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0.018)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("waiting-rail").Style(s.Grow(2), s.Basis(0), s.MinWidth(340), s.Height(s.Fill), s.BorderColor(hairline(t)), s.Background(s.Palette.
 		Text.Alpha(0.018)), s.BorderWidth(0, 0, 0, 1)).Label("等着归位").Children(func() {
-		ui.ScrollView().Key("rail-scroll").Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		scrollView().Key("rail-scroll").Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 			ui.Column().Style(s.Padding(18, 20, 32)).Style(s.Gap(2), s.Width(s.Fill), s.MaxWidth(620)).Children(func() {
 				a.waitingHead(len(items))
 				a.keptLastRow()
@@ -500,11 +480,8 @@ func (a *app) waitingLine(w waitingItem, rail bool) {
 		}
 	}
 	text, _ = titleAndSite(strings.TrimSpace(refToken.ReplaceAllString(text, "")))
-	// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 	row := ui.Row().Key("line:"+key).Style(s.MinHeight(36), s.Padding(6, 8), s.Gap(10), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
-		Text.Alpha(0))).Label("记下的 " + text).Transition(rowMotion)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+		Text.Alpha(0))).Label("记下的 " + text).Style(rowMotion)
 	row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 	row.OnClick(func() {
 		a.later(func() {
@@ -587,7 +564,6 @@ func (a *app) waitingCard(w waitingItem, i int) {
 	text = strings.TrimSpace(refToken.ReplaceAllString(text, ""))
 	// A card each, as a note is: when over the words, what can be done
 	// with it under the pointer, where the AI would put it under the words.
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 	card := wallCard(ui.Column().Key("waiting:"+key).Style(s.Padding(14, 14, 18, 20), s.Gap(6), s.Radius(radiusCard), s.Width(s.Fill)).Label("记下的 "+text), t).
 		Transition(rowMotion).Style(s.Cursor(s.CursorPointer))
 	card.ContextMenu(func(m *ui.Menu) { a.waitingMenu(m, w, has) })
@@ -602,15 +578,12 @@ func (a *app) waitingCard(w waitingItem, i int) {
 			ui.Text(kind).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted))
 			ui.Spacer()
 			// One key for all that can be done, as the pointer's other key.
-			// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			more := ui.Box().Key("more").Style(s.Width(28), s.Height(28)).Style(s.Radius(radiusPill), s.NoShrink(true), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 				Text.Alpha(0))).Label("操作 " + text).Tooltip("转成任务、放到导图、留在收集…")
 
 			hoverLook(more)
 			ink := s.Palette.TextMuted.Alpha(0.7)
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if more.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				more.Style(s.Background(s.Palette.Text.Alpha(0.06)))
 				ink = s.Palette.Text
 			}
@@ -626,7 +599,6 @@ func (a *app) waitingCard(w waitingItem, i int) {
 				}
 			}
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if site != "" || len(tags) > 0 {
 			ui.Row().Style(s.Gap(6), s.Wrap(true), s.GapY(4), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 				for _, tag := range tags {
@@ -639,17 +611,12 @@ func (a *app) waitingCard(w waitingItem, i int) {
 		}
 		a.noteText(words, 15, 4)
 		if has {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-			// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 			ui.Row().Key("sugg").Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Style(s.Padding(8, 0, 0)).
 				Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: -6}}).Children(func() {
 				// The place gives way, cut short, to the keys: a long one took
 				// the row and squeezed 放过去 into two lines, the user saw.
-				// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				where := ui.Box().Key("where").Style(s.Height(24), s.Padding(0, 8), s.Radius(6), s.Align(s.Center), s.Background(s.Palette.Accent.Alpha(0.1)), s.Shrink(1), s.MinWidth(0)).Tooltip(place.label)
 				where.Children(func() {
-					// TODO(mygo 1.0): .TextColor(t.Accent.MixOklab(t.Text, 0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text("→ "+shortPlace(place)).Style(s.FontSize(textSmall), s.TextColor(t.Accent.MixOklab(t.Text, 0.25)), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 				})
 				ui.Spacer()
@@ -657,7 +624,7 @@ func (a *app) waitingCard(w waitingItem, i int) {
 					a.later(func() { a.placeWaiting(w) })
 				})
 				go_ := ui.Box().Key("take").Style(s.Height(28), s.Padding(0, 12), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Cursor(s.CursorPointer)).
-					Label("放过去 " + text).Transition(easeLook)
+					Label("放过去 " + text).Style(easeLook)
 				jewel(go_, t, true)
 				go_.OnClick(func() {
 					a.later(func() {
@@ -696,9 +663,10 @@ func (a *app) waitingCard(w waitingItem, i int) {
 // day, kept as a thought.
 func (a *app) waitingMenu(m *ui.Menu, w waitingItem, has bool) {
 	if it := w.task; it != nil {
-		if m.Item("看详情").Chosen() {
+		m.Item("看详情").OnClick(func() {
+			defer touch()
 			a.later(func() { a.openWaiting(w) })
-		}
+		})
 		m.Separator()
 		a.taskMenu(m, *it)
 		return
@@ -708,42 +676,49 @@ func (a *app) waitingMenu(m *ui.Menu, w waitingItem, has bool) {
 		place = "放到别处…"
 	}
 	cl := w.clip
-	if m.Item("打开").Chosen() {
+	m.Item("打开").OnClick(func() {
+		defer touch()
 		a.later(func() { a.openWaiting(w) })
-	}
+	})
 	m.Separator()
-	if m.Item("转成任务").Chosen() {
+	m.Item("转成任务").OnClick(func() {
+		defer touch()
 		a.later(func() { a.clipToTask(cl) })
-	}
-	if m.Item(place).Chosen() {
+	})
+	m.Item(place).OnClick(func() {
+		defer touch()
 		a.later(func() { a.placeWaiting(w) })
-	}
-	if m.Item("不用归位了，留在收集").Chosen() {
+	})
+	m.Item("不用归位了，留在收集").OnClick(func() {
+		defer touch()
 		a.later(func() {
 			cl.ToPlace = false
 			a.saveClip(cl)
 			a.keptLast = cl.ID
 		})
-	}
+	})
 	m.Separator()
-	if m.Item("复制内容").Chosen() {
+	m.Item("复制内容").OnClick(func() {
+		defer touch()
 		a.later(func() { a.copyClip(cl) })
-	}
+	})
 	star := "加星标"
 	if cl.Starred {
 		star = "取消星标"
 	}
-	if m.Item(star).Chosen() {
+	m.Item(star).OnClick(func() {
+		defer touch()
 		cl.Starred = !cl.Starred
 		a.saveClip(cl)
-	}
+	})
 	m.Separator()
-	if m.Item("删除").Chosen() {
+	m.Item("删除").OnClick(func() {
+		defer touch()
 		a.later(func() {
 			a.openWaiting(w)
 			a.libConfirm = true
 		})
-	}
+	})
 }
 
 // openWaiting opens something written down: a task's details beside the
@@ -781,20 +756,16 @@ func (a *app) placeWaiting(w waitingItem) {
 func textKey(text, label, tip string) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.Box().Key("textkey:"+label).Style(s.Height(28), s.Padding(0, 12), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true), s.Background(s.Palette.
 		Text.Alpha(0))).Label(label).Tooltip(tip)
 
 	hoverLook(b)
 	ink := t.Text.MixOklab(t.TextMuted, 0.5)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() { // a breath of the accent, the words in it (0.114)
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Style(s.Background(s.Palette.Accent.Alpha(0.08)))
 		ink = s.Palette.Accent
 	}
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(text).Style(s.FontSize(textSmall), s.TextColor(ink), s.NoWrap(true)).PassThrough(true)
 	})
 	return press(b, 0.96)
@@ -812,14 +783,11 @@ func sparkKey(text, tip string) ui.Element {
 // does nothing with a press while it is busy.
 func sparkKeyBusy(text, tip string, busy bool) ui.Element {
 	shown := waitShown("key:"+text, busy)
-	// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.Row().Key("spark:"+text).Style(s.Height(28), s.Padding(0, 8), s.Gap(5), s.Radius(radiusPill), s.Align(s.Center), s.NoShrink(true), s.Background(s.Palette.
 		Accent.Alpha(0))).Label(text).Tooltip(tip)
 	hoverLook(b)
 	if !busy {
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 		b.Style(s.Cursor(s.CursorPointer))
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		b.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.09))))
 		press(b, 0.96)
 	}
@@ -830,7 +798,6 @@ func sparkKeyBusy(text, tip string, busy bool) ui.Element {
 	b.Children(func() {
 		glyph(iconSparkle, 13, ink)
 		ui.Text(text).Style(s.FontSize(textSmall), s.FontWeight(700), s.TextColor(ink), s.NoWrap(true)).PassThrough(true)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if shown {
 			ui.Box().Key("spin").Style(s.Position(s.Absolute), s.Top(0), s.Right(0), s.Bottom(0), s.Left(0), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true).Children(func() {
 				ui.Spinner().Style(s.Width(13), s.Height(13))

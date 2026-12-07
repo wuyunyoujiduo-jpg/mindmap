@@ -199,10 +199,8 @@ func (a *app) mergeView() {
 
 	m := a.merges[0]
 	// TODO(mygo 1.0): Dismissed() is gone: overlays close by their open signal
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if modal("merge", &a.mergeOpen, func() {
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		_, h := c.Size()
+		_, h := winSize(c)
 		ui.Column().Style(style.Gap(12), style.Width(modalRoom("merge", 600))).Children(func() {
 			ui.Text("合并「"+mapName(m.path)+"」").Style(style.FontSize(17), style.FontWeight(style.Bold))
 			said := "两台电脑都改了这张导图，各自改的已合在一起。"
@@ -211,8 +209,7 @@ func (a *app) mergeView() {
 			}
 			ui.Text(said+fmt.Sprintf("下面 %d 处两边改成了不一样的：对照原来是什么、哪边较新，每处选一个留下。", len(m.clashes))).
 				Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
-			// TODO(mygo 1.0): .MaxHeight(max(160, h-280)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.ScrollView().Key("clashes").Style(style.Width(style.Fill), style.MaxHeight(max(160, h-280)), style.Gap(10)).Children(func() {
+			scrollView().Key("clashes").Style(style.Width(style.Fill), style.MaxHeight(max(160, h-280)), style.Gap(10)).Children(func() {
 				for i := range m.clashes {
 					a.clashRow(m, i)
 				}
@@ -225,7 +222,6 @@ func (a *app) mergeView() {
 				textKey(allOurs, "merge-all-ours", "").OnClick(func() {
 					clear(m.theirs)
 				})
-				// TODO(mygo 1.0): this handler changes m.theirs[i], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				textKey(allTheirs, "merge-all-theirs", "").OnClick(func() {
 					for i := range m.theirs {
 						m.theirs[i] = true
@@ -264,7 +260,6 @@ func (a *app) clashRow(m *mergeAsk, i int) {
 	ui.Column().Key(fmt.Sprint("clash", i)).Style(style.Gap(6), style.Width(style.Fill)).Children(func() {
 		ui.Column().Style(style.Gap(2)).Children(func() {
 			ui.Text(m.where[i]).Style(style.FontSize(textSmall), style.FontWeight(600))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if m.under[i] != "" {
 				ui.Text("在 "+m.under[i]).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 			}
@@ -277,21 +272,16 @@ func (a *app) clashRow(m *mergeAsk, i int) {
 		case !m.when.BaseAt.IsZero():
 			was += "（上次两边一致，" + whenLabel(m.when.BaseAt.Local(), now) + " 同步时）"
 		}
-		// TODO(mygo 1.0): .TextColor(t.Text.MixOklab(t.TextMuted, 0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(was).Style(style.FontSize(textCaption), style.TextColor(t.Text.MixOklab(t.TextMuted, 0.5)))
 		ui.Row().Style(style.Gap(8), style.Width(style.Fill)).Children(func() {
 			side := func(key, name string, at time.Time, newer bool, v json.RawMessage, theirs bool) {
 				chosen := m.theirs[i] == theirs
 				b := ui.Column().Key(key).Style(style.Grow(1), style.Basis(0), style.Gap(3), style.Padding(9, 12), style.Radius(radiusCard), style.Cursor(style.CursorPointer)).Label(name)
 				if chosen {
-					// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-					// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.InsetShadow(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					b.Style(style.Background(style.Palette.Accent.Alpha(0.08))).InsetShadow(0, 0, 0, 1.5, style.Palette.Accent).Transition(easeLook)
+					b.Style(style.Background(style.Palette.Accent.Alpha(0.08))).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1.5, Color: style.Palette.Accent, Inset: true})).Style(easeLook)
 				} else {
 					wallCard(b, t)
 				}
-				// TODO(mygo 1.0): this handler changes m.theirs[i], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				b.OnClick(func() {
 					m.theirs[i] = theirs
 				})
@@ -303,7 +293,6 @@ func (a *app) clashRow(m *mergeAsk, i int) {
 					ui.Row().Style(style.Gap(6), style.Align(style.Center)).PassThrough(true).Children(func() {
 						ui.Text(name).Style(style.FontSize(textCaption), style.TextColor(col), style.NoWrap(true)).PassThrough(true)
 						if newer {
-							// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Text("较新").Style(style.FontSize(11), style.TextColor(style.Palette.Accent), style.Padding(1, 6), style.Radius(5), style.Background(style.Palette.
 								Accent.Alpha(0.1)), style.NoWrap(true)).PassThrough(true)
 						}
@@ -311,7 +300,6 @@ func (a *app) clashRow(m *mergeAsk, i int) {
 					if !at.IsZero() {
 						ui.Text("导图最后改于 "+whenLabel(at.Local(), now)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)).PassThrough(true)
 					}
-					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 					ui.Text(clashValue(cl.Field, v)).Style(style.FontSize(textSmall), style.MaxLines(6)).Style(style.Margin(3, 0, 0)).PassThrough(true)
 				})
 			}

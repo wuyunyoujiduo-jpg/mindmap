@@ -523,18 +523,14 @@ func (a *app) lensPanel() {
 		ui.Text(lensName(d.lens)).Style(style.FontSize(textHeadline), style.FontWeight(700), style.LetterSpacing(-0.4))
 		figures(d.figures[0], d.figures[1])
 		ui.Column().Key("list").Style(style.Width(style.Fill)).Children(func() {
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Text(d.part).Style(style.FontSize(textSmall), style.FontWeight(700)).Style(style.Margin(0, 0, 4))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(d.lines) == 0 {
 				ui.Text(d.none).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.Margin(6, 0))
 				return
 			}
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, l := range d.lines {
 				row := ui.Row().Key(l.id).Style(style.Gap(8), style.Padding(9, 2), style.Align(style.Center), style.Width(style.Fill), style.BorderColor(hairline(t)), style.Cursor(style.CursorPointer), style.BorderWidth(0, 0, 1, 0)).Label("到主题 " + l.title)
 				col := style.Palette.Text
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if row.Hovered() {
 					col = style.Palette.Accent
 				}
@@ -557,9 +553,7 @@ func (a *app) lensPanel() {
 					}
 				})
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.more > 0 {
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Textf("还有 %d 个", d.more).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted)).Style(style.Margin(8, 2, 0))
 			}
 		})
@@ -597,20 +591,16 @@ func (a *app) lensBar() {
 			ui.Text("镜头").Style(style.FontSize(11), style.FontWeight(700), style.LetterSpacing(0.6), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 		})
 		ui.Box().Style(style.Width(1), style.Height(14), style.Background(hairline(t)), style.Margin(0, 6, 0, 0), style.NoShrink(true))
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, l := range lenses {
 			on := l.id == lens
 			// As wide as its word in bold, chosen or not: the words after
 			// it stay where they are whichever is chosen.
 			w, _ := a.measureText(0, ui.Span{Text: l.name, Style: style.Of(style.FontSize(textCaption), style.FontWeight(700))})
-			// TODO(mygo 1.0): .MinWidth(float32(math.Ceil(float64(w))) + 17) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			b := ui.Box().Key("lens:"+l.id).Style(style.Padding(3, 8), style.MinWidth(float32(math.Ceil(float64(w)))+17), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).Label("镜头：" + l.name).Tooltip(l.tip)
 			hoverLook(b)
 			col := style.Palette.TextMuted
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			switch {
 			case on:
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				b.Style(style.Background(blockFill(t)))
 				col = style.Palette.Text
 			case b.Hovered():
@@ -623,7 +613,6 @@ func (a *app) lensBar() {
 			b.Children(func() {
 				word := ui.Text(l.name).Style(style.FontSize(textCaption), style.TextColor(col), style.NoWrap(true)).PassThrough(true)
 				if on {
-					// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 					word.Style(style.FontWeight(700))
 				}
 			})
@@ -637,14 +626,11 @@ func (a *app) lensBar() {
 	if over {
 		up += row.H + apart
 	}
-	// TODO(mygo 1.0): .Bottom(up) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Bottom(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("lens-legend").Style(style.Position(style.Absolute), style.Right(edge), style.Bottom(up), style.Gap(12), style.Align(style.Center)).PassThrough(true).
 		Label("图例").Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, s := range steps {
 			fill, _ := lensFill(t, lens, s.step)
 			ui.Row().Key(s.name).Style(style.Gap(5), style.Align(style.Center)).PassThrough(true).Children(func() {
-				// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(14), style.Height(10)).Style(style.Radius(3), style.Background(fill), style.BorderWidth(1), style.BorderColor(hairline(t)), style.NoShrink(true))
 				ui.Text(s.name).Style(style.FontSize(11), style.TextColor(faint(t)), style.NoWrap(true))
 			})
@@ -676,14 +662,9 @@ func (a *app) lensCount(n *model.Node, box [4]float32, left bool, count int) {
 	if left {
 		x = cam.X + box[0]*z - bw*0.55
 	}
-	// TODO(mygo 1.0): .Left(x) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Top(cam.Y + box[1]*z - bh*0.5) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(bh / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Key("lens-count:"+n.ID).Style(style.Position(style.Absolute), style.Left(x), style.Top(cam.Y+box[1]*z-bh*0.5), style.Radius(bh/2), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
 		Background), style.BorderWidth(1), style.BorderColor(hairline(t))).Style(style.Width(bw), style.Height(bh)).
 		PassThrough(true).Label(fmt.Sprintf("%d 条来源", count)).Children(func() {
-		// TODO(mygo 1.0): .FontSize(10 * z) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(teal(t).MixOklab(t.Text, 0.35)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(text).Style(style.FontSize(10*z), style.FontWeight(700), style.TextColor(teal(t).MixOklab(t.Text, 0.35)), style.FontFeatures("tnum"), style.NoWrap(true))
 	})
 }

@@ -61,7 +61,6 @@ func (a *app) conflictBar() {
 		return
 	}
 
-	// TODO(mygo 1.0): .Background(s.Palette.Warning.Alpha(0.15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("conflict").Style(s.Padding(8, 12), s.Gap(10), s.Align(s.Center), s.Background(s.Palette.Warning.Alpha(0.15))).Children(func() {
 		ui.Text("你编辑这张导图的时候，它在别处也被改了：可能是另一台电脑同步过来的，也可能是 AI 等其他程序改的。这次没法自动合并，选择保留哪一份，另一份会存进历史版本。").
 			Style(s.FontSize(12), s.Grow(1))
@@ -82,18 +81,18 @@ func (a *app) brokenBar() {
 	}
 
 	path := a.broken
-	// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("broken").Style(s.Padding(8, 12), s.Gap(10), s.Align(s.Center), s.Background(s.Palette.Danger.Alpha(0.12))).Children(func() {
 		ui.Text("「"+mapName(path)+"」无法打开（"+a.brokenErr+"）。可以从最近一个能打开的历史版本恢复，损坏的文件会另存一份。").
 			Style(s.FontSize(12), s.Grow(1))
 		button("从历史版本恢复").OnClick(func() {
 			a.later(func() { a.restoreBroken(path) })
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if !onPhone && button(revealWord()).Clicked() {
-			a.plat.ShowInFolder(path)
+		if !onPhone {
+			button(revealWord()).OnClick(func() {
+				defer touch()
+				a.plat.ShowInFolder(path)
+			})
 		}
-		// TODO(mygo 1.0): this handler changes a.broken, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		button("忽略").OnClick(func() {
 			a.broken = ""
 		})
@@ -222,8 +221,7 @@ func whenLabel(t, now time.Time) string {
 func (a *app) historyView() {
 	c := ui.Current()
 	modal("history", &a.historyOpen, func() {
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		w, h := c.Size()
+		w, h := winSize(c)
 		if a.historyFile == nil && len(a.historyList) > 0 {
 			a.historyPick(a.historySel)
 		}
@@ -231,7 +229,6 @@ func (a *app) historyView() {
 			ui.Text("历史版本 · "+mapName(a.path)).Style(s.FontSize(17), s.FontWeight(s.Bold), s.Grow(1))
 			modalClose(&a.historyOpen)
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(a.historyList) == 0 {
 			ui.Text("还没有历史版本。编辑、或者其他程序修改这个导图后，这里会自动保留版本。").Style(s.TextColor(s.Palette.TextMuted))
 			return
@@ -242,23 +239,18 @@ func (a *app) historyView() {
 			line, room, tall = ui.Column, w-2*pagePad(), h-150
 		}
 		line().Style(s.Gap(16)).Style(s.Width(room)).Style(s.Height(tall)).Style(s.Align(s.Stretch)).Children(func() {
-			list := ui.ScrollView().Key("versions").Style(s.NoShrink(true))
+			list := scrollView().Key("versions").Style(s.NoShrink(true))
 			if narrowLayout {
-				// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 				list.Style(s.Height(min(200, tall/3)))
 			} else {
-				// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 				list.Style(s.Width(240))
 			}
 			list.Children(func() {
 				ui.Column().Style(s.Gap(2)).Children(func() {
-					// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					for i, v := range a.historyList {
 						row := ui.Column().Key(fmt.Sprint("v", i)).Style(s.Padding(6, 10), s.Radius(6), s.Cursor(s.CursorPointer)).
 							Label(whenLabel(v.Time, a.now()))
-						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 						if i == a.historySel {
-							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 							row.Style(s.Background(s.Palette.Accent.Alpha(0.14)))
 						} else {
 							row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
@@ -286,10 +278,9 @@ func (a *app) historyView() {
 					return
 				}
 				ui.Text(a.historyTitle()).Style(s.FontSize(13), s.FontWeight(s.Bold))
-				ui.ScrollView().Key("changes").Style(s.Grow(1)).Children(func() {
+				scrollView().Key("changes").Style(s.Grow(1)).Children(func() {
 					ui.Column().Style(s.Gap(4)).Children(func() {
 						for i, ch := range a.historyDiff {
-							// TODO(mygo 1.0): changeRow no longer takes a context: give the key to the element it makes with .Key
 							a.changeRow(ch)
 						}
 					})
@@ -319,11 +310,8 @@ func (a *app) changeRow(ch model.Change) {
 	}
 	row := ui.Row().Style(s.Padding(4, 8), s.Gap(8), s.Radius(6), s.Align(s.Start))
 	if ch.ID != "" && a.file.SheetOf(ch.ID) != nil { // still in the map: a click shows it
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 		row.Style(s.Cursor(s.CursorPointer)).Tooltip("在导图中查看")
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
-		// TODO(mygo 1.0): this handler changes a.historyOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		row.OnClick(func() {
 			id := ch.ID
 			sheet := a.file.SheetOf(id).ID
@@ -332,7 +320,6 @@ func (a *app) changeRow(ch model.Change) {
 		})
 	}
 	row.Children(func() {
-		// TODO(mygo 1.0): .Background(col.Alpha(0.14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(s.Padding(1, 6), s.Radius(4), s.Background(col.Alpha(0.14)), s.NoShrink(true)).Children(func() {
 			ui.Text(string(ch.Kind)).Style(s.FontSize(11), s.TextColor(col), s.NoWrap(true))
 		})

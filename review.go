@@ -60,20 +60,20 @@ func (a *app) weekReview(all []taskItem) {
 	// Which week, the way to the one before and back, and the week as a
 	// report to paste elsewhere.
 	ui.Row().Key("review-week").Style(s.Gap(4), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
-		// TODO(mygo 1.0): this handler changes a.tasks.reviewBack, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		iconButton(iconBack, "上一周", "往前一周", 24, true).OnClick(func() {
 			a.tasks.reviewBack++
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if iconButton(iconForward, "下一周", "往后一周", 24, back > 0).Clicked() && back > 0 {
 			a.tasks.reviewBack--
 		}
 		ui.Textf("%s：%d月%d日 – %d月%d日", which, from.Month(), from.Day(), last.Month(), last.Day()).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.Margin(0, 0, 0, 4))
 		ui.Spacer()
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if len(done)+len(late)+len(kept) > 0 && textLink("复制成周报", "把这一周复制成一段 Markdown").Clicked() {
-			a.plat.CopyText(weekReport(which, from, last, done, late, kept))
-			a.tell("周报已复制，可以粘贴到别处")
+		if len(done)+len(late)+len(kept) > 0 {
+			textLink("复制成周报", "把这一周复制成一段 Markdown").OnClick(func() {
+				defer touch()
+				a.plat.CopyText(weekReport(which, from, last, done, late, kept))
+				a.tell("周报已复制，可以粘贴到别处")
+			})
 		}
 	})
 	figures(figure{len(done), "件做完"}, figure{len(late), "件拖着"}, figure{len(kept), "条随记"}, figure{waiting, "条等着归位"})
@@ -85,7 +85,6 @@ func (a *app) weekReview(all []taskItem) {
 		if n == 0 {
 			return
 		}
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Column().Key(key).Style(s.Margin(14, 0, 0)).Style(s.Width(s.Fill)).Children(func() {
 			trayHead("head", title, fmt.Sprint(n), right)
 			body()
@@ -113,25 +112,19 @@ func (a *app) weekReview(all []taskItem) {
 	part("review-kept", which+"记下的随记", len(kept), nil, func() {
 		for i, cl := range kept {
 			if i == 12 {
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Textf("还有 %d 条，在收集里", len(kept)-i).Style(s.FontSize(textCaption), s.TextColor(faint(t))).Style(s.Margin(6, 8, 0))
 				break
 			}
 			id := cl.ID
 			text, _, _ := strings.Cut(strings.TrimSpace(library.Mask(cl.Text)), "\n")
-			// TODO(mygo 1.0): .BorderColor(s.Palette.Border.Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 			row := ui.Row().Key("kept:"+id).Style(s.MinHeight(40), s.Padding(6, 8), s.Gap(10), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.BorderColor(s.Palette.
 				Border.Alpha(0.55)), s.Background(s.Palette.
-				Text.Alpha(0)), s.BorderWidth(0, 0, 1, 0)).Label("随记 " + cl.Label()).Transition(rowMotion)
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+				Text.Alpha(0)), s.BorderWidth(0, 0, 1, 0)).Label("随记 " + cl.Label()).Style(rowMotion)
 			row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.035))))
 			row.OnClick(func() {
 				a.later(func() { a.showClip(id) })
 			})
 			row.Children(func() {
-				// TODO(mygo 1.0): .Background(clipColor(cl.Kind)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(s.Width(6), s.Height(6)).Style(s.Radius(3), s.Background(clipColor(cl.Kind)), s.NoShrink(true))
 				ui.Text(text).Style(s.FontSize(textBody), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
 				ui.Text(reviewDay(cl.Created, now)).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.NoWrap(true)).PassThrough(true)
@@ -139,10 +132,8 @@ func (a *app) weekReview(all []taskItem) {
 		}
 	})
 	if waiting > 0 {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Row().Key("review-waiting").Style(s.Margin(16, 0, 0)).Style(s.Padding(0, 8), s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 			ui.Textf("还有 %d 条等着归位", waiting).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted))
-			// TODO(mygo 1.0): this handler changes a.tasks.view, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			textLink("去整理 ›", "去整理").OnClick(func() {
 				a.tasks.view = tasksWaiting
 			})

@@ -38,17 +38,13 @@ func (a *app) dateField(key, label string, d *time.Time) bool {
 	if d.Year() != a.now().Year() {
 		text = fmt.Sprintf("%d年%s", d.Year(), text)
 	}
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	b := ui.Row().Key(key).Style(style.Height(28), style.Padding(0, 9, 0, 10), style.Gap(8), style.Radius(radiusSmall), style.Align(style.Center), style.NoShrink(true), style.Cursor(style.CursorPointer)).Transition(easeLook).Focusable().Label(label).Tooltip("换一天")
+	b := ui.Row().Key(key).Style(style.Height(28), style.Padding(0, 9, 0, 10), style.Gap(8), style.Radius(radiusSmall), style.Align(style.Center), style.NoShrink(true), style.Cursor(style.CursorPointer)).Style(easeLook).Focusable().Label(label).Tooltip("换一天")
 	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	st := ui.Local(b, "pick", func() datePick { return datePick{} })
 	fieldFace(b, t)
 	if st.open {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		b.Style(style.BorderColor(style.Palette.Accent.Alpha(0.6)))
 	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 	if b.Clicked() || !st.open && (b.Shortcut(0, ui.KeyEnter) || b.Shortcut(0, ui.KeySpace)) {
 		st.open = !st.open
 		st.cursor = *d
@@ -90,7 +86,6 @@ func (a *app) monthPick(chosen time.Time, cursor *time.Time) (day time.Time, ok 
 		*cursor = time.Date(last.Year(), last.Month(), min(cur.Day(), last.Day()), 0, 0, 0, 0, cur.Location())
 	}
 	grid := ui.Column().Key("month-pick").Style(style.Gap(2), style.NoShrink(true)).Focusable().AutoFocus().Label(fmt.Sprintf("%d年%d月", month.Year(), month.Month()))
-	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 	switch {
 	case grid.Shortcut(0, ui.KeyLeft):
 		*cursor = cur.AddDate(0, 0, -1)
@@ -110,15 +105,11 @@ func (a *app) monthPick(chosen time.Time, cursor *time.Time) (day time.Time, ok 
 	grid.Children(func() {
 		ui.Row().Style(style.Align(style.Center), style.Padding(0, 2, 4, 8)).Children(func() {
 			ui.Textf("%d年%d月", month.Year(), month.Month()).Style(style.FontSize(textBody), style.FontWeight(700), style.FontFeatures("tnum"), style.Grow(1))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !sameDay(cur, now) {
-				// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				back := ui.Box().Key("pick-today").Style(style.Height(24), style.Padding(0, 8), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.NoShrink(true), style.Background(style.Palette.
 					Accent.Alpha(0))).Label("回到今天")
 				hoverLook(back)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				back.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.09))))
-				// TODO(mygo 1.0): this handler changes *cursor, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				back.OnClick(func() {
 					*cursor = today(now)
 				})
@@ -141,7 +132,6 @@ func (a *app) monthPick(chosen time.Time, cursor *time.Time) (day time.Time, ok 
 				if wd == time.Saturday || wd == time.Sunday {
 					ink = faint(t)
 				}
-				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				ui.Text(weekdays[wd][len("周"):]).Style(style.Width(pickCellW), style.TextAlign(style.Center), style.FontSize(textCaption), style.TextColor(ink)).Style(style.Padding(0, 0, 4))
 			}
 		})
@@ -178,13 +168,10 @@ func (a *app) pickDay(d time.Time, in, chosen, atCursor, isToday bool) bool {
 	// A cell is a little apart from the next, so that the grounds of the
 	// days of rest read as days and the day chosen as one of them.
 	cell := ui.Box().Key(d.Format("pick:2006-01-02")).Style(style.Width(pickCellW), style.Height(pickCellH)).Style(style.Padding(1), style.Cursor(style.CursorPointer)).Label(says).Tooltip(says)
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	clicked := cell.Clicked()
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hovered := cell.Hovered()
 	cell.Children(func() {
-		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-		face := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Transition(easeLook)
+		face := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Style(easeLook)
 		ink := style.Palette.Text
 		switch {
 		case !in:
@@ -194,14 +181,11 @@ func (a *app) pickDay(d time.Time, in, chosen, atCursor, isToday bool) bool {
 		}
 		switch {
 		case chosen:
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			face.Style(style.Background(style.Palette.Accent))
 			ink, markInk = style.Palette.AccentText, style.Palette.AccentText
 		case hovered || atCursor:
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			face.Style(style.Background(style.Palette.Text.Alpha(0.09)))
 		case rest:
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			face.Style(style.Background(restFill(t)))
 		}
 		if isToday && !chosen {
@@ -210,7 +194,6 @@ func (a *app) pickDay(d time.Time, in, chosen, atCursor, isToday bool) bool {
 		face.Children(func() {
 			num := ui.Text(fmt.Sprint(d.Day())).Style(style.FontSize(textSmall), style.FontFeatures("tnum"), style.TextColor(ink))
 			if isToday || chosen {
-				// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 				num.Style(style.FontWeight(700))
 			}
 			if mark != "" {

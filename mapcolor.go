@@ -56,9 +56,10 @@ func (a *app) setMapColor(hex string) {
 func (a *app) mapColorMenu(m *ui.Menu) {
 	names := []string{"珊瑚", "琥珀", "青绿", "天蓝", "紫", "玫红"}
 	for i, hex := range mapPalette {
-		if m.Item(names[i]).Checked(a.file != nil && a.file.Color == hex).Chosen() {
+		m.Item(names[i]).Checked(a.file != nil && a.file.Color == hex).OnClick(func() {
+			defer touch()
 			a.later(func() { a.setMapColor(hex) })
-		}
+		})
 	}
 }
 
@@ -85,17 +86,23 @@ func (a *app) mapSwitchMenu(m *ui.Menu) {
 		}
 	}
 	m.Separator()
-	if !onPhone && !a.second && m.Item("在新窗口打开这张导图").Chosen() {
-		path := a.path
-		a.later(func() { a.plat.OpenMapWindow(path) })
+	if !onPhone && !a.second {
+		m.Item("在新窗口打开这张导图").OnClick(func() {
+			defer touch()
+			path := a.path
+			a.later(func() { a.plat.OpenMapWindow(path) })
+		})
 	}
-	if m.Item("所有项目").Chosen() {
+	m.Item("所有项目").OnClick(func() {
+		defer touch()
 		a.later(a.showProjects)
-	}
-	if m.Item("搜索导图…").Shortcut(ui.Cmd, ui.KeyP).Chosen() {
+	})
+	m.Item("搜索导图…").Shortcut(ui.Cmd, ui.KeyP).OnClick(func() {
+		defer touch()
 		a.later(func() { a.openPalette(paletteMaps) })
-	}
-	if m.Item("新建导图").Shortcut(ui.Cmd, ui.KeyN).Chosen() {
+	})
+	m.Item("新建导图").Shortcut(ui.Cmd, ui.KeyN).OnClick(func() {
+		defer touch()
 		a.later(a.newMap)
-	}
+	})
 }

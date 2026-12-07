@@ -75,14 +75,16 @@ func (a *app) taskDetail(it taskItem) {
 	}
 	// Escape puts the details away, as everything that opens; while
 	// something is written in it, it first leaves the field (escRest).
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	if !a.barOpen && c.Shortcut(0, ui.KeyEscape) {
-		if c.FocusTakesText() {
-			a.escLeave = true
-		} else {
-			a.saveTaskDrafts()
-			a.tasks.sel, a.tasks.draftOf = "", ""
-		}
+	if !a.barOpen {
+		ui.Shortcut(0, ui.KeyEscape, func() {
+			defer touch()
+			if c.FocusTakesText() {
+				a.escLeave = true
+			} else {
+				a.saveTaskDrafts()
+				a.tasks.sel, a.tasks.draftOf = "", ""
+			}
+		})
 	}
 	a.escRest()
 	ui.Column().Key("task-detail").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
@@ -91,21 +93,18 @@ func (a *app) taskDetail(it taskItem) {
 		ui.Row().Key("task-detail-head").Style(style.Height(pageHeadHeight), style.Padding(16, 12, 0, 20), style.Gap(10), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 			a.taskCircle(it, 20)
 			in := inlineInput(&a.tasks.title, textTitle, true, "任务名", "任务名").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0))
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 			if in.Submitted() || !in.Focused() && (strings.TrimSpace(a.tasks.title) != strings.TrimSpace(a.tasks.titleWas) || it.node.Title != a.tasks.titleWas) {
 				a.later(a.saveTaskDrafts)
 			}
 			// All that can be done with it, as its row's menu (0.114.1): what
 			// was keys in its sections stood there for one task in a hundred.
 			iconButton(iconMore, "任务菜单", "改日期、优先级、移到导图、存为随记…", 26, true).Menu(func(m *ui.Menu) { a.taskMenu(m, it) })
-			// TODO(mygo 1.0): this handler changes a.tasks.sel, a.tasks.draftOf, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			iconButton(iconClose, "关闭详情", "关闭", 26, true).OnClick(func() {
 				a.saveTaskDrafts()
 				a.tasks.sel, a.tasks.draftOf = "", ""
 			})
 		})
-		ui.ScrollView().Key("task-detail-scroll").Style(style.Grow(1)).Children(func() {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		scrollView().Key("task-detail-scroll").Style(style.Grow(1)).Children(func() {
 			ui.Column().Style(style.Padding(6, 20, 24)).Style(style.Gap(16), style.Width(style.Fill)).Children(func() {
 				ui.Column().Key("props").Style(style.Gap(12), style.Width(style.Fill)).Children(func() {
 					propRow("状态", func() {
@@ -132,7 +131,6 @@ func (a *app) taskDetail(it taskItem) {
 					a.remindProp(it)
 				})
 				section(iconPencil, "备注", nil, func() {
-					// TODO(mygo 1.0): area no longer takes a context: give the key to the element it makes with .Key
 					in := area(&a.tasks.note).Lines(3, 14).Style(style.FontSize(textBody), style.Width(style.Fill)).
 						Placeholder("写点细节、链接、想法…").Label("任务备注")
 					if !in.Focused() && (a.tasks.note != a.tasks.noteWas || it.node.Note != a.tasks.noteWas) {
@@ -204,15 +202,11 @@ func (a *app) subtasks(it taskItem) {
 				})
 				txt := ui.Text(ch.Title).Style(style.FontSize(textBody), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 				if isDone {
-					// TODO(mygo 1.0): .Strikethrough is an attribute now: put s.Strikethrough(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 					txt.Style(style.TextColor(style.Palette.TextMuted)).Style(style.Strikethrough(true))
 				}
 			})
 		}
-		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep a.tasks.subtask in a *ui.Signal and pass it
-		in := ui.TextInputBase(&a.tasks.subtask).Placeholder("+ 添加子任务").Key("sub-add").Style(style.FontSize(textBody), style.Width(style.Fill)).Label("添加子任务")
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+		in := textInputBase(&a.tasks.subtask).Placeholder("+ 添加子任务").Key("sub-add").Style(style.FontSize(textBody), style.Width(style.Fill)).Label("添加子任务")
 		if in.Submitted() && strings.TrimSpace(a.tasks.subtask) != "" {
 			title := strings.TrimSpace(a.tasks.subtask)
 			a.tasks.subtask = ""
@@ -243,7 +237,6 @@ func (a *app) remindProp(it taskItem) {
 			return
 		}
 		chip := func(key, text, label string, on bool) bool {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			return propChip(key, text, label, on).Clicked()
 		}
 		if chip("remind:none", "不提醒", "提醒 不提醒", task.Remind == "") {
@@ -260,25 +253,24 @@ func (a *app) remindProp(it taskItem) {
 		}
 		dropButton("remind-more", more, "提醒时间", "别的时间").Menu(func(m *ui.Menu) {
 			for _, r := range remindTimes[3:] {
-				if m.Item(strings.TrimPrefix(r, "0")).Checked(task.Remind == r).Chosen() {
+				m.Item(strings.TrimPrefix(r, "0")).Checked(task.Remind == r).OnClick(func() {
+					defer touch()
 					set(r)
-				}
+				})
 			}
 			m.Separator()
-			if m.Item("自定义…").Chosen() {
+			m.Item("自定义…").OnClick(func() {
+				defer touch()
 				a.tasks.remindOwn, a.tasks.remindText = it.key(), strings.TrimPrefix(task.Remind, "0")
-			}
+			})
 		})
 	})
 	// A time of one's own, written: 15:30, 下午3点半.
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.tasks.remindOwn == it.key() && task.Due != nil {
 		ui.Row().Key("remind-own").Style(style.Padding(0, 0, 0, 52), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-			// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep a.tasks.remindText in a *ui.Signal and pass it
-			in := ui.TextInputBase(&a.tasks.remindText).Placeholder("如 15:30").Key("remind-text").Label("自定义提醒时间").AutoFocus().
+			in := textInputBase(&a.tasks.remindText).Placeholder("如 15:30").Key("remind-text").Label("自定义提醒时间").AutoFocus().
 				Style(style.FontSize(textSmall), style.Width(96), style.Padding(5, 8), style.Radius(radiusSmall))
 			fieldFace(in, t)
-			// TODO(mygo 1.0): this handler changes a.tasks.remindOwn, a.tasks.remindBad, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			in.OnSubmit(func() {
 				if _, r := parseRemind(strings.TrimSpace(a.tasks.remindText)); r != "" {
 					set(r)
@@ -287,10 +279,10 @@ func (a *app) remindProp(it taskItem) {
 					a.tasks.remindBad = true
 				}
 			})
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if in.Changed() {
+			in.OnChange(func() {
+				defer touch()
 				a.tasks.remindBad = false
-			}
+			})
 			if a.tasks.remindBad {
 				ui.Text("没看懂这个时间，写成 15:30 这样").Style(style.FontSize(textCaption), style.TextColor(style.Palette.Danger))
 			} else {
@@ -359,9 +351,7 @@ func (a *app) timeProp(it taskItem) {
 			ui.Text("先定个日期，再定几点").Style(style.FontSize(textSmall), style.TextColor(faint(t)))
 			return
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if task.Time != "" || a.tasks.spanOwn == it.key() {
-			// TODO(mygo 1.0): this handler changes a.tasks.spanOwn, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			chipButton("全天", "时间 全天", "不定几点，这一天做").OnClick(func() {
 				a.tasks.spanOwn = ""
 				set("", "")
@@ -382,7 +372,8 @@ func (a *app) timeProp(it taskItem) {
 					for h := part.from; h < part.to; h++ {
 						for _, mm := range []int{0, 30} {
 							at := clockText(h*60 + mm)
-							if m.Item(strings.TrimPrefix(at, "0")).Checked(task.Time == at).Chosen() {
+							m.Item(strings.TrimPrefix(at, "0")).Checked(task.Time == at).OnClick(func() {
+								defer touch()
 								until := ""
 								if task.EndTime != "" { // as long as it was
 									if e := clockMinutes(at) + clockMinutes(task.EndTime) - clockMinutes(task.Time); e < 24*60 {
@@ -390,15 +381,16 @@ func (a *app) timeProp(it taskItem) {
 									}
 								}
 								set(at, until)
-							}
+							})
 						}
 					}
 				})
 			}
 			m.Separator()
-			if m.Item("自定义…").Chosen() {
+			m.Item("自定义…").OnClick(func() {
+				defer touch()
 				a.tasks.spanOwn, a.tasks.spanText, a.tasks.spanBad = it.key(), task.Span(), false
-			}
+			})
 		})
 		if task.Time == "" {
 			return
@@ -415,25 +407,24 @@ func (a *app) timeProp(it taskItem) {
 					break
 				}
 				at := clockText(begin + l)
-				if m.Item(strings.TrimPrefix(at, "0") + "（" + spanLengthName(l) + "）").Checked(task.EndTime == at).Chosen() {
+				m.Item(strings.TrimPrefix(at, "0") + "（" + spanLengthName(l) + "）").Checked(task.EndTime == at).OnClick(func() {
+					defer touch()
 					set(task.Time, at)
-				}
+				})
 			}
 			m.Separator()
-			if m.Item("不定结束").Checked(task.EndTime == "").Chosen() {
+			m.Item("不定结束").Checked(task.EndTime == "").OnClick(func() {
+				defer touch()
 				set(task.Time, "")
-			}
+			})
 		})
 	})
 	// A time of one's own, written: 9:00-10:30, 下午3点到5点.
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.tasks.spanOwn == it.key() && task.Due != nil {
 		ui.Row().Key("span-own").Style(style.Padding(0, 0, 0, 52), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-			// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep a.tasks.spanText in a *ui.Signal and pass it
-			in := ui.TextInputBase(&a.tasks.spanText).Placeholder("如 9:00-10:30").Key("span-text").Label("自定义时间").AutoFocus().
+			in := textInputBase(&a.tasks.spanText).Placeholder("如 9:00-10:30").Key("span-text").Label("自定义时间").AutoFocus().
 				Style(style.FontSize(textSmall), style.Width(132), style.Padding(5, 8), style.Radius(radiusSmall))
 			fieldFace(in, t)
-			// TODO(mygo 1.0): this handler changes a.tasks.spanBad, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			in.OnSubmit(func() {
 				if _, from, until := parseClock(strings.TrimSpace(a.tasks.spanText)); from != "" {
 					set(from, until)
@@ -442,10 +433,10 @@ func (a *app) timeProp(it taskItem) {
 					a.tasks.spanBad = true
 				}
 			})
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if in.Changed() {
+			in.OnChange(func() {
+				defer touch()
 				a.tasks.spanBad = false
-			}
+			})
 			if a.tasks.spanBad {
 				ui.Text("没看懂，写成 9:00-10:30 这样").Style(style.FontSize(textCaption), style.TextColor(style.Palette.Danger))
 			} else {
@@ -464,20 +455,14 @@ func propChip(key, text, label string, on bool) ui.Element {
 	b := ui.Box().Key(key).Style(style.Height(28), style.Padding(0, 12), style.Radius(radiusPill), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.NoShrink(true)).Label(label)
 	hoverLook(b)
 	if on { // chosen: the accent's breath and line (0.114)
-		// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.InsetShadow(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Style(style.Background(style.Palette.Accent.Alpha(0.1))).InsetShadow(0, 0, 0, 1, style.Palette.Accent.Alpha(0.45))
+		b.Style(style.Background(style.Palette.Accent.Alpha(0.1))).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: style.Palette.Accent.Alpha(0.45), Inset: true}))
 	} else {
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		keyFace(b, t, b.Hovered(), b.Pressed())
 	}
 	press(b, 0.96)
 	b.Children(func() {
 		txt := ui.Text(text).Style(style.FontSize(textSmall), style.NoWrap(true), style.FontFeatures("tnum")).PassThrough(true)
 		if on {
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 			txt.Style(style.FontWeight(700)).Style(style.TextColor(t.Accent.MixOklab(t.Text, 0.3)))
 		}
 	})
@@ -561,9 +546,10 @@ func (a *app) repeatProp(it taskItem) {
 	// all six in a menu a click more for the common ones.
 	propRow("重复", func() {
 		for _, i := range []int{kindNone, kindDay, kindWeek} {
-			if chip("repeat:"+kinds[i], kinds[i], "重复 "+kinds[i], i == kind).Clicked() {
+			chip("repeat:"+kinds[i], kinds[i], "重复 "+kinds[i], i == kind).OnClick(func() {
+				defer touch()
 				chosen = i
-			}
+			})
 		}
 		more := "更多"
 		if kind >= kindWorkdays {
@@ -580,9 +566,10 @@ func (a *app) repeatProp(it taskItem) {
 				case kindLegal:
 					name = "法定工作日（跳过节假日，调休上班照常）"
 				}
-				if m.Item(name).Checked(i == kind).Chosen() {
+				m.Item(name).Checked(i == kind).OnClick(func() {
+					defer touch()
 					chosen = i
-				}
+				})
 			}
 		})
 		if chosen < 0 {
@@ -627,14 +614,10 @@ func (a *app) repeatProp(it taskItem) {
 	}
 	word := func(s string) { ui.Text(s).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted)) }
 	stepper := func(key, label string, n, least int, fn func(int)) {
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if iconButton(iconMinus, label+" 减一", "少一", 24, true).Clicked() && n > least {
 			fn(n - 1)
 		}
 		ui.Text(fmt.Sprint(n)).Style(style.FontSize(textSmall), style.FontWeight(700), style.FontFeatures("tnum"), style.MinWidth(16), style.TextAlign(style.Center))
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if iconButton(iconPlus, label+" 加一", "多一", 24, true).Clicked() && n < 99 {
 			fn(n + 1)
 		}
@@ -644,14 +627,15 @@ func (a *app) repeatProp(it taskItem) {
 			word("每")
 			stepper("every", "间隔", max(rep.Every, 1), 1, func(n int) { change(func(r *model.Repeat) { r.Every = n }) })
 			for _, u := range []struct{ unit, name string }{{model.RepeatDay, "天"}, {model.RepeatWeek, "周"}, {model.RepeatMonth, "月"}, {model.RepeatYear, "年"}} {
-				if chip("unit:"+u.unit, u.name, "按"+u.name+"重复", rep.Unit == u.unit).Clicked() {
+				chip("unit:"+u.unit, u.name, "按"+u.name+"重复", rep.Unit == u.unit).OnClick(func() {
+					defer touch()
 					change(func(r *model.Repeat) {
 						r.Unit, r.Days, r.MonthDays, r.Nth = u.unit, nil, nil, 0
 						if u.unit == model.RepeatWeek {
 							r.Days = []int{wd}
 						}
 					})
-				}
+				})
 			}
 		})
 		switch rep.Unit {
@@ -660,7 +644,8 @@ func (a *app) repeatProp(it taskItem) {
 				for d, name := range []string{"一", "二", "三", "四", "五", "六", "日"} {
 					d++
 					on := slices.Contains(rep.Days, d)
-					if chip("on:"+name, name, "周"+name, on).Clicked() {
+					chip("on:"+name, name, "周"+name, on).OnClick(func() {
+						defer touch()
 						change(func(r *model.Repeat) {
 							if on {
 								r.Days = slices.DeleteFunc(r.Days, func(x int) bool { return x == d })
@@ -669,7 +654,7 @@ func (a *app) repeatProp(it taskItem) {
 								slices.Sort(r.Days)
 							}
 						})
-					}
+					})
 				}
 			})
 		case model.RepeatMonth:
@@ -693,17 +678,19 @@ func (a *app) repeatProp(it taskItem) {
 						if n == 5 {
 							n = -1
 						}
-						if chip("nth:"+name, name, "每月"+name, rep.Nth == n).Clicked() {
+						chip("nth:"+name, name, "每月"+name, rep.Nth == n).OnClick(func() {
+							defer touch()
 							change(func(r *model.Repeat) { r.Nth = n })
-						}
+						})
 					}
 				})
 				sub("repeat-nth-day", func() {
 					for d, name := range []string{"一", "二", "三", "四", "五", "六", "日"} {
 						d++
-						if chip("nthday:"+name, "周"+name, "每月的周"+name, len(rep.Days) > 0 && rep.Days[0] == d).Clicked() {
+						chip("nthday:"+name, "周"+name, "每月的周"+name, len(rep.Days) > 0 && rep.Days[0] == d).OnClick(func() {
+							defer touch()
 							change(func(r *model.Repeat) { r.Days = []int{d} })
-						}
+						})
 					}
 				})
 				break
@@ -715,13 +702,15 @@ func (a *app) repeatProp(it taskItem) {
 				}
 				for d := 1; d <= 31; d++ {
 					on := slices.Contains(days, d)
-					if day(fmt.Sprint("date:", d), fmt.Sprint(d), fmt.Sprintf("每月 %d 日", d), on).Clicked() {
+					day(fmt.Sprint("date:", d), fmt.Sprint(d), fmt.Sprintf("每月 %d 日", d), on).OnClick(func() {
+						defer touch()
 						change(func(r *model.Repeat) { r.MonthDays = toggleDay(days, d) })
-					}
+					})
 				}
-				if chip("date:last", "最后一天", "每月最后一天", slices.Contains(days, -1)).Clicked() {
+				chip("date:last", "最后一天", "每月最后一天", slices.Contains(days, -1)).OnClick(func() {
+					defer touch()
 					change(func(r *model.Repeat) { r.MonthDays = toggleDay(days, -1) })
-				}
+				})
 			})
 		case model.RepeatYear:
 			sub("repeat-year", func() { word(fmt.Sprintf("每年的 %d月%d日，跟着任务的日期", due.Month(), due.Day())) })
@@ -730,9 +719,10 @@ func (a *app) repeatProp(it taskItem) {
 	// How it ends, and from which day it counts, whatever its kind.
 	sub("repeat-end", func() {
 		word("结束")
-		if chip("end:never", "永不", "重复 永不结束", rep.Until == nil && rep.Count == 0).Clicked() {
+		chip("end:never", "永不", "重复 永不结束", rep.Until == nil && rep.Count == 0).OnClick(func() {
+			defer touch()
 			change(func(r *model.Repeat) { r.Until, r.Count = nil, 0 })
-		}
+		})
 		if chip("end:day", "到某天", "重复到某天结束", rep.Until != nil).Clicked() && rep.Until == nil {
 			end := due.AddDate(0, 1, 0)
 			change(func(r *model.Repeat) { r.Until, r.Count = &end, 0 })
@@ -754,14 +744,14 @@ func (a *app) repeatProp(it taskItem) {
 		}
 	})
 	sub("repeat-from", func() {
-		if chip("from-done", "从做完那天算", "重复从做完那天算", rep.FromDone).Tooltip("下一次从做完的那天往后数，而不是从原定的日期").Clicked() {
+		chip("from-done", "从做完那天算", "重复从做完那天算", rep.FromDone).Tooltip("下一次从做完的那天往后数，而不是从原定的日期").OnClick(func() {
+			defer touch()
 			change(func(r *model.Repeat) { r.FromDone = !r.FromDone })
-		}
+		})
 	})
 	// By the notices: where the next day's year has none yet, it is by the
 	// week, and said so.
 	if rep.Unit == model.RepeatWorkday && task.Due != nil {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if y := rep.Next(task.Due, a.now()).Year(); !holidayYearKnown(y) {
 			sub("repeat-legal", func() {
 				says := fmt.Sprintf("%d 年的放假安排还没拿到，先按周一到周五算", y)

@@ -68,19 +68,15 @@ func (a *app) sideWidth() float32 {
 // settings. It is the window's title bar, and drags it.
 func (a *app) topBar() {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.TitleBar() returns a ui.Reader[ui.TitleBar] in 1.0: read it with Get in a binding to follow it
-	bar := c.TitleBar()
+	bar := c.TitleBar().Get()
 	now := a.place()
-	// TODO(mygo 1.0): .Padding(max(10, bar.Right)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("top-bar").Style(s.Height(toolbarHeight), s.Padding(0, max(10, bar.Right), 0, max(12, bar.Left+6)), s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill), s.ZIndex(20)).DragWindow().Children(func() {
 		side := "收起侧栏"
 		if a.cfg.HideTree {
 			side = "显示侧栏"
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		switch {
 		case narrowLayout: // on a phone, over the page (phoneDrawer)
-			// TODO(mygo 1.0): this handler changes a.drawer, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			kubaiKey("sidebar", "侧栏", "侧栏", a.drawer, true).OnClick(func() {
 				a.drawer = !a.drawer
 			})
@@ -89,17 +85,14 @@ func (a *app) topBar() {
 			a.cfg.save()
 		}
 		// On a phone the places are at the window's foot (phoneTabs).
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !narrowLayout {
 			a.placesTrack(now)
 			// Back and forward (⌘[ ⌘], nav.go), by the places: faint
 			// where there is nowhere to go (0.114, the draft).
 			ui.Row().Key("nav").Style(s.Gap(0), s.NoShrink(true)).Children(func() {
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 				if iconButton(iconBack, "后退", "后退（"+keyLabel("CmdOrCtrl+[")+"）", 28, a.canBack()).Clicked() && a.canBack() {
 					a.later(a.goBack)
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 				if iconButton(iconForward, "前进", "前进（"+keyLabel("CmdOrCtrl+]")+"）", 28, a.canForward()).Clicked() && a.canForward() {
 					a.later(a.goForward)
 				}
@@ -109,7 +102,6 @@ func (a *app) topBar() {
 		// menu 前往 has them too, and takes the keys first where there is
 		// one). ⌘1–3 are the views of a map and ⌘K the commands: these are
 		// beside them.
-		// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 		switch {
 		case c.Shortcut(ui.Cmd|ui.Alt, ui.Key1):
 			a.later(a.goToday)
@@ -124,15 +116,16 @@ func (a *app) topBar() {
 		}
 		a.oneBar()
 		// The AI's panel, from every page.
-		// TODO(mygo 1.0): this handler changes a.aiOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		kubaiKey("sparkles", "AI 助手", "问 AI：问问导图和资料里的内容", a.aiOpen, false).OnClick(func() {
 			a.aiOpen = !a.aiOpen
 		})
 		// A screenshot is taken from any page, of any app: its key is here
 		// (not on a phone, whose system takes them).
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if !onPhone && kubaiKey("scan", "截图", "截图：框选屏幕、标注后存到收集（"+keyLabel(a.shotKey())+"）", false, true).Clicked() {
-			a.later(a.screenshot)
+		if !onPhone {
+			kubaiKey("scan", "截图", "截图：框选屏幕、标注后存到收集（"+keyLabel(a.shotKey())+"）", false, true).OnClick(func() {
+				defer touch()
+				a.later(a.screenshot)
+			})
 		}
 		kubaiKey("search", "搜索全部", "搜索导图、主题、随记和资料，#标签 按标签找", false, true).OnClick(func() {
 			a.later(func() { a.openPalette(paletteAll) })
@@ -151,13 +144,10 @@ func (a *app) placesTrack(now int) {
 	well(ui.Row().Key("places").Style(s.Padding(2), s.Gap(2), s.Radius(radiusPill), s.NoShrink(true)).Label("位置"), t).Children(func() {
 		part := func(p int, name, tip string, click func()) {
 			on := p == now
-			// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			b := ui.Box().Key("place:"+name).Style(s.Height(30), s.Padding(0, 16), s.Radius(radiusPill-2), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 				Text.Alpha(0))).Label(name).Tooltip(tip)
 			hoverLook(b)
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if !on && b.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				b.Style(s.Background(s.Palette.Text.Alpha(0.05)))
 			}
 			b.OnClick(func() {
@@ -167,15 +157,12 @@ func (a *app) placesTrack(now int) {
 			b.Children(func() {
 				if on {
 					slidePill("places", radiusPill-2)
-					// TODO(mygo 1.0): .ZIndex is an attribute now: put s.ZIndex(…) in the element's Style, given a signal or a function of the state
 					b.Style(s.ZIndex(-1)) // under the others, which the pill slides behind
 				}
 				txt := ui.Text(name).Style(s.FontSize(textBody)).PassThrough(true)
 				if on {
-					// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 					txt.Style(s.FontWeight(700))
 				} else {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 					txt.Style(s.TextColor(s.Palette.TextMuted))
 				}
 			})
@@ -231,8 +218,7 @@ func (a *app) projectsView() {
 			a.projFolder = ""
 		}
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w, _ := winSize(c)
 	if a.treeShown() {
 		w -= sideWidthOf // the directory's
 	}
@@ -246,7 +232,6 @@ func (a *app) projectsView() {
 
 	card := func(f model.FileInfo) {
 		path, col := f.Path, a.mapColor(f.Path)
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		el := wallCard(ui.Column().Key("map:"+path).Style(s.Padding(8, 8, 12)).Style(s.Gap(10), s.Radius(radiusCard), s.MinWidth(0), s.Cursor(s.CursorPointer)).
 			Label(f.Name).Drag(fileDrag{Path: path}), t)
 		// Another map dropped on a map goes under its center.
@@ -258,11 +243,9 @@ func (a *app) projectsView() {
 		if _, over := ui.DragOver[fileDrag](el); over {
 			chosenCard(el, t)
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if el.Clicked() && a.renaming != path { // not on a press, which may start dragging it
 			a.later(func() { _ = a.open(path) })
 		}
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		hover := el.Hovered()
 		el.ContextMenu(func(m *ui.Menu) { a.mapMenu(m, path) })
 		n := counts[path]
@@ -270,7 +253,6 @@ func (a *app) projectsView() {
 		face := a.mapFaceOf(path)
 		topics := face.topics
 		el.Children(func() {
-			// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0.028)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Key("face").Style(s.Height(116), s.Width(s.Fill), s.Radius(radiusCard-4), s.Background(s.Palette.Text.Alpha(0.028))).PassThrough(true).
 				Draw(func(pt *ui.Painter, r ui.Rect) {
 					pt.Clip(r, radiusCard-4, func() { face.draw(pt, r, col) })
@@ -319,15 +301,10 @@ func (a *app) projectsView() {
 		hoverLook(b)
 		switch {
 		case path != "" && draggedOver(b):
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Style(s.Background(s.Palette.Accent.Alpha(0.18)))
 		case on: // chosen: the accent's breath and line (0.114)
-			// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.InsetShadow(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Style(s.Background(s.Palette.Accent.Alpha(0.1))).InsetShadow(0, 0, 0, 1, s.Palette.Accent.Alpha(0.45))
+			b.Style(s.Background(s.Palette.Accent.Alpha(0.1))).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: s.Palette.Accent.Alpha(0.45), Inset: true}))
 		default:
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 			keyFace(b, t, b.Hovered(), b.Pressed())
 		}
 		press(b, 0.96)
@@ -337,7 +314,6 @@ func (a *app) projectsView() {
 		} else if d, ok := ui.Drop[fileDrag](b); ok && d.Path != "" { // onto 全部: out of its folder
 			a.later(func() { a.moveMap(d.Path, a.dir) })
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if b.Clicked() && a.renaming != path {
 			if on && path != "" { // again: back to the folder it is in
 				path = filepath.Dir(path)
@@ -354,7 +330,6 @@ func (a *app) projectsView() {
 			}
 			txt := ui.Text(name).Style(s.FontSize(textBody), s.NoWrap(true)).PassThrough(true)
 			if on {
-				// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 				txt.Style(s.FontWeight(700))
 			}
 			ui.Text(count).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted)).PassThrough(true)
@@ -381,7 +356,6 @@ func (a *app) projectsView() {
 			}
 			pageHead("projects-head", title, sub, figs, func() {
 				if a.cfg.HideTree {
-					// TODO(mygo 1.0): this handler changes a.cfg.HideTree, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					iconButton(iconSidebar, "显示目录", "显示目录：文件夹和导图的列表", 32, true).OnClick(func() {
 						a.cfg.HideTree = false
 						a.cfg.save()
@@ -395,32 +369,36 @@ func (a *app) projectsView() {
 					return
 				}
 				accentButton("＋ 新建", "新建导图、文件夹，或导入").Label("新建").Menu(func(m *ui.Menu) {
-					if m.Item("新建导图").Shortcut(ui.Cmd, ui.KeyN).Chosen() {
+					m.Item("新建导图").Shortcut(ui.Cmd, ui.KeyN).OnClick(func() {
+						defer touch()
 						a.later(func() { a.newMapIn(at.Path) })
-					}
-					if m.Item("从模板新建…").Chosen() {
+					})
+					m.Item("从模板新建…").OnClick(func() {
+						defer touch()
 						a.templatesOpen = true
-					}
-					if m.Item("新建文件夹").Chosen() {
+					})
+					m.Item("新建文件夹").OnClick(func() {
+						defer touch()
 						a.later(func() { a.newFolder(at.Path) })
-					}
+					})
 					m.Separator()
-					if m.Item("导入 XMind…").Chosen() {
+					m.Item("导入 XMind…").OnClick(func() {
+						defer touch()
 						a.askImportXMind()
-					}
-					if m.Item("导入 Markdown / OPML…").Chosen() {
+					})
+					m.Item("导入 Markdown / OPML…").OnClick(func() {
+						defer touch()
 						a.askImportOutline()
-					}
-					if m.Item("导入文件夹里的文档…").Chosen() {
+					})
+					m.Item("导入文件夹里的文档…").OnClick(func() {
+						defer touch()
 						a.askImportFolder()
-					}
+					})
 				})
 			})
 			// The folders, where the directory is put away: those of the top,
 			// then those of each one chosen.
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(a.tree.Folders) > 0 && !a.treeShown() {
-				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				ui.Column().Key("folders").Style(s.Gap(8), s.Width(s.Fill), s.NoShrink(true)).Style(s.Padding(2, 0, 14)).Children(func() {
 					for depth := 0; depth <= len(chain); depth++ {
 						parent := a.tree
@@ -444,8 +422,7 @@ func (a *app) projectsView() {
 					}
 				})
 			}
-			ui.ScrollView().Key("projects-scroll:"+a.projFolder).Style(s.Grow(1), s.Margin(0, -12)).Children(func() {
-				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+			scrollView().Key("projects-scroll:"+a.projFolder).Style(s.Grow(1), s.Margin(0, -12)).Children(func() {
 				ui.Column().Key("projects-list").Style(s.Padding(6, 12, 32)).Style(s.Width(s.Fill)).Children(func() {
 					files := a.projectFiles(at)
 					if len(files) == 0 {
@@ -460,7 +437,6 @@ func (a *app) projectsView() {
 						})
 						return
 					}
-					// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Key("maps").Style(s.Columns(s.Repeat(cols, s.Fr(1))), s.Gap(16), s.Width(s.Fill)).Children(func() {
 						for _, f := range files {
 							card(f)
@@ -498,7 +474,6 @@ func (a *app) deleteConfirm() {
 	}
 	// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep a.confirmDelete in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.AlertDialog returns nothing in 1.0: each button is a ui.AlertButton{Label, Destructive, OnClick} that runs what it does; Escape closes the alert, running none
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if ui.AlertDialog(&a.confirmDelete, title, says, "取消", "移到"+trash) == 1 {
 		if folder {
 			a.deleteFolder(a.deletePath)
@@ -675,27 +650,22 @@ func (a *app) projectsRail() {
 		}
 		counts[it.path] = n
 	}
-	// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0.018)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("projects-rail").Style(s.Width(projRailWidth), s.NoShrink(true), s.Height(s.Fill), s.BorderColor(hairline(t)), s.Background(s.Palette.
 		Text.Alpha(0.018)), s.BorderWidth(0, 0, 0, 1)).Label("项目概况").Children(func() {
-		ui.ScrollView().Key("rail-scroll").Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		scrollView().Key("rail-scroll").Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 			ui.Column().Style(s.Padding(18, 20, 32)).Style(s.Gap(6), s.Width(s.Fill)).Children(func() {
 				// Four figures in a grid of hairlines: the figure large in the
 				// monospace, what it counts after it (0.114, as the strip of
 				// a page's head; an icon to each before).
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Box().Key("tiles").Style(s.Columns(s.Repeat(2, s.Fr(1))), s.Width(s.Fill), s.Radius(radiusRow+2), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Overflow(s.Clip)).Style(s.Margin(0, 0, 6)).Children(func() {
 					i := 0
 					tile := func(name string, n int, col s.Color) {
 						cell := ui.Row().Key(name).Style(s.Padding(10, 14), s.Gap(8), s.Align(s.End), s.MinWidth(0), s.BorderColor(hairline(t))).Label(fmt.Sprintf("%d %s", n, name))
 
-						// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
 						cell.Style(s.BorderWidth(0, float32(1-i%2), float32(1-i/2), 0))
 						i++
 						cell.Children(func() {
 							mono(ui.Textf("%02d", n).Style(s.FontSize(19), s.FontWeight(600), s.LineHeight(1.1), s.TextColor(col)))
-							// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 							ui.Text(name).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.NoWrap(true)).Style(s.Margin(0, 0, 2))
 						})
 					}
@@ -713,10 +683,8 @@ func (a *app) projectsRail() {
 					tile("件逾期", late, lateInk)
 				})
 				// Those worked on lately, each with how far it is.
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				trayHead("head:最近在做", "最近在做", "", nil).Style(s.Margin(12, 0, 0))
 				shown := 0
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, fi := range a.recentFiles() {
 					n := counts[fi.Path]
 					if fi.Path == a.inboxPath() || shown == 5 {
@@ -724,11 +692,9 @@ func (a *app) projectsRail() {
 					}
 					shown++
 					path, col := fi.Path, a.mapColor(fi.Path)
-					// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					row := ui.Row().Key("recent:"+path).Style(s.MinHeight(44), s.Padding(6, 8), s.Gap(10), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 						Text.Alpha(0))).Label("打开 " + mapName(path))
 					hoverLook(row)
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 					row.OnClick(func() {
 						a.later(func() { _ = a.open(path) })
@@ -738,10 +704,7 @@ func (a *app) projectsRail() {
 						ui.Column().Style(s.Gap(5), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).PassThrough(true).Children(func() {
 							ui.Text(mapName(path)).Style(s.FontSize(textBody), s.SingleLine(true))
 							if n.total > 0 {
-								// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								ui.Box().Style(s.Height(4), s.Width(s.Fill), s.Radius(2), s.Background(s.Palette.Text.Alpha(0.08))).Children(func() {
-									// TODO(mygo 1.0): .WidthPercent(max(float32(n.done)/float32(n.total), 0.02) * 100) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-									// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 									ui.Box().Style(s.Height(4), s.Width(s.Percent(max(float32(n.done)/float32(n.total), 0.02)*100)), s.Radius(2), s.Background(col))
 								})
 							}
@@ -754,7 +717,6 @@ func (a *app) projectsRail() {
 					})
 				}
 				// The tasks that come next, of whatever map.
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				trayHead("head:接下来的任务", "接下来的任务", "", func() {
 					textLink("全部 ›", "全部任务").OnClick(func() {
 						a.later(func() {
@@ -767,11 +729,9 @@ func (a *app) projectsRail() {
 					emptyNote("有日期的任务会出现在这里。")
 				}
 				for _, it := range next {
-					// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					row := ui.Row().Key("next:"+it.key()).Style(s.MinHeight(44), s.Padding(6, 8), s.Gap(10), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 						Text.Alpha(0))).Label("任务 " + it.node.Title)
 					hoverLook(row)
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 					row.OnClick(func() {
 						a.later(func() {

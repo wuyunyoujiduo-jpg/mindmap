@@ -109,7 +109,6 @@ func (a *app) skillUses(e *skills.Entry) {
 	c := ui.Current()
 	t := c.Theme()
 	back := a.skillBacklinks(e.Name)
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Column().Key("uses").Style(s.Gap(8), s.Width(s.Fill)).Style(s.Margin(14, 0, 0)).Children(func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 			head := "导图里的引用"
@@ -121,14 +120,12 @@ func (a *app) skillUses(e *skills.Entry) {
 				a.later(func() { a.skillPlace(e) })
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(back) == 0 {
 			ui.Text("还没有主题引用它。任务引用了技能，你和读导图的 AI 工具都知道这件事该用它来做。").
 				Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5))
 			return
 		}
 		raise(ui.Column().Key("rows").Style(s.Padding(4, 12), s.Radius(radiusCard), s.Width(s.Fill)), t).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, b := range back {
 				if i > 0 {
 					setLine()
@@ -144,7 +141,6 @@ func (a *app) skillUses(e *skills.Entry) {
 				})
 				row.Children(func() {
 					ink := s.Palette.Text
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					if row.Hovered() {
 						ink = s.Palette.Accent
 					}

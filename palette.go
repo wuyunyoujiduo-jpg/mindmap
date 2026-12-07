@@ -709,8 +709,7 @@ func (a *app) paletteView() {
 		if a.paletteMode == paletteClip && a.floatAt != nil {
 			placeholder = "在收集里查找要放到画布上的那一条…"
 		}
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		w, h := c.Size()
+		w, h := winSize(c)
 		width, tall := min(640, w-80), float32(420)
 		if narrowLayout { // the page's width and height, under ‹ 返回 (phonePage)
 			width, tall = w-2*pagePad(), max(h-140, 200)
@@ -718,19 +717,17 @@ func (a *app) paletteView() {
 				placeholder = "搜索导图、主题、随记，或输入命令"
 			}
 		}
-		// TODO(mygo 1.0): .Width(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Width(width), style.Gap(8)).Children(func() {
 			var in ui.Element
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if narrowLayout { // the app's field of search, the page's width
 				in = searchBox("palette-query", &a.paletteQuery, placeholder, "搜索", "", width).AutoFocus()
 			} else {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.paletteQuery in a *ui.Signal and pass it
-				in = ui.TextInput(&a.paletteQuery).Placeholder(placeholder).Key("palette-query").AutoFocus().Style(style.FontSize(15))
+				in = textInput(&a.paletteQuery).Placeholder(placeholder).Key("palette-query").AutoFocus().Style(style.FontSize(15))
 			}
-			if in.Changed() {
+			in.OnChange(func() {
+				defer touch()
 				a.paletteIndex = 0
-			}
+			})
 			run := func(i int) {
 				if i < len(items) {
 					a.paletteOpen = false
@@ -745,14 +742,11 @@ func (a *app) paletteView() {
 			case in.Submitted():
 				run(a.paletteIndex)
 			}
-			ui.ScrollView().Key("palette-list").Style(style.MaxHeight(tall)).Children(func() {
+			scrollView().Key("palette-list").Style(style.MaxHeight(tall)).Children(func() {
 				ui.Column().Style(style.Gap(1)).Children(func() {
-					// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					for i, it := range items {
 						row := ui.Row().Key(fmt.Sprint("item", i)).Style(style.Padding(8, 12), style.Gap(10), style.Radius(radiusRow), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(it.title)
-						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 						if i == a.paletteIndex {
-							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 							row.Style(style.Background(style.Palette.Accent.Alpha(0.14)))
 							if a.paletteShown != i { // moved to by the keys
 								// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
@@ -791,7 +785,6 @@ func (a *app) paletteView() {
 							})
 						})
 					}
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if len(items) == 0 {
 						msg := "没有找到"
 						if a.paletteMode == paletteSearch && strings.TrimSpace(a.paletteQuery) == "" {
@@ -801,7 +794,6 @@ func (a *app) paletteView() {
 					}
 				})
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !onPhone { // a keyboard's keys
 				ui.Text("↑↓ 选择 · ↩ 执行 · Esc 关闭 · ⌘K 全部 · ⌘P 导图 · ⌘⇧F 搜索所有导图").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			}
@@ -850,14 +842,12 @@ func (a *app) cheatSheet() {
 	modal("cheats", &a.cheatsOpen, func() {
 		ui.Row().Style(style.Align(style.Center)).Children(func() {
 			ui.Text("快捷键").Style(style.FontSize(18), style.FontWeight(style.Bold), style.Grow(1))
-			// TODO(mygo 1.0): this handler changes a.cheatsOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			iconButton(iconClose, "关闭", "关闭", 28, true).OnClick(func() {
 				a.cheatsOpen = false
 			})
 		})
-		ui.ScrollView().Key("cheat-list").Style(style.MaxHeight(520)).Children(func() {
+		scrollView().Key("cheat-list").Style(style.MaxHeight(520)).Children(func() {
 			ui.Row().Style(style.Gap(28), style.Wrap(true), style.Align(style.Start)).Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, g := range shortcuts {
 					ui.Column().Key(g.group).Style(style.Gap(6), style.Width(300)).Children(func() {
 						ui.Text(g.group).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted))

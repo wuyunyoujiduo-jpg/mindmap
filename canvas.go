@@ -453,8 +453,7 @@ func (a *app) canvasArea() {
 			cam.Y += keepIn(cam.Y+b.Y*z, b.H*z, a.vp.H)
 		}
 	} else {
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate() // lay out once more, with the canvas's size
+		touch() // lay out once more, with the canvas's size
 	}
 
 	if !exporting && a.pinchLayer(cam) {
@@ -488,7 +487,6 @@ func (a *app) canvasArea() {
 
 	cv := ui.Box().Key("canvas").Style(style.Grow(1), style.Overflow(style.Clip), style.Background(style.Palette.Background)).Label("导图画布")
 	if exporting {
-		// TODO(mygo 1.0): .Fill is an attribute now: put s.Fill(…) in the element's Style, given a signal or a function of the state
 		cv.Style(style.Width(style.Fill), style.Height(style.Fill))
 	} else {
 		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
@@ -504,7 +502,6 @@ func (a *app) canvasArea() {
 		a.fingerPan(cv, cam)
 	}
 	if !exporting {
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		a.overCanvas = cv.Hovered()
 	}
 	if a.relFrom != "" && !exporting { // the line being drawn follows the pointer
@@ -515,21 +512,17 @@ func (a *app) canvasArea() {
 			a.relTo = &[2]float32{b.X + x, b.Y + y}
 		}
 	}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if cv.Pressed() && a.editing == "" {
 		a.canvas.Focus()
 	}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if cv.Pressed() {
 		a.selImage = "" // its click, inside, selects it again
 	}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if cv.Pressed() && !exporting && a.relFrom == "" { // a relation line near the pointer is selected
 		if x, y, over := cv.PointerPosition(); over {
 			a.selRel = a.relationAt(x, y)
 		}
 	}
-	// TODO(mygo 1.0): this handler changes a.justFloated, a.multi, a.selected, a.lensRoot, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	cv.OnClick(func() {
 		if !a.justFloated { // not the end of the double click that made one
 			a.commitEditIfAny()
@@ -580,7 +573,6 @@ func (a *app) canvasArea() {
 			a.drawSummaries(p, r, shown, rect.X+cam.X, rect.Y+cam.Y, z, color)
 			a.drawRelations(p, r, rect.X+cam.X, rect.Y+cam.Y, z, relations)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s := a.layerS; s != 0 { // a pinch: the lines drawn as they were, scaled with the topics
 			drawn := lines
 			o := a.layerO
@@ -615,7 +607,6 @@ func (a *app) canvasArea() {
 			if lens != nil {
 				col = style.Palette.TextMuted // what a topic draws in its branch's color: its ring, its key to fold
 			}
-			// TODO(mygo 1.0): nodeView no longer takes a context: give the key to the element it makes with .Key
 			a.nodeView(n, depth, box, col)
 		})
 		if exporting {
@@ -648,7 +639,6 @@ func (a *app) canvasArea() {
 			})
 			zoom := ui.Box().Key("zoom").Style(style.Height(28), style.MinWidth(48), style.Padding(0, 8), style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).
 				Label("缩放比例").Tooltip("实际大小 ⌘0")
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			zoom.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 			zoom.OnClick(func() {
 				a.setZoom(1)
@@ -667,7 +657,6 @@ func (a *app) canvasArea() {
 			a.taskFilterKey()
 			// While a picture is being written its key waits, in its place
 			// and of its size (wait.go: one action, on its key).
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if waitShown("key:导出图片", a.imageBusy) {
 				ui.Box().Key("导出中").Style(style.Width(28), style.Height(28)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Label("正在导出图片").Tooltip("正在导出图片…").Children(func() {
 					ui.Spinner().Style(style.Width(13), style.Height(13))
@@ -783,8 +772,7 @@ func (a *app) pinchLayer(cam *camera) bool {
 	s := cam.Zoom / from.Zoom
 	a.layerS, a.layerO = s, [2]float32{cam.X - s*from.X, cam.Y - s*from.Y}
 	a.drawnCam = &from
-	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-	c.After(pinchRest)
+	wake(c, pinchRest)
 	return true
 }
 
@@ -912,14 +900,14 @@ func (a *app) taskFilterKey() {
 	}
 	b := iconButton(iconFilter, "筛选任务", tip, 28, true)
 	if a.taskFilter != taskFilterNone {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Style(style.Background(style.Palette.Accent.Alpha(0.18)))
 	}
 	b.Menu(func(m *ui.Menu) {
 		for i, name := range names {
-			if m.Item(name).Checked(a.taskFilter == i).Chosen() {
+			m.Item(name).Checked(a.taskFilter == i).OnClick(func() {
+				defer touch()
 				a.taskFilter = i
-			}
+			})
 		}
 	})
 }
@@ -950,7 +938,6 @@ func (a *app) wheelGlide(cam *camera) {
 	cam.Y += step[1]
 	a.wheelLeft = [2]float32{left[0] - step[0], left[1] - step[1]}
 	if a.wheelLeft != [2]float32{} {
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
+		touch()
 	}
 }

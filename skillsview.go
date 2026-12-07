@@ -472,7 +472,6 @@ func (a *app) skillsSide() {
 					sideCount(n, on, danger && !on)
 				}
 			})
-			// TODO(mygo 1.0): this handler changes a.skills.side, a.skills.tool, a.skills.sel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			row.OnClick(func() {
 				a.skills.side, a.skills.tool, a.skills.sel = id, "", ""
 			})
@@ -545,7 +544,6 @@ func (a *app) skillsSide() {
 			more := sideRow("tools-more", name, "", false, func(bool) {
 				ui.Box().Style(style.Width(sideIconSize), style.Height(22)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).PassThrough(true).Children(func() { chevron(faint(c.Theme())) })
 			}).Tooltip(strings.Join(names, "、"))
-			// TODO(mygo 1.0): this handler changes a.skills.moreTools, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			more.OnClick(func() {
 				a.skills.moreTools = !a.skills.moreTools
 			})
@@ -563,8 +561,7 @@ func (a *app) skillsSide() {
 func (a *app) skillsPage() {
 	ui.Row().Key("skills-page").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Align(style.Stretch)).Label("技能").Children(func() {
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-			ui.ScrollView().Key("skills-scroll").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
-				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+			scrollView().Key("skills-scroll").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 				pageColumn("skills-column", false).Style(style.MaxWidth(1036), style.Gap(6)).Style(style.Padding(0, pagePad(), 40)).Children(func() {
 					sub := ""
 					var fs []figure
@@ -621,7 +618,6 @@ func (a *app) skillsView() {
 	})
 	a.skillsSuggest()
 	// What narrows the page, with its ✕, and the words looked for.
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Row().Key("skills-filters").Style(style.Gap(6), style.GapY(6), style.Wrap(true), style.Align(style.Center), style.Width(style.Fill)).Style(style.Margin(10, 0, 2)).Children(func() {
 		if a.skills.side != "" {
 			name := map[string]string{"needs": "要处理", "unused": "30 天没用过", "global": "全局", "plugin": "插件带的", "bundled": "工具自带的", "others": "别的电脑上的"}[a.skills.side]
@@ -640,7 +636,6 @@ func (a *app) skillsView() {
 		switch {
 		case strings.TrimSpace(a.skills.find) != "":
 			emptyState("skills-found", "search", "没有找到", "没有名字或说明里含「"+strings.TrimSpace(a.skills.find)+"」的技能。", func() {
-				// TODO(mygo 1.0): this handler changes a.skills.find, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				textKey("清除搜索", "清除搜索", "").OnClick(func() {
 					a.skills.find = ""
 				})

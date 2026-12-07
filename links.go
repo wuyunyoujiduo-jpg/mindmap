@@ -283,7 +283,6 @@ func (a *app) backlinks(id string) []backlink {
 func (a *app) linksSection(n *model.Node) {
 	ui.Field("链接", func() {
 		ui.Column().Style(s.Gap(6)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, l := range n.Links {
 				icon, label := a.linkLabel(l)
 				gone := strings.HasPrefix(label, "（")
@@ -291,7 +290,6 @@ func (a *app) linksSection(n *model.Node) {
 					Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
 					Border))
 				if gone {
-					// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 					row.Style(s.BorderWidth(1), s.BorderColor(s.Palette.Danger.Alpha(0.5))).Tooltip("链接的资料、主题或技能已不存在，可以删掉这个链接")
 				}
 				row.Children(func() {
@@ -318,9 +316,7 @@ func (a *app) linksSection(n *model.Node) {
 					})
 				})
 			}
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.linkDraft in a *ui.Signal and pass it
-			in := ui.TextInput(&a.linkDraft).Placeholder("粘贴网址或文件路径").Key("new-link").Tooltip("网址、文件或文件夹的路径（可带 :行号），回车添加").Style(s.FontSize(12)).Label("添加链接")
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+			in := textInput(&a.linkDraft).Placeholder("粘贴网址或文件路径").Key("new-link").Tooltip("网址、文件或文件夹的路径（可带 :行号），回车添加").Style(s.FontSize(12)).Label("添加链接")
 			if in.Submitted() && strings.TrimSpace(a.linkDraft) != "" {
 				a.addLink(n, a.linkDraft)
 				a.linkDraft = ""
@@ -337,25 +333,26 @@ func (a *app) linksSection(n *model.Node) {
 						}
 					})
 				})
-				// TODO(mygo 1.0): this handler changes a.linkFrom, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ghostButton("链接到主题…", "链接到这张导图里的主题").OnClick(func() {
 					a.linkFrom = n.ID
 					a.openPalette(paletteLink)
 				})
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if len(a.lib.Clips) > 0 && ghostButton("链接到资料…", "链接到收集里的一条").Clicked() {
-					a.linkFrom = n.ID
-					a.openPalette(paletteClip)
+				if len(a.lib.Clips) > 0 {
+					ghostButton("链接到资料…", "链接到收集里的一条").OnClick(func() {
+						defer touch()
+						a.linkFrom = n.ID
+						a.openPalette(paletteClip)
+					})
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if a.skillsToLink() && ghostButton("链接到技能…", "引用一个 AI 技能：做这件事时用它").Clicked() {
-					a.linkFrom = n.ID
-					a.openPalette(paletteSkill)
+				if a.skillsToLink() {
+					ghostButton("链接到技能…", "引用一个 AI 技能：做这件事时用它").OnClick(func() {
+						defer touch()
+						a.linkFrom = n.ID
+						a.openPalette(paletteSkill)
+					})
 				}
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if back := a.backlinks(n.ID); len(back) > 0 {
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Textf("被 %d 处链接", len(back)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted)).Style(s.Margin(4, 0, 0))
 				for i, b := range back {
 					row := ui.Row().Key(fmt.Sprint("back", i)).Style(s.Gap(6), s.Cursor(s.CursorPointer), s.MinHeight(fingerRow()), s.Align(s.Center)).Label("前往 " + b.title)
@@ -396,9 +393,11 @@ func (a *app) projectSection() {
 			dir = "未设置（相对路径从导图所在文件夹算起）"
 		}
 		setRow("项目代码目录", dir, func() {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if here != "" && button("清除").Clicked() {
-				a.later(func() { a.setProject("") })
+			if here != "" {
+				button("清除").OnClick(func() {
+					defer touch()
+					a.later(func() { a.setProject("") })
+				})
 			}
 			button("选择…").OnClick(func() {
 				a.plat.PickFolder(func(dir string) {

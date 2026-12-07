@@ -108,7 +108,6 @@ func cardView(o cardOpts, bound *ui.Handle) {
 	if size == 0 {
 		size = cardSize(o.text)
 	}
-	// TODO(mygo 1.0): .Background(st.page) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	page := ui.Column().Key("card").Style(mygostyle.Width(cardWidth), mygostyle.Padding(28), mygostyle.Background(st.page))
 	if bound != nil {
 		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
@@ -116,33 +115,27 @@ func cardView(o cardOpts, bound *ui.Handle) {
 	}
 	paras := strings.Split(strings.TrimSpace(o.text), "\n")
 	words := func(col mygostyle.Color) {
-		// TODO(mygo 1.0): .Gap(size * 0.6) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(mygostyle.Gap(size * 0.6)).Children(func() {
 			for i, p := range paras {
 				if strings.TrimSpace(p) == "" {
 					continue
 				}
-				// TODO(mygo 1.0): .FontSize(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(strings.TrimSpace(p)).Key(i).Style(mygostyle.FontSize(size), mygostyle.LineHeight(1.85), mygostyle.TextColor(col))
 			}
 		})
 	}
 	foot := func() {
 		if o.source != "" {
-			// TODO(mygo 1.0): .TextColor(st.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(o.source).Style(mygostyle.FontSize(12), mygostyle.TextColor(st.muted), mygostyle.MaxLines(1), mygostyle.Ellipsis("…"), mygostyle.Grow(1), mygostyle.Shrink(1), mygostyle.MinWidth(0))
 		} else {
 			ui.Spacer()
 		}
 	}
 	page.Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch st.kind {
 		case "mint":
 			// A sheet with a raised tab on its left, and a pencil topped by a
 			// flower in the notch on its right.
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			body := ui.Column().Style(mygostyle.Padding(46, 40, 30)).Style(mygostyle.Gap(26)).Style(mygostyle.Margin(52, 0, 0))
 			body.Draw(func(p *ui.Painter, r ui.Rect) {
 				const rad, drop = 22, 46 // the corners; how far the right of the top is below its left
@@ -159,14 +152,11 @@ func cardView(o cardOpts, bound *ui.Handle) {
 				drawPencilFlower(p, x1-58, y0+drop, st)
 			})
 			body.Children(func() {
-				// TODO(mygo 1.0): .TextColor(st.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(cmpOr(o.heading, "写下一个想法")).Style(mygostyle.FontSize(15), mygostyle.TextColor(st.muted))
 				words(st.text)
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Row().Style(mygostyle.Gap(12), mygostyle.Align(mygostyle.Center)).Style(mygostyle.Margin(18, 0, 0)).Children(func() {
 					foot()
 					if o.date != "" {
-						// TODO(mygo 1.0): .TextColor(st.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(o.date).Style(mygostyle.FontSize(14), mygostyle.TextColor(st.muted), mygostyle.NoWrap(true))
 					}
 				})
@@ -182,15 +172,11 @@ func cardView(o cardOpts, bound *ui.Handle) {
 					p.Line(r.X, thin, r.X+r.W, thin, 1, st.rule)
 				})
 			}
-			// TODO(mygo 1.0): .Background(st.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			ui.Column().Style(mygostyle.Padding(40, 40, 36)).Style(mygostyle.Gap(22), mygostyle.Background(st.paper), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 2, Blur: 10, Spread: 0, Color: mygostyle.RGBA(0, 0, 0, 0.08)})).Children(func() {
 				if o.date != "" {
-					// TODO(mygo 1.0): .TextColor(st.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(o.date).Style(mygostyle.FontSize(14), mygostyle.TextColor(st.muted))
 				}
 				rules(true)
-				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				ui.Box().Style(mygostyle.Padding(10, 0, 24)).Children(func() { words(st.text) })
 				rules(false)
 				if o.source != "" {
@@ -198,20 +184,13 @@ func cardView(o cardOpts, bound *ui.Handle) {
 				}
 			})
 		default: // night
-			// TODO(mygo 1.0): .Background(st.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			ui.Column().Style(mygostyle.Padding(36, 40, 32)).Style(mygostyle.Gap(18), mygostyle.Background(st.paper), mygostyle.Radius(16)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(st.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Text("“").Style(mygostyle.FontSize(56), mygostyle.TextColor(st.accent), mygostyle.FontWeight(mygostyle.Bold)).Style(mygostyle.Margin(0, 0, -26))
 				words(st.text)
-				// TODO(mygo 1.0): .Background(st.accent.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Box().Style(mygostyle.Height(1), mygostyle.Width(40), mygostyle.Background(st.accent.Alpha(0.6))).Style(mygostyle.Margin(8, 0, 0))
 				ui.Row().Style(mygostyle.Gap(12), mygostyle.Align(mygostyle.Center)).Children(func() {
 					foot()
 					if o.date != "" {
-						// TODO(mygo 1.0): .TextColor(st.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(o.date).Style(mygostyle.FontSize(13), mygostyle.TextColor(st.muted), mygostyle.NoWrap(true))
 					}
 				})
@@ -306,11 +285,9 @@ func (a *app) cardWindow() {
 		o.source = a.cardSource
 	}
 	modal("card-window", &a.cardOpen, func() {
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		w, h := c.Size()
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		w, h := winSize(c)
 		if narrowLayout { // a phone: the card drawn small to the page's width, what sets it under it
-			ui.ScrollView().Key("card-page").Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).Children(func() {
+			scrollView().Key("card-page").Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).Children(func() {
 				ui.Column().Style(mygostyle.Gap(16), mygostyle.Padding(0, 0, 24, 0), mygostyle.Width(mygostyle.Fill)).Children(func() {
 					ui.Text("分享卡片").Style(mygostyle.FontSize(17), mygostyle.FontWeight(mygostyle.Bold))
 					a.cardPreview(o, w-2*pagePad())
@@ -320,11 +297,9 @@ func (a *app) cardWindow() {
 			return
 		}
 		ui.Row().Style(mygostyle.Gap(20), mygostyle.Align(mygostyle.Start)).Children(func() {
-			// TODO(mygo 1.0): .MaxHeight(h - 140) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.ScrollView().Key("card-preview").Style(mygostyle.MaxHeight(h-140), mygostyle.Width(cardWidth+8)).Children(func() {
+			scrollView().Key("card-preview").Style(mygostyle.MaxHeight(h-140), mygostyle.Width(cardWidth+8)).Children(func() {
 				cardView(o, nil)
 			})
-			// TODO(mygo 1.0): .Width(min(280, w-cardWidth-160)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(mygostyle.Gap(14), mygostyle.Width(min(280, w-cardWidth-160))).Children(func() { a.cardControls(o, clip) })
 		})
 	})
@@ -345,10 +320,8 @@ func (a *app) cardPreview(o cardOpts, room float32) {
 		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
 		in := ui.Column().Key("own").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Top(0), mygostyle.Width(cardWidth)).TransformOrigin(0, 0).Style(mygostyle.Scale(s, s))
 		if natH == 0 {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			in.Style(ui.LiveOpacity(0))
-			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-			c.Invalidate()
+			touch()
 		}
 		in.Children(func() { cardView(o, &a.cardHandle) })
 	})
@@ -356,7 +329,6 @@ func (a *app) cardPreview(o cardOpts, room float32) {
 
 // cardControls are what sets a card: its style, its words, and saving it.
 func (a *app) cardControls(o cardOpts, clip *library.Clip) {
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !narrowLayout {
 		ui.Text("分享卡片").Style(mygostyle.FontSize(17), mygostyle.FontWeight(mygostyle.Bold))
 	}
@@ -374,20 +346,16 @@ func (a *app) cardControls(o cardOpts, clip *library.Clip) {
 		})
 	})
 	ui.Field("内容", func() {
-		// TODO(mygo 1.0): area no longer takes a context: give the key to the element it makes with .Key
 		area(&a.cardOpts.text).Lines(4, 12).Label("卡片内容")
 	})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if cardStyles[a.cardOpts.style].kind == "mint" {
 		ui.Field("题记", func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.cardOpts.heading in a *ui.Signal and pass it
-			ui.TextInput(&a.cardOpts.heading).Placeholder("写下一个想法").Key("card-heading").Label("卡片题记")
+			textInput(&a.cardOpts.heading).Placeholder("写下一个想法").Key("card-heading").Label("卡片题记")
 		})
 	}
 	ui.Row().Style(mygostyle.Gap(8), mygostyle.Align(mygostyle.Center)).Children(func() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep a.cardShowDate in a *ui.Signal and pass it
 		ui.Checkbox(&a.cardShowDate, "日期")
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.cardSource != "" {
 			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep a.cardShowSource in a *ui.Signal and pass it
 			ui.Checkbox(&a.cardShowSource, "来源")
@@ -397,9 +365,11 @@ func (a *app) cardControls(o cardOpts, clip *library.Clip) {
 		inkButton("保存图片…", true).OnClick(func() {
 			a.saveCard(o, clip)
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if !narrowLayout && iconButton(iconClose, "关闭", "关闭", 28, true).Clicked() { // a phone's page has ‹ 返回
-			a.cardOpen = false
+		if !narrowLayout {
+			iconButton(iconClose, "关闭", "关闭", 28, true).OnClick(func() {
+				defer touch() // a phone's page has ‹ 返回
+				a.cardOpen = false
+			})
 		}
 	})
 	ui.Text("保存为 2 倍清晰度的 PNG，可以直接发朋友圈或小红书。").Style(mygostyle.FontSize(11), mygostyle.TextColor(mygostyle.Palette.TextMuted))

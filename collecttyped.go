@@ -88,6 +88,5 @@ func (a *app) typedDue(now time.Time) {
 		a.keepTyped()
 		return
 	}
-	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-	c.After(wait)
+	wake(c, wait)
 }

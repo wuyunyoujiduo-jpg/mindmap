@@ -210,7 +210,6 @@ func (a *app) tagPicker(n *model.Node) {
 		ui.Row().Style(style.Wrap(true), style.Gap(6)).Children(func() {
 			for _, tag := range a.allTags() {
 				on := slices.Contains(n.Tags, tag)
-				// TODO(mygo 1.0): tagChip no longer takes a context: give the key to the element it makes with .Key
 				chip := tagChip(tag, tag, on, 12).Label("标签 " + tag)
 				chip.OnClick(func() {
 					a.toggleTag(n, tag)
@@ -218,27 +217,22 @@ func (a *app) tagPicker(n *model.Node) {
 			}
 		})
 		// A pale block, as the other fields: no darker fill, no line of its own.
-		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep a.tagDraft in a *ui.Signal and pass it
-		in := ui.TextInputBase(&a.tagDraft).Placeholder("新标签").Key("new-tag").Label("新标签").Style(style.FontSize(textSmall), style.Height(30), style.Padding(0, 10), style.Radius(radiusPill), style.Width(style.Fill))
+		in := textInputBase(&a.tagDraft).Placeholder("新标签").Key("new-tag").Label("新标签").Style(style.FontSize(textSmall), style.Height(30), style.Padding(0, 10), style.Radius(radiusPill), style.Width(style.Fill))
 		fieldFace(in, t)
 		if in.Focused() {
-			// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.InsetShadow(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			in.Style(style.Background(style.Palette.Background)).InsetShadow(0, 0, 0, 1.5, style.Palette.Accent)
+			in.Style(style.Background(style.Palette.Background)).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1.5, Color: style.Palette.Accent, Inset: true}))
 		}
 		if a.tagFocus > 0 { // asked for by the 标签 menu's 新建标签…
 			a.tagFocus = 0
 			// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 			in.Focus()
 		}
-		// TODO(mygo 1.0): this handler changes a.tagDraft, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		in.OnSubmit(func() {
 			if tag := a.addTag(a.tagDraft); tag != "" && !slices.Contains(n.Tags, tag) {
 				a.toggleTag(n, tag)
 			}
 			a.tagDraft = ""
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(a.allTags()) == 0 {
 			ui.Text("还没有标签，输入名称来创建。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		}
@@ -250,10 +244,11 @@ func (a *app) tagMenu(m *ui.Menu, n *model.Node) {
 	m.Submenu("标签", func(m *ui.Menu) {
 		tags := a.allTags()
 		for _, tag := range tags {
-			if m.Item(tag).Checked(slices.Contains(n.Tags, tag)).Chosen() {
+			m.Item(tag).Checked(slices.Contains(n.Tags, tag)).OnClick(func() {
+				defer touch()
 				t := tag
 				a.later(func() { a.toggleTag(n, t) })
-			}
+			})
 		}
 		if len(tags) == 0 {
 			m.Item("还没有标签").Disabled(true)
@@ -262,7 +257,8 @@ func (a *app) tagMenu(m *ui.Menu, n *model.Node) {
 		// A new tag is written in the right column's field, which shows
 		// though it was put away: before, 管理标签… only chose that column's
 		// page, and with the column put away nothing came of it.
-		if m.Item("新建标签…").Chosen() {
+		m.Item("新建标签…").OnClick(func() {
+			defer touch()
 			a.later(func() {
 				a.selected, a.multi, a.panelTab, a.aiOpen = n.ID, nil, tabNode, false
 				if a.panelOff {
@@ -274,7 +270,7 @@ func (a *app) tagMenu(m *ui.Menu, n *model.Node) {
 				a.panelShow[n.ID+":tags"] = true // the picker, with its field
 				a.tagFocus = 3                   // a few frames: the field not drawn by then, it is not asked for later
 			})
-		}
+		})
 		m.Item("在标题里写 #标签 也能加").Disabled(true)
 	})
 }

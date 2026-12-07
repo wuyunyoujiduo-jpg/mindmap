@@ -32,13 +32,10 @@ func (a *app) sidePane(key string, body, foot func()) {
 	c := ui.Current()
 	t := c.Theme()
 	ui.Column().Key(key).Style(style.Width(sideWidthNow()), style.NoShrink(true), style.Height(style.Fill), style.BorderColor(hairline(t)), style.BorderWidth(0, 1, 0, 0)).Children(func() {
-		ui.ScrollView().Key("scroll").Style(style.Grow(1)).Children(func() {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		scrollView().Key("scroll").Style(style.Grow(1)).Children(func() {
 			ui.Column().Key("list").Style(style.Padding(10, 8, 14)).Style(style.Gap(1), style.Width(style.Fill)).Children(body)
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if foot != nil {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			ui.Column().Key("foot").Style(style.Padding(6, 8, 8)).Style(style.Gap(2), style.NoShrink(true)).Children(foot)
 		}
 	})
@@ -80,36 +77,27 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 	height := float32(36)
 	row := ui.Row().Key(key).Style(style.Padding(0, 10))
 	if sub.text == "" && !sub.bar {
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		row.Style(style.Height(height))
 	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .FillWidth is an attribute now: put s.FillWidth(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .AlignItems is an attribute now: put s.AlignItems(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 	row.Style(style.Gap(10)).Style(style.Radius(radiusRow)).Style(style.Align(style.Center)).Style(style.Width(style.Fill)).
 		Style(style.Cursor(style.CursorPointer)).Label(name).Style(style.Background(style.Palette.Text.Alpha(0)))
 	hoverLook(row)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case on:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Style(style.Background(chosen(t)))
 	case row.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Style(style.Background(style.Palette.Text.Alpha(0.04)))
 	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if on && narrowLayout && row.Clicked() {
-		drawerChosenAgain = true // the drawer goes, as for another row (phoneDrawer)
+	if on && narrowLayout {
+		row.OnClick(func() {
+			defer touch()
+			drawerChosenAgain = true // the drawer goes, as for another row (phoneDrawer)
+		})
 	}
 	trailOf := func() {
 		switch {
 		case trail != nil:
 			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				trail(row.Hovered())
 			})
 		case count != "" && count != "0":
@@ -120,8 +108,6 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 		// Two lines and a hairline (0.114, the draft): its square and its
 		// name with the count at its end, the hairline of how far under
 		// them the row's width, the next step under it.
-		// TODO(mygo 1.0): .AlignItems is an attribute now: put s.AlignItems(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		row.Style(style.Padding(7, 10)).Style(style.Align(style.Stretch)).Children(func() {
 			if on {
 				ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(9), style.Radius(2), style.Background(style.Palette.Accent)).Style(style.Width(3), style.Height(16)).PassThrough(true)
@@ -129,26 +115,19 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 			ui.Column().Style(style.Gap(5), style.Grow(1), style.MinWidth(0)).PassThrough(true).Children(func() {
 				ui.Row().Style(style.Height(20), style.Gap(8), style.Align(style.Center)).PassThrough(true).Children(func() {
 					if lead != nil {
-						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 						lead(on || row.Hovered())
 					}
 					txt := ui.Text(name).Style(style.FontSize(textBody+0.5), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					if on {
-						// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 						txt.Style(style.FontWeight(700))
 					} else if !row.Hovered() {
-						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 						txt.Style(style.TextColor(ink2(t)))
 					}
 					trailOf()
 				})
 				if sub.bar {
-					// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Key("far").Style(style.Height(2), style.Margin(0, 0, 0, 16), style.Radius(1), style.Background(style.Palette.Text.Alpha(0.08))).PassThrough(true).Children(func() {
 						if sub.done > 0 {
-							// TODO(mygo 1.0): .WidthPercent(100 * min(sub.done, 1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .Background(sub.col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Box().Style(style.Width(style.Percent(100*min(sub.done, 1))), style.Height(style.Fill), style.Radius(1), style.Background(sub.col)).PassThrough(true)
 						}
 					})
@@ -172,16 +151,12 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 			ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(height/2-8), style.Radius(2), style.Background(style.Palette.Accent)).Style(style.Width(3), style.Height(16)).PassThrough(true)
 		}
 		if lead != nil {
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			lead(on || row.Hovered())
 		}
 		txt := ui.Text(name).Style(style.FontSize(textBody+0.5), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if on {
-			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 			txt.Style(style.FontWeight(700))
 		} else if !row.Hovered() {
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			txt.Style(style.TextColor(ink2(t))) // read second, until it is chosen or pointed at
 		}
 		trailOf()
@@ -214,7 +189,6 @@ func sideCount(text string, on, danger bool) {
 	b.Children(func() {
 		txt := mono(ui.Text(text).Style(style.FontSize(11), style.TextColor(ink), style.NoWrap(true)).PassThrough(true))
 		if on || danger {
-			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 			txt.Style(style.FontWeight(700))
 		}
 	})
@@ -236,14 +210,12 @@ func sideIcon(name string) func(bool) {
 
 // sideHead is the small name of a part of the left column.
 func sideHead(text string) {
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	mono(ui.Text(text).Style(style.FontSize(11), style.LetterSpacing(0.9), style.TextColor(style.Palette.TextMuted))).Style(style.Margin(14, 10, 6))
 }
 
 // sideLine is the thin line between two parts of the left column.
 func sideLine() {
 	c := ui.Current()
-	// TODO(mygo 1.0): .Background(hairline(c.Theme())) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Margin(8, 4), style.NoShrink(true), style.Background(hairline(c.Theme())))
 }
 
@@ -273,7 +245,6 @@ func (a *app) todaySide() {
 				})
 			}
 		}
-		// TODO(mygo 1.0): this handler changes a.tasks.view, a.tasks.onMap, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		sideRow("list:review", "本周回顾", "", noMap && a.tasks.view == tasksReview, sideIcon("history")).Tooltip("这周做完的、拖着的、记下的").OnClick(func() {
 			a.tasks.view, a.tasks.onMap = tasksReview, ""
 		})
@@ -330,7 +301,6 @@ func (a *app) todaySide() {
 				// its name. A ring round a dot said it before (and, before
 				// that, a ring, a count and an arrow in a row, three marks
 				// the user found not good to look at).
-				// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(8), style.Height(8)).Style(style.Radius(2), style.NoShrink(true), style.Background(col)).PassThrough(true)
 			}, func(hot bool) {
 				// What is left to do, as every row's count; under the
@@ -345,20 +315,16 @@ func (a *app) todaySide() {
 					sideCount(fmt.Sprint(n), a.tasks.onMap == path, false)
 					return
 				}
-				// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				key := ui.Box().Key("to-map").Style(style.Width(sideCountWide), style.Height(sideCountTall)).Style(style.Radius(sideCountTall/2), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Background(style.Palette.
 					Text.Alpha(0))).Label("打开导图 " + mapName(path)).Tooltip("打开这张导图")
 				hoverLook(key)
 				ink := ink2(th)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if key.Hovered() {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					key.Style(style.Background(style.Palette.Accent.Alpha(0.14)))
 					ink = style.Palette.Accent
 				}
 				press(key, 0.9)
 				key.Children(func() { glyph(iconForward, 11, ink) })
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 				toMap = key.Clicked()
 			})
 			if direct {
@@ -369,22 +335,23 @@ func (a *app) todaySide() {
 			// A task dropped on a project goes to it, under its center.
 			// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
 			if d, over := ui.DragOver[taskDrag](row); over && d.path != path {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				row.Style(style.Background(style.Palette.Accent.Alpha(0.14)))
 			}
 			// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
 			if d, ok := ui.Drop[taskDrag](row); ok && d.path != path {
 				a.later(func() { a.dropTaskOnMap(d, path) })
 			}
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if toMap || direct && row.Clicked() { // to its map, not to its tasks
 				a.later(func() { _ = a.open(path) })
-			} else if row.Clicked() {
-				if a.tasks.onMap == path {
-					a.tasks.onMap = ""
-				} else {
-					a.chooseMap(path)
-				}
+			} else {
+				row.OnClick(func() {
+					defer touch()
+					if a.tasks.onMap == path {
+						a.tasks.onMap = ""
+					} else {
+						a.chooseMap(path)
+					}
+				})
 			}
 		}
 		// 快捷访问: the maps starred, at the head and in a part of their
@@ -414,7 +381,6 @@ func (a *app) todaySide() {
 				head = fmt.Sprintf("项目 · %02d", len(files))
 			}
 			ui.Box().Style(style.Grow(1)).Children(func() { sideHead(head) })
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Box().Style(style.Margin(8, 0, 0)).Children(func() {
 				iconButton(iconPlus, "新建导图", "新建一张导图：一张就是一个项目", 24, true).OnClick(func() {
 					a.later(a.newMap)
@@ -434,14 +400,12 @@ func (a *app) todaySide() {
 			}
 			mapRow(fi.Path, false)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if rest := len(files) - shown; rest > 0 || a.tasks.allMaps && len(files) > sideMaps+1 {
 			word := fmt.Sprintf("全部项目 %d", len(files))
 			if a.tasks.allMaps {
 				word = "收起"
 			}
 			ui.Box().Style(style.Padding(2, 10)).Children(func() {
-				// TODO(mygo 1.0): this handler changes a.tasks.allMaps, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				textLink(word, "全部项目").OnClick(func() {
 					a.tasks.allMaps = !a.tasks.allMaps
 				})
@@ -468,14 +432,12 @@ func (a *app) libSide() {
 			// chosen shows so. The page's head says them all (libFilters).
 			on := a.libKind == k.kind && a.libReview == reviewOff
 			row := sideRow("kind:"+k.name, k.name, fmt.Sprint(n), on, sideIcon(k.icon))
-			// TODO(mygo 1.0): this handler changes a.libKind, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			row.OnClick(func() {
 				a.libKind, a.libReview = k.kind, reviewOff
 			})
 		}
 		sideLine()
 		if hasStarred(l) {
-			// TODO(mygo 1.0): this handler changes a.libCat, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			sideRow("cat:★", "星标", "", a.libCat == "★", sideIcon("star")).OnClick(func() {
 				a.libCat, a.libReview = toggled(a.libCat, "★"), reviewOff
 			})
@@ -492,14 +454,12 @@ func (a *app) libSide() {
 			})
 		}
 		// Looking back at the old notes, as flomo does.
-		// TODO(mygo 1.0): this handler changes a.libReview, a.libSel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		sideRow("review:daily", "每日回顾", "", a.libReview == reviewDaily, sideIcon("history")).Tooltip("几条以前的随记，每天换").OnClick(func() {
 			a.libReview, a.libSel = reviewDaily, ""
 		})
 		sideRow("review:walk", "随机漫步", "", a.libReview == reviewWalk, sideIcon("shuffle")).Tooltip("一次看一条以前的随记").OnClick(func() {
 			a.libReview, a.libSel = reviewWalk, ""
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if tags := a.clipTags(); len(tags) > 0 {
 			sideLine()
 			sideHead("标签")
@@ -513,14 +473,12 @@ func (a *app) libSide() {
 				// A clip dropped on a tag takes it.
 				// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
 				if _, over := ui.DragOver[clipDrag](row); over {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					row.Style(style.Background(style.Palette.Accent.Alpha(0.14)))
 				}
 				// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
 				if d, ok := ui.Drop[clipDrag](row); ok {
 					a.later(func() { a.tagClipUndoably(d.id, name) })
 				}
-				// TODO(mygo 1.0): this handler changes a.libTag, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				row.OnClick(func() {
 					a.libTag, a.libReview = toggled(a.libTag, name), reviewOff
 				})

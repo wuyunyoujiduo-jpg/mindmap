@@ -130,7 +130,6 @@ func (a *app) openAttachment(f model.Attachment) {
 func (a *app) filesSection(n *model.Node) {
 	ui.Field("附件", func() {
 		ui.Column().Style(s.Gap(6)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, f := range n.Files {
 				ui.Row().Key("file:"+f.File).Style(s.Gap(6), s.Align(s.Center), s.Padding(3, 6), s.Radius(6), s.Background(s.Palette.
 					Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
@@ -161,7 +160,6 @@ func (a *app) filesSection(n *model.Node) {
 						}
 					})
 				})
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if len(n.Files) == 0 {
 					ui.Text("或把文件拖到主题上").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 				}

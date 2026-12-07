@@ -103,7 +103,6 @@ func (a *app) tasksView() {
 		ui.Column().Style(style.Grow(3), style.Basis(0), style.MinWidth(0)).Children(func() {
 			top := pageColumn("tasks-top", false)
 			if !calendar {
-				// TODO(mygo 1.0): .MaxWidth is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
 				top.Style(style.MaxWidth(listWidth + 56)) // one calm column, as what is under it
 			}
 			top.Children(func() {
@@ -112,9 +111,7 @@ func (a *app) tasksView() {
 					a.tasksAdd(now) // onto the day chosen; a list's, onto its own
 				}
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if calendar {
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Width(style.Fill)).Style(style.Margin(10, 0, 0)).Children(func() {
 					switch a.tasks.view {
 					case tasksWeek:
@@ -132,12 +129,11 @@ func (a *app) tasksView() {
 			}
 			// One column, read down: what is to do, by its lists, then what was
 			// written down and waits for a place.
-			ui.ScrollView().Key(fmt.Sprint("today-scroll:", a.tasks.view)).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
+			scrollView().Key(fmt.Sprint("today-scroll:", a.tasks.view)).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 				foot := float32(40)
 				if band && !rail {
 					foot = 22
 				}
-				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				pageColumn("tasks-column", false).Style(style.MaxWidth(listWidth+56), style.Gap(6)).Style(style.Padding(4, pagePad(), foot)).Children(func() {
 					// Which list shows is chosen in the left column (todaySide).
 					if a.tasks.view == tasksWaiting {
@@ -195,7 +191,6 @@ func (a *app) tasksHead(all []taskItem) {
 	// What is at its end stands level with the day's name, as in the draft
 	// (0.114): under it the strip of figures takes the page's width.
 	var under func() // the strip of figures, under the whole head (0.114)
-	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 	head := line(c.Key("tasks-head")).Style(style.MinHeight(64)).Style(style.Padding(16, 0, 12)).Style(style.Gap(10)).Style(style.Align(style.Start)).Style(style.NoShrink(true)).Style(style.Width(style.Fill)).DragWindow()
 	if narrowLayout {
 		head.Style(style.Align(style.Stretch)).Style(style.MinHeight(0)).Style(style.Padding(2, 0, 8))
@@ -225,21 +220,17 @@ func (a *app) tasksHead(all []taskItem) {
 			}
 			ui.Row().Style(style.Gap(10), style.Align(style.End)).Children(func() {
 				ui.Text(name).Style(style.FontSize(26), style.FontWeight(700), style.LetterSpacing(-0.7), style.LineHeight(1.2), style.NoWrap(true))
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if path := a.tasks.onMap; path != "" { // a project's tasks: the way to its map, and to its record
 					record := a.tasks.view == tasksAgents
 					if record {
-						// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 						ui.Text("项目记录").Style(style.FontSize(textBody), style.TextColor(ink2(th)), style.NoWrap(true)).Style(style.Margin(0, 0, 4))
 					}
-					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 					ui.Row().Style(style.Gap(4)).Style(style.Margin(0, 0, 2)).Children(func() {
 						textLink("打开导图 ›", "打开导图").OnClick(func() {
 							a.later(func() { _ = a.open(path) })
 						})
 						switch {
 						case record:
-							// TODO(mygo 1.0): this handler changes a.tasks.view, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 							textLink("任务 ›", "看这个项目的任务").OnClick(func() {
 								a.tasks.view = tasksAll
 							})
@@ -253,7 +244,6 @@ func (a *app) tasksHead(all []taskItem) {
 				}
 				// The day in the monospace, with its week of the year (0.114).
 				_, wk := now.ISOWeek()
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				mono(ui.Textf("%s · %s · W%02d", now.Format("2006-01-02"), weekdays[now.Weekday()], wk).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))).
 					Style(style.Margin(0, 0, 5)).Style(style.NoWrap(true))
 			})
@@ -313,7 +303,6 @@ func (a *app) tasksHead(all []taskItem) {
 				for i, f := range cells {
 					figs[i] = f.figure
 				}
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				figures(figs...).Style(style.Margin(6, 0, 0)).Label(said)
 				return
 			}
@@ -322,7 +311,6 @@ func (a *app) tasksHead(all []taskItem) {
 				meter("meter", doneN, len(due)+doneN)
 			}
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if narrowLayout {
 			// A phone's: the list, or a day's hours (日程) under a strip of
 			// its week (phoneWeek); no week nor month, too narrow there.
@@ -336,7 +324,6 @@ func (a *app) tasksHead(all []taskItem) {
 			if a.tasks.view != tasksToday && a.tasks.view != tasksDay {
 				return // of today's list alone: 等着归位 and 本周回顾 showed it, chosen as 列表
 			}
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Row().Key("tasks-mode-row").Style(style.Width(style.Fill)).Style(style.Margin(4, 0, 0)).Children(func() {
 				if m := segmented("tasks-mode", "列表或日程", []string{"列表", "日程"}, mode); m != mode {
 					a.tasks.view = []int{tasksToday, tasksDay}[m]
@@ -368,7 +355,6 @@ func (a *app) tasksHead(all []taskItem) {
 
 	})
 	if under != nil {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Column().Key("tasks-figures").Style(style.Gap(8), style.Width(style.Fill), style.NoShrink(true)).Style(style.Margin(0, 0, 14)).Children(under)
 	}
 }
@@ -392,8 +378,7 @@ func (a *app) tasksAdd(now time.Time) {
 		case tasksMonth:
 			ph = "添加任务，不写日期就记在" + dayLabel(*day, now)
 		}
-		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep a.tasks.add in a *ui.Signal and pass it
-		in := ui.TextInputBase(&a.tasks.add).Placeholder(ph).Key("task-add").Style(style.FontSize(textBody+1), style.Grow(1)).Label("添加任务")
+		in := textInputBase(&a.tasks.add).Placeholder(ph).Key("task-add").Style(style.FontSize(textBody+1), style.Grow(1)).Label("添加任务")
 		captureFocus(box, in)
 		// What the line says, as it is written: its day and time, how it
 		// repeats, its priority, each as it will be kept (readTaskLine).
@@ -409,7 +394,6 @@ func (a *app) tasksAdd(now time.Time) {
 				pill(tl.prio.Label(), style.Palette.Background, taskPriorityColor(t, tl.prio))
 			}
 		}
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 		if in.Submitted() && strings.TrimSpace(a.tasks.add) != "" {
 			line := a.tasks.add
 			a.tasks.add = ""
@@ -454,16 +438,18 @@ func (a *app) taskMapMenu(items []taskItem) {
 		label = mapName(a.tasks.onMap)
 	}
 	dropButton("tasks-map", label, "按导图筛选", "只看一张导图的任务").Menu(func(m *ui.Menu) {
-		if m.Item("全部导图").Checked(a.tasks.onMap == "").Chosen() {
+		m.Item("全部导图").Checked(a.tasks.onMap == "").OnClick(func() {
+			defer touch()
 			a.tasks.onMap = ""
-		}
+		})
 		m.Separator()
 		for _, fi := range a.files {
 			if n := open[fi.Path]; n > 0 || a.tasks.onMap == fi.Path {
 				path := fi.Path
-				if m.Item(fmt.Sprintf("%s  %d", mapName(path), n)).Checked(a.tasks.onMap == path).Chosen() {
+				m.Item(fmt.Sprintf("%s  %d", mapName(path), n)).Checked(a.tasks.onMap == path).OnClick(func() {
+					defer touch()
 					a.chooseMap(path)
-				}
+				})
 			}
 		}
 	})
@@ -505,13 +491,11 @@ func (a *app) calendarNav() {
 		iconButton(iconForward, "下一个", "往后", 26, true).OnClick(func() {
 			step(1)
 		})
-		// TODO(mygo 1.0): this handler changes a.tasks.day, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		ghostButton("今天", "回到今天").OnClick(func() {
 			a.tasks.day = today(a.now())
 		})
 	})
 	// ← and → go back and forth, while nothing is written in.
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !c.FocusTakesText() && a.tasks.draft == nil {
 		ui.Shortcut(0, ui.KeyLeft, func() {
 			step(-1)
@@ -701,7 +685,6 @@ func (a *app) taskList(items []taskItem) {
 		empty = empty && len(g.items) == 0
 	}
 	ui.Box().Key(fmt.Sprint("task-list:", a.tasks.view)).Style(style.Width(style.Fill)).Children(func() {
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		ui.Column().Style(style.Padding(6, 0, 8)).Style(style.Gap(10), style.Width(style.Fill)).Children(func() {
 			if empty && len(done) == 0 {
 				emptyState("tasks", "circle-check", "没有要做的事", "在上面写一句加任务，或在导图里把主题设为任务、给它一个日期", nil)
@@ -732,11 +715,9 @@ func (a *app) taskList(items []taskItem) {
 				}
 				folded := len(g.items) > 0 && slices.Contains(a.cfg.TasksFolded, g.title)
 				box.Children(func() {
-					// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 					ui.Row().Style(style.Height(32), style.Gap(6), style.Align(style.Center), style.Width(style.Fill)).Style(style.Padding(6, 8, 0)).Children(func() {
 						// A day of rest's name is on the ground of rest, as its
 						// column of the week is (restDay).
-						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if g.day != nil && restDay(*g.day) {
 							ui.Box().Key("rest").Style(style.Position(style.Absolute), style.Top(6), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radiusSmall), style.Background(restFill(t))).PassThrough(true)
 						}
@@ -756,9 +737,7 @@ func (a *app) taskList(items []taskItem) {
 							if folded {
 								word = "展开"
 							}
-							// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 							name.Style(style.Cursor(style.CursorPointer)).Label(word + g.title).Tooltip(word)
-							// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 							name.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.04))))
 							name.OnClick(func() {
 								a.foldTasks(g.title, !folded)
@@ -794,12 +773,10 @@ func (a *app) taskList(items []taskItem) {
 						if g.danger && len(g.items) > 0 {
 							// What is late is put on today in one go, as TickTick's 顺延.
 							items := g.items
-							// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							move := ui.Box().Key("postpone").Style(style.Height(24), style.Padding(0, 8), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.NoShrink(true), style.Background(style.Palette.
 								Accent.Alpha(0))).Label("顺延到今天").Tooltip(fmt.Sprintf("把这 %d 件逾期的任务都改到今天", len(items)))
 
 							hoverLook(move)
-							// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 							move.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.09))))
 							move.OnClick(func() {
 								a.later(func() { a.postponeToToday(items) })
@@ -824,10 +801,8 @@ func (a *app) taskList(items []taskItem) {
 			}
 			if len(done) > 0 {
 				tray("done-tray").Children(func() {
-					// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 					head := ui.Row().Key("group:done").Style(style.Height(34), style.Gap(6), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer)).Style(style.Padding(0, 10, 2)).
 						Label(fmt.Sprintf("已完成 %d", len(done)))
-					// TODO(mygo 1.0): this handler changes a.tasks.showDone, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					head.OnClick(func() {
 						a.tasks.showDone = !a.tasks.showDone
 					})
@@ -880,7 +855,6 @@ func (a *app) taskList(items []taskItem) {
 			}
 			// Today's figures head it, and a project's: two counts of 做完
 			// that differed, the head's of all and the foot's of the list.
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(listed) > 0 && a.tasks.view != tasksToday && a.tasks.onMap == "" {
 				foot := fmt.Sprintf("共 %d 件", len(listed))
 				if len(done) > 0 {

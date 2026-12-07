@@ -125,24 +125,17 @@ func (a *app) slideView(d *model.Document, s slide, index, count int, w, h float
 	col := colorsOf(p, lookOf(d.Style), s)
 	k := h / 720 // a slide is designed 720 DIPs high
 	font := drawnFont(style.Resolve(d.Style).Font())
-	// TODO(mygo 1.0): .Background(col.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Font(font) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(col.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	box := ui.Column().Style(style.Width(w), style.Height(h)).Style(style.Background(col.bg), style.Overflow(style.Clip), style.Font(font), style.TextColor(col.text))
 	box.Children(func() {
 		switch s.kind {
 		case slideDiagram:
 			// What it is of over it, and the diagram on a sheet of the app's
 			// own ground, as large as the slide has room for.
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			ui.Column().Style(style.Grow(1), style.Gap(10*k)).Style(style.Padding(44*k, 64*k, 8*k)).Children(func() {
 				ui.Row().Style(style.Gap(14*k), style.Align(style.Baseline)).Children(func() {
 					ui.Text(s.node.Title).Style(style.FontSize(36*k), style.FontWeight(style.Bold), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-					// TODO(mygo 1.0): .TextColor(col.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(diaKinds[s.diaOf]).Style(style.FontSize(22*k), style.TextColor(col.muted), style.NoWrap(true))
 				})
-				// TODO(mygo 1.0): .Background(col.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Box().Style(style.Width(64*k), style.Height(6*k)).Style(style.Radius(3*k), style.Background(col.accent)).Style(style.Margin(2*k, 0, 10*k))
 
 				ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Center), style.Justify(style.Center), style.Radius(14*k), style.Background(style.Palette.Background)).Children(func() {
@@ -151,23 +144,18 @@ func (a *app) slideView(d *model.Document, s slide, index, count int, w, h float
 			})
 		case slideTitle:
 			ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(24*k), style.Padding(60*k)).Children(func() {
-				// TODO(mygo 1.0): .Background(col.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(80*k), style.Height(8*k)).Style(style.Radius(4*k), style.Background(col.accent))
 				ui.Text(s.node.Title).Style(style.FontSize(76*k), style.FontWeight(style.Bold), style.TextAlign(style.Center), style.MaxWidth(w*0.85))
 				if n := len(s.node.Children); n > 0 {
-					// TODO(mygo 1.0): .TextColor(col.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Textf("%d 个主题", n).Style(style.FontSize(26*k), style.TextColor(col.muted))
 				}
 			})
 		case slideList, slideTopic:
 			ui.Column().Style(style.Grow(1), style.Padding(64*k, 80*k), style.Gap(18*k)).Children(func() {
 				if len(s.path) > 0 {
-					// TODO(mygo 1.0): .TextColor(col.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(strings.Join(s.path, "  ›  ")).Style(style.FontSize(20*k), style.TextColor(col.muted), style.SingleLine(true))
 				}
 				ui.Text(s.node.Title).Style(style.FontSize(54*k), style.FontWeight(style.Bold))
-				// TODO(mygo 1.0): .Background(col.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Box().Style(style.Width(64*k), style.Height(6*k)).Style(style.Radius(3*k), style.Background(col.accent)).Style(style.Margin(4*k, 0, 18*k))
 				if s.kind == slideTopic {
 					a.slideNote(s.node.Note, 28*k, col, w-160*k, h*0.42)
@@ -184,10 +172,8 @@ func (a *app) slideView(d *model.Document, s slide, index, count int, w, h float
 				}
 			})
 		}
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		ui.Row().Style(style.Padding(0, 40*k, 24*k)).Children(func() {
 			ui.Spacer()
-			// TODO(mygo 1.0): .TextColor(col.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf("%d / %d", index+1, count).Style(style.FontSize(16*k), style.TextColor(col.muted))
 		})
 	})
@@ -199,18 +185,15 @@ func (a *app) slideList(s slide, col slideColors, k float32, shown int) {
 		for i, it := range s.items {
 			row := ui.Row().Key(it.ID).Style(style.Gap(18*k), style.Align(style.Center))
 			if i >= shown {
-				// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(…) in the element's Style, given a signal or a function of the state
 				row.Invisible() // keeps its room, so the list does not move as it shows
 			}
 			row.Children(func() {
-				// TODO(mygo 1.0): .Background(col.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(12*k), style.Height(12*k)).Style(style.Radius(999), style.Background(col.accent), style.NoShrink(true))
 				for _, m := range it.Markers {
 					markerView(m, 30*k)
 				}
 				ui.Text(it.Title).Style(style.FontSize(34 * k))
 				if n := len(it.Children); n > 0 {
-					// TODO(mygo 1.0): .TextColor(col.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Textf("%d", n).Style(style.FontSize(18*k), style.TextColor(col.muted))
 				}
 			})
@@ -225,23 +208,18 @@ func (a *app) slideCards(s slide, col slideColors, k float32, shown int) {
 	}
 	ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.Gap(20*k)).Children(func() {
 		for i, it := range s.items {
-			// TODO(mygo 1.0): .Background(col.text.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			card := ui.Column().Key(it.ID).Style(style.Padding(24*k), style.Gap(10*k), style.Radius(16*k), style.Background(col.text.Alpha(0.08)))
 			if i >= shown {
-				// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(…) in the element's Style, given a signal or a function of the state
 				card.Invisible()
 			}
 			card.Children(func() {
-				// TODO(mygo 1.0): .Background(col.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(36*k), style.Height(5*k)).Style(style.Radius(3*k), style.Background(col.accent))
 				ui.Text(it.Title).Style(style.FontSize(30*k), style.FontWeight(style.Bold))
 				switch {
 				case it.Note != "":
 					// Its words, not its Markdown: the marks showed as written.
-					// TODO(mygo 1.0): .TextColor(col.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(markdownPlain(notePictureMark.ReplaceAllString(it.Note, ""))).Style(style.FontSize(18*k), style.TextColor(col.muted), style.MaxLines(3), style.Ellipsis("…"))
 				case len(it.Children) > 0:
-					// TODO(mygo 1.0): .TextColor(col.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Textf("%d 个子主题", len(it.Children)).Style(style.FontSize(18*k), style.TextColor(col.muted))
 				}
 			})
@@ -258,14 +236,12 @@ func (a *app) slideNote(note string, size float32, col slideColors, maxW, maxH f
 	ui.Column().Key("note").Style(style.Gap(size*0.5), style.Width(style.Fill)).Children(func() {
 		text := func(key any, s string) {
 			if s = strings.TrimSpace(s); s != "" {
-				// TODO(mygo 1.0): markdownIn no longer takes a context: give the key to the element it makes with .Key
 				markdownIn(s, size, md)
 			}
 		}
 		last := 0
 		for i, m := range notePictureFile.FindAllStringSubmatchIndex(note, -1) {
 			text(fmt.Sprint("text", i), note[last:m[0]])
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if b, _ := a.filePicture(a.imagePath(&model.Image{File: note[m[2]:m[3]]}), false); b != nil {
 				pw, ph := b.Size()
 				k := min(1, maxW/float32(pw), maxH/float32(ph))
@@ -331,8 +307,7 @@ func (a *app) prevSlide() {
 // a click go through the slides, and Escape ends.
 func (a *app) presentView() {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	w, h := winSize(c)
 	stage := ui.Box().Key("stage").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Hex("#000000")), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).Focusable().FocusRing(false).AutoFocus().
 		Label("演说")
 	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
@@ -377,7 +352,6 @@ func (a *app) presentView() {
 		if !a.doc.Present.Reveal {
 			step = -1
 		}
-		// TODO(mygo 1.0): slideView no longer takes a context: give the key to the element it makes with .Key
 		a.slideView(a.doc, a.slides[i], i, len(a.slides), sw, sh, step).PassThrough(true)
 	})
 }
@@ -417,7 +391,6 @@ func (a *app) presentPanel() {
 			ph = pw * 3 / 4
 		}
 		ui.Box().Style(style.Radius(10), style.Overflow(style.Clip)).Children(func() {
-			// TODO(mygo 1.0): slideView no longer takes a context: give the key to the element it makes with .Key
 			a.slideView(d, slides[i], i, len(slides), pw, ph, -1)
 		})
 		ui.Textf("共 %d 页", len(slides)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
@@ -436,12 +409,11 @@ func (a *app) presentPanel() {
 		ui.Row().Style(style.Align(style.Center)).Children(func() {
 			ui.Text("长宽比").Style(style.Grow(1))
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep aspect in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&aspect, []string{"自动", "16:9", "4:3"}).Label("长宽比").Style(style.Width(110)).Changed() {
+			ui.Select(&aspect, []string{"自动", "16:9", "4:3"}).Label("长宽比").Style(style.Width(110)).OnChange(func() {
+				defer touch()
 				v := map[string]string{"自动": "", "16:9": "16:9", "4:3": "4:3"}[aspect]
 				set("aspect", func(p *model.Present) { p.Aspect = v })
-			}
+			})
 		})
 		layout := map[string]int{"": 0, "cards": 1}[p.Layout]
 		ui.Field("列表幻灯片", func() {
@@ -458,12 +430,11 @@ func (a *app) presentPanel() {
 			ui.Text("逐条出现").Style(style.Grow(1))
 			// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep reveal in a *ui.Signal and pass it
 			// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Switch(&reveal).Label("逐条出现").Changed() {
+			ui.Switch(&reveal).Label("逐条出现").OnChange(func() {
+				defer touch()
 				v := reveal
 				set("reveal", func(p *model.Present) { p.Reveal = v })
-			}
+			})
 		})
 		ui.Divider()
 		inkButton("▶ 从头开始演说", true).Style(style.Width(style.Fill)).OnClick(func() {

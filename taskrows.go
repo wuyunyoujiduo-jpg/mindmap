@@ -21,7 +21,6 @@ func (a *app) taskKeys(shown func(yield func(taskItem) bool)) {
 		return
 	}
 	step := 0
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 	switch {
 	case c.Shortcut(0, ui.KeyDown):
 		step = 1
@@ -94,11 +93,8 @@ func (a *app) doneRows(key string, view int, items []taskItem) {
 			a.doneRow(it)
 		}
 	})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if rest := len(items) - shown; rest > 0 {
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		ui.Column().Key(key+":more").Style(style.Padding(10, 0, 4)).Style(style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-			// TODO(mygo 1.0): this handler changes a.tasks.doneShown, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			textKey(fmt.Sprintf("再显示 %d 条", min(rest, doneStep)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").OnClick(func() {
 				a.tasks.doneShown = shown + doneStep
 			})
@@ -125,7 +121,6 @@ func (a *app) taskRowAs(it taskItem, overdue, once bool) {
 		tick = "未完成"
 	}
 	green := style.Palette.Success
-	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 	mobile.SwipeRow(c.Key("swipe:"+it.key()), nil, mobile.SwipeOptions{
 		Leading: []mobile.SwipeAction{{Label: tick, Color: &green, OnTap: func() { a.later(func() { a.setTaskDone(it, !done) }) }}},
 		Trailing: []mobile.SwipeAction{
@@ -208,9 +203,6 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 	if once {
 		key, label = "once:", "做完一次 "
 	}
-	// TODO(mygo 1.0): .BorderColor(style.Palette.Border.Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 	row := ui.Row().Key(key+it.path+"#"+it.node.ID).Style(style.MinHeight(54), style.Padding(8, 6), style.Gap(12), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer), style.BorderColor(style.Palette.
 		Border.Alpha(0.55)), style.Background(style.Palette.
 		Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label(label + it.node.Title).
@@ -219,14 +211,10 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 		row.Drag(taskDrag{it.path, it.node.ID})
 	}
 	if narrowLayout { // a finger's: taller, and on the page's white, which a swipe slides aside
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
 		row.Style(style.MinHeight(60)).Style(style.Background(cardColor(t)))
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
 	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	switch {
 	case row.DoubleClicked():
 		a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
@@ -243,20 +231,12 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 		a.tasks.rowsNow = append(a.tasks.rowsNow, it.key())
 	}
 	if a.tasks.picked[it.key()] && !once {
-		// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.InsetShadow(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Style(style.Background(chosen(t))).Style(style.Radius(radiusRow)).Style(style.BorderColor(style.Palette.Text.Alpha(0))).InsetShadow(0, 0, 0, 1, chosenLine(t))
+		row.Style(style.Background(chosen(t))).Style(style.Radius(radiusRow)).Style(style.BorderColor(style.Palette.Text.Alpha(0))).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: chosenLine(t), Inset: true}))
 	}
 	if a.tasks.sel == it.key() && !once {
 		// Chosen, it is a round block in the accent's breath and line; its
 		// line under goes, keeping its room.
-		// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.InsetShadow(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Style(style.Background(chosen(t))).Style(style.Radius(radiusRow)).Style(style.BorderColor(style.Palette.Text.Alpha(0))).InsetShadow(0, 0, 0, 1, chosenLine(t))
+		row.Style(style.Background(chosen(t))).Style(style.Radius(radiusRow)).Style(style.BorderColor(style.Palette.Text.Alpha(0))).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: chosenLine(t), Inset: true}))
 		if a.tasks.reveal == it.key() { // gone to by the keyboard, it is brought into view
 			// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
 			row.ScrollIntoView()
@@ -281,12 +261,9 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 				title := ui.Text(it.node.Title).Style(style.FontSize(textBody), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				if narrowLayout {
-					// TODO(mygo 1.0): .FontSize is an attribute now: put s.FontSize(…) in the element's Style, given a signal or a function of the state
 					title.Style(style.FontSize(textTitle))
 				}
 				if it.done() || once {
-					// TODO(mygo 1.0): .Strikethrough is an attribute now: put s.Strikethrough(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 					title.Style(style.TextColor(style.Palette.TextMuted)).Style(style.Strikethrough(true))
 				}
 				if !once {
@@ -297,7 +274,6 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 			if w := it.placeIn(); w != "" {
 				sub += " · " + w
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if table { // its map has a column of its own: here only where in it
 				if w := it.placeIn(); w != "" && a.tasks.onMap == "" {
 					ui.Text(w).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
@@ -309,7 +285,6 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 				ui.Text(sub).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if table {
 			// The column of its project: its map, or, on a project's own
 			// page, where in the map.
@@ -322,19 +297,15 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 				ui.Text(it.mapName).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if p, ok := a.tasks.places[it.node.ID]; ok && !once { // where the AI would put it
 			ui.Text("→ "+p.label).Style(style.FontSize(textSmall), style.TextColor(style.Palette.Accent), style.SingleLine(true), style.Shrink(2), style.MinWidth(60)).PassThrough(true)
-			// TODO(mygo 1.0): ghostButton no longer takes a context: give the key to the element it makes with .Key
 			ghostButton("放过去", "移到「"+p.label+"」下").Label("放过去 " + it.node.Title).OnClick(func() {
 				a.later(func() { a.takePlace(it) })
 			})
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			iconButton(iconClose, "不放 "+it.node.Title, "不采纳这个建议", 22, true).OnClick(func() {
 				delete(a.tasks.places, it.node.ID)
 			})
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d := it.date(); d != nil {
 			col := style.Palette.TextMuted
 			if !once && (overdue || !it.done() && d.Before(today(a.now()))) {
@@ -355,7 +326,6 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 			if task.Repeat != nil {
 				label += " ↻"
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if table { // the column of its day, its words at the column's end
 				ui.Row().Style(style.Width(taskColDay), style.NoShrink(true)).PassThrough(true).Children(func() {
 					ui.Spacer()
@@ -419,7 +389,6 @@ func taskPills(it taskItem) {
 	// look); 进行中's dot breathes (liveDot).
 	pill := func(key, text string, col style.Color, dot bool) {
 		_, ink := tinted(t, col)
-		// TODO(mygo 1.0): .Border(col.Alpha(0.35)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Key("pill:"+key).Style(style.Height(19), style.Padding(0, 6), style.Gap(5), style.Radius(4), style.Align(style.Center), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(col.Alpha(0.35))).PassThrough(true).Children(func() {
 			if dot {
 				if key == "state" && task.Status == model.StatusDoing {
@@ -428,7 +397,6 @@ func taskPills(it taskItem) {
 					ui.Box().Style(style.Width(5), style.Height(5)).Style(style.Radius(3), style.Background(col))
 				}
 			}
-			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(text).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(ink), style.NoWrap(true))
 		})
 	}
@@ -459,7 +427,6 @@ func (a *app) taskCircle(it taskItem, size float32) {
 	}
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	fill := box.AnimateTo("done", target, ui.Animation{Duration: motionFast, Ease: easeDetent, NonMotion: true})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hint := box.AnimateTo("hover", b2f(box.Hovered() && !done), ui.Animation{Duration: motionQuick, NonMotion: true})
 	// A small square of round corners (0.114's look; a circle before),
 	// filled with the accent as it is ticked.
@@ -509,42 +476,51 @@ func (a *app) taskMenu(m *ui.Menu, it taskItem) {
 	day := today(a.now())
 	set := func(d *time.Time) { a.later(func() { a.moveTaskDay(it, d) }) } // said, with the way back
 	at := func(d time.Time) *time.Time { return &d }
-	if m.Item("今天").Chosen() {
+	m.Item("今天").OnClick(func() {
+		defer touch()
 		set(at(day))
-	}
-	if m.Item("明天").Chosen() {
+	})
+	m.Item("明天").OnClick(func() {
+		defer touch()
 		set(at(day.AddDate(0, 0, 1)))
-	}
-	if m.Item("下周一").Chosen() {
+	})
+	m.Item("下周一").OnClick(func() {
+		defer touch()
 		set(at(weekStart(day).AddDate(0, 0, 7)))
-	}
-	if m.Item("清除日期").Disabled(it.date() == nil).Chosen() {
+	})
+	m.Item("清除日期").Disabled(it.date() == nil).OnClick(func() {
+		defer touch()
 		set(nil)
-	}
+	})
 	m.Separator()
 	if !onPhone { // no submenu on a phone, whose menu lays it out in the list (a task's priority is in its details)
 		m.Submenu("优先级", func(m *ui.Menu) {
 			for _, p := range []model.Priority{model.PriorityHigh, model.PriorityMedium, model.PriorityLow, model.PriorityNone} {
-				if m.Item(p.Label()).Checked(it.node.Task.Priority == p).Chosen() {
+				m.Item(p.Label()).Checked(it.node.Task.Priority == p).OnClick(func() {
+					defer touch()
 					a.later(func() { a.editTask(it, "改优先级", func(n *model.Node) { n.Task.Priority = p }) })
-				}
+				})
 			}
 		})
 		m.Separator()
 	}
-	if m.Item("移到导图…").Chosen() {
+	m.Item("移到导图…").OnClick(func() {
+		defer touch()
 		a.later(func() { a.moveTaskTo(it) })
-	}
-	if m.Item("存为随记").Disabled(len(a.taskClips(it.node)) > 0).Chosen() {
+	})
+	m.Item("存为随记").Disabled(len(a.taskClips(it.node)) > 0).OnClick(func() {
+		defer touch()
 		a.later(func() { a.taskToMemo(it, true) })
-	}
-	if m.Item("改成随记（去掉任务）").Chosen() {
+	})
+	m.Item("改成随记（去掉任务）").OnClick(func() {
+		defer touch()
 		a.later(func() { a.taskToMemo(it, false) })
-	}
+	})
 	m.Separator()
-	if m.Item("在导图中打开").Chosen() {
+	m.Item("在导图中打开").OnClick(func() {
+		defer touch()
 		a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
-	}
+	})
 }
 
 // moveTaskTo asks which topic of which map a task goes under, and moves

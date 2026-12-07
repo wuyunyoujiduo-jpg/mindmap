@@ -139,7 +139,6 @@ func (a *app) materialBar() {
 	if n == 0 {
 		return
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.lib != nil && n != len(a.lib.Clips) { // all of them: the head's figures say it (0.114.1)
 		mono(ui.Textf("%02d 条", n).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoWrap(true)))
 	}

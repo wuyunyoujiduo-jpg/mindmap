@@ -16,30 +16,24 @@ import (
 func (a *app) flowAsKeys(f *diaFile) {
 	steps := a.flowSteps(f)
 	tab := func(text, tip string, on bool, as int) {
-		// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		b := ui.Box().Key("as:"+text).Style(style.Height(28), style.Padding(0, 10), style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
 			Text.Alpha(0))).Label("流程显示成" + text).Tooltip(tip)
 
 		hoverLook(b)
 		ink := style.Palette.TextMuted
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		switch {
 		case on:
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Style(style.Background(style.Palette.Accent.Alpha(0.12)))
 			ink = style.Palette.Accent
 		case b.Hovered():
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Style(style.Background(style.Palette.SurfaceHover))
 		}
-		// TODO(mygo 1.0): this handler changes a.dia.as, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		b.OnClick(func() {
 			a.dia.as = as
 		})
 		b.Children(func() {
 			txt := ui.Text(text).Style(style.FontSize(textCaption), style.TextColor(ink), style.NoWrap(true)).PassThrough(true)
 			if on {
-				// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 				txt.Style(style.FontWeight(700))
 			}
 		})
@@ -109,17 +103,13 @@ func (a *app) diaSteps(f *diaFile) {
 		case diagram.KindBad:
 			bg = style.Palette.Danger.Alpha(0.13)
 		}
-		// TODO(mygo 1.0): .Border(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Opacity(dim(nodeLit(n.ID))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		b := ui.Box().Key(k).Style(style.Height(24), style.Padding(0, 8), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Background(bg), style.BorderWidth(1.5), style.BorderColor(style.Palette.
 			Text.Alpha(0)), style.Opacity(dim(nodeLit(n.ID)))).Label(n.Title)
 
 		hoverLook(b)
 		if a.dia.pick == n.ID || lit != nil && lit.cur[n.ID] {
-			// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 			b.Style(style.BorderWidth(1.5), style.BorderColor(style.Palette.Accent))
 		}
-		// TODO(mygo 1.0): this handler changes a.dia.pick, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		b.OnClick(func() {
 			a.dia.pick = n.ID
 		})
@@ -131,9 +121,7 @@ func (a *app) diaSteps(f *diaFile) {
 	exits = func(k string, xs []diagram.Exit, depth int) {
 		for i, x := range xs {
 			hot := lit != nil && lit.hot[x.Edge]
-			// TODO(mygo 1.0): .Opacity(dim(edgeLit(x.Edge))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-			ui.Row().Key(fmt.Sprint(k, i)).Style(style.Wrap(true), style.Gap(6), style.GapY(4), style.Align(style.Center), style.Padding(0, 0, 0, float32(depth)*18), style.Opacity(dim(edgeLit(x.Edge)))).Transition(easeLook).Children(func() {
+			ui.Row().Key(fmt.Sprint(k, i)).Style(style.Wrap(true), style.Gap(6), style.GapY(4), style.Align(style.Center), style.Padding(0, 0, 0, float32(depth)*18), style.Opacity(dim(edgeLit(x.Edge)))).Style(easeLook).Children(func() {
 				ink := ink2(t)
 				if hot {
 					ink = style.Palette.Accent
@@ -152,13 +140,10 @@ func (a *app) diaSteps(f *diaFile) {
 					if x.Back {
 						word = "回到"
 					}
-					// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.09)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ref := ui.Row().Key("to").Style(style.Height(24), style.Padding(0, 8), style.Gap(4), style.Radius(radiusSmall), style.Align(style.Center), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Background(style.Palette.
 						Accent.Alpha(0.09))).Label(fmt.Sprintf("%s第 %d 步", word, x.To)).Tooltip("看这一步")
 					hoverLook(ref)
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					ref.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.16))))
-					// TODO(mygo 1.0): this handler changes a.diaReveal, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ref.OnClick(func() {
 						a.dia.pick, a.diaReveal = to.ID, to.ID
 					})
@@ -179,10 +164,8 @@ func (a *app) diaSteps(f *diaFile) {
 	}
 	a.diaRoom("dia-steps-room", false).Children(func() {
 		a.diaRoom("dia-steps", true).Children(func() {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			ui.Column().Key("steps").Style(style.MaxWidth(820), style.Width(style.Fill), style.AlignSelf(style.Center)).Style(style.Padding(4, 20, 20+36*b2f(!a.diaBare))).Children(func() {
 				lane := -1
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for i, s := range steps {
 					n := g.Node(s.Node)
 					if n == nil {
@@ -196,7 +179,6 @@ func (a *app) diaSteps(f *diaFile) {
 					r.Children(func() {
 						// The rail: the step's number on the line of the order, and
 						// under it what is asked to go on.
-						// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 						rail := ui.Column().Key("rail").Style(style.Width(34), style.NoShrink(true), style.Align(style.Center), style.Gap(3)).Style(style.Padding(9, 0, 0))
 						first, last := i == 0, i == len(steps)-1 || steps[i].Next == ""
 						rail.Draw(func(p *ui.Painter, b ui.Rect) {
@@ -209,11 +191,8 @@ func (a *app) diaSteps(f *diaFile) {
 							}
 						})
 						rail.Children(func() {
-							// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0.07)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .Opacity(dim(nodeLit(n.ID))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							num := ui.Box().Key("n").Style(style.Width(22), style.Height(22)).Style(style.Radius(11), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.Text.Alpha(0.07)), style.Opacity(dim(nodeLit(n.ID)))).Transition(easeLook)
+							num := ui.Box().Key("n").Style(style.Width(22), style.Height(22)).Style(style.Radius(11), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.Text.Alpha(0.07)), style.Opacity(dim(nodeLit(n.ID)))).Style(easeLook)
 							if lit != nil && lit.cur[n.ID] {
-								// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 								num.Style(style.Background(style.Palette.Accent))
 							}
 							num.Children(func() {
@@ -224,13 +203,11 @@ func (a *app) diaSteps(f *diaFile) {
 								ui.Text(strconv.Itoa(i+1)).Style(style.FontSize(11), style.FontWeight(700), style.TextColor(ink), style.FontFeatures("tnum"))
 							})
 							if next := strings.TrimSpace(s.Next); next != "" {
-								// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 								ui.Text(next).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Background(style.Palette.Background), style.Padding(1, 2), style.NoWrap(true), style.MaxWidth(60), style.Ellipsis("…")).Style(style.Margin(4, 0, 0))
 							}
 						})
 						// Who does it, said where the flow changes hands.
 						if lanes {
-							// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 							who := ui.Box().Key("who").Style(style.Width(92), style.NoShrink(true)).Style(style.Padding(11, 0, 0))
 							if n.Lane != lane && n.Lane < len(g.Lanes) {
 								lane = n.Lane
@@ -239,7 +216,6 @@ func (a *app) diaSteps(f *diaFile) {
 								})
 							}
 						}
-						// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 						ui.Column().Key("body").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(8)).Style(style.Padding(0, 0, 14)).Children(func() {
 							a.diaStepBox(*n, lit, dim(nodeLit(n.ID)), slices.ContainsFunc(n.Src, func(id string) bool { return changed[id] }))
 							exits("x", s.Exits, 0)
@@ -248,7 +224,6 @@ func (a *app) diaSteps(f *diaFile) {
 				}
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !a.diaBare {
 			lifted(ui.Row().Key("dia-as").Style(style.Position(style.Absolute), style.Right(14), style.Bottom(8), style.Gap(0), style.Padding(3, 5), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))), t).Children(func() { a.flowAsKeys(f) })
 		}
@@ -266,7 +241,6 @@ func (a *app) diaStepBox(n diagram.Node, lit *diaLit, opacity float32, stale boo
 	if t.Dark {
 		tint = 0.24
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if el.Hovered() {
 		tint += 0.09
 	}
@@ -275,25 +249,19 @@ func (a *app) diaStepBox(n diagram.Node, lit *diaLit, opacity float32, stale boo
 	edge := style.Palette.Text.Alpha(0)
 	switch n.Kind {
 	case diagram.KindDecision: // a question: outlined, as its diamond is
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		el.Style(style.Background(diaBlue.Alpha(tint - 0.14)))
 		edge = diaBlue.Alpha(0.6)
 	case diagram.KindStart:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		el.Style(style.Background(style.Palette.Text))
 		ink, sub, bold = style.Palette.Background, style.Palette.Background.Alpha(0.7), true
 	case diagram.KindEnd:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		el.Style(style.Background(style.Palette.Text.Alpha(0.045 + (tint-0.14)/2)))
 		ink = ink2(t)
 	case diagram.KindOK:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		el.Style(style.Background(style.Palette.Success.Alpha(tint + 0.04)))
 	case diagram.KindBad:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		el.Style(style.Background(style.Palette.Danger.Alpha(tint - 0.01)))
 	default:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		el.Style(style.Background(diaBlue.Alpha(tint)))
 	}
 	switch {
@@ -302,9 +270,7 @@ func (a *app) diaStepBox(n diagram.Node, lit *diaLit, opacity float32, stale boo
 	case a.dia.pick == n.ID || lit != nil && lit.cur[n.ID]:
 		edge = style.Palette.Accent
 	}
-	// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 	el.Style(style.BorderWidth(1.5), style.BorderColor(edge))
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
 	if el.Clicked() {
 		switch {
 		case a.dia.way == diaTell:
@@ -325,7 +291,6 @@ func (a *app) diaStepBox(n diagram.Node, lit *diaLit, opacity float32, stale boo
 	el.Children(func() {
 		title := ui.Text(n.Title).Style(style.FontSize(textBody), style.TextColor(ink)).PassThrough(true)
 		if bold {
-			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 			title.Style(style.FontWeight(700))
 		}
 		if n.Sub != "" {

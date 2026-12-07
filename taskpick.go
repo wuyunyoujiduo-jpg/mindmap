@@ -195,9 +195,11 @@ func (a *app) pickedDelete(items []taskItem) {
 func (a *app) pickedSheet(items []taskItem) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	if !a.barOpen && !c.FocusTakesText() && c.Shortcut(0, ui.KeyEscape) {
-		a.unpick()
+	if !a.barOpen && !c.FocusTakesText() {
+		ui.Shortcut(0, ui.KeyEscape, func() {
+			defer touch()
+			a.unpick()
+		})
 	}
 	day := today(a.now())
 	ui.Column().Key("picked").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
@@ -207,8 +209,7 @@ func (a *app) pickedSheet(items []taskItem) {
 				a.later(a.unpick)
 			})
 		})
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		ui.ScrollView().Key("picked-body").Style(s.Grow(1), s.Gap(16)).Style(s.Padding(4, 20, 20)).Children(func() {
+		scrollView().Key("picked-body").Style(s.Grow(1), s.Gap(16)).Style(s.Padding(4, 20, 20)).Children(func() {
 			ui.Column().Style(s.Gap(6), s.Width(s.Fill)).Children(func() {
 				trayHead("picked-do", "一起改", "", nil)
 				ui.Row().Style(s.Wrap(true), s.Gap(6), s.GapY(6)).Children(func() {
@@ -240,8 +241,6 @@ func (a *app) pickedSheet(items []taskItem) {
 						mapDot(a.mapColor(it.path), 6)
 						title := ui.Text(it.node.Title).Style(s.FontSize(textSmall), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 						if it.done() {
-							// TODO(mygo 1.0): .Strikethrough is an attribute now: put s.Strikethrough(…) in the element's Style, given a signal or a function of the state
-							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 							title.Style(s.TextColor(s.Palette.TextMuted)).Style(s.Strikethrough(true))
 						}
 					})

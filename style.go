@@ -187,7 +187,6 @@ func (a *app) canvasPanel() {
 					Background), mygostyle.BorderWidth(1), mygostyle.BorderColor(mygostyle.Palette.
 					Border), mygostyle.Cursor(mygostyle.CursorPointer)).Label(s.Label())
 				if s == a.doc.Structure {
-					// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 					card.Style(mygostyle.BorderWidth(2), mygostyle.BorderColor(mygostyle.Palette.Accent))
 				}
 				card.OnClick(func() {
@@ -206,13 +205,11 @@ func (a *app) canvasPanel() {
 		section("配色方案")
 		chosen := schemeOf(st.Scheme).id // a map of none has the first, as the bar's popover marks
 		ui.Box().Style(mygostyle.Columns(mygostyle.Repeat(2, mygostyle.Fr(1))), mygostyle.Gap(8)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, sc := range schemes {
 				card := ui.Column().Key("scheme:"+sc.id).Style(mygostyle.Gap(6), mygostyle.Padding(8), mygostyle.Radius(8), mygostyle.Background(mygostyle.Palette.
 					Background), mygostyle.BorderWidth(1), mygostyle.BorderColor(mygostyle.Palette.
 					Border), mygostyle.Cursor(mygostyle.CursorPointer)).Label(sc.name)
 				if sc.id == chosen {
-					// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 					card.Style(mygostyle.BorderWidth(2), mygostyle.BorderColor(mygostyle.Palette.Accent))
 				}
 				card.OnClick(func() {
@@ -258,16 +255,15 @@ func (a *app) canvasPanel() {
 		}
 		ui.Field("全局字体", func() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep font in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&font, names).Label("全局字体").Changed() {
+			ui.Select(&font, names).Label("全局字体").OnChange(func() {
+				defer touch()
 				for _, f := range offered {
 					if f.name == font {
 						family := f.family
 						a.setStyle("font", func(s *model.CanvasStyle) { s.Font = family })
 					}
 				}
-			}
+			})
 		})
 
 		line := "默认"
@@ -280,16 +276,15 @@ func (a *app) canvasPanel() {
 		}
 		ui.Field("分支线粗细", func() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep line in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&line, lineNames).Label("分支线粗细").Changed() {
+			ui.Select(&line, lineNames).Label("分支线粗细").OnChange(func() {
+				defer touch()
 				for _, w := range lines {
 					if w.name == line {
 						id := w.id
 						a.setStyle("line", func(s *model.CanvasStyle) { s.Line = id })
 					}
 				}
-			}
+			})
 		})
 
 		rainbow := !st.SingleColor
@@ -306,21 +301,17 @@ func (a *app) canvasPanel() {
 			ui.Text("彩虹分支").Style(mygostyle.Grow(1))
 			// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep rainbow in a *ui.Signal and pass it
 			// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Switch(&rainbow).Label("彩虹分支开关").Changed() {
+			ui.Switch(&rainbow).Label("彩虹分支开关").OnChange(func() {
+				defer touch()
 				toggle()
-			}
+			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.SingleColor {
 			ui.Row().Style(mygostyle.Align(mygostyle.Center), mygostyle.Gap(6)).Children(func() {
 				ui.Text("颜色").Style(mygostyle.Grow(1))
 				for _, hex := range singleColors {
-					// TODO(mygo 1.0): .Background(mygostyle.Hex(hex)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					dot := ui.Box().Key(hex).Style(mygostyle.Width(20), mygostyle.Height(20)).Style(mygostyle.Radius(999), mygostyle.Background(mygostyle.Hex(hex)), mygostyle.Cursor(mygostyle.CursorPointer)).Label(hex)
 					if l.branch(0) == mygostyle.Hex(hex) {
-						// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 						dot.Style(mygostyle.BorderWidth(2), mygostyle.BorderColor(mygostyle.Palette.Text))
 					}
 					dot.OnClick(func() {
@@ -374,7 +365,6 @@ func hexOf(c mygostyle.Color) string {
 // border, width and text.
 func (a *app) nodeStylePanel() {
 	n, _ := a.selectedNode()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if n == nil {
 		ui.Column().Style(mygostyle.Padding(20)).Children(func() {
 			ui.Text("选择一个主题设置样式").Style(mygostyle.TextColor(mygostyle.Palette.TextMuted))
@@ -392,7 +382,6 @@ func (a *app) nodeStylePanel() {
 				b := ui.Box().Key(string(sh)).Style(mygostyle.Height(44), mygostyle.Radius(8), mygostyle.Background(mygostyle.Palette.Background), mygostyle.BorderWidth(1), mygostyle.BorderColor(mygostyle.Palette.
 					Border), mygostyle.Cursor(mygostyle.CursorPointer)).Label(sh.Label())
 				if sh == st.Shape {
-					// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 					b.Style(mygostyle.BorderWidth(2), mygostyle.BorderColor(mygostyle.Palette.Accent))
 				}
 				b.OnClick(func() {
@@ -413,11 +402,11 @@ func (a *app) nodeStylePanel() {
 					col = mygostyle.Hex(value)
 				}
 				// TODO(mygo 1.0): ui.ColorWell takes a signal in 1.0, not a pointer: keep col in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if ui.ColorWell(&col).Label(label).Changed() {
+				ui.ColorWell(&col).Label(label).OnChange(func() {
+					defer touch()
 					hex := hexOf(col)
 					a.setNodeStyle(n, key, func(s *model.NodeStyle) { set(s, hex) })
-				}
+				})
 				auto := button("自动").Disabled(value == "")
 				auto.OnClick(func() {
 					a.setNodeStyle(n, key, func(s *model.NodeStyle) { set(s, "") })
@@ -426,16 +415,15 @@ func (a *app) nodeStylePanel() {
 		}
 		colorField("填充", "fill", st.Fill, func(s *model.NodeStyle, hex string) { s.Fill = hex })
 		colorField("边框", "border", st.Border, func(s *model.NodeStyle, hex string) { s.Border = hex })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.Border != "" {
 			bw := float64(max(st.BorderWidth, 1))
 			ui.Row().Style(mygostyle.Gap(8), mygostyle.Align(mygostyle.Center)).Children(func() {
 				ui.Text("边框粗细").Style(mygostyle.Grow(1))
 				// TODO(mygo 1.0): ui.Stepper takes a signal in 1.0, not a pointer: keep bw in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if ui.Stepper(&bw, 1, 6, 1).Label("边框粗细").Changed() {
+				ui.Stepper(&bw, 1, 6, 1).Label("边框粗细").OnChange(func() {
+					defer touch()
 					a.setNodeStyle(n, "border-width", func(s *model.NodeStyle) { s.BorderWidth = float32(bw) })
-				}
+				})
 				ui.Textf("%.0f px", bw).Style(mygostyle.FontSize(12), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 			})
 		}
@@ -444,7 +432,6 @@ func (a *app) nodeStylePanel() {
 		width := float64(st.Width)
 		ui.Row().Style(mygostyle.Gap(8), mygostyle.Align(mygostyle.Center)).Children(func() {
 			ui.Text("宽度").Style(mygostyle.Grow(1))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.Width == 0 {
 				ui.Text("适应文字").Style(mygostyle.FontSize(12), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 				button("固定宽度").OnClick(func() {
@@ -454,11 +441,10 @@ func (a *app) nodeStylePanel() {
 				return
 			}
 			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep width in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.NumberInput(&width, 40, 600, 10).Key(n.ID).Label("宽度").Style(mygostyle.Width(120)).Changed() {
+			ui.NumberInput(&width, 40, 600, 10).Key(n.ID).Label("宽度").Style(mygostyle.Width(120)).OnChange(func() {
+				defer touch()
 				a.setNodeStyle(n, "width", func(s *model.NodeStyle) { s.Width = float32(width) })
-			}
+			})
 			button("适应").OnClick(func() {
 				a.setNodeStyle(n, "width", func(s *model.NodeStyle) { s.Width = 0 })
 			})
@@ -474,12 +460,11 @@ func (a *app) nodeStylePanel() {
 		ui.Row().Style(mygostyle.Gap(8), mygostyle.Align(mygostyle.Center)).Children(func() {
 			ui.Text("字号").Style(mygostyle.Grow(1))
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep size in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&size, sizes).Label("字号").Style(mygostyle.Width(100)).Changed() {
+			ui.Select(&size, sizes).Label("字号").Style(mygostyle.Width(100)).OnChange(func() {
+				defer touch()
 				v, _ := strconv.ParseFloat(size, 32)
 				a.setNodeStyle(n, "font-size", func(s *model.NodeStyle) { s.FontSize = float32(v) })
-			}
+			})
 		})
 		ui.Row().Style(mygostyle.Gap(4)).Children(func() {
 			toggle := func(label, key string, on bool, set func(s *model.NodeStyle, on bool)) {
@@ -487,13 +472,12 @@ func (a *app) nodeStylePanel() {
 				// TODO(mygo 1.0): ui.Toggle takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
 				tg := ui.Toggle(&v, label).Key(key).Style(mygostyle.Grow(1))
 				if key == "bold" {
-					// TODO(mygo 1.0): .Bold is an attribute now: put s.Bold(…) in the element's Style, given a signal or a function of the state
 					tg.Style(mygostyle.FontWeight(mygostyle.Bold))
 				}
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if tg.Changed() {
+				tg.OnChange(func() {
+					defer touch()
 					a.setNodeStyle(n, key, func(s *model.NodeStyle) { set(s, v) })
-				}
+				})
 			}
 			toggle("B", "bold", st.Bold, func(s *model.NodeStyle, on bool) { s.Bold = on })
 			toggle("I", "italic", st.Italic, func(s *model.NodeStyle, on bool) { s.Italic = on })

@@ -281,12 +281,10 @@ func nextMarker(m string) string {
 func (a *app) markerPanel() {
 	n, _ := a.selectedNode()
 	ui.Column().Key("markers").Style(style.Padding(16), style.Gap(12)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if n == nil {
 			ui.Text("选择一个主题添加标记").Style(style.TextColor(style.Palette.TextMuted))
 		}
 		a.markerLegend()
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, g := range markerGroups {
 			ui.Text(g.name).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted))
 			ui.Row().Key(g.id).Style(style.Wrap(true), style.Gap(6)).Children(func() {
@@ -295,14 +293,11 @@ func (a *app) markerPanel() {
 					on := n != nil && slices.Contains(n.Markers, m)
 					b := ui.Box().Key(m).Style(style.Padding(3), style.Radius(999), style.Cursor(style.CursorPointer)).
 						Label(markerName(m)).Tooltip(markerName(m))
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					if on {
-						// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 						b.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Accent))
 					} else {
 						b.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 					}
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 					if b.Clicked() && n != nil {
 						a.toggleMarker(n, m)
 					}

@@ -64,15 +64,12 @@ func (a *app) toMain(fn func(m *app)) {
 // and the search of everything, which opens a map here.
 func (a *app) secondBar() {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.TitleBar() returns a ui.Reader[ui.TitleBar] in 1.0: read it with Get in a binding to follow it
-	bar := c.TitleBar()
-	// TODO(mygo 1.0): .Padding(max(10, bar.Right)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	bar := c.TitleBar().Get()
 	ui.Row().Key("top-bar").Style(s.Height(toolbarHeight), s.Padding(0, max(10, bar.Right), 0, max(12, bar.Left+6)), s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill), s.ZIndex(20)).DragWindow().Children(func() {
 		side := "收起侧栏"
 		if a.cfg.HideTree {
 			side = "显示侧栏"
 		}
-		// TODO(mygo 1.0): this handler changes a.cfg.HideTree, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		kubaiKey("sidebar", side, side, false, true).OnClick(func() {
 			a.cfg.HideTree = !a.cfg.HideTree
 		})
@@ -153,14 +150,14 @@ func (d *desktop) OpenMapWindow(path string) {
 		MinHeight:     480,
 		TitleBarStyle: mygo.TitleBarHiddenInset,
 		Vibrancy:      mygo.VibrancySidebar,
-		Content:       ui.View(b.view),
+		Content:       ui.View(bridged(b.view)),
 	})
 	plat.w = w
-	b.post = func(fn func()) { w.Update(fn) }
+	b.post = func(fn func()) { winUpdate(w, fn) }
 	b.async = func(work func() (any, error), done func(any, error)) {
 		go func() {
 			v, err := guarded(work)
-			w.Update(func() {
+			winUpdate(w, func() {
 				b.panicked(err)
 				done(v, err)
 			})
@@ -174,9 +171,8 @@ func (d *desktop) OpenMapWindow(path string) {
 	w.OnClosed(func() {
 		b.flush()
 		delete(d.maps, w)
-		d.win.Update(func() {}) // the main window reads what it wrote
+		winUpdate(d.win, func() {}) // the main window reads what it wrote
 	})
-	w.Style(s.Align(s.Center), s.Justify(s.Center))
 	w.Show()
 	w.Focus()
 }

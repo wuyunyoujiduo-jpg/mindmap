@@ -146,28 +146,35 @@ func (a *app) drawImage() (img *image.RGBA, scale float32, err error) {
 
 // exportMenu is the menu of the canvas's export button.
 func (a *app) exportMenu(m *ui.Menu) {
-	if m.Item("导出为图片…").Shortcut(ui.Cmd|ui.Shift, ui.KeyE).Chosen() {
+	m.Item("导出为图片…").Shortcut(ui.Cmd|ui.Shift, ui.KeyE).OnClick(func() {
+		defer touch()
 		a.later(a.askExportImage)
-	}
-	if m.Item("导出为 Markdown…").Chosen() {
+	})
+	m.Item("导出为 Markdown…").OnClick(func() {
+		defer touch()
 		a.later(a.askExportMarkdown)
-	}
-	if m.Item("导出为 XMind…").Chosen() {
+	})
+	m.Item("导出为 XMind…").OnClick(func() {
+		defer touch()
 		a.later(a.askExportXMind)
-	}
-	if m.Item("导出为 OPML…").Chosen() {
+	})
+	m.Item("导出为 OPML…").OnClick(func() {
+		defer touch()
 		a.later(a.askExportOPML)
-	}
-	if m.Item("导出任务到日历（.ics）…").Chosen() {
+	})
+	m.Item("导出任务到日历（.ics）…").OnClick(func() {
+		defer touch()
 		a.later(a.askExportICS)
-	}
-	if m.Item("导出演说为 PDF…").Chosen() {
+	})
+	m.Item("导出演说为 PDF…").OnClick(func() {
+		defer touch()
 		a.later(a.askExportSlides)
-	}
+	})
 	m.Separator()
-	if m.Item("复制当前画布为 Markdown").Shortcut(ui.Cmd|ui.Shift, ui.KeyC).Chosen() {
+	m.Item("复制当前画布为 Markdown").Shortcut(ui.Cmd|ui.Shift, ui.KeyC).OnClick(func() {
+		defer touch()
 		a.later(a.copyMarkdown)
-	}
+	})
 }
 
 // exportTo asks where to save the open map as a file of the extension,

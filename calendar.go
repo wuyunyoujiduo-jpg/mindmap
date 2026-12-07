@@ -156,22 +156,14 @@ func (a *app) eventBlock(w weekTask, d time.Time) {
 	top := float32(w.from*hourHeight) / 60
 	height := float32(w.to-w.from)*hourHeight/60 - 2
 	left, width := 100*float32(w.lane)/float32(w.lanes), 100/float32(w.lanes)
-	// TODO(mygo 1.0): .Top(top + 1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .LeftPercent(left) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LeftPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .WidthPercent(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(t.Background.MixOklab(col, 0.07)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .BorderColor(col.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.Column().Key("event:"+e.ID+d.Format("0102")).Style(style.Position(style.Absolute), style.Top(top+1), style.Height(height), style.Left(style.Percent(left)), style.Width(style.Percent(width)), style.Padding(3, 6), style.Radius(radiusSmall), style.Overflow(style.Clip), style.Cursor(style.CursorPointer), style.Background(t.Background.MixOklab(col, 0.07)), style.ZIndex(1), style.BorderColor(col.Alpha(0.6)), style.BorderWidth(0, 0, 0, 2)).Label("日程 " + e.Title).Tooltip(eventSaid(e))
 	hoverLook(b)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	b.Style(style.Hover(style.Background(t.Background.MixOklab(col, 0.12))))
 	b.OnClick(func() {
 		a.tell(eventSaid(e))
 	})
 	b.Children(func() {
 		ui.Text(cmpOr(e.Title, "无标题")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).PassThrough(true)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if height >= 34 {
 			ui.Text(e.Start.Format("15:04")+"–"+e.End.Format("15:04")).Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.FontFeatures("tnum"), style.SingleLine(true)).PassThrough(true)
 		}
@@ -183,14 +175,12 @@ func (a *app) eventChip(e *syscal.Event, d time.Time) {
 	c := ui.Current()
 	t := c.Theme()
 	col := eventColor(t, e)
-	// TODO(mygo 1.0): .Background(t.Background.MixOklab(col, 0.07)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.Row().Key("event:"+e.ID+d.Format("0102")).Style(style.Gap(5), style.Padding(2, 6), style.Radius(radiusSmall), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(t.Background.MixOklab(col, 0.07))).Label("日程 " + e.Title).Tooltip(eventSaid(e))
 	hoverLook(b)
 	b.OnClick(func() {
 		a.tell(eventSaid(e))
 	})
 	b.Children(func() {
-		// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Width(6), style.Height(6)).Style(style.Radius(3), style.Background(col), style.NoShrink(true))
 		ui.Text(cmpOr(e.Title, "无标题")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
 	})

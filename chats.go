@@ -198,9 +198,10 @@ func (a *app) chatsMenu(m *ui.Menu) {
 			if chat.ID == a.ai.chatID {
 				label = "✓ " + label
 			}
-			if m.Item(label).Chosen() {
+			m.Item(label).OnClick(func() {
+				defer touch()
 				a.restoreChat(key, chat)
-			}
+			})
 		}
 	}).Disabled(a.ai.busy)
 }

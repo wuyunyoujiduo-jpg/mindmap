@@ -165,10 +165,12 @@ func (a *app) agentsView() {
 			figures(figure{count[model.LogSession], "次会话"}, figure{count[model.LogDecision], "条决策"}, figure{count[model.LogTask], "条待办"})
 		}
 		ui.Spacer()
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if len(items) > 0 && textLink("复制成记录", "把这些复制成一段 Markdown").Clicked() {
-			a.plat.CopyText(agentsReport(items, day))
-			a.tell("已复制，可以粘贴到别处")
+		if len(items) > 0 {
+			textLink("复制成记录", "把这些复制成一段 Markdown").OnClick(func() {
+				defer touch()
+				a.plat.CopyText(agentsReport(items, day))
+				a.tell("已复制，可以粘贴到别处")
+			})
 		}
 	})
 	if len(items) == 0 {
@@ -177,7 +179,6 @@ func (a *app) agentsView() {
 			title = "这个项目还没有 AI 的记录"
 		}
 		emptyState("agents", "sparkles", title, sub, func() {
-			// TODO(mygo 1.0): this handler changes a.mcpOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			textKey("连接 AI 编程工具…", "连接 AI 编程工具", "怎样让 AI 把做了什么记到这里").OnClick(func() {
 				a.mcpOpen = true
 			})
@@ -193,9 +194,7 @@ func (a *app) agentsView() {
 	items = items[:min(len(items), max(a.tasks.agentsShown, agentsStep))]
 	defer func() {
 		if rest := len(all) - len(items); rest > 0 {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			ui.Column().Key("agents-more").Style(style.Padding(12, 0, 4)).Style(style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-				// TODO(mygo 1.0): this handler changes a.tasks.agentsShown, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				textKey(fmt.Sprintf("再显示 %d 条", min(rest, agentsStep)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").OnClick(func() {
 					a.tasks.agentsShown = len(items) + agentsStep
 				})
@@ -212,7 +211,6 @@ func (a *app) agentsView() {
 		}
 		dayItems := items[i:j]
 		i = j
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Column().Key("day:" + d.Format("2006-01-02")).Style(style.Margin(14, 0, 0)).Style(style.Width(style.Fill)).Children(func() {
 			trayHead("head", agentDay(d, day), fmt.Sprint(len(dayItems)), nil)
 			var order []string
@@ -224,9 +222,7 @@ func (a *app) agentsView() {
 				by[it.path] = append(by[it.path], it)
 			}
 			for _, path := range order {
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Column().Key("of:" + path).Style(style.Width(style.Fill)).Style(style.Margin(0, 0, 8)).Children(func() {
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if one == "" {
 						ui.Row().Key("project").Style(style.Height(30), style.Padding(0, 6), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 							mapDot(a.mapColor(path), 8)
@@ -265,43 +261,31 @@ func (a *app) agentRow(it agentItem, now time.Time) {
 		if e.Kind == model.LogDecision {
 			bg, ink = style.Palette.Accent.Alpha(0.1), t.Accent.MixOklab(t.Text, 0.25)
 		}
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Box().Key("kind").Style(style.Width(40), style.Height(22)).Style(style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.Background(bg), style.NoShrink(true)).Style(style.Margin(2, 0, 0)).PassThrough(true).Children(func() {
 			ui.Text(agentKind(e.Kind)).Style(style.FontSize(textCaption), style.TextColor(ink), style.NoWrap(true))
 		})
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		ui.Column().Style(style.Gap(3), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Style(style.Padding(3, 0, 0)).PassThrough(true).Children(func() {
 			text := ui.Text(library.Mask(e.Text)).Style(style.FontSize(textBody), style.LineHeight(1.45))
 			if e.Kind == model.LogSession {
-				// TODO(mygo 1.0): .MaxLines is an attribute now: put s.MaxLines(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Wrap is an attribute now: put s.Wrap(…) in the element's Style, given a signal or a function of the state
 				text.Style(style.Wrap(true)).Style(style.MaxLines(4))
 			} else {
-				// TODO(mygo 1.0): .SingleLine is an attribute now: put s.SingleLine(…) in the element's Style, given a signal or a function of the state
 				text.Style(style.SingleLine(true))
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if under := a.agentUnder(it); under != "" {
 				ui.Text(under).Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.SingleLine(true))
 			}
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if e.At.After(a.tasks.agentsSeenWas) && !a.tasks.agentsSeenWas.IsZero() {
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Box().Key("new").Style(style.Width(6), style.Height(6)).Style(style.Radius(3), style.Background(style.Palette.Accent), style.NoShrink(true)).Style(style.Margin(9, 0, 0)).Label("新的")
 		}
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Text(e.At.Local().Format("15:04")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true)).Style(style.Margin(5, 0, 0)).PassThrough(true)
 		// One key for all that can be done, as the pointer's other key.
-		// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		more := ui.Box().Key("more").Style(style.Width(26), style.Height(26)).Style(style.Radius(radiusPill), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Background(style.Palette.
 			Text.Alpha(0))).Label("操作 " + e.Text).Tooltip("打开、删去…")
 
 		hoverLook(more)
 		dots := style.Palette.TextMuted.Alpha(0.7)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if more.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			more.Style(style.Background(style.Palette.Text.Alpha(0.06)))
 			dots = style.Palette.Text
 		}
@@ -382,17 +366,22 @@ func (a *app) openAgentItem(it agentItem) {
 // agentMenu is the menu of an entry.
 func (a *app) agentMenu(m *ui.Menu, it agentItem) {
 	e := it.e
-	if m.Item("打开").Chosen() {
+	m.Item("打开").OnClick(func() {
+		defer touch()
 		a.later(func() { a.openAgentItem(it) })
-	}
-	if m.Item("打开导图").Chosen() {
+	})
+	m.Item("打开导图").OnClick(func() {
+		defer touch()
 		a.later(func() { _ = a.open(it.path) })
-	}
-	if e.Kind == model.LogEdit && m.Item("看历史版本…").Chosen() {
-		a.later(func() {
-			if a.open(it.path) == nil {
-				a.openHistory()
-			}
+	})
+	if e.Kind == model.LogEdit {
+		m.Item("看历史版本…").OnClick(func() {
+			defer touch()
+			a.later(func() {
+				if a.open(it.path) == nil {
+					a.openHistory()
+				}
+			})
 		})
 	}
 	m.Separator()
@@ -405,9 +394,10 @@ func (a *app) agentMenu(m *ui.Menu, it agentItem) {
 	case model.LogIdea:
 		word = "删除这条想法"
 	}
-	if m.Item(word).Chosen() {
+	m.Item(word).OnClick(func() {
+		defer touch()
 		a.later(func() { a.takeBack(it) })
-	}
+	})
 }
 
 // takeBack undoes what an entry reported: a task written down is taken
@@ -530,11 +520,8 @@ func (a *app) agentsLine() {
 		return
 	}
 
-	// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.07)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 	row := ui.Row().Key("agents-line").Style(style.MinHeight(36), style.Padding(6, 10), style.Gap(8), style.Radius(radiusRow), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer), style.Background(style.Palette.
-		Accent.Alpha(0.07))).Label("AI 动态").Transition(rowMotion)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+		Accent.Alpha(0.07))).Label("AI 动态").Style(rowMotion)
 	row.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.11))))
 	row.OnClick(func() {
 		a.later(func() { a.showAgents("") })

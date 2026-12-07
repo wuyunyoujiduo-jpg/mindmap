@@ -24,7 +24,6 @@ var settingsIcons = map[string]string{"通用": "sliders", "资料整理": "spar
 func (a *app) phoneSettings(tabs []string) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !a.settingsOpen {
 		ui.Box().Key("settings").Style(s.Width(0), s.Height(0))
 		return
@@ -37,9 +36,6 @@ func (a *app) phoneSettings(tabs []string) {
 			a.settingsHome = true
 		}
 	}
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 	page := ui.Column().Key("settings").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.ZIndex(40), s.Background(cardColor(t))).
 		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{X: 24}})
 	ui.Shortcut(0, ui.KeyEscape, func // a phone's back: a part to the list, the list away
@@ -56,8 +52,7 @@ func (a *app) phoneSettings(tabs []string) {
 		if !home {
 			name = tabs[a.settingsTab]
 		}
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		ui.ScrollView().Key("settings-page:"+name).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill), s.Gap(22)).Style(s.Padding(14, 16, 30)).Label(name).Children(func() {
+		scrollView().Key("settings-page:"+name).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill), s.Gap(22)).Style(s.Padding(14, 16, 30)).Label(name).Children(func() {
 			ui.Text(name).Style(s.FontSize(30), s.FontWeight(700), s.LetterSpacing(-0.7), s.Margin(0, 4))
 			if home {
 				a.settingsList(tabs)
@@ -120,7 +115,6 @@ func (a *app) settingsList(tabs []string) {
 		}
 		groups = append(groups, last)
 	}
-	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for gi, g := range groups {
 		raise(ui.Column().Key(fmt.Sprint("parts", gi)).Style(s.Radius(radiusCard), s.Width(s.Fill)), c.Theme()).Children(func() {
 			for i, p := range g {
@@ -142,20 +136,16 @@ func navRow(icon, name, says string, last bool) ui.Element {
 	if icon == "" { // in a block of rows, which has its own sides (rowsField)
 		in = 0
 	}
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	row.Style(s.Padding(0, 0, 0, in))
 	press(row, 0.985)
 	row.Children(func() {
 		if icon != "" {
-			// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(s.Width(30), s.Height(30)).Style(s.Radius(8), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).PassThrough(true).Children(func() {
 				kubaiIcon(icon, 20, false)
 			})
 		}
 		line := ui.Row().Style(s.MinHeight(52), s.Padding(0, in, 0, 0), s.Gap(8), s.Align(s.Center), s.Grow(1), s.MinWidth(0)).PassThrough(true)
 		if !last {
-			// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
 			line.Style(s.BorderWidth(0, 0, 1, 0)).Style(s.BorderColor(hairline(t)))
 		}
 		line.Children(func() {

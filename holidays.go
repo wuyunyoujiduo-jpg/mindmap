@@ -249,7 +249,6 @@ func holidayMark(d time.Time) {
 	if !h.Off {
 		word, col, says = "班", style.Palette.Danger, h.Name+"调休，上班"
 	}
-	// TODO(mygo 1.0): .Background(col.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Key("holiday-mark").Style(style.Padding(0, 3), style.Radius(4), style.Background(col.Alpha(0.12)), style.NoShrink(true)).Tooltip(says).Label(word + " " + says).Children(func() {
 		ui.Text(word).Style(style.FontSize(textCaption-1), style.FontWeight(700), style.TextColor(col), style.NoWrap(true))
 	})

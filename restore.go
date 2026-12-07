@@ -346,17 +346,14 @@ func (a *app) restoreRows() {
 			if b.before {
 				name = b.day.Format("2006-01-02 15:04") + " · 恢复前"
 			}
-			// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 			k := c.Key(b.path)
 			setRow(k, name, sizeWord(b.size), func() {
-				// TODO(mygo 1.0): this handler changes a.restoreAsk, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				button(k, "恢复…").Tooltip("把导图文件夹换回这份备份的样子").OnClick(func() {
 					a.restoreAsk = b.path
 				})
 			})
 		}
 	})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !onPhone {
 		ui.Row().Children(func() {
 			textKey("从其他备份文件恢复…", "从其他备份文件恢复", "选一个 MyMind 备份的 zip 文件").OnClick(func() {
@@ -393,7 +390,6 @@ func (a *app) restoreConfirm() {
 	says := "导图文件夹（含收集）会换回这份备份的样子，之后新建和改过的内容会先存进一份「恢复前」的备份，恢复后也可以撤销。"
 	// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.AlertDialog returns nothing in 1.0: each button is a ui.AlertButton{Label, Destructive, OnClick} that runs what it does; Escape closes the alert, running none
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if ui.AlertDialog(&open, "恢复到 "+day+" 的备份？", says, "取消", "恢复") == 1 {
 		a.restoreBackup(a.restoreAsk, false)
 	}

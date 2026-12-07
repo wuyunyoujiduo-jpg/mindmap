@@ -355,28 +355,22 @@ func drawWordIcon(p *ui.Painter, cx, cy, h, w float32, ic icon, col style.Color)
 func iconButton(ic icon, label, tip string, size float32, enabled bool) ui.Element {
 	// Round, as the keys of words are pills; it lights up under the
 	// pointer and gives when pressed.
-	// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.Box().Key(label).Style(style.Width(size), style.Height(size)).Style(style.Radius(radiusPill), style.NoShrink(true), style.Background(style.Palette.
 		Text.Alpha(0))).Label(label).Tooltip(tip)
 
 	hoverLook(b)
 	col := style.Palette.Text
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case !enabled:
 		col = style.Palette.Text.Alpha(0.3)
 	case b.Pressed():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Style(style.Background(style.Palette.Accent.Alpha(0.16)))
 		col = style.Palette.Accent
 	case b.Hovered(): // a breath of the accent, the icon in it (0.114)
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Style(style.Background(style.Palette.Accent.Alpha(0.09)))
 		col = style.Palette.Accent
 	}
 	if enabled {
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 		b.Style(style.Cursor(style.CursorPointer))
 		press(b, 0.92)
 	}
@@ -407,7 +401,6 @@ func (a *app) taskCheck(n *model.Node, size float32) ui.Element {
 		// central one's as dark: the panel says the state there.
 		b.Tooltip(tip)
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hover := b.Hovered()
 	b.OnClick(func() {
 		id := n.ID
@@ -467,10 +460,8 @@ func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
 	c := ui.Current()
 	t := c.Theme()
 	mark := ui.Box().Key("note-mark").Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true), style.Radius(4), style.Cursor(style.CursorPointer)).Label("编辑备注")
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hover := mark.Hovered()
 	if hover {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		mark.Style(style.Background(col.Alpha(0.15)))
 	}
 	// A few lines, lightly: it says there is a note, no more.
@@ -481,12 +472,10 @@ func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
 			p.Line(r.X+r.W*0.19, y, r.X+r.W*(0.19+k), y, w, ink)
 		}
 	})
-	// TODO(mygo 1.0): this handler changes a.noteEditing, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	mark.OnClick(func() {
 		a.noteEditing = n.ID
 	})
 	peek := hover && a.noteEditing != n.ID
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if peek {
 		// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep peek in a *ui.Signal and pass it
 		ui.PopoverBase(mark, &peek, func(panel ui.Element) {
@@ -497,7 +486,6 @@ func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
 				if r := []rune(note); len(r) > 600 {
 					note = string(r[:600]) + "…"
 				}
-				// TODO(mygo 1.0): markdownView no longer takes a context: give the key to the element it makes with .Key
 				markdownView(note, 13)
 			})
 		}).Key("note-peek")
@@ -521,13 +509,11 @@ func (a *app) notePopover(anchor ui.Element, n *model.Node) {
 				a.notePictureButton("popover", n)
 			})
 			in := a.noteEditor("popover", n, 14, "实现要点、决策、注意事项…").AutoFocus().Style(style.MinHeight(90), style.MaxHeight(360))
-			// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 			if in.Shortcut(0, ui.KeyEscape) || in.Shortcut(ui.Cmd, ui.KeyEnter) {
 				open = false
 			}
 			ui.Row().Children(func() {
 				ui.Spacer()
-				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				inkButton("完成", true).OnClick(func() {
 					open = false
 				})

@@ -141,14 +141,12 @@ func (a *app) wrapView() {
 		ui.Column().Style(style.Width(modalRoom("wrap-up", 460)), style.Gap(16)).Children(func() {
 			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 				ui.Text("收工").Style(style.FontSize(textTitle), style.FontWeight(700))
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if w.at < len(w.items) {
 					ui.Textf("%d / %d", w.at+1, len(w.items)).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.FontFeatures("tnum"))
 				}
 				ui.Spacer()
 				modalClose(&open)
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if w.at >= len(w.items) {
 				ui.Text("今天的都安排好了。").Style(style.FontSize(textBody))
 				ui.Text(wrapSaid(*w)+"。").Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))
@@ -171,7 +169,6 @@ func (a *app) wrapView() {
 					}
 					ui.Text(sub).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				})
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if d := it.date(); d != nil {
 					col := style.Palette.TextMuted
 					if d.Before(today(a.now())) {

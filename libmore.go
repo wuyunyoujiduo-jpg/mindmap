@@ -194,8 +194,7 @@ func (a *app) searchQueryVector() {
 		return
 	}
 	if wait := 400*time.Millisecond - a.now().Sub(a.libQueryAt); wait > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(wait)
+		wake(c, wait)
 		return
 	}
 	a.qPending[q] = true
@@ -216,7 +215,6 @@ func (a *app) relatedSection(clip *library.Clip) {
 	section(iconLibrary, "相关资料", nil, func() {
 		ui.Column().Style(s.Gap(4)).Children(func() {
 			for _, h := range hits {
-				// TODO(mygo 1.0): clipLink no longer takes a context: give the key to the element it makes with .Key
 				a.clipLink(h.Clip)
 			}
 		})
@@ -233,7 +231,6 @@ func (a *app) clipLink(clip *library.Clip) {
 	row.Children(func() {
 		glyph(kindIcon(clip.Kind), 13, s.Palette.Accent)
 		ui.Text(clip.Label()).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if clip.Desc != "" {
 			ui.Text(library.Mask(clip.Desc)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Shrink(2), s.MinWidth(0))
 		}
@@ -268,7 +265,6 @@ func (a *app) nodeRelatedSection(n *model.Node) {
 	}
 	field("可能相关", func() {
 		ui.Column().Style(s.Gap(4)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, h := range clips {
 				clip := h.Clip
 				ui.Row().Key("nc"+clip.ID).Style(s.Gap(6), s.Align(s.Center)).Children(func() {
@@ -278,7 +274,6 @@ func (a *app) nodeRelatedSection(n *model.Node) {
 					})
 				})
 			}
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, p := range nodes {
 				p := p
 				ui.Row().Key("nn"+p.id).Style(s.Gap(6), s.Align(s.Center)).Children(func() {
@@ -355,7 +350,6 @@ func (a *app) clipPlacesSection(clip *library.Clip) {
 	}
 	section(iconMap, title, func() {
 		// Later, for one not placed yet: it waits on 今天 till it is.
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case len(back) > 0:
 		case clip.ToPlace:
@@ -370,7 +364,6 @@ func (a *app) clipPlacesSection(clip *library.Clip) {
 		})
 	}, func() {
 		ui.Column().Style(s.Gap(4)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, b := range back {
 				row := ui.Row().Key(fmt.Sprint("cb", i)).Style(s.Gap(6), s.Cursor(s.CursorPointer), s.MinHeight(fingerRow()), s.Align(s.Center)).Label("前往 " + b.title)
 				row.OnClick(func() {
@@ -386,16 +379,13 @@ func (a *app) clipPlacesSection(clip *library.Clip) {
 				return
 			}
 			places := a.placesOf(clip)
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(places) == 0 {
 				ui.Text("挂到导图的主题上，资料就和项目串起来了").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 				return
 			}
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, p := range places {
 				ui.Row().Key(fmt.Sprint("place", i)).Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 					ui.Text("建议："+p.title).Style(s.FontSize(12), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.MaxLines(2))
-					// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
 					button("挂上").Style(s.FontSize(11)).Tooltip("把这条资料挂到「" + p.title + "」").OnClick(func() {
 						p := p
 						a.later(func() {
@@ -481,14 +471,12 @@ func (a *app) embedSettings() {
 	}
 	field("离线插件", func() {
 		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case a.cfg.EmbedURL == "":
 				a.pluginSettings()
 			case a.cfg.EmbedURL != "":
 				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text("正在使用外部向量模型 "+a.cfg.EmbedModel).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-					// TODO(mygo 1.0): this handler changes a.cfg.EmbedURL, a.cfg.EmbedKey, a.cfg.EmbedModel, a.embedDrafts, a.embedErr, a.embedTest, a.qvecs, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					button("改用离线插件").Style(s.FontSize(12)).OnClick(func() {
 						a.cfg.EmbedURL, a.cfg.EmbedKey, a.cfg.EmbedModel = "", "", ""
 						a.embedDrafts = [3]string{}
@@ -503,8 +491,6 @@ func (a *app) embedSettings() {
 	rowsField("外部向量模型", "更准；支持任何 OpenAI 兼容的 /embeddings 接口。填了就用它，不用离线插件。", func() {
 		setRow("常用的", "点一个填上地址和模型", func() {
 			for _, p := range embedPresets {
-				// TODO(mygo 1.0): this handler changes d[0], d[2], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
 				button(p.name).Style(s.FontSize(12)).Tooltip(p.note).OnClick(func() {
 					d[0], d[2] = p.url, p.model
 				})
@@ -512,18 +498,15 @@ func (a *app) embedSettings() {
 		})
 		setLine()
 		setRow("接口地址", "", func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d[0] in a *ui.Signal and pass it
-			ui.TextInput(&d[0]).Placeholder("如 http://localhost:11434/v1").Key("embed-url").Label("向量接口地址").Style(s.Width(280))
+			textInput(&d[0]).Placeholder("如 http://localhost:11434/v1").Key("embed-url").Label("向量接口地址").Style(s.Width(280))
 		})
 		setLine()
 		setRow("API Key", "Ollama 不需要", func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d[1] in a *ui.Signal and pass it
-			ui.TextInput(&d[1]).Password(true).Placeholder("sk-…").Key("embed-key").Label("向量 API Key").Style(s.Width(280))
+			textInput(&d[1]).Password(true).Placeholder("sk-…").Key("embed-key").Label("向量 API Key").Style(s.Width(280))
 		})
 		setLine()
 		setRow("模型", "", func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d[2] in a *ui.Signal and pass it
-			ui.TextInput(&d[2]).Placeholder("如 bge-m3").Key("embed-model").Label("向量模型").Style(s.Width(280))
+			textInput(&d[2]).Placeholder("如 bge-m3").Key("embed-model").Label("向量模型").Style(s.Width(280))
 		})
 		setLine()
 		ui.Column().Style(s.Padding(12, 0), s.Width(s.Fill)).Children(func() {
@@ -549,7 +532,6 @@ func (a *app) embedSettings() {
 						})
 					}
 				})
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if a.embedTest != "" {
 					col := s.Palette.TextMuted
 					if strings.HasPrefix(a.embedTest, "✕") {
@@ -609,10 +591,12 @@ func (a *app) backupSettings() {
 		}
 		setRow("备份到", where, func() {
 			ui.Row().Style(s.Gap(6)).Children(func() {
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if !onPhone && button(revealWord()).Tooltip("打开备份所在的文件夹").Clicked() {
-					_ = os.MkdirAll(dir, 0o755)
-					a.plat.ShowInFolder(dir)
+				if !onPhone {
+					button(revealWord()).Tooltip("打开备份所在的文件夹").OnClick(func() {
+						defer touch()
+						_ = os.MkdirAll(dir, 0o755)
+						a.plat.ShowInFolder(dir)
+					})
 				}
 				button("更换…").Tooltip("更换自动备份的文件夹").OnClick(func() {
 					pick()
@@ -628,7 +612,6 @@ func (a *app) backupSettings() {
 			}
 		}
 		setRow("上次备份", last, nil)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.backupErr != "" {
 			setLine()
 			ui.Text("自动备份失败："+a.backupErr).Style(s.FontSize(textSmall), s.TextColor(s.Palette.Danger), s.Margin(10, 0))
@@ -743,7 +726,6 @@ func (a *app) clipMentions(clip *library.Clip) {
 				a.later(func() { a.libSel, a.libTagText = id, "" })
 			})
 			row.Children(func() {
-				// TODO(mygo 1.0): .Background(clipColor(cl.Kind)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(s.Width(6), s.Height(6)).Style(s.Radius(3), s.Background(clipColor(cl.Kind)), s.NoShrink(true))
 				ui.Text(cl.Label()).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
 			})

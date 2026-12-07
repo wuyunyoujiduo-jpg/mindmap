@@ -127,13 +127,11 @@ func (a *app) focusBar() {
 	}
 
 	path := a.doc.Path(f.ID)
-	// TODO(mygo 1.0): .MaxWidth(a.vp.W - 24) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("focus-bar").Style(style.Position(style.Absolute), style.Top(54), style.Left(12), style.MaxWidth(a.vp.W-24), style.Padding(4, 6, 4, 12), style.Gap(4), style.Align(style.Center), style.Radius(8), style.Background(style.Palette.
 		Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
 		Border)).
 		Children(func() {
 			ui.Text("聚焦").Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.Accent))
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, n := range path {
 				title := n.Title
 				if title == "" {
@@ -296,7 +294,6 @@ func (a *app) multiPanel() {
 		ui.Field("任务状态", func() {
 			ui.Row().Style(style.Wrap(true), style.Gap(6)).Children(func() {
 				for _, s := range model.Statuses {
-					// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
 					button(s.Label()).OnClick(func() {
 						a.setStatusAll(s)
 					})
@@ -310,7 +307,6 @@ func (a *app) multiPanel() {
 					for _, n := range sel {
 						all = all && n.HasTag(tag)
 					}
-					// TODO(mygo 1.0): tagChip no longer takes a context: give the key to the element it makes with .Key
 					tagChip(tag, tag, all, 12).Label("标签 " + tag).OnClick(func() {
 						a.toggleTagAll(tag)
 					})
@@ -525,17 +521,20 @@ func (a *app) expandTo(depth int) {
 
 // levelMenu folds the map to a level, or opens it all (⌥1–9, ⌥0).
 func (a *app) levelMenu(m *ui.Menu) {
-	if m.Item("全部折叠（只看中心主题）").Chosen() {
+	m.Item("全部折叠（只看中心主题）").OnClick(func() {
+		defer touch()
 		a.later(a.foldAll)
-	}
+	})
 	for i := 1; i <= 4; i++ {
-		if m.Item(fmt.Sprintf("展开到第 %d 层", i)).Shortcut(ui.Alt, ui.Key0+ui.Key(i)).Chosen() {
+		m.Item(fmt.Sprintf("展开到第 %d 层", i)).Shortcut(ui.Alt, ui.Key0+ui.Key(i)).OnClick(func() {
+			defer touch()
 			a.later(func() { a.expandTo(i) })
-		}
+		})
 	}
-	if m.Item("全部展开").Shortcut(ui.Alt, ui.Key0).Chosen() {
+	m.Item("全部展开").Shortcut(ui.Alt, ui.Key0).OnClick(func() {
+		defer touch()
 		a.later(func() { a.expandTo(0) })
-	}
+	})
 }
 
 // foldAll folds the map to its center topic.

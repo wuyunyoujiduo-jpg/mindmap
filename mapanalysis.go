@@ -252,9 +252,7 @@ func (a *app) mapAnalysisSection() {
 	// bare spinner, there from the first frame).
 	other := a.mapWorking != "" && a.mapWorking != a.path
 	spin := waitShown("map-analysis-other", other)
-	// TODO(mygo 1.0): section no longer takes a context: give the key to the element it makes with .Key
 	section(iconSparkle, "AI 分析", func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case a.mapWorking == a.path: // said in the card, by its steps
 		case other:
@@ -279,13 +277,14 @@ func (a *app) mapAnalysisSection() {
 		} else {
 			stageOver("map-analysis")
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.mapErr != "" {
 			ui.Row().Key("failed").Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 				ui.Text(a.mapErr).Style(style.FontSize(12), style.TextColor(style.Palette.Danger), style.Grow(1), style.Shrink(1), style.MinWidth(0))
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if a.mapWorking == "" && providerKey(a.cfg) != "" && sparkKey("重试", "再分析一次").Clicked() {
-					a.later(func() { a.analyzeMap(a.path) })
+				if a.mapWorking == "" && providerKey(a.cfg) != "" {
+					sparkKey("重试", "再分析一次").OnClick(func() {
+						defer touch()
+						a.later(func() { a.analyzeMap(a.path) })
+					})
 				}
 			})
 		}
@@ -297,7 +296,6 @@ func (a *app) mapAnalysisSection() {
 				a.cfg.save()
 			})
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if an == nil {
 			msg := "AI 分析这张导图后，搜索时也能按它讲的内容、同义词找到它；收集和 AI 助手也能检索到。"
 			if providerKey(a.cfg) == "" {
@@ -306,23 +304,18 @@ func (a *app) mapAnalysisSection() {
 			ui.Text(msg).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			return
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if an.Hash != a.file.ContentHash() {
 			ui.Text("导图改过了，分析是 "+an.Updated.Format("01-02 15:04")+" 的").Style(style.FontSize(11), style.TextColor(style.Palette.Warning))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if an.Desc != "" {
 			ui.Text(an.Desc).Style(style.FontSize(13)).Selectable()
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if an.Summary != "" {
 			ui.Text(an.Summary).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted)).Selectable()
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if an.Category != "" || len(an.Tags) > 0 {
 			ui.Row().Style(style.Wrap(true), style.Gap(4), style.GapY(4)).Children(func() {
 				if an.Category != "" {
-					// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Padding(1, 8), style.Radius(999), style.Background(style.Palette.Accent.Alpha(0.14))).Children(func() {
 						ui.Text(an.Category).Style(style.FontSize(11), style.TextColor(style.Palette.Accent))
 					})
@@ -332,12 +325,10 @@ func (a *app) mapAnalysisSection() {
 				}
 			})
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if words := slices.Concat(an.Keywords, an.Synonyms); len(words) > 0 {
 			ui.Text("检索词："+strings.Join(words, "、")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 		}
 		if an.Analysis != "" {
-			// TODO(mygo 1.0): markdownView no longer takes a context: give the key to the element it makes with .Key
 			markdownView(an.Analysis, 12)
 		}
 	})
@@ -499,7 +490,6 @@ func (a *app) mapRow(clip *library.Clip) {
 	path := mapPathOf(clip)
 	row := ui.Row().Style(style.Padding(8, 10), style.Gap(10), style.Radius(8), style.Cursor(style.CursorPointer)).Label("导图 " + clip.Title).
 		Tooltip("打开导图")
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	row.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 	row.OnClick(func() {
 		a.later(func() {
@@ -520,7 +510,6 @@ func (a *app) mapRow(clip *library.Clip) {
 			}
 			ui.Text(sub).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if clip.Category != "" {
 			ui.Text(clip.Category).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoWrap(true), style.NoShrink(true))
 		}

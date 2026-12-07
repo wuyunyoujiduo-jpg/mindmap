@@ -154,16 +154,12 @@ func (a *app) growKey() {
 	g := &a.collect.grow
 	s := a.growLook()
 	label := "长成分支"
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if at := s.at; at != nil {
 		label = "再长一次"
 		name := mapName(at.path)
-		// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 		chip := ui.Row().Key("grown-chip").Style(style.Height(24), style.Padding(0, 9), style.Gap(5), style.Radius(radiusSmall), style.Align(style.Center), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Background(style.Palette.
-			Accent.Alpha(0.1))).Transition(easeLook).
+			Accent.Alpha(0.1))).Style(easeLook).
 			Label("已在「" + name + "」").Tooltip("去看导图里的这一支：" + at.title)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		chip.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.18))))
 		chip.Children(func() {
 			ui.Text("已在「"+name+"」").Style(style.FontSize(textCaption), style.TextColor(style.Palette.Accent), style.MaxWidth(200), style.SingleLine(true)).PassThrough(true)
@@ -186,16 +182,13 @@ func (a *app) growKey() {
 	b := ui.Box().Key("grow-key").Style(style.Height(keyHeight), style.Padding(0, 14), style.Radius(radiusPill), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.NoShrink(true)).Label(label).Tooltip(tip)
 	on := g.tag != "" && g.done == nil
 	if on { // its sheet shows: on the accent's tint, as what is chosen
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		press(b.Style(style.Background(style.Palette.Accent.Alpha(0.12))).Transition(easeLook), 0.97)
+		press(b.Style(style.Background(style.Palette.Accent.Alpha(0.12))).Style(easeLook), 0.97)
 	} else {
 		key(b, t)
 	}
 	b.Children(func() {
 		txt := ui.Text(label).Style(style.FontSize(textSmall), style.NoWrap(true)).PassThrough(true)
 		if on {
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 			txt.Style(style.FontWeight(700)).Style(style.TextColor(style.Palette.Accent))
 		}
 	})
@@ -574,14 +567,11 @@ func (a *app) growSheet() {
 	t := c.Theme()
 	g := &a.collect.grow
 	part := func(name string) {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Text(name).Style(style.FontSize(textSmall), style.FontWeight(700)).Style(style.Margin(4, 0, 0))
 	}
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 	esc := !a.barOpen && !a.paletteOpen && !c.FocusTakesText() && c.Shortcut(0, ui.KeyEscape)
 	ui.Row().Key("grow-head").Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.Text("长成分支").Style(style.FontSize(textHeadline), style.FontWeight(700), style.LetterSpacing(-0.3), style.Grow(1))
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if iconButton(iconClose, "关闭长成分支", "关闭", 28, true).Clicked() || esc {
 			a.later(a.closeGrow)
 		}
@@ -590,19 +580,14 @@ func (a *app) growSheet() {
 	if g.more > 0 {
 		from += fmt.Sprintf("（最近的 %d 条，另有 %d 条没取）", len(g.ids), g.more)
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Text(from).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted)).Style(style.Margin(-6, 0, 0))
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if g.left > 0 {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Textf("另有 %d 条整条加密的，没有给 AI。", g.left).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted)).Style(style.Margin(-8, 0, 0))
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if d := g.done; d != nil {
 		ui.Text("已经是「"+d.label+"」下的一个分支。每个主题记得它的来源：在导图里点一个主题，右栏列出这几条资料。").
 			Style(style.FontSize(textSmall), style.LineHeight(1.5), style.TextColor(ink2(t)))
 		a.growLines(false)
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Row().Key("grow-done").Style(style.Gap(8)).Style(style.Margin(4, 0, 0)).Children(func() {
 			inkButton("去看看", true).OnClick(func() {
 				path, id := d.path, d.id
@@ -620,8 +605,7 @@ func (a *app) growSheet() {
 	if !ok {
 		label = "选一张导图和它的一个主题"
 	}
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	field := ui.Row().Key("grow-place").Style(style.MinHeight(36), style.Padding(8, 12), style.Gap(8), style.Radius(radiusPill), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer)).Transition(easeLook).Label("换个地方放").Tooltip("换一张导图，或它的另一个主题")
+	field := ui.Row().Key("grow-place").Style(style.MinHeight(36), style.Padding(8, 12), style.Gap(8), style.Radius(radiusPill), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer)).Style(easeLook).Label("换个地方放").Tooltip("换一张导图，或它的另一个主题")
 	fieldFace(field, t)
 	field.Children(func() {
 		if ok {
@@ -635,7 +619,6 @@ func (a *app) growSheet() {
 	})
 
 	part("AI 打算这样理")
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case g.busy:
 		stageLines("grow", []string{fmt.Sprintf("读了 #%s 的 %d 条资料", g.tag, len(g.ids))}, "AI 正在把它们理成一个分支…")
@@ -648,11 +631,9 @@ func (a *app) growSheet() {
 		}
 	}
 	// What failed stays said here, with the way to try again.
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if g.err != "" {
 		ui.Text(g.err).Key("grow-err").Style(style.FontSize(textSmall), style.LineHeight(1.5), style.TextColor(style.Palette.Danger)).Selectable()
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Row().Key("grow-keys").Style(style.Gap(8)).Style(style.Margin(4, 0, 0)).Children(func() {
 		switch {
 		case g.busy:
@@ -683,16 +664,12 @@ func (a *app) growLines(live bool) {
 		return
 	}
 	ui.Column().Key("grow-out").Style(style.Width(style.Fill)).Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, tp := range g.out.Topics {
 			in := float32(tp.Deep) * 16
-			// TODO(mygo 1.0): .Padding(in) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			row := ui.Row().Key(fmt.Sprint("o", i)).Style(style.MinHeight(34), style.Padding(6, 0, 6, in), style.Gap(8), style.Align(style.Center), style.Width(style.Fill), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0))
 			can := live && len(tp.Src) > 0
 			if can {
-				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 				row.Style(style.Cursor(style.CursorPointer)).Label("来源 " + tp.Title)
-				// TODO(mygo 1.0): this handler changes g.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				row.OnClick(func() {
 					if g.open == i {
 						g.open = -1
@@ -704,12 +681,10 @@ func (a *app) growLines(live bool) {
 			row.Children(func() {
 				txt := ui.Text(cmpOr(tp.Title, "#"+g.tag)).Style(style.FontSize(textBody), style.LineHeight(1.4), style.MaxLines(2), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).PassThrough(true)
 				if tp.Deep == 0 {
-					// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 					txt.Style(style.FontWeight(700))
 				}
 				if len(tp.Src) > 0 {
 					col := style.Palette.TextMuted
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					if can && (row.Hovered() || g.open == i) {
 						col = style.Palette.Accent
 					}
@@ -719,7 +694,6 @@ func (a *app) growLines(live bool) {
 			if !can || g.open != i {
 				continue
 			}
-			// TODO(mygo 1.0): .Padding(in + 16) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Key(fmt.Sprint("from", i)).Style(style.Padding(4, 0, 8, in+16), style.Gap(2), style.Width(style.Fill), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 				for _, id := range tp.Src {
 					cl := a.lib.Find(id)
@@ -730,7 +704,6 @@ func (a *app) growLines(live bool) {
 					src := ui.Row().Key(id).Style(style.Gap(6), style.Align(style.Center), style.Padding(2, 0), style.Width(style.Fill), style.Cursor(style.CursorPointer)).
 						Label("资料 " + name).Tooltip("看这条资料")
 					ink := style.Palette.TextMuted
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					if src.Hovered() {
 						ink = style.Palette.Text
 					}
@@ -738,7 +711,6 @@ func (a *app) growLines(live bool) {
 						mapDot(clipColor(cl.Kind), 5).PassThrough(true)
 						ui.Text(name).Style(style.FontSize(textCaption), style.TextColor(ink), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
 					})
-					// TODO(mygo 1.0): this handler changes a.libSel, a.libTagText, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					src.OnClick(func() {
 						a.libSel, a.libTagText = id, ""
 					})

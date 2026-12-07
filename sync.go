@@ -481,7 +481,6 @@ func (a *app) syncFoot() {
 	}
 	b := ui.Row().Key("sync-foot").Style(s.Padding(5, 8), s.Gap(5), s.Radius(6), s.Align(s.Center), s.Cursor(s.CursorPointer)).
 		Label("同步状态").Tooltip(tip)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))))
 	b.OnClick(func() {
 		a.later(a.openSyncSettings)
@@ -489,7 +488,6 @@ func (a *app) syncFoot() {
 	b.Children(func() {
 		// A dot that says how it stands, green, red or still gray, and the
 		// words in the monospace (0.114's look).
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case a.syncBusy:
 			liveDot("busy", s.Palette.Accent)
@@ -531,10 +529,7 @@ func (a *app) syncSettings() {
 			ui.Link("新建仓库", "").Style(s.FontSize(textSmall)).OnClick(func() {
 				a.plat.OpenURL("https://github.com/new")
 			})
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.syncDrafts[0] in a *ui.Signal and pass it
-			in := ui.TextInput(&a.syncDrafts[0]).Placeholder("用户名/仓库名").Key("sync-repo").Label("同步仓库").Style(s.Width(240))
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
+			in := textInput(&a.syncDrafts[0]).Placeholder("用户名/仓库名").Key("sync-repo").Label("同步仓库").Style(s.Width(240))
 			if in.Submitted() || in.PressedOutside() {
 				saveDrafts()
 			}
@@ -544,17 +539,13 @@ func (a *app) syncSettings() {
 			ui.Link("创建令牌", "").Style(s.FontSize(textSmall)).OnClick(func() {
 				a.plat.OpenURL("https://github.com/settings/personal-access-tokens/new")
 			})
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.syncDrafts[1] in a *ui.Signal and pass it
-			in := ui.TextInput(&a.syncDrafts[1]).Password(true).Placeholder("github_pat_…").Key("sync-token").Label("同步令牌").Style(s.Width(240))
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
+			in := textInput(&a.syncDrafts[1]).Password(true).Placeholder("github_pat_…").Key("sync-token").Label("同步令牌").Style(s.Width(240))
 			if in.Submitted() || in.PressedOutside() {
 				saveDrafts()
 			}
 		})
 	})
 	rowsField("同步", "", func() {
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		ui.Column().Style(s.Padding(12, 0, 10)).Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// Each shows its wait on itself, its words and width as they
@@ -584,7 +575,6 @@ func (a *app) syncSettings() {
 					a.syncNow()
 				}
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.syncCheck != "" {
 				col := s.Palette.TextMuted
 				switch {
@@ -604,7 +594,6 @@ func (a *app) syncSettings() {
 			})
 			// How the last sync went.
 			ui.Column().Style(s.Gap(4)).Children(func() {
-				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				switch {
 				case a.syncBusy:
 					ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -623,12 +612,10 @@ func (a *app) syncSettings() {
 					}
 					ui.Text(msg).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if n := len(a.syncLast.Skipped); n > 0 {
 					ui.Textf("%d 个文件超过 50MB，没有同步：%s", n, strings.Join(a.syncLast.Skipped, "、")).
 						Style(s.FontSize(12), s.TextColor(s.Palette.Warning))
 				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if n := len(a.syncLast.Unwritten); n > 0 {
 					ui.Textf("%d 个文件在这台电脑上写不了（文件名这个系统不接受，或文件夹不让写），先留在 GitHub 上，其余的照常同步：%s", n, strings.Join(a.syncLast.Unwritten, "、")).
 						Style(s.FontSize(12), s.TextColor(s.Palette.Warning))

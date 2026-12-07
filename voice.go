@@ -109,7 +109,6 @@ func (a *app) micKey() {
 	k := ui.Box().Key("mic").Style(s.Width(46), s.Height(46)).Style(s.Radius(radiusCard), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Cursor(s.CursorPointer), s.Background(blockFill(t))).Label(label)
 
 	if a.voice.on {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		k.Style(s.Background(s.Palette.Accent.Alpha(0.14)))
 	}
 	hoverLook(k)
@@ -127,9 +126,6 @@ func (a *app) listeningLine() {
 		return
 	}
 
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 	ui.Row().Key("listening").Style(s.Gap(8), s.Align(s.Center), s.Padding(0, 4), s.Width(s.Fill)).
 		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 8}}).Children(func() {
 		ui.Box().Style(s.Width(8), s.Height(8)).Style(s.Radius(4), s.Background(s.Palette.Accent), s.NoShrink(true))

@@ -38,3 +38,38 @@ drags, the scrolls) gets signals of its own, and leaves the bridge.
   a release or a key, never after a press or a move. A move without a
   press repaints (`Repaint`) and moves the cursor's signal, and remakes
   nothing (`internal/screenshot`, whose toolbar's keys took no click).
+
+## How a part is brought over (the bridge's words)
+
+What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
+
+- A poll is a handler: `if x.Clicked() {…}` is `x.OnClick(func() { defer
+  touch(); … })`, as `Submitted` (`OnSubmit`, on the field's own type,
+  before `Style`/`Key`), `Changed` (`OnChange`), `PressedOutside`
+  (`OnPressOutside`), a menu's `Chosen` (`m.Item(…).OnClick`). A key:
+  `ui.Shortcut(mods, key, fn)` for the window's, `el.OnShortcut(mods, key,
+  fn)` for an element's; `el.OnKey(func(ev ui.KeyEvent) bool)` for many.
+  A handler ends with `touch()` (the bridge makes the views anew).
+  `a.later(fn)` runs fn at once from a handler, and after the view is made
+  while it is made.
+- A look under the pointer is a state of the style: `s.Hover(…)`,
+  `s.Pressed(…)`, `s.Focused(…)`, `s.FocusWithin(…)` (a box round a
+  field), `s.GroupHover(…)` (a part shown when its row, `.Group()`, is
+  pointed at). What shows or is laid out only under the pointer is
+  `hovered(el)`, which makes the views anew as the pointer comes and goes.
+  `Pressed()` as state is `OnPointer`/`OnPress`; nothing is made anew
+  while the pointer is held (`held`), so what moves under a drag reads a
+  signal of its own in its style (`s.Left(func() float32 {…})`).
+- A field of the app's string: `textInput(&v)`, `textInputBase`,
+  `textArea`, `textAreaBase`. A flag or a choice a widget sets:
+  `bind(&v)` (`ui.Switch(bind(&on), label)`, `ui.Dialog(bind(&open), …)`).
+- A scroll container keeps where it was: `scrollView()`, and
+  `keptScroll(el)` for a list.
+- A wait: `wake(c, d)`; a size: `winSize(c)`; from a goroutine,
+  `winUpdate(w, fn)` or `c.Post(func() { …; touch() })`.
+- A shadow is `s.Shadow(s.BoxShadow{…})`, an inner line `inLine(col)`
+  with `Inset`; none is `s.Shadow(s.BoxShadow{})`.
+- No element comes in or goes with an animation (`s.Enter`, `s.Exit`):
+  made anew at each change, it would come in again at every click. Colors
+  glide (`easeLook`, `hoverLook`), a key gives (`press`).
+- `el.Focus()` in a view is `el.AutoFocus()`.

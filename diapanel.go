@@ -26,14 +26,12 @@ func (a *app) diaPanel() {
 	changed := a.diaChanges(f).changed
 	head := func(over, title string) {
 		if over != "" {
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Text(over).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted)).Style(style.Margin(0, 0, -8))
 		}
 		ui.Text(title).Style(style.FontSize(textHeadline+2), style.FontWeight(700), style.LetterSpacing(-0.5), style.LineHeight(1.25))
 	}
 	say := func(text string) {
 		if text != "" {
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Text(text).Style(style.FontSize(textSmall+0.5), style.TextColor(ink2(t)), style.LineHeight(1.55)).Style(style.Margin(-6, 0, 0))
 		}
 	}
@@ -63,9 +61,7 @@ func (a *app) diaPanel() {
 		n, _ := strconv.Atoi(strings.TrimPrefix(a.dia.pick, prefix))
 		return n
 	}
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	ui.Column().Key(fmt.Sprint("dia-panel", a.dia.kind, a.dia.pick, a.dia.way, a.dia.step, a.dia.cas)).Style(style.Padding(4, 16, 20)).Style(style.Gap(14)).Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case a.diaBusy == f.Node:
 			head("", cmpOr(f.Title, "图解"))
@@ -152,7 +148,6 @@ func (a *app) diaPanel() {
 					if cs.Gap {
 						ui.Box().Style(style.Width(8), style.Height(8)).Style(style.Radius(4), style.Background(style.Palette.Warning))
 					}
-					// TODO(mygo 1.0): .TextColor(t.Text.MixOklab(t.TextMuted, 0.45)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text("结果").Style(style.FontSize(textSmall), style.FontWeight(700), style.TextColor(t.Text.MixOklab(t.TextMuted, 0.45)))
 				})
 				ui.Text(cs.Result).Style(style.FontSize(textSmall+0.5), style.TextColor(ink2(t)), style.LineHeight(1.55), style.Padding(0, 4))
@@ -265,13 +260,10 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 	if under > 0 {
 		from = fmt.Sprintf("照这个主题和下面 %d 个主题画的", under)
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Text(from+" · "+whenLabel(f.Drawn, a.now())).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted)).Style(style.Margin(-8, 0, 0))
 
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if f.Partial {
 		ui.Row().Key("partial").Style(style.Width(style.Fill), style.Padding(8, 10), style.Gap(8), style.Radius(radiusPill), style.Background(blockFill(t))).Children(func() {
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Box().Style(style.Width(8), style.Height(8)).Style(style.Radius(4), style.Background(style.Palette.Warning), style.NoShrink(true)).Style(style.Margin(5, 0, 0))
 			ui.Text("这一支太长，AI 只读了前面一部分。选它下面小一些的分支来画，会更全、更准。").Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.5), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		})
@@ -280,19 +272,14 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 	if compare {
 		a.compareNext(f)
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(f.Gaps) > 0 {
 		ui.Column().Key("gaps").Style(style.Width(style.Fill)).Children(func() {
 			trayHead("gaps-head", "AI 看出来的", fmt.Sprintf("%d 处没说清", len(f.Gaps)), nil)
 			for i, g := range f.Gaps {
-				// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 				row := ui.Row().Key(i).Style(style.Width(style.Fill), style.Padding(9, 4), style.Gap(10), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
 					Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label(g.Say).
 					Transition(rowMotion)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
-				// TODO(mygo 1.0): this handler changes a.dia.kind, a.dia.pick, a.dia.way, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				row.OnClick(func() {
 					if g.Row > 0 && f.Table != nil {
 						a.dia.kind, a.dia.pick, a.dia.way = "table", "row:"+strconv.Itoa(g.Row), diaRead
@@ -301,14 +288,12 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 					}
 				})
 				row.Children(func() {
-					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 					ui.Box().Style(style.Width(8), style.Height(8)).Style(style.Radius(4), style.Background(style.Palette.Warning), style.NoShrink(true)).Style(style.Margin(6, 0, 0)).PassThrough(true)
 					ui.Text(g.Say).Style(style.FontSize(textSmall+0.5), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.LineHeight(1.5)).PassThrough(true)
 				})
 			}
 		})
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(f.Cases) > 0 && !compare { // a case walks the flow, the states and the table
 		ui.Column().Key("cases").Style(style.Width(style.Fill)).Children(func() {
 			trayHead("cases-head", "拿例子走一遍", "", nil)
@@ -317,7 +302,6 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 				if cs.Gap {
 					sub = "走不通"
 				}
-				// TODO(mygo 1.0): this handler changes a.dia.cas, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				diaRow(fmt.Sprint("case:", i), cs.Title, sub, false).Label("例子 " + cs.Title).OnClick(func() {
 					a.setDiaWay(diaCase)
 					a.dia.cas = i
@@ -326,7 +310,6 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 			}
 		})
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if q := f.CompareQuiz; q != nil && compare {
 		cells := len(compareQuizRows(f.Compare, q.Col))
 		text := fmt.Sprintf("上次考「%s」：%d 格里想起 %d 格", f.Compare.Options[q.Col-1], cells, max(cells-len(q.Missed), 0))
@@ -337,7 +320,6 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 		}
 		ui.Text(text).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if q := f.Quiz; q != nil && f.Table != nil && !compare {
 		rows := len(quizRows(f.Table))
 		text := fmt.Sprintf("上次考：%d 条里想起 %d 条", rows, rows-len(q.Missed))
@@ -353,8 +335,7 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 		box := captureBox("dia-told").Style(style.MinHeight(38), style.Padding(2, 8, 2, 10))
 		var in ui.Element
 		box.Children(func() {
-			// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep a.dia.told in a *ui.Signal and pass it
-			in = ui.TextInputBase(&a.dia.told).Placeholder("比如：把验收拆成两步").Key("told").Style(style.FontSize(textSmall+0.5), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label("告诉 AI 怎么改这张图")
+			in = textInputBase(&a.dia.told).Placeholder("比如：把验收拆成两步").Key("told").Style(style.FontSize(textSmall+0.5), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label("告诉 AI 怎么改这张图")
 
 			if in.Submitted() && strings.TrimSpace(a.dia.told) != "" {
 				told := a.dia.told
@@ -374,17 +355,13 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 func diaRow(k, name, sub string, on bool) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 	row := ui.Row().Key(k).Style(style.MinHeight(42), style.Width(style.Fill), style.Padding(0, 4), style.Gap(10), style.Align(style.Center), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
 		Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label(name).
 		Transition(rowMotion)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
 	row.Children(func() {
 		txt := ui.Text(name).Style(style.FontSize(textBody), style.NoWrap(true)).PassThrough(true)
 		if on {
-			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 			txt.Style(style.FontWeight(700))
 		}
 		ui.Spacer()
@@ -402,7 +379,6 @@ func (a *app) diaSourceRow(id string, changed bool) {
 	c := ui.Current()
 	t := c.Theme()
 	n := a.file.Node(id)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if n == nil {
 		ui.Row().Key("src:"+id).Style(style.Width(style.Fill), style.Padding(10, 4), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Text("这个主题已经不在导图里了").Style(style.FontSize(textSmall), style.TextColor(style.Palette.Warning))
@@ -416,12 +392,9 @@ func (a *app) diaSourceRow(id string, changed bool) {
 			trail = append(trail, p.Title)
 		}
 	}
-	// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 	row := ui.Column().Key("src:"+id).Style(style.Width(style.Fill), style.Padding(10, 4), style.Gap(3), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
 		Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label("主题 " + n.Title).
-		Tooltip("回到导图里看这个主题").Transition(rowMotion)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+		Tooltip("回到导图里看这个主题").Style(rowMotion)
 	row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
 	row.OnClick(func() {
 		a.later(func() { a.diaSource(id) })
@@ -434,12 +407,10 @@ func (a *app) diaSourceRow(id string, changed bool) {
 		if changed {
 			ui.Text("画完之后改过，图上还是旧的").Style(style.FontSize(textCaption), style.TextColor(style.Palette.Warning)).PassThrough(true)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if note := strings.Join(strings.Fields(linkToken.ReplaceAllString(n.Note, "")), " "); note != "" {
 			if r := []rune(note); len(r) > 90 {
 				note = string(r[:90]) + "…"
 			}
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Box().Style(style.Width(style.Fill), style.Padding(6, 9), style.Radius(radiusSmall), style.Background(blockFill(t))).Style(style.Margin(4, 0, 0)).PassThrough(true).Children(func() {
 				ui.Text("备注："+library.Mask(note)).Style(style.FontSize(textCaption+0.5), style.TextColor(ink2(t)), style.LineHeight(1.5)).PassThrough(true)
 			})
@@ -457,7 +428,6 @@ func (a *app) diaObjectPanel(o diagram.Object, head func(over, title string), sa
 	if len(o.Aliases) > 0 {
 		ui.Text("也叫："+strings.Join(o.Aliases, "、")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if f := a.diaOf(a.dia.node); f != nil {
 		idx := slices.IndexFunc(f.Objects, func(p diagram.Object) bool { return p.Name == o.Name }) + 1
 		type place struct {
@@ -481,7 +451,6 @@ func (a *app) diaObjectPanel(o diagram.Object, head func(over, title string), sa
 					case "compare":
 						unit = "格"
 					}
-					// TODO(mygo 1.0): this handler changes a.dia.kind, a.dia.pick, a.dia.noun, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					diaRow("on:"+p.kind, "在"+diaKinds[p.kind]+"里看", fmt.Sprintf("%d %s", p.n, unit), false).OnClick(func() {
 						a.dia.kind, a.dia.pick, a.dia.noun = p.kind, "", idx
 					})
@@ -490,7 +459,6 @@ func (a *app) diaObjectPanel(o diagram.Object, head func(over, title string), sa
 		}
 	}
 	ms := a.mentions(o)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(ms) == 0 {
 		ui.Text("导图里没有找到写着这个词的主题。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 		return
@@ -498,7 +466,6 @@ func (a *app) diaObjectPanel(o diagram.Object, head func(over, title string), sa
 	ui.Column().Key("mentions").Style(style.Width(style.Fill)).Children(func() {
 		trayHead("mentions-head", "导图里提到它的地方", fmt.Sprintf("%d 处", len(ms)), nil)
 		var sheet *model.Document
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, m := range ms {
 			if i == 40 {
 				ui.Textf("还有 %d 处", len(ms)-i).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.Padding(8, 4))
@@ -506,15 +473,11 @@ func (a *app) diaObjectPanel(o diagram.Object, head func(over, title string), sa
 			}
 			if m.sheet != sheet && len(a.file.Sheets) > 1 { // by canvas, where the map has several
 				sheet = m.sheet
-				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				ui.Text("画布 · "+sheet.Name()).Style(style.FontSize(textCaption), style.FontWeight(700), style.TextColor(style.Palette.TextMuted)).Style(style.Padding(10, 4, 2))
 			}
-			// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 			row := ui.Column().Key(m.node.ID).Style(style.Width(style.Fill), style.Padding(9, 4), style.Gap(2), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
 				Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label("提到 " + m.node.Title).
 				Transition(rowMotion)
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
 			row.OnClick(func() {
 				id := m.node.ID
@@ -547,7 +510,6 @@ func (a *app) diaSection(n *model.Node) {
 	}
 	ui.Column().Key("dia-section").Style(style.Width(style.Fill)).Children(func() {
 		trayHead("dia-section-head", "图解", sub, nil)
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case busy:
 			a.diaStages(n.ID)
@@ -567,7 +529,6 @@ func (a *app) diaSection(n *model.Node) {
 			})
 		}
 		note := func(k, text, act string, do func()) {
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Row().Key(k).Style(style.Width(style.Fill), style.Padding(6, 6, 6, 10), style.Gap(8), style.Radius(radiusPill), style.Align(style.Center), style.Background(blockFill(t))).Style(style.Margin(8, 0, 0)).Children(func() {
 				ui.Box().Style(style.Width(8), style.Height(8)).Style(style.Radius(4), style.Background(style.Palette.Warning), style.NoShrink(true))
 				ui.Text(text).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true))

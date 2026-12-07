@@ -25,24 +25,18 @@ func (a *app) oneBar() {
 	// card lies over the page under it, so that nothing moves.
 	ui.Row().Key("one-bar").Style(s.Grow(1), s.Basis(0), s.MinWidth(120), s.Height(36), s.Justify(s.Center)).Children(func() {
 		ui.Column().Key("bar").Style(s.Grow(1), s.MaxWidth(640), s.Height(36)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !a.barOpen && text == "" {
 				// One line: a click opens the card, and writes in it.
 				// A hairline round it, a plus in the accent, and the keys
 				// that reach it and the commands written at its end (0.114).
-				// TODO(mygo 1.0): .Border(s.Palette.Text.Alpha(0.13)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 				field := ui.Row().Key("closed").Style(s.Height(36), s.Padding(0, 10, 0, 12), s.Gap(10), s.Radius(radiusPill), s.Align(s.Center), s.Width(s.Fill), s.Background(cardColor(t)), s.BorderWidth(1), s.BorderColor(s.Palette.
-					Text.Alpha(0.13)), s.Cursor(s.CursorText)).Label("记一条随记或任务").Transition(easeLook)
+					Text.Alpha(0.13)), s.Cursor(s.CursorText)).Label("记一条随记或任务").Style(easeLook)
 				hoverLook(field)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				field.Style(s.Hover(s.BorderColor(s.Palette.Text.Alpha(0.24))))
-				// TODO(mygo 1.0): this handler changes a.barOpen, a.writeRefocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				field.OnClick(func() {
 					a.barOpen, a.writeRefocus = true, "home-line"
 				})
-				// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-				w, _ := c.Size()
+				w, _ := winSize(c)
 				field.Children(func() {
 					glyph(iconPlus, 12, s.Palette.Accent)
 					ui.Text("写随记、加任务，或者问 AI…").Style(s.FontSize(textBody), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
@@ -54,7 +48,6 @@ func (a *app) oneBar() {
 				return
 			}
 			open := ui.Column().Key("open").Style(s.Position(s.Absolute), s.Top(-6), s.Left(0), s.Right(0), s.Gap(8), s.ZIndex(20))
-			// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
 			if open.PressedOutside() && text == "" {
 				a.barOpen = false
 			}
@@ -125,7 +118,6 @@ func (a *app) barCard(text string) {
 						label = "收藏链接"
 					}
 					chip := softTag(label).Style(s.Cursor(s.CursorPointer)).Label("记为什么").Tooltip(tip)
-					// TODO(mygo 1.0): this handler changes a.barKind, a.writeRefocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					chip.OnClick(func() {
 						if a.barTask(text) {
 							a.barKind = barThought
@@ -137,23 +129,15 @@ func (a *app) barCard(text string) {
 				},
 			})
 			// What there is already, as it is written: a click goes to it.
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if hits := a.barHits(text, 4); len(hits) > 0 && !asking {
-				// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-				// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-				// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 				lifted(ui.Column().Key("found").Style(s.Padding(6), s.Gap(1), s.Radius(radiusCard), s.Background(cardColor(t)), s.Width(s.Fill)), t).
 					Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: -8}}).Children(func() {
-					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 					ui.Text("已经有的").Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted)).Style(s.Margin(6, 12, 2))
 					for i, it := range hits {
-						// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						row := ui.Row().Key(i).Style(s.MinHeight(40), s.Padding(6, 12), s.Gap(10), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 							Text.Alpha(0))).Label("已有 " + it.title)
 						hoverLook(row)
-						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 						row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
-						// TODO(mygo 1.0): this handler changes a.homeDraft, a.barOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 						row.OnClick(func() {
 							run := it.run
 							a.homeDraft, a.barOpen = "", false

@@ -267,7 +267,6 @@ func (a *app) mcpView() {
 		ui.Column().Style(style.Gap(14), style.Width(modalRoom("mcp", 680))).Children(func() {
 			ui.Row().Style(style.Align(style.Center)).Children(func() {
 				ui.Text("连接 AI 编程工具（MCP）").Style(style.FontSize(17), style.FontWeight(style.Bold), style.Grow(1))
-				// TODO(mygo 1.0): this handler changes a.mcpOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				iconButton(iconClose, "关闭", "关闭（Esc）", 28, true).OnClick(func() {
 					a.mcpOpen = false
 				})
@@ -301,7 +300,6 @@ func (a *app) mcpView() {
 							a.plat.CopyText(tool.cmd)
 							a.tell("已复制，粘贴到终端运行")
 						})
-						// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
 						button("装上").Label("给 " + tool.name + " 装上").Tooltip("加到 " + tool.hooksAt + " 里").OnClick(func() {
 							a.later(func() {
 								switch changed, err := installHooks(tool.hooks, exe); {

@@ -38,8 +38,6 @@ func (a *app) pickWorkspace() {
 func (a *app) rowMore(hover bool, label string, menu func(m *ui.Menu)) {
 	more := iconButton(iconMore, label, "重命名、移动、删除…", 22, true)
 	if !hover {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		more.Style(s.Width(0)).Style(ui.LiveOpacity(0)) // no room taken, and its menu, if open, stays
 	}
 	more.Menu(menu)
@@ -58,23 +56,30 @@ func trashOn(goos string) string {
 
 // folderMenu is what can be done with a folder of the list.
 func (a *app) folderMenu(m *ui.Menu, path string) {
-	if m.Item("在此新建导图").Chosen() {
+	m.Item("在此新建导图").OnClick(func() {
+		defer touch()
 		a.later(func() { a.newMapIn(path) })
-	}
-	if m.Item("新建子文件夹").Chosen() {
+	})
+	m.Item("新建子文件夹").OnClick(func() {
+		defer touch()
 		a.later(func() { a.newFolder(path) })
-	}
+	})
 	m.Separator()
-	if m.Item("重命名").Chosen() {
+	m.Item("重命名").OnClick(func() {
+		defer touch()
 		a.renaming, a.renameText = path, filepath.Base(path)
-	}
-	if !onPhone && m.Item(revealWord()).Chosen() {
-		a.plat.ShowInFolder(path)
+	})
+	if !onPhone {
+		m.Item(revealWord()).OnClick(func() {
+			defer touch()
+			a.plat.ShowInFolder(path)
+		})
 	}
 	m.Separator()
-	if m.Item("移到" + trashWord() + "…").Chosen() {
+	m.Item("移到" + trashWord() + "…").OnClick(func() {
+		defer touch()
 		a.deletePath, a.confirmDelete = path, true
-	}
+	})
 }
 
 // mapsIn are the maps of a folder and of those in it.
@@ -128,24 +133,32 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 		// and is to be there always (the user, 0.96.6).
 		m.Item("默认的收件箱：没说放哪的任务先到这里").Disabled(true)
 		m.Separator()
-		if !onPhone && m.Item(revealWord()).Chosen() {
-			a.plat.ShowInFolder(path)
+		if !onPhone {
+			m.Item(revealWord()).OnClick(func() {
+				defer touch()
+				a.plat.ShowInFolder(path)
+			})
 		}
 		return
 	}
-	if !onPhone && path != a.path && m.Item("在新窗口打开").Chosen() {
-		a.later(func() { a.plat.OpenMapWindow(path) })
+	if !onPhone && path != a.path {
+		m.Item("在新窗口打开").OnClick(func() {
+			defer touch()
+			a.later(func() { a.plat.OpenMapWindow(path) })
+		})
 	}
 	label := "加星标（排在前面）"
 	if a.starred(path) {
 		label = "取消星标"
 	}
-	if m.Item(label).Chosen() {
+	m.Item(label).OnClick(func() {
+		defer touch()
 		a.toggleFavorite(path)
-	}
-	if m.Item("重命名").Chosen() {
+	})
+	m.Item("重命名").OnClick(func() {
+		defer touch()
 		a.renaming, a.renameText = path, mapName(path)
-	}
+	})
 	m.Submenu("移动到", func(m *ui.Menu) {
 		for _, dir := range a.tree.FolderPaths() {
 			name := filepath.Base(dir)
@@ -153,28 +166,29 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 				rel, _ := filepath.Rel(a.dir, dir)
 				name = strings.ReplaceAll(rel, string(filepath.Separator), " / ")
 			}
-			if m.Item(name).Disabled(dir == filepath.Dir(path)).Chosen() {
+			m.Item(name).Disabled(dir == filepath.Dir(path)).OnClick(func() {
+				defer touch()
 				to := dir
 				a.later(func() { a.moveMap(path, to) })
-			}
+			})
 		}
 	})
 	m.Separator()
-	if !onPhone && m.Item(revealWord()).Chosen() {
-		a.plat.ShowInFolder(path)
+	if !onPhone {
+		m.Item(revealWord()).OnClick(func() {
+			defer touch()
+			a.plat.ShowInFolder(path)
+		})
 	}
-	if m.Item("移到" + trashWord() + "…").Chosen() {
+	m.Item("移到" + trashWord() + "…").OnClick(func() {
+		defer touch()
 		a.deletePath, a.confirmDelete = path, true
-	}
+	})
 }
 
 // renameInput edits the name of the map or folder being renamed.
 func (a *app) renameInput() {
-	// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep a.renameText in a *ui.Signal and pass it
-	in := ui.TextInputBase(&a.renameText).Key("rename").Style(s.FontSize(13), s.Grow(1)).AutoFocus()
-	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
+	in := textInputBase(&a.renameText).Key("rename").Style(s.FontSize(13), s.Grow(1)).AutoFocus()
 	switch {
 	case in.Shortcut(0, ui.KeyEscape):
 		a.renaming = ""
@@ -384,34 +398,19 @@ func (a *app) tagList() {
 		title = fmt.Sprintf("本导图标签 %d", len(tags))
 	}
 	section(iconTag, title, nil, func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(tags) > 8 {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.tagQuery in a *ui.Signal and pass it
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			ui.TextInput(&a.tagQuery).Placeholder("筛选标签").Key("tag-query").Style(s.Margin(2, 6, 4))
+			textInput(&a.tagQuery).Placeholder("筛选标签").Key("tag-query").Style(s.Margin(2, 6, 4))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.tagFilter != "" {
-			// TODO(mygo 1.0): this handler changes a.tagFilter, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Link("清除筛选：#"+a.tagFilter, "").Style(s.FontSize(12)).Style(s.Margin(0, 12, 4)).OnClick(func() {
 				a.tagFilter = ""
 			})
 		}
 		for _, tag := range filterTags(tags, a.tagQuery) {
-			// TODO(mygo 1.0): tagRow no longer takes a context: give the key to the element it makes with .Key
 			a.tagRow(tag, counts[tag])
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.tagAdding {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.tagNew in a *ui.Signal and pass it
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			in := ui.TextInput(&a.tagNew).Placeholder("标签名").Key("tag-new").AutoFocus().Style(s.Margin(2, 6, 4))
-			// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
+			in := textInput(&a.tagNew).Placeholder("标签名").Key("tag-new").AutoFocus().Style(s.Margin(2, 6, 4))
 			switch {
 			case in.Shortcut(0, ui.KeyEscape):
 				a.tagAdding, a.tagNew = false, ""
@@ -422,10 +421,12 @@ func (a *app) tagList() {
 				a.addTag(a.tagNew)
 				a.tagAdding, a.tagNew = false, ""
 			}
-		} else if ui.Link("＋ 新建标签", "").Style(s.FontSize(12)).Style(s.Margin(2, 12, 4)).Clicked() {
-			a.tagAdding = true
+		} else {
+			ui.Link("＋ 新建标签", "").Style(s.FontSize(12)).Style(s.Margin(2, 12, 4)).OnClick(func() {
+				defer touch()
+				a.tagAdding = true
+			})
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(tags) == 0 {
 			ui.Text("标签在所有导图间共用。选中主题后，在它的面板或菜单里打标签，也可以在标题里写 #。").
 				Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Margin(2, 12))
@@ -434,13 +435,8 @@ func (a *app) tagList() {
 }
 
 func (a *app) tagRow(tag string, count int) {
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.tagRenaming == tag {
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.tagRenameText in a *ui.Signal and pass it
-		in := ui.TextInput(&a.tagRenameText).Key("tag-rename").AutoFocus().Style(s.Margin(2, 6))
-		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
+		in := textInput(&a.tagRenameText).Key("tag-rename").AutoFocus().Style(s.Margin(2, 6))
 		switch {
 		case in.Shortcut(0, ui.KeyEscape):
 			a.tagRenaming = ""
@@ -453,16 +449,12 @@ func (a *app) tagRow(tag string, count int) {
 	}
 	active := a.tagFilter == tag
 	row := ui.Row().Style(s.Padding(4, 8, 4, 12), s.Gap(8), s.Radius(radiusSmall), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label("筛选标签 " + tag).Tooltip("只看带这个标签的主题")
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case active:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Style(s.Background(tagColor(tag).Alpha(0.18)))
 	case row.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Style(s.Background(s.Palette.Text.Alpha(0.06)))
 	}
-	// TODO(mygo 1.0): this handler changes a.tagFilter, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	row.OnClick(func() {
 		if active {
 			a.tagFilter = ""
@@ -474,48 +466,48 @@ func (a *app) tagRow(tag string, count int) {
 	// shows at its row's end and under the pointer's other key: that key
 	// alone was the way to it, and a tip said so.
 	menu := func(m *ui.Menu) {
-		if m.Item("重命名").Chosen() {
+		m.Item("重命名").OnClick(func() {
+			defer touch()
 			a.tagRenaming, a.tagRenameText = tag, tag
-		}
+		})
 		m.Submenu("颜色", func(m *ui.Menu) {
 			cur := ""
 			if i := a.libraryIndex(tag); i >= 0 {
 				cur = a.cfg.Tags[i].Color
 			}
-			if m.Item("自动").Checked(cur == "").Chosen() {
+			m.Item("自动").Checked(cur == "").OnClick(func() {
+				defer touch()
 				a.setTagColor(tag, "")
-			}
+			})
 			for _, col := range tagColorChoices {
-				if m.Item(col.name).Checked(cur == col.hex).Chosen() {
+				m.Item(col.name).Checked(cur == col.hex).OnClick(func() {
+					defer touch()
 					a.setTagColor(tag, col.hex)
-				}
+				})
 			}
 		})
 		m.Separator()
-		if m.Item("删除（从所有导图的主题上移除）").Chosen() {
+		m.Item("删除（从所有导图的主题上移除）").OnClick(func() {
+			defer touch()
 			a.later(func() { a.deleteTag(tag) })
-		}
+		})
 	}
 	row.ContextMenu(menu)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hover := row.Hovered()
 	row.Children(func() {
 		ui.Box().Style(s.Width(8), s.Height(8)).Style(s.Radius(999), s.Background(tagColor(tag)))
 		text := ui.Text(tag).Style(s.FontSize(13), s.Grow(1), s.SingleLine(true))
 		if active {
-			// TODO(mygo 1.0): .Bold is an attribute now: put s.Bold(…) in the element's Style, given a signal or a function of the state
 			text.Style(s.FontWeight(s.Bold))
 		}
 		// Under the pointer its count gives way to the ⋯, which lies over
 		// the row's end and takes no room of it: the row is as it was.
 		if count > 0 {
-			// TODO(mygo 1.0): .Opacity(1 - b2f(hover)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(fmt.Sprint(count)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Opacity(1-b2f(hover)))
 		}
 		ui.Box().Key("more").Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(2), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			more := iconButton(iconMore, "标签菜单 "+tag, "重命名、改颜色、删除…", 22, true)
 			if !hover {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 				more.Style(ui.LiveOpacity(0)) // its menu, if open, stays
 			}
 			more.Menu(menu)

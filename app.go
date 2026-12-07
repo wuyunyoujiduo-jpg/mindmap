@@ -1088,8 +1088,7 @@ func (a *app) tick() {
 			wait = most
 		}
 		if wait > 0 {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(wait)
+			wake(c, wait)
 		} else if a.syncBusy && modTime(a.path).IsZero() {
 			// The file removed by a sync under way: the map renamed or
 			// deleted on the other computer. Saved now, it came back under
@@ -1133,8 +1132,7 @@ func (a *app) tick() {
 			a.reloadFromDisk()
 		}
 	}
-	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-	c.After(2 * time.Second)
+	wake(c, 2*time.Second)
 }
 
 // reloadFromDisk takes the file as changed outside the app.
@@ -1192,7 +1190,14 @@ func modTime(path string) time.Time {
 
 // later runs fn once the view is built, for actions taken while building
 // a collection that they change.
-func (a *app) later(fn func()) { a.pending = append(a.pending, fn) }
+func (a *app) later(fn func()) {
+	if !building { // a handler's: at once
+		fn()
+		touch()
+		return
+	}
+	a.pending = append(a.pending, fn)
+}
 
 func (a *app) runPending() {
 	for len(a.pending) > 0 {

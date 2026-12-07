@@ -26,9 +26,8 @@ func (a *app) mapTree() {
 	side := ui.Column().Key("map-tree").Style(s.Width(sideWidthNow()), s.NoShrink(true), s.Height(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(0, 1, 0, 0))
 	side.Children(func() {
 		a.sideDrawn, a.sideItems = a.sideItems, nil // the keys go by the list drawn
-		ui.ScrollView().Key("tree-scroll").Style(s.Grow(1)).Children(func() {
+		scrollView().Key("tree-scroll").Style(s.Grow(1)).Children(func() {
 			// The keys on a column in the scroll, which takes the arrows first.
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			list := ui.Column().Key("tree-list").Style(s.Padding(0, 8, 12)).Style(s.Gap(1), s.Width(s.Fill)).Label("目录").FocusBind(&a.sideFocus, "side")
 			a.sideKeys(list)
 			list.Children(func() {
@@ -48,7 +47,6 @@ func (a *app) mapTree() {
 					a.treeQuick = true
 					for _, f := range quick {
 						path := f.Path
-						// TODO(mygo 1.0): treeRow no longer takes a context: give the key to the element it makes with .Key
 						a.treeRow(0, f.Name, "", path, path == a.path && !a.libOpen, iconMap, a.mapColor(path),
 							func() {
 								_ = a.open(path)
@@ -61,22 +59,22 @@ func (a *app) mapTree() {
 				ui.Row().Key("tree-head").Style(s.Height(36), s.Padding(2, 0, 0, 10), s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 					ui.Text("目录").Style(s.FontSize(textCaption), s.FontWeight(700), s.LetterSpacing(0.4), s.TextColor(faint(t)), s.Grow(1)).PassThrough(true)
 					iconButton(iconPlus, "目录新建", "新建导图、文件夹", 28, true).Menu(func(m *ui.Menu) {
-						if m.Item("新建导图").Chosen() {
+						m.Item("新建导图").OnClick(func() {
+							defer touch()
 							a.later(func() { a.newMapIn(a.treeFolder()) })
-						}
-						if m.Item("新建文件夹").Chosen() {
+						})
+						m.Item("新建文件夹").OnClick(func() {
+							defer touch()
 							a.later(func() { a.newFolder(a.treeFolder()) })
-						}
+						})
 					})
 				})
 				if a.libOpen { // every map, as the cards' 全部
-					// TODO(mygo 1.0): treeRow no longer takes a context: give the key to the element it makes with .Key
 					a.treeRow(0, "全部导图", fmt.Sprint(len(a.files)), "", a.projFolder == "", iconLevels, s.Palette.TextMuted, func() { a.projFolder = "" }, nil)
 				}
 				a.treeFolderRows(a.tree, 0)
 			})
 		})
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		ui.Column().Key("tree-foot").Style(s.Padding(6, 8, 8)).Style(s.Gap(2), s.NoShrink(true)).Children(func() {
 			a.folderSwitch(true)
 			a.syncFoot()
@@ -99,21 +97,16 @@ func (a *app) treeFolder() string {
 // treeRow is a row of the directory: indented by its depth, an icon, a
 // name, a count at its end, lit when it is the one shown.
 func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col s.Color, click func(), menu func(m *ui.Menu)) ui.Element {
-	// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	row := ui.Row().Style(s.Height(34), s.Padding(0, 4, 0, 10+float32(depth)*14), s.Gap(8), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 		Text.Alpha(0))).Label(name)
 	hoverLook(row)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hover := row.Hovered()
 	switch {
 	case on:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Style(s.Background(s.Palette.Text.Alpha(0.07)))
 	case hover:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Style(s.Background(s.Palette.Text.Alpha(0.04)))
 	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	if row.Clicked() && (path == "" || a.renaming != path) { // not on a press, which may start dragging it
 		a.later(click)
 	}
@@ -121,7 +114,6 @@ func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col
 		row.ContextMenu(menu)
 	}
 	row.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if ic == iconMap { // a map is told by its color: a dot of it
 			ui.Box().Style(s.Width(16), s.Height(16)).Style(s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).PassThrough(true).Children(func() { mapDot(col, 9) })
 		} else {
@@ -142,16 +134,13 @@ func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col
 		}
 		txt := ui.Text(midEllipsis(name, sideWidthNow()-96-float32(depth)*14)).Style(s.FontSize(textSmall+0.5), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true)).PassThrough(true)
 		if on {
-			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 			txt.Style(s.FontWeight(700))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if path != "" && a.starred(path) && !hover && !a.treeQuick { // under 快捷访问 the star says nothing
 			ui.Text("★").Style(s.FontSize(11), s.TextColor(s.Hex("#D4A836")), s.Margin(0, 6, 0, 0)).PassThrough(true)
 		}
 		// Its count as every count of the left column (sideCount); none
 		// for a folder that holds nothing.
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if count != "" && count != "0" && !(hover && menu != nil) {
 			ui.Box().Style(s.Margin(0, 6, 0, 0), s.NoShrink(true)).PassThrough(true).Children(func() { sideCount(count, on, false) })
 		}
@@ -168,7 +157,6 @@ func (a *app) treeFolderRows(f model.Folder, depth int) {
 	for _, sub := range f.Folders {
 		path, open := sub.Path, a.folderOpen(sub.Path)
 		ic := iconFolder
-		// TODO(mygo 1.0): treeRow no longer takes a context: give the key to the element it makes with .Key
 		row := a.treeRow(depth, sub.Name, fmt.Sprint(len(sub.AllFiles())), path, a.libOpen && a.projFolder == path, ic, s.Palette.TextMuted,
 			func() {
 				if a.libOpen && a.projFolder != path { // its cards, and what it holds
@@ -179,7 +167,6 @@ func (a *app) treeFolderRows(f model.Folder, depth int) {
 				a.setFolderOpen(path, !open)
 			}, func(m *ui.Menu) { a.folderMenu(m, path) })
 		if draggedOver(row) {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			row.Style(s.Background(s.Palette.Accent.Alpha(0.15)))
 		}
 		a.dropOnFolder(row, path)
@@ -196,7 +183,6 @@ func (a *app) treeFolderRows(f model.Folder, depth int) {
 	for _, file := range files {
 		path := file.Path
 		a.sideItems = append(a.sideItems, path)
-		// TODO(mygo 1.0): treeRow no longer takes a context: give the key to the element it makes with .Key
 		row := a.treeRow(depth, file.Name, "", path, path == a.path && !a.libOpen, iconMap, a.mapColor(path),
 			func() {
 				_ = a.open(path)
@@ -210,14 +196,11 @@ func (a *app) treeFolderRows(f model.Folder, depth int) {
 		}
 		// Another map dropped on a map goes under its center.
 		// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d, ok := ui.Drop[fileDrag](row); ok && d.Path != path {
 			a.later(func() { a.dropOnMap(path, d) })
 		}
 		// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if _, over := ui.DragOver[fileDrag](row); over {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			row.Style(s.Background(s.Palette.Accent.Alpha(0.15)))
 		}
 	}
@@ -266,37 +249,31 @@ func (a *app) sideKeys(list ui.Element) {
 // it, and a menu to open another or show it: at the left column's foot
 // (wide, the row's width) and at 项目's (a pill beside the sync's line).
 func (a *app) folderSwitch(wide bool) {
-	// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	where := ui.Row().Key("folder-switch").Style(s.Height(30), s.Gap(8), s.Align(s.Center), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 		Text.Alpha(0))).Label("切换文件夹").Tooltip("导图所在的文件夹：" + a.dir)
 	if wide {
-		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.FillWidth(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		where.Style(s.Padding(0, 8)).Style(s.Radius(radiusSmall)).Style(s.Width(s.Fill))
 	} else {
-		// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		where.Style(s.Padding(0, 10)).Style(s.Radius(radiusPill)).Style(s.Shrink(1)).Style(s.MinWidth(0))
 	}
 	hoverLook(where)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	where.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))))
 	where.Menu(func(m *ui.Menu) {
-		if m.Item("打开其他文件夹…").Shortcut(ui.Cmd, ui.KeyO).Chosen() {
+		m.Item("打开其他文件夹…").Shortcut(ui.Cmd, ui.KeyO).OnClick(func() {
+			defer touch()
 			a.pickWorkspace()
-		}
-		if !onPhone && m.Item(revealWord()).Chosen() {
-			a.plat.ShowInFolder(a.dir)
+		})
+		if !onPhone {
+			m.Item(revealWord()).OnClick(func() {
+				defer touch()
+				a.plat.ShowInFolder(a.dir)
+			})
 		}
 	})
 	where.Children(func() {
 		glyph(iconFolder, 15, s.Palette.TextMuted)
 		name := ui.Text(filepath.Base(a.dir)).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
 		if wide {
-			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
 			name.Style(s.Grow(1))
 		}
 	})

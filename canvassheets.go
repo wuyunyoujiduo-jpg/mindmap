@@ -18,10 +18,9 @@ func (a *app) sheetTabs() {
 		return // a phone's: no row for one canvas (a new one is 视图's, and the search's)
 	}
 	t := c.Theme()
-	ui.ScrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Background(s.Palette.Background), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Key("sheets").Children(func() {
+	scrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Background(s.Palette.Background), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Key("sheets").Children(func() {
 		ui.Row().Style(s.Padding(5, 10), s.Gap(2), s.Align(s.Center)).Children(func() {
 			for _, d := range a.file.Sheets {
-				// TODO(mygo 1.0): sheetTab no longer takes a context: give the key to the element it makes with .Key
 				a.sheetTab(d)
 			}
 			iconButton(iconPlus, "新建画布", "新建画布", 26, true).OnClick(func() {
@@ -79,26 +78,18 @@ func (a *app) sheetTab(d *model.Document) {
 	c := ui.Current()
 	t := c.Theme()
 	active := d == a.doc
-	// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	tab := ui.Row().Style(s.Padding(5, 14), s.Radius(radiusPill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 		Text.Alpha(0))).Label(d.Name())
 
 	hoverLook(tab)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if active {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		tab.Style(s.Background(chosen(t)))
 	} else {
 		tab.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.045))))
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.renamingSheet == d.ID {
 		tab.Children(func() {
-			// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep a.sheetTitle in a *ui.Signal and pass it
-			in := ui.TextInputBase(&a.sheetTitle).Key("rename").Style(s.Width(120)).AutoFocus()
-			// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
+			in := textInputBase(&a.sheetTitle).Key("rename").Style(s.Width(120)).AutoFocus()
 			switch {
 			case in.Shortcut(0, ui.KeyEscape):
 				a.renamingSheet = ""
@@ -112,7 +103,6 @@ func (a *app) sheetTab(d *model.Document) {
 		})
 		return
 	}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if tab.Pressed() && !active {
 		a.showSheet(d.ID)
 	}
@@ -128,23 +118,28 @@ func (a *app) sheetTab(d *model.Document) {
 		a.sheetTabDrag(tab, s.Palette.Accent, id, i)
 	}
 	tab.ContextMenu(func(m *ui.Menu) {
-		if m.Item("重命名").Chosen() {
+		m.Item("重命名").OnClick(func() {
+			defer touch()
 			a.renamingSheet, a.sheetTitle = id, a.sheetName(id)
-		}
-		if m.Item("复制画布").Chosen() {
+		})
+		m.Item("复制画布").OnClick(func() {
+			defer touch()
 			a.later(func() { a.duplicateSheet(id) })
-		}
+		})
 		m.Separator()
-		if m.Item("左移").Disabled(i == 0).Chosen() {
+		m.Item("左移").Disabled(i == 0).OnClick(func() {
+			defer touch()
 			a.later(func() { a.moveSheet(id, -1) })
-		}
-		if m.Item("右移").Disabled(i == len(a.file.Sheets)-1).Chosen() {
+		})
+		m.Item("右移").Disabled(i == len(a.file.Sheets)-1).OnClick(func() {
+			defer touch()
 			a.later(func() { a.moveSheet(id, 1) })
-		}
+		})
 		m.Separator()
-		if m.Item("删除画布").Disabled(len(a.file.Sheets) == 1).Chosen() {
+		m.Item("删除画布").Disabled(len(a.file.Sheets) == 1).OnClick(func() {
+			defer touch()
 			a.later(func() { a.removeSheet(id) })
-		}
+		})
 
 	})
 	name := d.Name()
@@ -156,7 +151,6 @@ func (a *app) sheetTab(d *model.Document) {
 		// row of tabs staying a row of names to tell apart.
 		text := ui.Text(name).Style(s.FontSize(13), s.SingleLine(true), s.MaxWidth(sheetTabWidth), s.Ellipsis("…"))
 		if !active {
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			text.Style(s.TextColor(s.Palette.TextMuted))
 		}
 	})
@@ -178,9 +172,9 @@ func (a *app) sheetTabDrag(tab ui.Element, accent s.Color, id string, at int) {
 	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
 	if d, over := ui.DragOver[sheetDrag](tab); over && d.id != id {
 		if _, from := a.file.Sheet(d.id); from > at {
-			tab.InsetShadow(2, 0, 0, 0, accent) // goes before it
+			tab.Style(s.Shadow(s.BoxShadow{X: 2, Y: 0, Blur: 0, Spread: 0, Color: accent, Inset: true})) // goes before it
 		} else {
-			tab.InsetShadow(-2, 0, 0, 0, accent) // goes after it
+			tab.Style(s.Shadow(s.BoxShadow{X: -2, Y: 0, Blur: 0, Spread: 0, Color: accent, Inset: true})) // goes after it
 		}
 	}
 	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })

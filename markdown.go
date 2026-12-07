@@ -208,9 +208,7 @@ func markdownIn(src string, size float32, col mdColors) {
 		return ui.Spans(spans).Style(style.Wrap(true)).Selectable()
 	}
 	ui.Column().Style(style.Gap(6*u), style.Width(style.Fill)).Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, b := range parseMarkdown(src) {
-			// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 			c := c.Key(i)
 			switch b.kind {
 			case "h":
@@ -221,19 +219,15 @@ func markdownIn(src string, size float32, col mdColors) {
 				if b.kind == "ol" {
 					mark = b.mark
 				}
-				// TODO(mygo 1.0): .Padding(float32(b.level) * 14 * u) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row(c).Style(style.Gap(6*u), style.Padding(0, 0, 0, float32(b.level)*14*u)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(col.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(c, mark).Style(style.FontSize(size), style.TextColor(col.muted), style.NoShrink(true))
 					line(c, b.text, size, col.text, false).Style(style.Grow(1))
 				})
 			case "quote":
-				// TODO(mygo 1.0): .BorderColor(col.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box(c).Style(style.Padding(2*u, 0, 2*u, 10*u), style.BorderColor(col.line), style.Width(style.Fill), style.BorderWidth(0, 0, 0, 3*u)).Children(func() {
 					line(c, b.text, size, col.muted, false)
 				})
 			case "code":
-				// TODO(mygo 1.0): .Background(col.code) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box(c).Style(style.Padding(8*u, 10*u), style.Radius(6*u), style.Background(col.code), style.Width(style.Fill)).Children(func() {
 					// TODO(mygo 1.0): ui.RichText(func() { … }) is made of the elements inside it in 1.0: give runs as data with ui.Spans(spans)
 					ui.RichText(c, highlight(b.text, b.mark, size-1, t)...).Style(style.Font("monospace"), style.Wrap(true)).Selectable()
@@ -241,12 +235,10 @@ func markdownIn(src string, size float32, col mdColors) {
 			case "hr":
 				ui.Divider(c)
 			case "table":
-				// TODO(mygo 1.0): .Border(col.line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Column(c).Style(style.Radius(6*u), style.BorderWidth(1), style.BorderColor(col.line), style.Width(style.Fill)).Children(func() {
 					for r, row := range b.rows {
 						rr := ui.Row(c.Key(r)).Style(style.Padding(4*u, 8*u), style.Gap(8*u))
 						if r == 0 {
-							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 							rr.Style(style.Background(col.code))
 						}
 						rr.Children(func() {

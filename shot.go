@@ -69,7 +69,6 @@ func (a *app) shotAlertView() {
 	if !a.shotAlert {
 		return
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !a.shotAlertSettings {
 		// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep a.shotAlert in a *ui.Signal and pass it
 		ui.AlertDialog(&a.shotAlert, a.shotAlertTitle, a.shotAlertMsg, "好")
@@ -77,7 +76,6 @@ func (a *app) shotAlertView() {
 	}
 	// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep a.shotAlert in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.AlertDialog returns nothing in 1.0: each button is a ui.AlertButton{Label, Destructive, OnClick} that runs what it does; Escape closes the alert, running none
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if ui.AlertDialog(&a.shotAlert, a.shotAlertTitle, a.shotAlertMsg, "以后再说", "打开系统设置") == 1 {
 		a.plat.OpenShotSettings()
 	}
@@ -110,7 +108,6 @@ func (a *app) keepShot(png []byte, act screenshot.Action, fromApp bool) {
 func (a *app) shotSettings() {
 	rowsField("截图", "屏幕定格后直接框选，可拖动、拉边调整；框选后加框线、箭头、画笔、文字，可选颜色。✓ 或双击复制到剪贴板，书签按钮存到收集。", func() {
 		setRow("截一张", "从这里开始，或者用上面的截图快捷键", func() {
-			// TODO(mygo 1.0): this handler changes a.settingsOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			button("试一下").OnClick(func() {
 				a.settingsOpen = false
 				a.later(a.screenshot)

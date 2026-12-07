@@ -103,18 +103,14 @@ func kubaiIconOf(name string, size float32, on, quiet bool) ui.Element {
 // the pointer and while what it opens is open; quiet, it is gray till
 // then (all but the AI's spark, which alone has the color at rest).
 func kubaiKey(name, label, tip string, open, quiet bool) ui.Element {
-	// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.Box().Key("key:"+label).Style(s.Width(keyHeight), s.Height(keyHeight)).Style(s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 		Text.Alpha(0))).Label(label).Tooltip(tip)
 	hoverLook(b)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hot := b.Hovered()
 	switch {
 	case open:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Style(s.Background(s.Palette.Accent.Alpha(0.12)))
 	case hot: // a breath of the accent (0.114)
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Style(s.Background(s.Palette.Accent.Alpha(0.08)))
 	}
 	press(b, 0.92)

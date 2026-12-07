@@ -32,28 +32,27 @@ func (a *app) skillDetail(e *skills.Entry) {
 	t := c.Theme()
 	r := a.skills.report
 	env := a.skills.env
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	if !a.barOpen && !a.skills.diffOn && c.Shortcut(0, ui.KeyEscape) {
-		if c.FocusTakesText() {
-			a.escLeave = true
-		} else {
-			a.skills.sel = ""
-		}
+	if !a.barOpen && !a.skills.diffOn {
+		ui.Shortcut(0, ui.KeyEscape, func() {
+			defer touch()
+			if c.FocusTakesText() {
+				a.escLeave = true
+			} else {
+				a.skills.sel = ""
+			}
+		})
 	}
 	a.escRest()
-	ui.ScrollView().Key("skill-detail:"+e.Key).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	scrollView().Key("skill-detail:"+e.Key).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Column().Style(s.Padding(20, 22, 32)).Style(s.Gap(6), s.Width(s.Fill)).Children(func() {
 			ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 				ui.Text(e.Name).Style(s.Font("monospace"), s.FontSize(17), s.FontWeight(700), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Selectable()
 				more := iconButton(iconMore, "操作 "+e.Name, "在编辑器中打开、引用到导图、停用、删除…", 28, true)
 				more.Menu(func(m *ui.Menu) { a.skillMenu(m, e) })
-				// TODO(mygo 1.0): this handler changes a.skills.sel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				iconButton(iconClose, "关闭", "关闭（Esc）", 28, true).OnClick(func() {
 					a.skills.sel = ""
 				})
 			})
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Text(cmpOr(e.About, "没有说明。")).Style(s.FontSize(textSmall+0.5), s.TextColor(ink2(t)), s.LineHeight(1.5)).Style(s.Margin(4, 0, 0))
 			where := "全局"
 			switch e.Scope {
@@ -70,7 +69,6 @@ func (a *app) skillDetail(e *skills.Entry) {
 				meta += fmt.Sprintf(" · 30 天用过 %d 次", e.Used)
 			}
 			meta += fmt.Sprintf(" · 说明 %d 字", utf8.RuneCountInString(e.Description))
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Text(meta).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted)).Style(s.Margin(0, 0, 8))
 			a.skillWarnings(e)
 			a.skillNotes(e)
@@ -78,9 +76,7 @@ func (a *app) skillDetail(e *skills.Entry) {
 				a.skillCopies(e)
 			}
 			a.skillUses(e)
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if e.Stored {
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Column().Key("other-computers").Style(s.Gap(8), s.Width(s.Fill)).Style(s.Margin(14, 0, 0)).Children(func() {
 					ui.Text("别的电脑").Style(s.FontSize(textSmall), s.FontWeight(700))
 					say := "在设置的「同步」里打开 GitHub 同步，技能就会跟着导图到别的电脑，那边一点就能链接上。"
@@ -94,8 +90,6 @@ func (a *app) skillDetail(e *skills.Entry) {
 				a.skillFile(e)
 			}
 			// What is done to it, at its foot.
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Row().Key("acts").Style(s.Gap(6), s.GapY(6), s.Wrap(true), s.Width(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Style(s.Margin(18, 0, 0)).Style(s.Padding(14, 0, 0)).Children(func() {
 				if e.Dir != "" {
 					textKey("在编辑器中打开", "在编辑器中打开 SKILL.md", "").OnClick(func() {
@@ -105,12 +99,10 @@ func (a *app) skillDetail(e *skills.Entry) {
 						a.plat.ShowInFolder(e.Dir)
 					})
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 				if mark, ok := skillMarkOffer(e); ok && textKey(mark, mark+" "+e.Name, "").Clicked() {
 					a.later(func() { a.skillMarkOwn(e, e.Scope != skills.Bundled) })
 				}
 				if e.Scope == skills.Plugin {
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 					if tl, ok := r.Tool(firstTool(e)); ok && textKey("复制成自己的", "复制成自己的", "复制到 MyMind，作为全局技能链接到 "+tl.Name).Clicked() {
 						a.later(func() {
 							a.skillDo("已复制成自己的 "+e.Name, func() (skills.Undo, error) { return skills.CopyOwn(env, e, tl) })
@@ -120,24 +112,28 @@ func (a *app) skillDetail(e *skills.Entry) {
 				if e.ReadOnly() {
 					return
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if skillGivable(e) && textKey("其实是工具自带的", "其实是工具自带的", "放回工具的文件夹，以后只显示、不处理").Clicked() {
-					a.later(func() { a.skillGiveBack(e, true) })
+				if skillGivable(e) {
+					textKey("其实是工具自带的", "其实是工具自带的", "放回工具的文件夹，以后只显示、不处理").OnClick(func() {
+						defer touch()
+						a.later(func() { a.skillGiveBack(e, true) })
+					})
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if e.Disabled && textKey("启用", "启用 "+e.Name, "放回 ~/.agents/skills").Clicked() {
-					a.later(func() { a.skillEnable(e) })
+				if e.Disabled {
+					textKey("启用", "启用 "+e.Name, "放回 ~/.agents/skills").OnClick(func() {
+						defer touch()
+						a.later(func() { a.skillEnable(e) })
+					})
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if e.Stored && !e.Disabled && textKey("停用", "停用 "+e.Name, "拿掉各处的链接，文件移到哪个工具都读不到的地方").Clicked() {
-					a.later(func() { a.skillDisable(e) })
+				if e.Stored && !e.Disabled {
+					textKey("停用", "停用 "+e.Name, "拿掉各处的链接，文件移到哪个工具都读不到的地方").OnClick(func() {
+						defer touch()
+						a.later(func() { a.skillDisable(e) })
+					})
 				}
-				// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				del := ui.Box().Key("del").Style(s.Height(28), s.Padding(0, 12), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 					Danger.Alpha(0))).Label("删除 " + e.Name)
 
 				hoverLook(del)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				del.Style(s.Hover(s.Background(s.Palette.Danger.Alpha(0.09))))
 				press(del, 0.96).OnClick(func() {
 					a.later(func() { a.skillDelete(e) })
@@ -162,19 +158,15 @@ func firstTool(e *skills.Entry) string {
 
 // warnBlock is what is wrong, on the danger's tint, and what mends it.
 func warnBlock(key string, lines []string, act func()) {
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Column().Key("warn:"+key).Style(s.Gap(8), s.Width(s.Fill)).Style(s.Margin(0, 0, 8)).Children(func() {
-		// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(s.Padding(10, 12), s.Gap(6), s.Radius(radiusCard), s.Width(s.Fill), s.Background(s.Palette.Danger.Alpha(0.08))).Children(func() {
 			for i, l := range lines {
 				ui.Row().Key(i).Style(s.Gap(8), s.Align(s.Start), s.Width(s.Fill)).Children(func() {
-					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 					ui.Box().Style(s.Width(6), s.Height(6)).Style(s.Radius(3), s.Background(s.Palette.Danger), s.NoShrink(true)).Style(s.Margin(7, 0, 0))
 					ui.Text(l).Style(s.FontSize(textSmall), s.LineHeight(1.5), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
 				})
 			}
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if act != nil {
 			ui.Row().Style(s.Gap(6)).Children(act)
 		}
@@ -225,7 +217,6 @@ func (a *app) skillNotes(e *skills.Entry) {
 	env := a.skills.env
 	r := a.skills.report
 	note := func(key, text string, act func()) {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		ui.Column().Key("note:"+key).Style(s.Gap(10), s.Width(s.Fill)).Style(s.Margin(0, 0, 8)).Children(func() {
 			raise(ui.Box().Key("block").Style(s.Padding(10, 12), s.Radius(radiusCard), s.Width(s.Fill)), t).Children(func() {
 				ui.Text(text).Style(s.FontSize(textSmall), s.TextColor(ink2(t)), s.LineHeight(1.5))
@@ -235,7 +226,6 @@ func (a *app) skillNotes(e *skills.Entry) {
 			}
 		})
 	}
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case e.Scope == skills.Plugin:
 		note("plugin", "由插件 "+e.Plugin+" 装上和更新。要停用就停用整个插件；要改它，先复制成一份自己的。", nil)
@@ -309,11 +299,9 @@ func (a *app) skillCopies(e *skills.Entry) {
 	t := c.Theme()
 	env := a.skills.env
 	r := a.skills.report
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Column().Key("copies").Style(s.Gap(8), s.Width(s.Fill)).Style(s.Margin(10, 0, 0)).Children(func() {
 		ui.Text("在哪些工具里").Style(s.FontSize(textSmall), s.FontWeight(700))
 		raise(ui.Column().Key("rows").Style(s.Padding(2, 12), s.Radius(radiusCard), s.Width(s.Fill)), t).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, tl := range r.Tools {
 				if i > 0 {
 					setLine()
@@ -342,7 +330,6 @@ func (a *app) skillCopies(e *skills.Entry) {
 						}
 						txt := ui.Text(say).Style(s.FontSize(11.5), s.TextColor(col), s.LineHeight(1.4))
 						if mono {
-							// TODO(mygo 1.0): .Font is an attribute now: put s.Font(…) in the element's Style, given a signal or a function of the state
 							txt.Style(s.Font("monospace"))
 						}
 					})
@@ -378,7 +365,6 @@ func (a *app) skillCopies(e *skills.Entry) {
 func (a *app) skillFile(e *skills.Entry) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	ui.Column().Key("file").Style(s.Gap(8), s.Width(s.Fill)).Style(s.Margin(14, 0, 0)).Children(func() {
 		raw := e.Raw // read in the scan: nothing reads a file in a frame
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
@@ -393,9 +379,7 @@ func (a *app) skillFile(e *skills.Entry) {
 			// patterns took some 20 ms of every frame on a long file.
 			ui.Text(e.Shown).Style(s.Font("monospace"), s.FontSize(11.5), s.LineHeight(1.55), s.TextColor(ink2(t))).Selectable()
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(e.Files) > 1 {
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 			ui.Text("文件").Style(s.FontSize(textSmall), s.FontWeight(700)).Style(s.Margin(6, 0, 0))
 			ui.Column().Key("files").Style(s.Gap(3), s.Width(s.Fill)).Children(func() {
 				for _, f := range e.Files {
@@ -436,26 +420,21 @@ func (a *app) skillDiffView(e *skills.Entry, d *skillDiff) {
 	}
 	modal("skill-diff", &a.skills.diffOn, func() {
 		t := c.Theme()
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		w, _ := c.Size()
-		// TODO(mygo 1.0): .Width(min(640, w-80)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		w, _ := winSize(c)
 		ui.Column().Style(s.Gap(10), s.Width(min(640, w-80))).Children(func() {
 			ui.Row().Style(s.Align(s.Center)).Children(func() {
 				ui.Text(tl.Name+" 里的 "+e.Name+" 和 MyMind 的不一样").Style(s.FontSize(textTitle), s.FontWeight(700), s.Grow(1))
-				// TODO(mygo 1.0): this handler changes a.skills.diffOn, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				iconButton(iconClose, "关闭", "关闭（Esc）", 28, true).OnClick(func() {
 					a.skills.diffOn = false
 				})
 			})
 			ui.Text("可能是 "+tl.Name+" 重写了这个技能，或者收进来之前它就有自己的一份。红的行只在 MyMind 的那份里，蓝的只在 "+tl.Name+" 的这份里。").
 				Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5))
-			ui.ScrollView().Key("lines").Style(s.MaxHeight(360), s.Width(s.Fill)).Children(func() {
+			scrollView().Key("lines").Style(s.MaxHeight(360), s.Width(s.Fill)).Children(func() {
 				ui.Column().Style(s.Padding(8, 0), s.Radius(radiusRow), s.Background(blockFill(t)), s.Width(s.Fill)).Children(func() {
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if len(d.lines) == 0 {
 						ui.Text("SKILL.md 一样，别的文件有不同。").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(0, 12))
 					}
-					// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					for i, l := range d.lines {
 						bg, fg, mark := s.Palette.Text.Alpha(0), ink2(t), "  "
 						switch l.Kind {
@@ -466,7 +445,6 @@ func (a *app) skillDiffView(e *skills.Entry, d *skillDiff) {
 						case '~':
 							fg, mark = faint(t), "⋯"
 						}
-						// TODO(mygo 1.0): .Background(bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Box().Key(i).Style(s.Padding(0, 12), s.Background(bg), s.Width(s.Fill)).Children(func() {
 							ui.Text(mark+l.Text).Style(s.Font("monospace"), s.FontSize(12), s.LineHeight(1.6), s.TextColor(fg))
 						})

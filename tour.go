@@ -89,13 +89,11 @@ func (a *app) tourView() {
 	}
 	modal("tour", &open, func() {
 		card := cards[a.tourStep-1]
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		w, _ := c.Size()
+		w, _ := winSize(c)
 		room := min(520, w-80)
 		if narrowLayout {
 			room = w - 72
 		}
-		// TODO(mygo 1.0): .Width(room) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(s.Gap(14), s.Width(room)).Children(func() {
 			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 				ui.Text(card.icon).Style(s.FontSize(30))
@@ -105,7 +103,6 @@ func (a *app) tourView() {
 				})
 			})
 			ui.Column().Style(s.Gap(8)).Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for i, p := range card.points {
 					ui.Row().Key(i).Style(s.Gap(8)).Children(func() {
 						ui.Text("•").Style(s.TextColor(s.Palette.Accent))
@@ -127,15 +124,16 @@ func (a *app) tourView() {
 					a.endTour()
 					a.later(func() { run(a) })
 				})
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if a.tourStep > 1 && button("上一步").Clicked() {
-					a.tourStep--
+				if a.tourStep > 1 {
+					button("上一步").OnClick(func() {
+						defer touch()
+						a.tourStep--
+					})
 				}
 				next := "下一步"
 				if a.tourStep == len(tourCards) {
 					next = "开始使用"
 				}
-				// TODO(mygo 1.0): this handler changes a.tourStep, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				inkButton(next, true).OnClick(func() {
 					if a.tourStep == len(tourCards) {
 						a.endTour()
@@ -168,7 +166,6 @@ func (a *app) tourKeysPhone(card tourCard, steps int) {
 		if a.tourStep == steps {
 			next = "开始使用"
 		}
-		// TODO(mygo 1.0): this handler changes a.tourStep, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		inkButton(next, true).Style(s.Width(s.Fill), s.MinHeight(44)).OnClick(func() {
 			if a.tourStep == steps {
 				a.endTour()
@@ -182,9 +179,11 @@ func (a *app) tourKeysPhone(card tourCard, steps int) {
 				a.endTour()
 				a.later(func() { run(a) })
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if a.tourStep > 1 && button("上一步").Style(s.Grow(1), s.Basis(0), s.MinHeight(44)).Clicked() {
-				a.tourStep--
+			if a.tourStep > 1 {
+				button("上一步").Style(s.Grow(1), s.Basis(0), s.MinHeight(44)).OnClick(func() {
+					defer touch()
+					a.tourStep--
+				})
 			}
 		})
 		ui.Row().Style(s.Justify(s.Center), s.Width(s.Fill)).Children(func() {

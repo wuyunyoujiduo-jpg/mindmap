@@ -124,7 +124,6 @@ func (a *app) codeSyncField() {
 	// A row as the others: what it is, how it stands, and the key at its end.
 	rowsField("代码基线", "AI 读基线之后的代码改动，提出对导图的修改；你应用后才更新基线。", func() {
 		setRow("导图和代码对齐", sub, func() {
-			// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
 			button(label).Disabled(!ready).OnClick(func() {
 				a.later(a.syncWithCode)
 			})

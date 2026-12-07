@@ -299,17 +299,14 @@ func (a *app) apkUpdateView() {
 		return
 	}
 	t := c.Theme()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, h := c.Size()
+	_, h := winSize(c)
 	modal("apk-update", &a.apk.open, func() {
 		ui.Column().Style(s.Width(modalRoom("apk-update", 420)), s.Gap(14)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.apk.allow {
 				ui.Text("允许 MyMind 安装更新").Style(s.FontSize(textTitle), s.FontWeight(700))
 				ui.Text("安卓要先允许 MyMind「安装未知应用」，只用允许这一次。在打开的设置里打开开关，再回到 MyMind，就会接着安装 "+r.Version+"。").
 					Style(s.FontSize(textBody), s.TextColor(ink2(t)), s.LineHeight(1.5))
 				ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
-					// TODO(mygo 1.0): this handler changes a.apk.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					button("以后再说").OnClick(func() {
 						a.apk.open = false
 					})
@@ -323,10 +320,8 @@ func (a *app) apkUpdateView() {
 			}
 			ui.Text("MyMind "+r.Version+" 可以更新了").Style(s.FontSize(textTitle), s.FontWeight(700))
 			ui.Text("现在是 "+version).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if notes := strings.TrimSpace(strings.ReplaceAll(r.Notes, "**", "")); notes != "" { // CHANGELOG.md's, its bold dropped
-				// TODO(mygo 1.0): .MaxHeight(max(h*0.45, 160)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.ScrollView().Key("apk-notes").Style(s.MaxHeight(max(h*0.45, 160)), s.Width(s.Fill)).Children(func() {
+				scrollView().Key("apk-notes").Style(s.MaxHeight(max(h*0.45, 160)), s.Width(s.Fill)).Children(func() {
 					ui.Text(notes).Style(s.FontSize(textBody), s.LineHeight(1.55))
 				})
 			}

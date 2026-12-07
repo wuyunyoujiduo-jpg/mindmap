@@ -44,8 +44,7 @@ func waitShown(key string, busy bool) bool {
 		}
 		if s.shown.IsZero() {
 			if wait := waitDelay - now.Sub(s.since); wait > 0 {
-				// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-				c.After(wait)
+				wake(c, wait)
 				return false
 			}
 			s.shown = now
@@ -57,8 +56,7 @@ func waitShown(key string, busy bool) bool {
 	}
 	if !s.shown.IsZero() {
 		if left := waitHold - now.Sub(s.shown); left > 0 {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(left)
+			wake(c, left)
 			return true
 		}
 	}
@@ -87,24 +85,17 @@ func busyKey(text, tip string, busy, enabled, primary bool) ui.Element {
 	ink := style.Palette.Text
 	switch {
 	case primary && (enabled || busy):
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Style(style.Background(style.Palette.Accent))
 		ink = style.Palette.AccentText
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() && !busy {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Style(style.Background(style.Palette.AccentHover))
 		}
 	case primary:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Style(style.Background(style.Palette.Accent.Alpha(0.32)))
 		ink = style.Palette.AccentText
 	default:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Style(style.Background(style.Palette.Text.Alpha(0.06)))
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() && enabled && !busy {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Style(style.Background(style.Palette.Text.Alpha(0.1)))
 		}
 		if !enabled && !busy {
@@ -112,19 +103,15 @@ func busyKey(text, tip string, busy, enabled, primary bool) ui.Element {
 		}
 	}
 	if enabled && !busy {
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 		b.Style(style.Cursor(style.CursorPointer))
 		press(b, 0.97)
 	}
 	b.Children(func() {
 		txt := ui.Text(text).Style(style.FontSize(textSmall), style.TextColor(ink), style.NoWrap(true)).PassThrough(true)
 		if primary {
-			// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 			txt.Style(style.FontWeight(700))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if shown {
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			txt.Style(style.TextColor(ink.Alpha(0.25)))
 			ui.Box().Key("spin").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
 				ui.Spinner().Style(style.Width(13), style.Height(13))
@@ -192,8 +179,7 @@ func (a *app) jobsView() {
 	if len(cards) == 0 {
 		return
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w, _ := winSize(c)
 	// At the window's foot on the right, where nothing of a page is
 	// pressed: under the top row they lay over a page's own keys. Beside
 	// the AI's window when that is open there.
@@ -205,19 +191,13 @@ func (a *app) jobsView() {
 	if !a.libOpen { // a map shows: over its canvas's bar and its sheets' row, not on them
 		foot = 104
 	}
-	// TODO(mygo 1.0): .Width(min(332, w-28)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("jobs").Style(style.Position(style.Absolute), style.Bottom(foot), style.Right(right), style.Width(min(332, w-28)), style.Gap(8), style.ZIndex(24)).Children(func() {
 		for _, j := range cards {
-			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-			// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 			card := lifted(ui.Row().Key("job:"+j.key).Style(style.Padding(12, 14, 12, 12), style.Gap(12), style.Radius(16), style.Align(style.Center), style.Width(style.Fill), style.Background(cardColor(t))).Label(j.title), t).
 				Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 24, Scale: 0.96},
 					Exit: &ui.Motion{Scale: 0.96}, ExitDuration: motionQuick})
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			hover := card.Hovered()
 			if j.open != nil {
-				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 				card.Style(style.Cursor(style.CursorPointer))
 				card.OnClick(func() {
 					a.later(j.open)
@@ -225,14 +205,11 @@ func (a *app) jobsView() {
 			}
 			card.Children(func() {
 				// Its tile: the work's icon, or, done, a check on green.
-				// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				tile := ui.Box().Style(style.Width(34), style.Height(34)).Style(style.Radius(10), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(style.Palette.Accent.Alpha(0.1))).Transition(easeLook)
+				tile := ui.Box().Style(style.Width(34), style.Height(34)).Style(style.Radius(10), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(style.Palette.Accent.Alpha(0.1))).Style(easeLook)
 				switch {
 				case j.failed:
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					tile.Style(style.Background(style.Palette.Danger.Alpha(0.12))).Children(func() { glyph(iconClose, 15, style.Palette.Danger) })
 				case j.done:
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					tile.Style(style.Background(style.Palette.Success)).Children(func() { glyph(iconCheck, 17, style.Hex("#FFFFFF")) })
 				default:
 					tile.Children(func() { kubaiIcon(j.icon, 24, true) })
@@ -247,10 +224,7 @@ func (a *app) jobsView() {
 						ui.Text(j.line).Style(style.FontSize(textCaption), style.TextColor(col), style.FontFeatures("tnum"), style.MaxLines(2))
 					}
 					if !j.done && j.frac >= 0 {
-						// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 						ui.Box().Style(style.Height(4), style.Width(style.Fill), style.Radius(2), style.Background(style.Palette.Accent.Alpha(0.12))).Style(style.Margin(4, 0, 0)).Children(func() {
-							// TODO(mygo 1.0): .WidthPercent(max(min(j.frac, 1), 0.02) * 100) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Box().Style(style.Height(4), style.Width(style.Percent(max(min(j.frac, 1), 0.02)*100)), style.Radius(2), style.Background(style.Palette.Accent), ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: motionSlow, Ease: easeDetent}, Width: true}))
 						})
 					}
@@ -297,7 +271,6 @@ func stageLines(key string, done []string, doing string) {
 			ui.Text(doing).Style(style.FontSize(textSmall))
 		})
 		waitShown("stage:"+key, true)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if since, ok := waitSince("stage:" + key); ok && time.Since(since) > waitLong {
 			ui.Text("比平时久一些。可以先做别的，好了会在这里显示。").Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.Margin(0, 0, 0, 22))
 		}
@@ -396,27 +369,17 @@ func toastLook() {
 			// TODO(mygo 1.0): ui.ToastBase is gone: ToastViewportBase's toast function gets each toast's ToastParts, and c.AddToast adds one
 			toast := ui.ToastBase(one)
 			lifted(toast.Root.Row().Style(style.Gap(10)).Style(style.Padding(7, 14, 7, 8)).Style(style.Radius(14)).Style(style.Align(style.Center)).Style(style.Background(cardColor(t))), t)
-			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-			// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 			toast.Root.Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 10, Scale: 0.97},
 				Exit: &ui.Motion{Scale: 0.97}, ExitDuration: motionMedium})
 			toast.Root.Children(func() {
 				tile := ui.Box().Style(style.Width(24), style.Height(24)).Style(style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true))
 				if one.Type == "error" {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					tile.Style(style.Background(style.Palette.Danger.Alpha(0.14))).Children(func() { glyph(iconClose, 12, style.Palette.Danger) })
 				} else {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					tile.Style(style.Background(style.Palette.Success.Alpha(0.16))).Children(func() { glyph(iconCheck, 13, style.Palette.Success) })
 				}
 				ui.Text(one.Title).Style(style.FontSize(textSmall), style.MaxWidth(420), style.MaxLines(2))
 				if one.Action != "" {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Center is an attribute now: put s.Center(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 					act := toast.ActionButton().Style(style.Height(26)).Style(style.Padding(0, 10)).Style(style.Radius(radiusSmall)).Style(style.Align(style.Center), style.Justify(style.Center)).Style(style.Cursor(style.CursorPointer)).
 						Style(style.Background(style.Palette.Accent.Alpha(0.1)))
 					hoverLook(act)

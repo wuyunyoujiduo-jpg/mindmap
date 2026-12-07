@@ -556,7 +556,6 @@ func (a *app) mapMaterialSection() {
 			if maps > 0 {
 				line(fmt.Sprintf("链接了 %d 张别的导图", maps))
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(thoughts) > 0 {
 				line(fmt.Sprintf("被 %d 条随记或资料提到", len(thoughts)))
 				for _, b := range thoughts {
@@ -570,7 +569,6 @@ func (a *app) mapMaterialSection() {
 					})
 				}
 			}
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, path := range from {
 				path := path
 				row := ui.Row().Key("from:"+path).Style(s.Gap(6), s.Cursor(s.CursorPointer)).Label("打开 " + mapName(path))
@@ -581,7 +579,6 @@ func (a *app) mapMaterialSection() {
 					ui.Text("↩ 被「"+mapName(path)+"」引用").Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
 				})
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(gone) > 0 {
 				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Textf("%d 个链接指向已不存在的资料或主题", len(gone)).Style(s.FontSize(12), s.TextColor(s.Palette.Danger), s.Grow(1))

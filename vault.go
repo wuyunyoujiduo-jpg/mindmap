@@ -204,8 +204,7 @@ func (a *app) vaultTick(now time.Time) {
 		if wait := a.vaultUntil.Sub(now); wait <= 0 {
 			a.lockVault()
 		} else {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(wait)
+			wake(c, wait)
 		}
 	}
 	if a.copied != "" {
@@ -215,8 +214,7 @@ func (a *app) vaultTick(now time.Time) {
 			}
 			a.copied = ""
 		} else {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(wait)
+			wake(c, wait)
 		}
 	}
 	if a.secretShown != "" && a.secretShown != a.libSel {
@@ -292,12 +290,13 @@ func (a *app) lineField(t *ui.Theme, clip *library.Clip, field, stored string, i
 	if !write {
 		return in
 	}
-	if in.Changed() {
+	in.OnChange(func() {
+		defer touch()
 		_, caret := in.TextSelection()
 		full := f.typed(text, caret)
 		keep(full)
 		f = a.secretField(full)
-	}
+	})
 	a.typedLeft(clip, field, in)
 	a.styleSecrets(in, field, f, t)
 	return in
@@ -611,7 +610,7 @@ func (a *app) vaultView() {
 				ui.Text(s).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.5))
 			}
 			pass := func(key string, v *string, hint string, focus bool) ui.Element {
-				in := ui.TextInput(v).Password(true).Placeholder(hint).Key(key).Label(hint).Style(style.Width(style.Fill))
+				in := textInput(v).Password(true).Placeholder(hint).Key(key).Label(hint).Style(style.Width(style.Fill))
 				if focus {
 					in.AutoFocus()
 				}
@@ -626,23 +625,19 @@ func (a *app) vaultView() {
 				}
 			}
 			foot := func(act string, enabled bool, left func()) {
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Style(style.Margin(4, 0, 0)).Children(func() {
 					if left != nil {
 						left()
 					}
 					ui.Spacer()
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 					if softButton("取消", "").Clicked() && !k.busy {
 						a.later(a.closeVaultAsk)
 					}
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 					if busyKey(act, "", k.busy, enabled, true).Clicked() && enabled {
 						a.later(a.vaultSubmit)
 					}
 				})
 			}
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch k.mode {
 			case askUnlock:
 				title("输入二次密码")
@@ -664,7 +659,6 @@ func (a *app) vaultView() {
 				pass("vault-again", &k.again, "再输一遍", false)
 				wrong()
 				if a.cfg.SyncRepo != "" && a.secretCount() > 0 {
-					// TODO(mygo 1.0): .Background(style.Palette.Warning.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Row().Key("history").Style(style.Padding(8, 10), style.Radius(8), style.Background(style.Palette.Warning.Alpha(0.12))).Children(func() {
 						ui.Text("以前同步到 GitHub 的历史记录里还留着原文。重要的密钥建议换成新的。").Style(style.FontSize(textSmall), style.LineHeight(1.5), style.Grow(1), style.Basis(0))
 					})
@@ -673,8 +667,7 @@ func (a *app) vaultView() {
 			case askChange:
 				title("修改二次密码")
 				if k.byCode {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep k.old in a *ui.Signal and pass it
-					in := ui.TextInput(&k.old).Placeholder("恢复码").Key("vault-code").Label("恢复码").Style(style.Font("monospace"), style.Width(style.Fill)).AutoFocus()
+					in := textInput(&k.old).Placeholder("恢复码").Key("vault-code").Label("恢复码").Style(style.Font("monospace"), style.Width(style.Fill)).AutoFocus()
 					in.OnSubmit(func() {
 						a.later(a.vaultSubmit)
 					})
@@ -685,7 +678,6 @@ func (a *app) vaultView() {
 				if k.byCode {
 					swap = "改用现在的密码"
 				}
-				// TODO(mygo 1.0): this handler changes k.byCode, k.old, k.wrong, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ghostButton(swap, "").Style(style.Margin(-6, 0, 0, -10), style.AlignSelf(style.Start)).OnClick(func() {
 					k.byCode, k.old, k.wrong = !k.byCode, "", ""
 				})
@@ -702,9 +694,7 @@ func (a *app) vaultView() {
 				})
 				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep k.saved in a *ui.Signal and pass it
 				ui.Checkbox(&k.saved, "我已经存好了")
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Style(style.Margin(4, 0, 0)).Children(func() {
-					// TODO(mygo 1.0): this handler changes a.copied, a.copiedUntil, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					softButton("复制", "复制恢复码").OnClick(func() {
 						a.plat.CopyText(k.code)
 						a.copied, a.copiedUntil = k.code, a.now().Add(clipboardClear)
@@ -775,13 +765,15 @@ func (a *app) vaultSettings() {
 	}
 	rowsField("给密钥加密", "只加密密钥本身，其余文字照常搜索、让 AI 整理。规则认不出的，在详情里选中它点「把选中的设为密码」，或在那一条的菜单里选「整条加密」。图片、文件本身和链接地址不加密。", func() {
 		setRow("已开启", fmt.Sprintf("%d 条里的密钥已加密 · %s", a.sealedCount(), state), func() {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if v.Unlocked() {
 				button("现在锁上").OnClick(func() {
 					a.lockVault()
 				})
-			} else if button("解锁…").Clicked() {
-				a.later(func() { a.withVault(func() {}) })
+			} else {
+				button("解锁…").OnClick(func() {
+					defer touch()
+					a.later(func() { a.withVault(func() {}) })
+				})
 			}
 		})
 		setLine()
@@ -854,7 +846,6 @@ func (a *app) secretKeys(clip *library.Clip) {
 			})
 		}
 	})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !a.vault.On() && clip.Unsealed() {
 		ui.Row().Key("secret-plain").Style(style.Gap(2), style.Align(style.Center), style.Wrap(true)).Children(func() {
 			ui.Text("这条里的密钥是原样保存和同步的。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
@@ -989,23 +980,28 @@ func (a *app) markKey(clip *library.Clip, field string, in ui.Element, f secretF
 		m.EditItems()
 		m.Separator()
 		if chosen.un {
-			if m.Item("不再当作密码").Chosen() {
+			m.Item("不再当作密码").OnClick(func() {
+				defer touch()
 				do(chosen)
-			}
-		} else if m.Item("设为密码").Disabled(from == to).Chosen() {
-			do(chosen)
+			})
+		} else {
+			m.Item("设为密码").Disabled(from == to).OnClick(func() {
+				defer touch()
+				do(chosen)
+			})
 		}
 	})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if m := a.marking; m.id == clip.ID && m.field == field {
 		ui.Row().Key("mark-" + field).Style(style.Margin(0, 0, 0, -8)).Children(func() {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if m.un {
 				ghostButton("不再当作密码", "这一段照原样显示和保存").OnClick(func() {
 					do(m)
 				})
-			} else if ghostButton("把选中的设为密码", "选中的这一段会遮住；设了二次密码的话会加密保存").Clicked() {
-				do(m)
+			} else {
+				ghostButton("把选中的设为密码", "选中的这一段会遮住；设了二次密码的话会加密保存").OnClick(func() {
+					defer touch()
+					do(m)
+				})
 			}
 		})
 	}
@@ -1064,7 +1060,6 @@ func (a *app) vaultState() {
 		return
 	}
 
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !a.vault.Unlocked() {
 		ui.Text("锁着").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.Margin(0, 0, 0, 4))
 		return

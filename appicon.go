@@ -88,22 +88,15 @@ func (a *app) iconSettings() {
 	field("应用图标", func() {
 		ui.Column().Style(s.Gap(6)).Children(func() {
 			ui.Row().Style(s.Gap(10), s.Wrap(true), s.GapY(8)).Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, ic := range appIcons {
 					on := a.cfg.Icon == ic.key
 					box := ui.Column().Key("icon:"+ic.name).Style(s.Padding(8, 10), s.Gap(6), s.Radius(12), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label("图标 " + ic.name)
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					switch {
 					case on:
-						// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 						box.Style(s.Background(s.Palette.Accent.Alpha(0.1))).Style(s.BorderWidth(2), s.BorderColor(s.Palette.Accent))
 					case box.Hovered():
-						// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 						box.Style(s.Background(s.Palette.Text.Alpha(0.05))).Style(s.BorderWidth(2), s.BorderColor(s.RGBA(0, 0, 0, 0)))
 					default:
-						// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 						box.Style(s.BorderWidth(2), s.BorderColor(s.RGBA(0, 0, 0, 0)))
 					}
 					box.OnClick(func() {
@@ -144,7 +137,6 @@ func (a *app) groundSettings() {
 				a.plat.SetAppearance(looks[i])
 			}
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if narrowLayout { // its name over it, the three across the screen
 			ui.Column().Style(s.Padding(12, 0), s.Gap(10), s.Width(s.Fill)).Children(func() {
 				ui.Text("深浅").Style(s.FontSize(textBody))
@@ -160,28 +152,21 @@ func (a *app) groundSettings() {
 		}
 		setLine()
 		setRow("底色", "页面的底色，卡片始终是白的；只在浅色外观下生效", func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, g := range grounds {
 				on := a.cfg.Ground == g.key
 				box := ui.Row().Key("ground:"+g.key).Style(s.Height(30), s.Padding(0, 12, 0, 8), s.Gap(7), s.Radius(radiusPill), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label("底色 " + g.name)
 				key(box, t)
 				if on {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					box.Style(s.Background(s.Palette.Accent.Alpha(0.14)))
 				}
-				// TODO(mygo 1.0): this handler changes a.cfg.Ground, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				box.OnClick(func() {
 					a.cfg.Ground = g.key
 					a.cfg.save()
 				})
 				box.Children(func() {
-					// TODO(mygo 1.0): .Background(s.Hex(g.ground)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Border(s.Palette.Text.Alpha(0.16)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(s.Width(14), s.Height(14)).Style(s.Radius(7), s.Background(s.Hex(g.ground)), s.BorderWidth(1), s.BorderColor(s.Palette.Text.Alpha(0.16))).PassThrough(true)
 					txt := ui.Text(g.name).Style(s.FontSize(textSmall)).PassThrough(true)
 					if on {
-						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 						txt.Style(s.FontWeight(700)).Style(s.TextColor(t.Accent.MixOklab(t.Text, 0.3)))
 					}
 				})

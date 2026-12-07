@@ -304,21 +304,17 @@ func (a *app) askRepo() {
 func (a *app) fromTextView() {
 	c := ui.Current()
 	modal("from-text", &a.fromTextOpen, func() {
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		_, h := c.Size()
+		_, h := winSize(c)
 		ui.Column().Style(s.Gap(12), s.Width(modalRoom("from-text", 640))).Children(func() {
 			ui.Text("从文本生成导图").Style(s.FontSize(17), s.FontWeight(s.Bold))
 			ui.Text("粘贴需求文档、会议记录或和 AI 的对话，AI 会整理成主题挂在当前画布的中心主题下，你确认后才添加。没有设置 AI 时，按缩进 / 列表直接转成主题。").
 				Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-			// TODO(mygo 1.0): area no longer takes a context: give the key to the element it makes with .Key
 			area(&a.fromText).Lines(10, int(max(10, (h-320)/18))).Placeholder("粘贴文本…").AutoFocus().Style(s.Width(s.Fill))
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				ui.Spacer()
-				// TODO(mygo 1.0): this handler changes a.fromTextOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				button("取消").OnClick(func() {
 					a.fromTextOpen = false
 				})
-				// TODO(mygo 1.0): this handler changes a.fromText, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				button("按缩进直接转换").Disabled(strings.TrimSpace(a.fromText) == "").OnClick(func() {
 					text := a.fromText
 					a.fromTextOpen, a.fromText = false, ""

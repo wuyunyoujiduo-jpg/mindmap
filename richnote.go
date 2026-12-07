@@ -46,12 +46,11 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 	c := ui.Current()
 	if !richNote(n.Note) {
 		note := n.Note
-		// TODO(mygo 1.0): area no longer takes a context: give the key to the element it makes with .Key
 		in := area(&note).Lines(4, 16).Label("备注内容").Placeholder(placeholder)
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if in.Changed() {
+		in.OnChange(func() {
+			defer touch()
 			a.mutate("note:"+n.ID, func() { n.Note = note })
-		}
+		})
 		return in
 	}
 	if a.noteDocs == nil {
@@ -79,7 +78,6 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 			}, func() { a.saveNoteDoc(d, n) })
 		})
 	}
-	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 	ed := richtext.Editor(c.Key(place+"-rich"), d.doc, richtext.EditorOptions{
 		Label: "备注内容", Placeholder: placeholder, Font: ui.Font{Size: size},
 		// A link of the note goes where the app's links go: to a topic, a
@@ -90,7 +88,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 	// In the app's look, as area: a pale shade, white with the accent's
 	// line and halo while written in.
 	th := c.Theme()
-	ed.Style(s.Radius(radiusRow + 2)).Transition(easeLook)
+	ed.Style(s.Radius(radiusRow + 2)).Style(easeLook)
 	fieldFace(ed, th)
 	if ed.Focused() {
 		focusHalo(ed.Style(s.Background(cardColor(th))), th)
@@ -103,9 +101,10 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 			}
 		}
 	}
-	if ed.Changed() {
+	ed.OnChange(func() {
+		defer touch()
 		a.saveNoteDoc(d, n)
-	}
+	})
 	d.focused = ed.Focused()
 	if r, ok := d.doc.CaretRect(); ok && d.focused && d.offerOf != "" {
 		a.offerList(place, &d.caretPick, func(list ui.Element) ui.Element {
@@ -187,7 +186,6 @@ func (a *app) notePictureButton(place string, n *model.Node) {
 	if !richNote(n.Note) || strings.TrimSpace(n.Note) == "" {
 		return
 	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
 	if ghostButton("插入图片", "插入剪贴板里的图片；没有就选择图片文件。也可以把图片文件拖进备注").Clicked() {
 		if data := a.plat.ClipboardImage(); len(data) > 0 {
 			a.insertNotePicture(place, n, data, ".png")

@@ -327,8 +327,6 @@ var (
 
 func (s *session) toolbar(sh *screenShot, at pt) {
 	e := sh.ed
-	// TODO(mygo 1.0): .Left(at.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Top(at.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Position(style.Absolute), style.Left(at.X), style.Top(at.Y), style.Padding(toolbarPad), style.Gap(2), style.Align(style.Center), style.Background(toolbarBg), style.Radius(8), style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 12, Spread: 0, Color: style.RGBA(0, 0, 0, 0.3)}), style.Cursor(style.CursorDefault)).Style(style.Width(toolbarW), style.Height(toolbarH)).
 		Children(func() {
 			for _, t := range []struct {
@@ -345,10 +343,8 @@ func (s *session) toolbar(sh *screenShot, at pt) {
 				btn := toolButton(t.icon, t.tip)
 				if e.tool == t.tool {
 					color = iconActive
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					btn.Style(style.Background(style.RGBA(0x1E, 0x6F, 0xFF, 0.12)))
 				}
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				btn.Style(style.TextColor(color))
 				btn.OnClick(func() {
 					defer sh.touch()
@@ -357,7 +353,6 @@ func (s *session) toolbar(sh *screenShot, at pt) {
 			}
 			ui.Box().Style(style.Width(1), style.Height(20)).Style(style.Margin(0, 4, 0, 4), style.Background(style.RGBA(0, 0, 0, 0.15)))
 			for i, col := range markColors {
-				// TODO(mygo 1.0): this handler changes e.color, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				colorDot(i, col, colorOf(e.color) == col).OnClick(func() {
 					defer sh.touch()
 					e.color = col

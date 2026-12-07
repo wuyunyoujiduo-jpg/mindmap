@@ -52,14 +52,13 @@ func (a *app) overviewView() {
 	// On a phone the page's width (the audit of 0.108.8: the bars and the
 	// cards of fixed widths ran past the screen): tiles two to a line,
 	// a branch's name and bar sharing the line, the cards one under another.
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w, _ := winSize(c)
 	pad, nameW, barW, cardW := float32(24), float32(220), float32(280), float32(300)
 	if narrowLayout {
 		pad, nameW = pagePad(), 96
 		barW, cardW = max(w-2*pad-nameW-2*12-40, 60), w-2*pad-2
 	}
-	ui.ScrollView().Key("overview").Style(s.Grow(1)).Children(func() {
+	scrollView().Key("overview").Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.Padding(20, pad), s.Gap(22), s.MaxWidth(980)).Children(func() {
 			ui.Row().Style(s.Align(s.Center)).Children(func() {
 				ui.Text("总览 · "+mapName(a.path)).Style(s.FontSize(18), s.FontWeight(s.Bold), s.Grow(1))
@@ -67,15 +66,13 @@ func (a *app) overviewView() {
 				ui.Text("到期提醒").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Margin(0, 8, 0, 0))
 				// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 				// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Switch(&on).Label("到期提醒").Tooltip("任务今天到期或已逾期时，每天提醒一次（系统通知）").Changed() {
+				ui.Switch(&on).Label("到期提醒").Tooltip("任务今天到期或已逾期时，每天提醒一次（系统通知）").OnChange(func() {
+					defer touch()
 					a.cfg.NoReminders = !on
 					a.cfg.save()
-				}
+				})
 			})
 			tiles := ui.Row().Style(s.Gap(12), s.Wrap(true))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if narrowLayout {
 				tiles = ui.Box().Style(s.Columns(s.Repeat(2, s.Fr(1))), s.Gap(10))
 			}
@@ -93,7 +90,6 @@ func (a *app) overviewView() {
 				tile("近 7 天完成", strconv.Itoa(doneWeek), s.Palette.Accent)
 			})
 			a.section2("各分支进度", func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, d := range a.file.Sheets {
 					for _, b := range d.Root.Children {
 						bd, bt := b.Progress()

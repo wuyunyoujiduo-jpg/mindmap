@@ -183,7 +183,6 @@ func attachRow(files []aiAttach, names []string, remove func(i int)) {
 	}
 	ui.Row().Key("attach").Style(s.Wrap(true), s.Gap(6)).Children(func() {
 		for i, f := range files {
-			// TODO(mygo 1.0): .Background(fg.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Key(i).Style(s.Height(44), s.Padding(0, 6), s.Gap(6), s.Radius(8), s.Align(s.Center), s.Background(fg.Alpha(0.1))).Tooltip(f.name).Children(func() {
 				if b := f.thumb; b != nil {
 					bw, bh := b.Size()
@@ -194,14 +193,15 @@ func attachRow(files []aiAttach, names []string, remove func(i int)) {
 					ui.Box().Style(s.Width(16), s.Height(16)).Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 14, iconFile, fg) })
 					ui.Text(f.name).Style(s.FontSize(12), s.TextColor(fg), s.NoWrap(true), s.MaxWidth(120), s.Ellipsis("…"))
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if remove != nil && iconButton(iconClose, "移除附件 "+f.name, "移除", 20, true).Clicked() {
-					remove(i)
+				if remove != nil {
+					iconButton(iconClose, "移除附件 "+f.name, "移除", 20, true).OnClick(func() {
+						defer touch()
+						remove(i)
+					})
 				}
 			})
 		}
 		for i, name := range names { // of a conversation kept: their names
-			// TODO(mygo 1.0): .Background(s.Palette.AccentText.Alpha(0.18)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Key(fmt.Sprint("name", i)).Style(s.Padding(3, 8), s.Gap(4), s.Radius(6), s.Align(s.Center), s.Background(s.Palette.
 				AccentText.Alpha(0.18))).Children(func() {
 				ic := iconFile

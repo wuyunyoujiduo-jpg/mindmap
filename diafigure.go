@@ -16,7 +16,6 @@ import (
 // where scroll is set, scrolls; or, drawn bare as a figure (diaFigure), a
 // plain column as tall as what is in it.
 func (a *app) diaRoom(key string, scroll bool) ui.Element {
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.diaBare {
 		return ui.Column().Key(key).Style(style.Width(style.Fill))
 	}
@@ -25,9 +24,9 @@ func (a *app) diaRoom(key string, scroll bool) ui.Element {
 	}
 	if strings.HasPrefix(key, "dia-graph:") {
 		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		return ui.ScrollView().Style(style.Overflow(style.ScrollBoth), style.Grow(1), style.Basis(0), style.MinHeight(0)).Key(key).Bind(&a.diaBody)
+		return scrollView().Style(style.Overflow(style.ScrollBoth), style.Grow(1), style.Basis(0), style.MinHeight(0)).Key(key).Bind(&a.diaBody)
 	}
-	return ui.ScrollView().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Bind(&a.diaBody)
+	return scrollView().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Bind(&a.diaBody)
 }
 
 // figWidth is how wide a kind is as a figure, at its own size: a drawing
@@ -71,16 +70,13 @@ func (a *app) diaFigure(f *diaFile, kind string, as int, maxW, maxH float32) {
 	}
 	box := ui.Box().Key("figure:"+key).Style(style.Width(natW*s), style.Height(max(natH, 1)*s)).Style(style.NoShrink(true))
 	box.Children(func() {
-		// TODO(mygo 1.0): .Width(natW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
 		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
 		in := ui.Column().Key("own").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(natW)).Bind(&a.figHandle).TransformOrigin(0, 0).Style(style.Scale(s, s))
 		if natH == 0 {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			in.Style(ui.LiveOpacity(0))
-			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-			c.Invalidate()
+			touch()
 		}
 		in.Children(func() {
 			switch {
@@ -100,8 +96,6 @@ func (a *app) diaFigure(f *diaFile, kind string, as int, maxW, maxH float32) {
 		})
 		// Over it, so that nothing of it is pressed: a press on a slide's
 		// figure goes on to the next slide, as one beside it does.
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if still := ui.Box().Key("still").Style(style.Position(style.Absolute), style.Left(0), style.Top(0)).Style(style.Width(natW*s), style.Height(max(natH, 1)*s)).Label("图"); still.Clicked() && a.presenting {
 			a.later(a.nextSlide)
 		}
@@ -163,11 +157,9 @@ func (a *app) diaImage(f *diaFile, kind string, as int) (data []byte, err error)
 		c := ui.Current()
 		t := quietTheme(c.Theme())
 		c.SetTheme(t)
-		// TODO(mygo 1.0): .Background(t.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(t.Background), style.Padding(margin), style.Gap(14)).Children(func() {
 			ui.Row().Style(style.Height(head-14), style.Gap(8), style.Align(style.Center)).Children(func() {
 				ui.Text(cmpOr(f.Title, "图解")).Style(style.FontSize(textTitle+2), style.FontWeight(700), style.NoWrap(true))
-				// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(diaKinds[kind]).Style(style.FontSize(textBody), style.TextColor(t.TextMuted), style.NoWrap(true))
 			})
 			a.diaFigure(f, kind, as, w, 100000)

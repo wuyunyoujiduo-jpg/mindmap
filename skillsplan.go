@@ -165,7 +165,6 @@ func (a *app) skillsSuggest() {
 	if len(p.ops) == 0 && look == 0 && !fresh {
 		return
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	raise(ui.Column().Key("skills-suggest").Style(s.Padding(4, 16), s.Radius(radiusCard), s.Width(s.Fill)).Style(s.Margin(10, 0, 0)), t).Children(func() {
 		row := func(id, title string, lines []string, act, tip string, main bool, do func()) {
 			ui.Row().Key("sugg:"+id).Style(s.MinHeight(56), s.Padding(10, 0), s.Gap(14), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
@@ -182,9 +181,10 @@ func (a *app) skillsSuggest() {
 					b = key(ui.Box().Key("act:"+id).Style(s.Height(keyHeight), s.Padding(0, 14), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(act).Tooltip(tip), t)
 					b.Children(func() { ui.Text(act).Style(s.FontSize(textSmall), s.NoWrap(true)).PassThrough(true) })
 				}
-				if b.Clicked() {
+				b.OnClick(func() {
+					defer touch()
 					a.later(do)
-				}
+				})
 			})
 		}
 		first := true

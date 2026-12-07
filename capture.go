@@ -159,8 +159,6 @@ func (a *app) captureView() {
 		a.captureText, a.captureErr = "", ""
 		a.plat.HideCapture()
 	}
-	// TODO(mygo 1.0): .Background(t.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(12), style.Background(t.Background)).Style(style.Padding(16, 18, 14)).Children(func() {
 		// Nothing to choose: what is written says what it is. A topic
 		// selected in the open map may take it instead.
@@ -172,8 +170,7 @@ func (a *app) captureView() {
 			a.captureWhere = captureAuto
 		}
 		placeholder := "写下想法；写「明天 交周报」这样带日期的一句，就是任务"
-		// TODO(mygo 1.0): ui.TextAreaBase takes a signal in 1.0, not a pointer: keep a.captureText in a *ui.Signal and pass it
-		in := ui.TextAreaBase(&a.captureText).Placeholder(placeholder).
+		in := textAreaBase(&a.captureText).Placeholder(placeholder).
 			Lines(3, 8).Key("capture").Style(style.FontSize(15), style.LineHeight(1.6), style.Width(style.Fill), style.Grow(1)).AutoFocus().Label("快速记录")
 		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 		in.HandleInput(func(ev ui.InputEvent) bool {
@@ -188,7 +185,6 @@ func (a *app) captureView() {
 			return false
 		})
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): this handler changes a.captureErr, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ghostButton("收藏剪贴板", "把剪贴板里的文字、链接、图片或文件存到收集（"+keyLabel(a.clipKey())+"）").OnClick(func() {
 				// Files are copied away from the window: what came of them
 				// is said when they are, here while this shows.
@@ -209,16 +205,12 @@ func (a *app) captureView() {
 				on := a.captureWhere == captureHere
 				b := ui.Box().Key("capture-here").Style(style.Padding(4, 8), style.Radius(6), style.Cursor(style.CursorPointer)).Label("记到选中的主题下").
 					Tooltip("记成导图里「" + hereTitle + "」下的子主题")
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				switch {
 				case on:
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					b.Style(style.Background(t.Accent.Alpha(0.14)))
 				case b.Hovered():
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					b.Style(style.Background(t.Text.Alpha(0.06)))
 				}
-				// TODO(mygo 1.0): this handler changes a.captureWhere, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				b.OnClick(func() {
 					if on {
 						a.captureWhere = captureAuto
@@ -231,14 +223,11 @@ func (a *app) captureView() {
 					if on {
 						col = t.Accent
 					}
-					// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text("记到「"+hereTitle+"」下").Style(style.FontSize(textSmall), style.TextColor(col), style.SingleLine(true), style.MaxWidth(160), style.Ellipsis("…")).PassThrough(true)
 				})
 			}
 			ui.Spacer()
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.captureErr != "" {
-				// TODO(mygo 1.0): .TextColor(t.Danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(a.captureErr).Style(style.FontSize(textSmall), style.TextColor(t.Danger), style.Shrink(1), style.SingleLine(true))
 			} else if strings.TrimSpace(a.captureText) != "" && a.captureWhere != captureHere {
 				// Where it goes, said as it is written.
@@ -799,32 +788,22 @@ func (a *app) settingsView() {
 	}
 	// On the ground, as a page: its parts are white cards.
 	modal("settings", &a.settingsOpen, func() {
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		w, h := c.Size()
+		w, h := winSize(c)
 		// The parts on the left, as a list; the one chosen on the right.
-		// TODO(mygo 1.0): .Width(min(820, w-80)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(style.Gap(22), style.Width(min(820, w-80)), style.Align(style.Start)).Children(func() {
 			ui.Column().Key("settings-tabs").Style(style.Width(160), style.NoShrink(true), style.Gap(2)).Children(func() {
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Text("设置").Style(style.FontSize(26), style.FontWeight(700), style.LetterSpacing(-0.7)).Style(style.Margin(0, 12, 14))
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for i, name := range tabs {
 					on := i == a.settingsTab
-					// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 					row := ui.Row().Key("settings-tab:"+name).Style(style.Height(36), style.Padding(0, 10), style.Gap(10), style.Radius(radiusRow), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
-						Text.Alpha(0)), style.Width(style.Fill)).Label(name).Transition(easeLook)
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+						Text.Alpha(0)), style.Width(style.Fill)).Label(name).Style(easeLook)
 					hot := on || row.Hovered()
 					switch {
 					case on: // as the left column's row: the accent's tint, a bar at its edge
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 						row.Style(style.Background(chosen(t)))
 					case hot:
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 						row.Style(style.Background(style.Palette.Text.Alpha(0.05)))
 					}
-					// TODO(mygo 1.0): this handler changes a.settingsTab, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					row.OnClick(func() {
 						a.settingsTab = i
 					})
@@ -836,11 +815,8 @@ func (a *app) settingsView() {
 						mono(ui.Textf("%02d", i+1).Style(style.FontSize(textCaption), style.TextColor(faint(t))).PassThrough(true))
 						txt := ui.Text(name).Style(style.FontSize(textBody + 0.5)).PassThrough(true)
 						if on {
-							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-							// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 							txt.Style(style.FontWeight(700)).Style(style.TextColor(style.Palette.Accent))
 						} else if !hot {
-							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 							txt.Style(style.TextColor(ink2(t)))
 						}
 					})
@@ -849,15 +825,13 @@ func (a *app) settingsView() {
 			ui.Column().Style(style.Gap(10), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 				ui.Row().Style(style.Align(style.Center)).Children(func() {
 					ui.Text(tabs[a.settingsTab]).Style(style.FontSize(textTitle), style.FontWeight(700), style.Grow(1))
-					// TODO(mygo 1.0): this handler changes a.settingsOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					iconButton(iconClose, "关闭", "关闭", 28, true).OnClick(func() {
 						a.settingsOpen = false
 					})
 				})
 				// The same height for every tab, so that the window does not
 				// jump when switching; a long tab scrolls.
-				// TODO(mygo 1.0): .Height(max(min(580, h-190), 200)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.ScrollView().Key(fmt.Sprint("settings", a.settingsTab)).Style(style.Gap(20), style.Height(max(min(580, h-190), 200)), style.Padding(2, 12, 24, 2), style.Margin(0, -2)).Label("设置内容").Children(func() {
+				scrollView().Key(fmt.Sprint("settings", a.settingsTab)).Style(style.Gap(20), style.Height(max(min(580, h-190), 200)), style.Padding(2, 12, 24, 2), style.Margin(0, -2)).Label("设置内容").Children(func() {
 					a.settingsPart(tabs[a.settingsTab])
 				})
 			})
@@ -889,7 +863,6 @@ func (a *app) settingsPart(name string) {
 	case "连接":
 		rowsField("AI", "", func() {
 			setRow("AI 助手", "服务商、API Key 和模型。当前："+providerModelName(a.cfg), func() {
-				// TODO(mygo 1.0): this handler changes a.settingsOpen, a.aiOpen, a.ai.settings, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				button("打开 AI 设置").OnClick(func() {
 					a.settingsOpen, a.aiOpen, a.ai.settings = false, true, true
 					a.loadKeyDrafts()
@@ -900,7 +873,6 @@ func (a *app) settingsPart(name string) {
 			}
 			setLine()
 			setRow("AI 编程工具（MCP）", "让 Claude Code、Cursor 等读写导图、检索收集的资料", func() {
-				// TODO(mygo 1.0): this handler changes a.mcpOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				button("连接说明…").OnClick(func() {
 					a.settingsOpen, a.mcpOpen = false, true
 				})
@@ -918,7 +890,6 @@ func (a *app) settingsPart(name string) {
 func switchRow(on *bool, label, text string, changed func()) {
 	// The whole row sets it: a click anywhere on it.
 	row := ui.Row().Key("row:"+label).Style(style.MinHeight(52), style.Padding(10, 0), style.Gap(16), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer)).Label(label)
-	// TODO(mygo 1.0): this handler changes *on, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	row.OnClick(func() {
 		*on = !*on
 		changed()
@@ -1049,7 +1020,6 @@ func (a *app) generalSettings() {
 		})
 		setLine()
 		if narrowLayout { // a row that opens it, as a phone's list has
-			// TODO(mygo 1.0): this handler changes a.settingsOpen, a.tourStep, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			navRow("", "再看一遍新手引导", "", false).OnClick(func() {
 				a.settingsOpen, a.tourStep = false, 1
 			})

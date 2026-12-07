@@ -50,8 +50,7 @@ func (a *app) skillsTable(shown []*skills.Entry) {
 	add("别的电脑上的", "随导图同步过来，这台还没链接", elsewhere)
 	marksW := float32(len(r.Tools))*28 + 4
 	// In a narrow room the count of uses goes, before the names do.
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w, _ := winSize(c)
 	room := w
 	if a.sideShown() {
 		room -= sideWidthOf
@@ -65,7 +64,6 @@ func (a *app) skillsTable(shown []*skills.Entry) {
 	ui.Column().Key("skills-list").Style(style.Width(style.Fill)).Children(func() {
 		// The columns, named once.
 		ui.Row().Key("head").Style(style.Height(30), style.Padding(0, 6), style.Gap(12), style.Align(style.Center), style.Width(style.Fill), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, col := range []struct {
 				name string
 				w    float32
@@ -75,21 +73,16 @@ func (a *app) skillsTable(shown []*skills.Entry) {
 				}
 				txt := ui.Text(col.name).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 				if col.w == 0 {
-					// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
 					txt.Style(style.Grow(1))
 				} else {
-					// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 					txt.Style(style.Width(col.w)).Style(style.NoShrink(true))
 				}
 				if col.name == "30 天用过" {
-					// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
 					txt.Style(style.TextAlign(style.End)).Tooltip("按 Claude Code 的会话记录数")
 				}
 			}
 		})
 		for _, g := range groups {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			ui.Row().Key("group:"+g.name).Style(style.Height(38), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Style(style.Padding(10, 6, 0)).Children(func() {
 				ui.Text(g.name).Style(style.FontSize(textCaption), style.FontWeight(700), style.LetterSpacing(0.3), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 				ui.Textf("%d · %s", len(g.items), g.word).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
@@ -110,10 +103,8 @@ func (a *app) skillRow(e *skills.Entry, marksW float32, wide bool) {
 	on := a.skills.sel == e.Key
 	row := listCardRow("skill:" + e.Key).Style(style.Cursor(style.CursorPointer)).Label(e.Name)
 	if on {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Style(style.Background(style.Palette.Text.Alpha(0.06)))
 	}
-	// TODO(mygo 1.0): this handler changes a.skills.sel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	row.OnClick(func() {
 		if on {
 			a.skills.sel = ""
@@ -127,7 +118,6 @@ func (a *app) skillRow(e *skills.Entry, marksW float32, wide bool) {
 			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 				name := ui.Text(e.Name).Style(style.Font("monospace"), style.FontSize(textSmall+0.5), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				if on {
-					// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 					name.Style(style.FontWeight(700))
 				}
 				if e.Script {
@@ -167,7 +157,6 @@ func (a *app) skillRow(e *skills.Entry, marksW float32, wide bool) {
 func statePill(text string, col style.Color) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): .Border(col.Alpha(0.35)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("state").Style(style.Height(22), style.Padding(0, 7), style.Gap(6), style.Radius(4), style.Align(style.Center), style.Shrink(1), style.MinWidth(0), style.BorderWidth(1), style.BorderColor(col.Alpha(0.35))).Children(func() {
 		ui.Box().Style(style.Width(6), style.Height(6)).Style(style.Radius(3), style.Background(col), style.NoShrink(true))
 		ui.Text(text).Style(style.FontSize(textCaption), style.TextColor(ink2(t)), style.SingleLine(true))
@@ -227,49 +216,63 @@ func (a *app) skillMark(e *skills.Entry, tl skills.Tool) {
 // skillMenu is what can be done with a skill, under the pointer's other
 // key and the ⋯ of its details.
 func (a *app) skillMenu(m *ui.Menu, e *skills.Entry) {
-	if m.Item("看详情").Chosen() {
+	m.Item("看详情").OnClick(func() {
+		defer touch()
 		a.skills.sel = e.Key
-	}
+	})
 	if e.Dir != "" {
-		if m.Item("在编辑器中打开").Chosen() {
+		m.Item("在编辑器中打开").OnClick(func() {
+			defer touch()
 			dir := e.Dir
 			a.later(func() { a.plat.OpenPath(filepath.Join(dir, "SKILL.md")) })
-		}
-		if m.Item(revealWord()).Chosen() {
+		})
+		m.Item(revealWord()).OnClick(func() {
+			defer touch()
 			dir := e.Dir
 			a.later(func() { a.plat.ShowInFolder(dir) })
-		}
+		})
 	}
-	if m.Item("引用到导图…").Chosen() {
+	m.Item("引用到导图…").OnClick(func() {
+		defer touch()
 		a.later(func() { a.skillPlace(e) })
-	}
+	})
 	if mark, ok := skillMarkOffer(e); ok {
 		m.Separator()
-		if m.Item(mark).Chosen() {
+		m.Item(mark).OnClick(func() {
+			defer touch()
 			a.later(func() { a.skillMarkOwn(e, e.Scope != skills.Bundled) })
-		}
+		})
 	}
 	if e.ReadOnly() {
 		return
 	}
 	m.Separator()
 	if skillGivable(e) {
-		if m.Item("其实是工具自带的").Chosen() {
+		m.Item("其实是工具自带的").OnClick(func() {
+			defer touch()
 			a.later(func() { a.skillGiveBack(e, true) })
-		}
-		if m.Item("不收了，放回原处").Chosen() {
+		})
+		m.Item("不收了，放回原处").OnClick(func() {
+			defer touch()
 			a.later(func() { a.skillGiveBack(e, false) })
-		}
+		})
 	}
-	if e.Disabled && m.Item("启用").Chosen() {
-		a.later(func() { a.skillEnable(e) })
+	if e.Disabled {
+		m.Item("启用").OnClick(func() {
+			defer touch()
+			a.later(func() { a.skillEnable(e) })
+		})
 	}
-	if e.Stored && !e.Disabled && m.Item("停用").Chosen() {
-		a.later(func() { a.skillDisable(e) })
+	if e.Stored && !e.Disabled {
+		m.Item("停用").OnClick(func() {
+			defer touch()
+			a.later(func() { a.skillDisable(e) })
+		})
 	}
-	if m.Item("删除").Chosen() {
+	m.Item("删除").OnClick(func() {
+		defer touch()
 		a.later(func() { a.skillDelete(e) })
-	}
+	})
 }
 
 // skillDo does what changes the folders, scans again, and says it with

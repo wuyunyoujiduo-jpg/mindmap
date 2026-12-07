@@ -52,9 +52,8 @@ func (d *desktop) ShowCapture() {
 			MinHeight:   200,
 			AlwaysOnTop: true,
 			Hidden:      true,
-			Content:     ui.View(d.app.captureView),
+			Content:     ui.View(bridged(d.app.captureView)),
 		})
-		d.capture.Style(style.Align(style.Center), style.Justify(style.Center))
 	}
 	d.capture.Show()
 	d.capture.Focus()
@@ -64,7 +63,7 @@ func (d *desktop) HideCapture() {
 	if d.capture != nil {
 		d.capture.Hide()
 	}
-	d.win.Update(func() {}) // the map may have changed
+	winUpdate(d.win, func() {}) // the map may have changed
 	d.UpdateTray()
 }
 
@@ -98,7 +97,7 @@ func (d *desktop) SetClipKey(key string) error {
 	}
 	if err := mygo.GlobalShortcut.Register(key, func() {
 		logShot("按下收藏剪贴板快捷键 %s", key)
-		d.win.Update(d.app.clipFromShortcut)
+		winUpdate(d.win, d.app.clipFromShortcut)
 	}); err != nil {
 		return err
 	}
@@ -153,7 +152,7 @@ func (d *desktop) overlayShot(fromApp bool) {
 		screenshot.RequestPermission()
 		// Said in the app's window, brought to the front: a dialog of its
 		// own could open behind the app the shortcut was pressed in.
-		d.win.Update(func() {
+		winUpdate(d.win, func() {
 			d.ShowMain()
 			d.app.showShotAlert("截图需要屏幕录制权限", screenshot.PermissionHelp, true)
 		})
@@ -172,10 +171,10 @@ func (d *desktop) overlayShot(fromApp bool) {
 			d.saveShot(png)
 			return
 		}
-		d.win.Update(func() { d.app.keepShot(png, act, fromApp) })
+		winUpdate(d.win, func() { d.app.keepShot(png, act, fromApp) })
 	}, func() {
 		if fromApp {
-			d.win.Update(d.ShowMain)
+			winUpdate(d.win, d.ShowMain)
 		}
 	})
 	if errors.Is(err, screenshot.ErrBusy) {
@@ -184,13 +183,13 @@ func (d *desktop) overlayShot(fromApp bool) {
 	}
 	if err != nil {
 		logShot("截图失败：%v", err)
-		d.win.Update(func() {
+		winUpdate(d.win, func() {
 			d.ShowMain()
 			d.app.showShotAlert("截图失败", err.Error()+"\n\n截图记录在「帮助 → "+revealWord()+"截图记录」里，可以发给开发者。", false)
 		})
 	}
 	if !ok && fromApp {
-		d.win.Update(d.ShowMain)
+		winUpdate(d.win, d.ShowMain)
 	}
 }
 
@@ -352,7 +351,7 @@ func (d *desktop) UpdateTray() {
 		run := e.run
 		item := &mygo.MenuItem{Label: e.label, Disabled: run == nil}
 		if run != nil {
-			item.Click = func(*mygo.MenuItem, *mygo.Window) { d.win.Update(run) }
+			item.Click = func(*mygo.MenuItem, *mygo.Window) { winUpdate(d.win, run) }
 		}
 		items = append(items, item)
 	}
@@ -385,7 +384,7 @@ func (d *desktop) pickFolderOn(win *mygo.Window, done func(string)) {
 		if err == nil && len(paths) > 0 {
 			dir = paths[0]
 		}
-		win.Update(func() { done(dir) })
+		winUpdate(win, func() { done(dir) })
 	}()
 }
 
@@ -405,7 +404,7 @@ func (d *desktop) saveFileOn(win *mygo.Window, name, ext string, done func(strin
 		if err != nil {
 			path = ""
 		}
-		win.Update(func() { done(path) })
+		winUpdate(win, func() { done(path) })
 	}()
 }
 
@@ -424,7 +423,7 @@ func (d *desktop) openFileOn(win *mygo.Window, title string, exts []string, done
 		if err == nil && len(paths) > 0 {
 			path = paths[0]
 		}
-		win.Update(func() { done(path) })
+		winUpdate(win, func() { done(path) })
 	}()
 }
 
@@ -471,7 +470,7 @@ func (d *desktop) pickImageOn(win *mygo.Window, done func(string)) {
 		if err == nil && len(paths) > 0 {
 			path = paths[0]
 		}
-		win.Update(func() { done(path) })
+		winUpdate(win, func() { done(path) })
 	}()
 }
 
@@ -566,7 +565,7 @@ func main() {
 			// at its left end (topBar).
 			TitleBarStyle: mygo.TitleBarHiddenInset,
 			Vibrancy:      mygo.VibrancySidebar,
-			Content:       ui.View(a.view),
+			Content:       ui.View(bridged(a.view)),
 		}
 		if onPhone {
 			// A phone's page, white or the dark's, under the surface until
@@ -589,14 +588,14 @@ func main() {
 		if a.cfg.Appearance != "" {
 			plat.SetAppearance(a.cfg.Appearance)
 		}
-		a.post = func(fn func()) { win.Update(fn) }
+		a.post = func(fn func()) { winUpdate(win, fn) }
 		watchPinch(func(m float64) { a.post(func() { a.pinch(float32(m)) }) })
 		a.async = func(work func() (any, error), done func(any, error)) {
 			go func() {
 				// A panic in it is an error of it, not the end of the app
 				// (guarded).
 				v, err := guarded(work)
-				win.Update(func() {
+				winUpdate(win, func() {
 					a.panicked(err)
 					done(v, err)
 				})
@@ -610,13 +609,13 @@ func main() {
 			a.skillsFetchTable()
 			a.skills.tidy = true
 			a.skillsRescan()
-			mygo.App.OnDidBecomeActive(func() { win.Update(a.skillsActive) })
+			mygo.App.OnDidBecomeActive(func() { winUpdate(win, a.skillsActive) })
 		}
 		// A phone's updates (apkupdate.go): a look once a day, and the
 		// installer once the app may install, come back to from the system.
 		a.installer = apkInstaller()
 		a.apkDue()
-		mygo.App.OnActivate(func(bool) { win.Update(a.apkActive) })
+		mygo.App.OnActivate(func(bool) { winUpdate(win, a.apkActive) })
 		a.windowUp = true
 		a.indexLibrary() // 收集's words, away from the window
 		a.loadMeasured() // the texts measured before (measurecache.go)
@@ -624,19 +623,19 @@ func main() {
 		a.reader = ocrReader()
 		a.listener = phoneListener() // a thought said (voice.go)
 		a.cal.cals = systemCalendars()
-		win.Update(a.scanOld)
-		win.Update(a.tellCrash) // ended by a fault last time: said, with the way to send it
+		winUpdate(win, a.scanOld)
+		winUpdate(win, a.tellCrash) // ended by a fault last time: said, with the way to send it
 		// What was shared to the app, as it opens and is come back to.
 		a.inbox = shareInbox()
-		win.Update(a.takeShared)
-		mygo.App.OnActivate(func(bool) { win.Update(a.takeShared) })
+		winUpdate(win, a.takeShared)
+		mygo.App.OnActivate(func(bool) { winUpdate(win, a.takeShared) })
 		for _, fn := range early {
-			win.Update(fn)
+			winUpdate(win, fn)
 		}
 		early = nil
 		if onPhone { // the last picture over the window as the app comes back (resume.go)
 			a.cover = resumeCover()
-			mygo.App.OnDidBecomeActive(func() { win.Update(a.coverBack) })
+			mygo.App.OnDidBecomeActive(func() { winUpdate(win, a.coverBack) })
 		}
 		// What is of the whole app goes to the main window, shown; what is
 		// of a map, to the window it is chosen in, a map's own too
@@ -646,7 +645,7 @@ func main() {
 				if plat.appOf(w) != a {
 					plat.ShowMain()
 				}
-				win.Update(fn)
+				winUpdate(win, fn)
 			}}
 		}
 		mapItem := func(label, accel string, fn func(a *app)) *mygo.MenuItem {
@@ -655,7 +654,7 @@ func main() {
 				if b != a {
 					to = w
 				}
-				to.Update(func() { fn(b) })
+				winUpdate(to, func() { fn(b) })
 			}}
 		}
 		mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{

@@ -108,7 +108,6 @@ func (a *app) timelineView() {
 
 	ui.Column().Style(style.Grow(1)).Children(func() {
 		ui.Row().Style(style.Padding(8, 12), style.Gap(10), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !narrowLayout { // a phone's bar names the view, and has no room for the words
 				ui.Text("时间线").Style(style.FontWeight(style.Bold))
 			}
@@ -121,7 +120,6 @@ func (a *app) timelineView() {
 					a.tlWeeks = i == 1
 				}
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !narrowLayout {
 				ui.Spacer()
 				ui.Text("拖动条形调整日期，拖右端改截止日期").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
@@ -132,9 +130,7 @@ func (a *app) timelineView() {
 			ui.Text("没有任务。在主题详情里用「＋ 任务」把它设为任务并设置日期后，会显示在这里。").Style(style.TextColor(style.Palette.TextMuted), style.Margin(24))
 			return
 		}
-		ui.ScrollView().Style(style.Overflow(style.ScrollBoth), style.Grow(1)).Key("timeline").TrackScroll(&a.tlScroll).Children(func() {
-			// TODO(mygo 1.0): .Width(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Height(tlHeadH + float32(len(rows))*tlRowH + 8) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		scrollView().Style(style.Overflow(style.ScrollBoth), style.Grow(1)).Key("timeline").TrackScroll(&a.tlScroll).Children(func() {
 			grid := ui.Column().Style(style.Width(width), style.Height(tlHeadH+float32(len(rows))*tlRowH+8))
 			grid.Draw(func(p *ui.Painter, r ui.Rect) {
 				// Weekends, iterations, the days' heads and today.
@@ -160,15 +156,12 @@ func (a *app) timelineView() {
 			grid.Children(func() {
 				ui.Box().Style(style.Height(tlHeadH))
 				// Only the rows in view, and the room of the others.
-				// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-				_, h := c.Size()
+				_, h := winSize(c)
 				from := max(0, int((a.tlScroll.Y-tlHeadH)/tlRowH)-5)
 				to := min(len(rows), from+int(h/tlRowH)+10)
 				from = min(from, to)
-				// TODO(mygo 1.0): .Height(float32(from) * tlRowH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Height(float32(from) * tlRowH))
 				for i := from; i < to; i++ {
-					// TODO(mygo 1.0): timelineRow no longer takes a context: give the key to the element it makes with .Key
 					a.timelineRow(rows[i], first, dayW, width)
 				}
 			})
@@ -245,11 +238,9 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 	}
 	line := ui.Row().Style(style.Height(tlRowH), style.Width(width))
 	if n.ID == a.selected {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		line.Style(style.Background(style.Palette.Accent.Alpha(0.07)))
 	}
 	line.Children(func() {
-		// TODO(mygo 1.0): .Width(tlLabelW()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		label := ui.Row().Style(style.Width(tlLabelW()), style.Height(tlRowH), style.Padding(0, 8, 0, 24), style.Gap(6), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(n.Title)
 		label.OnClick(func() {
 			a.selectTask(row.task)
@@ -262,30 +253,20 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 		label.Children(func() {
 			title := ui.Text(n.Title).Style(style.FontSize(12), style.MaxLines(1))
 			if task.Status == model.StatusDone {
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Strikethrough is an attribute now: put s.Strikethrough(…) in the element's Style, given a signal or a function of the state
 				title.Style(style.Strikethrough(true)).Style(style.TextColor(style.Palette.TextMuted))
 			}
 		})
 		col := statusColor(task.Status)
 		milestone := task.Start == nil && task.Due != nil
-		// TODO(mygo 1.0): .Left(left) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Width(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(col.Alpha(0.85)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		bar := ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(left), style.Top(6), style.Height(tlRowH-12), style.Width(w), style.Radius(4), style.Background(col.Alpha(0.85)), style.Cursor(style.CursorGrab)).Tooltip(n.Title + " · " + dateRange(task)).Label("条 " + n.Title)
 		if milestone {
 			const m = 13 // a diamond on the due day
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 			bar.Style(style.Width(m), style.Height(m)).Style(style.Top((tlRowH - m) / 2)).Style(style.Left(left + dayW/2 - m/2)).Style(style.Radius(2)).Style(style.Rotate(45))
 		}
 		if task.Overdue(a.now()) {
-			// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 			bar.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Danger))
 		}
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if bar.Pressed() {
 			a.selectTask(row.task)
 		}
@@ -301,9 +282,7 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 		}
 		if !milestone {
 			bar.Children(func() {
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if w > 70 {
-					// TODO(mygo 1.0): .TextColor(textOn(col)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(n.Title).Style(style.FontSize(11), style.TextColor(textOn(col)), style.MaxLines(1), style.Margin(0, 6)).PassThrough(true)
 				}
 				end := ui.Box().Key("end").Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Width(6), style.Cursor(style.CursorResizeEW)).

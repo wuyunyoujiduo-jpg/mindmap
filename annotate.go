@@ -90,17 +90,19 @@ func (a *app) canvasPoint(x, y float32) (model.Point, bool) {
 // The double click that makes one is said on it, being found no other way.
 func (a *app) canvasMenu(m *ui.Menu) {
 	x, y := a.pressAt[0], a.pressAt[1]
-	if m.Item("新建自由主题").Trailing("双击空白处").Chosen() {
+	m.Item("新建自由主题").Trailing("双击空白处").OnClick(func() {
+		defer touch()
 		a.later(func() { a.addFloatingAt(x, y) })
-	}
-	if m.Item("从收集放一条…").Disabled(a.lib == nil).Chosen() {
+	})
+	m.Item("从收集放一条…").Disabled(a.lib == nil).OnClick(func() {
+		defer touch()
 		a.later(func() {
 			if at, ok := a.canvasPoint(x, y); ok {
 				a.openPalette(paletteClip)
 				a.floatAt = &at
 			}
 		})
-	}
+	})
 }
 
 // addFloatingClip puts a clip on the canvas as a floating topic that links
@@ -562,8 +564,6 @@ func (a *app) relationHandle() {
 
 	mx, my := k.at(0.5)
 	const size = 14
-	// TODO(mygo 1.0): .Left(mx - size/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Top(my - size/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	h := ui.Box().Key("rel-handle").Style(style.Position(style.Absolute), style.Left(mx-size/2), style.Top(my-size/2), style.Radius(999), style.Background(style.Palette.
 		Background), style.BorderWidth(2.5), style.BorderColor(style.Hex("#6366f1")), style.Cursor(style.CursorGrab)).Style(style.Width(size), style.Height(size)).
 		Label("拖动改变关联线形状").Tooltip("拖动改变形状 · Delete 删除")
@@ -582,14 +582,15 @@ func (a *app) relationHandle() {
 				}
 			}
 		})
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 		h.Style(style.Cursor(style.CursorGrabbing))
 	}
 	h.ContextMenu(func(m *ui.Menu) {
-		if m.Item("删除关联线").Chosen() {
+		m.Item("删除关联线").OnClick(func() {
+			defer touch()
 			a.later(func() { a.removeRelation(rel.ID) })
-		}
-		if m.Item("恢复默认弧度").Disabled(rel.Bend == nil).Chosen() {
+		})
+		m.Item("恢复默认弧度").Disabled(rel.Bend == nil).OnClick(func() {
+			defer touch()
 			id := rel.ID
 			a.later(func() {
 				a.mutate("", func() {
@@ -600,7 +601,7 @@ func (a *app) relationHandle() {
 					}
 				})
 			})
-		}
+		})
 	})
 }
 
@@ -730,21 +731,18 @@ func (a *app) annotationsSection(n *model.Node) {
 				ui.Row().Key(key).Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 					ui.Text(name).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Width(40))
 					label := (*m).Label
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
-					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-					if ui.TextInput(&label).Placeholder("标签").Style(style.FontSize(12), style.Grow(1)).Label(name + "标签").Changed() {
+					textInput(&label).Placeholder("标签").Style(style.FontSize(12), style.Grow(1)).Label(name + "标签").OnChange(func() {
+						defer touch()
 						a.mutate(key+":"+n.ID, func() { (*m).Label = label })
-					}
+					})
 					iconButton(iconClose, "删除"+name, "删除"+name, 22, true).OnClick(func() {
 						a.later(func() { a.mutate("", func() { *m = nil }) })
 					})
 				})
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st := n.SummaryTopic(); st != nil { // edited as the node it is
 				ui.Row().Key("summary").Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 					ui.Text("概要").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Width(40))
-					// TODO(mygo 1.0): this handler changes a.selected, a.multi, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.Text(st.Title).Style(style.FontSize(12), style.Grow(1), style.MaxLines(1), style.Cursor(style.CursorPointer)).OnClick(func() {
 						a.selected, a.multi = st.ID, nil
 					})
@@ -754,7 +752,6 @@ func (a *app) annotationsSection(n *model.Node) {
 				})
 			}
 			mark("boundary", "外框", &n.Boundary)
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i := range rels {
 				rel := rels[i]
 				other, arrow := rel.To, "→"
@@ -768,9 +765,8 @@ func (a *app) annotationsSection(n *model.Node) {
 				ui.Row().Key("rel:"+rel.ID).Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 					ui.Textf("%s %s", arrow, o.Title).Style(style.FontSize(12), style.Width(110), style.MaxLines(1))
 					label := rel.Label
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
-					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-					if ui.TextInput(&label).Placeholder("关联线标签").Style(style.FontSize(12), style.Grow(1)).Label("关联线标签").Changed() {
+					textInput(&label).Placeholder("关联线标签").Style(style.FontSize(12), style.Grow(1)).Label("关联线标签").OnChange(func() {
+						defer touch()
 						a.mutate("rel:"+rel.ID, func() {
 							for j := range a.doc.Relations {
 								if a.doc.Relations[j].ID == rel.ID {
@@ -778,7 +774,7 @@ func (a *app) annotationsSection(n *model.Node) {
 								}
 							}
 						})
-					}
+					})
 					iconButton(iconClose, "删除关联线", "删除关联线", 22, true).OnClick(func() {
 						id := rel.ID
 						a.later(func() { a.removeRelation(id) })
@@ -792,31 +788,46 @@ func (a *app) annotationsSection(n *model.Node) {
 // annotationMenu is the part of a node's menu that adds these.
 func (a *app) annotationMenu(m *ui.Menu, n *model.Node, depth int) {
 	m.Submenu("插入", func(m *ui.Menu) {
-		if depth > 0 && m.Item("上方的同级主题").Shortcut(ui.Shift, ui.KeyEnter).Chosen() {
-			a.later(func() { a.addSiblingAt(false) })
+		if depth > 0 {
+			m.Item("上方的同级主题").Shortcut(ui.Shift, ui.KeyEnter).OnClick(func() {
+				defer touch()
+				a.later(func() { a.addSiblingAt(false) })
+			})
 		}
-		if n.Image == nil && m.Item("粘贴的图片").Shortcut(ui.Cmd, ui.KeyV).Chosen() {
-			a.later(func() { a.pasteImage() })
+		if n.Image == nil {
+			m.Item("粘贴的图片").Shortcut(ui.Cmd, ui.KeyV).OnClick(func() {
+				defer touch()
+				a.later(func() { a.pasteImage() })
+			})
 		}
 		m.Separator()
-		if m.Item("关联线到…").Shortcut(ui.Cmd|ui.Shift, ui.KeyL).Chosen() {
+		m.Item("关联线到…").Shortcut(ui.Cmd|ui.Shift, ui.KeyL).OnClick(func() {
+			defer touch()
 			a.later(func() { a.startRelation(n) })
-		}
+		})
 		// Not of the topic in the middle where the structure draws none
 		// there: it was made, edited, and nowhere to be seen.
 		unseen := n == a.shownRoot() && !rootSummaryShown(a.doc.Structure)
-		if m.Item("概要").Disabled(len(n.Children) == 0 || n.Summary != nil || unseen).Chosen() {
+		m.Item("概要").Disabled(len(n.Children) == 0 || n.Summary != nil || unseen).OnClick(func() {
+			defer touch()
 			a.later(func() { a.addSummary(n) })
-		}
-		if m.Item("外框").Disabled(n.Boundary != nil).Chosen() {
+		})
+		m.Item("外框").Disabled(n.Boundary != nil).OnClick(func() {
+			defer touch()
 			a.later(func() { a.mutate("", func() { n.Boundary = &model.Mark{} }) })
-		}
+		})
 		m.Separator()
-		if depth > 0 && !a.doc.IsFloating(n.ID) && !a.doc.IsSummaryTopic(n.ID) && m.Item("设为自由主题").Chosen() {
-			a.later(func() { a.floatNode(n) })
+		if depth > 0 && !a.doc.IsFloating(n.ID) && !a.doc.IsSummaryTopic(n.ID) {
+			m.Item("设为自由主题").OnClick(func() {
+				defer touch()
+				a.later(func() { a.floatNode(n) })
+			})
 		}
-		if a.doc.IsFloating(n.ID) && m.Item("挂到主题下…").Chosen() {
-			a.later(func() { a.openPalette(paletteMove) })
+		if a.doc.IsFloating(n.ID) {
+			m.Item("挂到主题下…").OnClick(func() {
+				defer touch()
+				a.later(func() { a.openPalette(paletteMove) })
+			})
 		}
 	})
 }

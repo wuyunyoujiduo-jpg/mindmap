@@ -20,7 +20,6 @@ func (a *app) monthView(items []taskItem) {
 	laid := a.monthLaid(items, start)
 	chipTight = a.daysTight(7, 24)
 	defer func() { chipTight = false }()
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	ui.Column().Key("month").Style(s.Grow(1)).Style(s.Padding(0, 12, 12)).Children(func() {
 		ui.Row().Style(s.NoShrink(true)).Children(func() {
 			for i := range 7 {
@@ -29,7 +28,6 @@ func (a *app) monthView(items []taskItem) {
 				if wd == time.Saturday || wd == time.Sunday {
 					ink = faint(t)
 				}
-				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				ui.Text(weekdays[wd]).Style(s.FontSize(textCaption), s.TextColor(ink), s.Grow(1), s.Basis(0)).Style(s.Padding(8, 8, 4))
 			}
 		})
@@ -40,15 +38,12 @@ func (a *app) monthView(items []taskItem) {
 					in := d.Month() == first.Month()
 					cell := ui.Column().Key(d.Format("cell:2006-01-02")).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(4), s.Gap(2), s.Overflow(s.Clip))
 					if i > 0 {
-						// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
 						cell.Style(s.BorderWidth(0, 0, 0, 1)).Style(s.BorderColor(hairline(t)))
 					}
 					// The ground says a day of rest, and that alone: a day of
 					// another month is told by its faint figures.
 					rest := restDay(d)
 					if rest {
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 						cell.Style(s.Background(restFill(t)))
 					}
 					a.dropTaskAt(cell, d, dropDayAlone)
@@ -63,19 +58,14 @@ func (a *app) monthView(items []taskItem) {
 							num := ui.Text(fmt.Sprint(d.Day())).Style(s.FontSize(textSmall))
 							switch {
 							case sameDay(d, a.now()):
-								// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-								// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 								num.Style(s.TextColor(s.Palette.Accent)).Style(s.FontWeight(700))
 							case !in:
-								// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 								num.Style(s.TextColor(faint(t)))
 							case rest:
-								// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 								num.Style(s.TextColor(s.Palette.TextMuted))
 							}
 							lunarText(d, !in)
 						})
-						// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						for j, it := range list {
 							if j == 3 && len(list) > 4 {
 								more := ui.Textf("还有 %d 项", len(list)-3).Style(s.FontSize(textCaption), s.TextColor(s.Palette.
@@ -146,17 +136,13 @@ func (a *app) monthLaid(items []taskItem, start time.Time) *monthLaid {
 // taskGhost is a task that repeats on a day it comes again, in the week
 // and the month: faint, for it is not to do yet; a click shows the task.
 func (a *app) taskGhost(it taskItem, d time.Time) {
-	// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	chip := ui.Row().Key("again:"+it.path+"#"+it.node.ID+d.Format("0102")).Style(s.Padding(5, 8), s.Gap(6), s.Radius(radiusSmall), s.Align(s.Center), s.Width(s.Fill), s.MinWidth(0), s.Background(s.Palette.
 		Text.Alpha(0)), s.Cursor(s.CursorPointer)).Label("到时再做 " + it.node.Title).
 		Tooltip(it.node.Task.Repeat.Label() + "：做完上一次，这一天再出现")
 	if chipTight {
-		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		chip.Style(s.Padding(4, 5)).Style(s.Gap(4))
 	}
 	hoverLook(chip)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	chip.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.07))))
 	chip.OnClick(func() {
 		a.later(func() { a.showTask(it) })
@@ -201,19 +187,15 @@ func (a *app) taskChip(it taskItem, span bool) {
 	t := c.Theme()
 	// A white card, as the lists' are: its circle says its priority, a dot
 	// its map.
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	chip := ui.Row().Key("chip:"+it.path+"#"+it.node.ID).Style(s.Padding(5, 8), s.Gap(6), s.Radius(radiusSmall), s.Align(s.Center), s.Width(s.Fill), s.MinWidth(0), s.Background(blockFill(t)), s.Cursor(s.CursorPointer)).Transition(easeLook).
+	chip := ui.Row().Key("chip:"+it.path+"#"+it.node.ID).Style(s.Padding(5, 8), s.Gap(6), s.Radius(radiusSmall), s.Align(s.Center), s.Width(s.Fill), s.MinWidth(0), s.Background(blockFill(t)), s.Cursor(s.CursorPointer)).Style(easeLook).
 		Label("任务 " + it.node.Title).Tooltip(it.mapName + " · " + it.node.Title).Drag(taskDrag{it.path, it.node.ID})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case a.tasks.sel == it.key():
 		chosenCard(chip, t)
 	case chip.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		chip.Style(s.Background(s.Palette.Text.Alpha(0.08)))
 	}
 	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	switch {
 	case chip.DoubleClicked():
 		a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
@@ -226,8 +208,6 @@ func (a *app) taskChip(it taskItem, span bool) {
 		when = it.node.Task.Span()
 	}
 	if chipTight {
-		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		chip.Style(s.Padding(4, 5)).Style(s.Gap(4))
 	}
 	chip.Children(func() {
@@ -238,14 +218,11 @@ func (a *app) taskChip(it taskItem, span bool) {
 			}
 			title := ui.Text(it.node.Title).Style(s.FontSize(textSmall), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
 			if it.done() {
-				// TODO(mygo 1.0): .Strikethrough is an attribute now: put s.Strikethrough(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				title.Style(s.TextColor(s.Palette.TextMuted)).Style(s.Strikethrough(true))
 			}
 		}
 		if when != "" && span {
 			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(1)).PassThrough(true).Children(func() {
-				// TODO(mygo 1.0): .TextColor(t.Accent.MixOklab(t.Text, 0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(when).Style(s.FontSize(textCaption), s.TextColor(t.Accent.MixOklab(t.Text, 0.25)), s.FontFeatures("tnum"), s.SingleLine(true)).PassThrough(true)
 				words()
 			})
@@ -268,8 +245,7 @@ var chipTight bool
 // column, the page's sides and the details of a task chosen beside it.
 func (a *app) daysTight(n int, left float32) bool {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w, _ := winSize(c)
 	room := w - 12 - sideBeside - 2*pagePad() - left
 	if a.tasks.sel != "" {
 		room -= sheetTakes("task-sheet", 400)

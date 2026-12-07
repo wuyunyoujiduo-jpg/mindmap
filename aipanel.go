@@ -38,19 +38,18 @@ func (a *app) aiPanel() {
 				}
 			}
 			ui.Text("· 关于"+about).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0))
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if len(ai.msgs) > 0 && iconButton(iconPlus, "新对话", "新对话", 28, !ai.busy).Clicked() && !ai.busy {
 				a.newChat()
 			}
 			iconButton(iconMore, "AI 菜单", "以前的对话、AI 设置", 28, !ai.busy).Menu(func(m *ui.Menu) {
 				a.chatsMenu(m)
 				m.Separator()
-				if m.Item("AI 设置").Chosen() {
+				m.Item("AI 设置").OnClick(func() {
+					defer touch()
 					ai.settings = !ai.settings
 					a.loadKeyDrafts()
-				}
+				})
 			})
-			// TODO(mygo 1.0): this handler changes a.aiOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			iconButton(iconClose, "关闭 AI 助手", "关闭 AI 助手", 28, true).OnClick(func() {
 				a.aiOpen = false
 			})
@@ -59,19 +58,13 @@ func (a *app) aiPanel() {
 			a.aiSettings()
 			return
 		}
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		ui.ScrollView().Key("chat").Style(style.Grow(1), style.Gap(10)).TrackScroll(&ai.scroll).Style(style.Padding(14, 16, 12)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		scrollView().Key("chat").Style(style.Grow(1), style.Gap(10)).TrackScroll(&ai.scroll).Style(style.Padding(14, 16, 12)).Children(func() {
 			if len(ai.msgs) == 0 && a.aiOnProjects() {
 				ui.Text("问问所有项目的事：AI 看得到每张导图的任务和进展，要细看哪张会自己去读。").
 					Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Column().Style(style.Gap(2)).Style(style.Margin(4, -6, 0)).Children(func() {
-					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 					sectionHeader("试着问").Style(style.Margin(0, 10, 4))
 					for _, s := range []string{"这周哪些项目卡住了？", "接下来最该先做哪几件事？", "这周做完了什么？按项目说"} {
-						// TODO(mygo 1.0): this handler changes ai.draft, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-						// TODO(mygo 1.0): listRow no longer takes a context: give the key to the element it makes with .Key
 						listRow(iconSparkle, s).OnClick(func() {
 							ai.draft = s
 							a.aiSend()
@@ -85,20 +78,15 @@ func (a *app) aiPanel() {
 				if clip := a.lib.Find(a.libSel); clip != nil {
 					asks = append([]string{"总结选中的这条资料，并找找收集里相关的内容"}, asks...)
 				}
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Column().Style(style.Gap(2)).Style(style.Margin(4, -6, 0)).Children(func() {
-					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 					sectionHeader("常用").Style(style.Margin(0, 10, 4))
 					for _, act := range a.collectActions() {
-						// TODO(mygo 1.0): listRow no longer takes a context: give the key to the element it makes with .Key
 						listRow(act.icon, act.label).OnClick(func() {
 							a.later(act.run)
 						})
 					}
-					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 					sectionHeader("试着问").Style(style.Margin(10, 10, 4))
 					for _, s := range asks {
-						// TODO(mygo 1.0): listRow no longer takes a context: give the key to the element it makes with .Key
 						listRow(iconSparkle, s).OnClick(func() {
 							ai.draft = s
 							a.aiSend()
@@ -116,16 +104,13 @@ func (a *app) aiPanel() {
 					{iconMap, "从文本生成导图…", func() { a.fromTextOpen = true }},
 					{iconFolder, "从代码仓库生成架构…", a.askRepo},
 				}
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				ui.Column().Style(style.Gap(2)).Style(style.Margin(4, -6, 0)).Children(func() {
-					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 					sectionHeader("常用").Style(style.Margin(0, 10, 4))
 					for _, act := range actions {
 						listRow(act.icon, act.label).OnClick(func() {
 							a.later(act.run)
 						})
 					}
-					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 					sectionHeader("试着问").Style(style.Margin(10, 10, 4))
 					asks := []string{"总结这个画布的进展和风险", "给没有备注的功能补上实现要点"}
 					if n, _ := a.selectedNode(); n != nil && ai.scope == scopeSubtree && strings.TrimSpace(n.Title) != "" {
@@ -140,20 +125,16 @@ func (a *app) aiPanel() {
 				})
 			}
 			for i := range ai.msgs {
-				// TODO(mygo 1.0): chatBubble no longer takes a context: give the key to the element it makes with .Key
 				a.chatBubble(i)
 			}
 			if !ai.busy {
 				stageOver("ai")
 			}
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case ai.busy && ai.streaming != "":
 				// The answer as it is written, a caret after its last word:
 				// the words coming are the sign that it goes on.
-				// TODO(mygo 1.0): markdownView no longer takes a context: give the key to the element it makes with .Key
 				markdownView(ai.streaming+" ▍", 13)
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 				if ui.Link("停止", "").Style(style.FontSize(12)).Clicked() && ai.cancel != nil {
 					ai.cancel()
 				}
@@ -166,15 +147,12 @@ func (a *app) aiPanel() {
 					read = "读了「" + mapName(a.path) + "」里" + aiScopes[ai.scope].name + "的内容"
 				}
 				stageLines("ai", []string{read}, "思考中…")
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 				if ui.Link("停止", "").Style(style.FontSize(12)).Clicked() && ai.cancel != nil {
 					ai.cancel()
 				}
 			}
 		})
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		ui.Column().Style(style.Padding(12, 16, 14)).Style(style.Gap(8), style.BorderColor(hairline(t)), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.aiOnProjects() {
 				ui.Text("基于所有项目的任务和进展对话；要改哪张导图，打开它再说").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			} else if a.libOpen {
@@ -183,8 +161,7 @@ func (a *app) aiPanel() {
 			attachRow(ai.attach, nil, func(i int) {
 				a.later(func() { ai.attach = slices.Delete(ai.attach, i, i+1) })
 			})
-			// TODO(mygo 1.0): ui.TextAreaBase takes a signal in 1.0, not a pointer: keep ai.draft in a *ui.Signal and pass it
-			in := ui.TextAreaBase(&ai.draft).Lines(2, 6).Placeholder("问点什么，或让它帮你拆任务…").
+			in := textAreaBase(&ai.draft).Lines(2, 6).Placeholder("问点什么，或让它帮你拆任务…").
 				OnPaste(func(text string) bool { return text == "" && a.pasteAttach() }).Key("draft").Label("AI 消息").
 				Style(style.Padding(10, 12), style.Radius(10), style.BorderWidth(1), style.BorderColor(hairline(t)), style.Background(style.Palette.Background), style.FontSize(13))
 
@@ -220,7 +197,6 @@ func (a *app) aiPanel() {
 				model, _, _ := strings.Cut(providerModelName(a.cfg), "（")
 				ui.Text("用 "+model).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0)).
 					Tooltip("用设置里配置的模型：" + providerModelName(a.cfg) + "（在 AI 设置里更换）")
-				// TODO(mygo 1.0): this handler changes send, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				inkButton("发送", !ai.busy && (strings.TrimSpace(ai.draft) != "" || len(ai.attach) > 0)).OnClick(func() {
 					send = true
 				})
@@ -245,13 +221,10 @@ func aiModelName(id string) string {
 
 func (a *app) chatBubble(i int) {
 	m := a.ai.msgs[i]
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch m.role {
 	case "user":
 		ui.Row().Children(func() {
 			ui.Spacer()
-			// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0.05)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .MaxWidth(a.panelWidth * 0.8) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(style.Gap(6), style.Padding(9, 12), style.Radius(radiusCard), style.Background(style.Palette.Text.Alpha(0.05)), style.MaxWidth(a.panelWidth*0.8)).Children(func() {
 				attachRow(m.files, m.names, nil)
 				ui.Text(m.text).Style(style.FontSize(13), style.LineHeight(1.55)).Selectable()
@@ -261,9 +234,11 @@ func (a *app) chatBubble(i int) {
 		// What failed stays said here, with the way to ask again.
 		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 			ui.Text(m.text).Style(style.FontSize(12), style.TextColor(style.Palette.Danger), style.Grow(1), style.Shrink(1), style.MinWidth(0))
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if a.canRetryAI(i) && button("重试").Style(style.FontSize(11), style.Padding(1, 8)).Tooltip("把上一个问题再问一遍").Clicked() {
-				a.later(a.retryAI)
+			if a.canRetryAI(i) {
+				button("重试").Style(style.FontSize(11), style.Padding(1, 8)).Tooltip("把上一个问题再问一遍").OnClick(func() {
+					defer touch()
+					a.later(a.retryAI)
+				})
 			}
 		})
 	case "tool":
@@ -278,9 +253,11 @@ func (a *app) chatBubble(i int) {
 						a.plat.CopyText(text)
 						a.tell("已复制")
 					})
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					if a.canRetryAI(i) && button("重试").Style(style.FontSize(11), style.Padding(1, 8)).Tooltip("把上一个问题再问一遍，换一个回答").Clicked() {
-						a.later(a.retryAI)
+					if a.canRetryAI(i) {
+						button("重试").Style(style.FontSize(11), style.Padding(1, 8)).Tooltip("把上一个问题再问一遍，换一个回答").OnClick(func() {
+							defer touch()
+							a.later(a.retryAI)
+						})
 					}
 				})
 			}
@@ -348,11 +325,9 @@ func (a *app) proposalCard(i int) {
 	p := m.proposal
 	ui.Column().Style(style.Padding(10), style.Gap(6), style.Radius(10), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
 		ui.Text("建议的修改").Style(style.FontSize(11), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if p.Summary != "" {
 			ui.Text(p.Summary).Style(style.FontSize(13), style.FontWeight(style.Bold))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if nm := p.NewMap; nm != nil {
 			lines := strings.Split(strings.TrimSpace(nm.Outline), "\n")
 			if len(lines) > 12 {
@@ -362,15 +337,12 @@ func (a *app) proposalCard(i int) {
 			ui.Text("应用后在「"+filepath.Base(a.currentFolder())+"」里新建并打开").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 		}
 		added := map[string]string{}
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for j, op := range p.Operations {
 			ui.Text(a.describeEdit(op, added)).Key(j).Style(style.FontSize(12))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if b := m.baseline; b != nil && m.state == proposalPending {
 			ui.Text("应用后，代码基线更新到 "+baselineLabel(b)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 		}
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch m.state {
 		case proposalPending:
 			ui.Row().Style(style.Gap(8)).Children(func() {
@@ -405,8 +377,7 @@ func (a *app) loadKeyDrafts() {
 func (a *app) aiSettings() {
 	ai := &a.ai
 	deepseek := a.cfg.AIProvider == providerDeepSeek
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	ui.ScrollView().Key("ai-settings").Style(style.Grow(1), style.Gap(12)).Style(style.Padding(8, 16, 16)).Children(func() {
+	scrollView().Key("ai-settings").Style(style.Grow(1), style.Gap(12)).Style(style.Padding(8, 16, 16)).Children(func() {
 		provider := 0
 		if deepseek {
 			provider = 1
@@ -423,7 +394,6 @@ func (a *app) aiSettings() {
 		})
 		models := aiModels
 		envKey, placeholder, base := "ANTHROPIC_API_KEY", "sk-ant-…", "https://api.anthropic.com"
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if deepseek {
 			models = deepseekModels
 			envKey, placeholder, base = "DEEPSEEK_API_KEY", "sk-…", deepseekBaseURL
@@ -434,10 +404,8 @@ func (a *app) aiSettings() {
 				Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		}
 		ui.Field("API Key", func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ai.keyDraft in a *ui.Signal and pass it
-			ui.TextInput(&ai.keyDraft).Password(true).Placeholder(placeholder).Key("key" + a.cfg.AIProvider)
+			textInput(&ai.keyDraft).Password(true).Placeholder(placeholder).Key("key" + a.cfg.AIProvider)
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if ai.keyDraft == "" && os.Getenv(envKey) != "" {
 			ui.Text("未填写时使用环境变量 "+envKey+"。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		}
@@ -453,9 +421,8 @@ func (a *app) aiSettings() {
 		}
 		ui.Field("模型", func() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep current in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&current, names).Key("model" + a.cfg.AIProvider).Label("模型").Changed() {
+			ui.Select(&current, names).Key("model" + a.cfg.AIProvider).Label("模型").OnChange(func() {
+				defer touch()
 				for _, m := range models {
 					if m.name == current {
 						if deepseek {
@@ -466,20 +433,17 @@ func (a *app) aiSettings() {
 						a.cfg.save()
 					}
 				}
-			}
+			})
 		})
 		ui.Field("接口地址（可选）", func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ai.baseDraft in a *ui.Signal and pass it
-			ui.TextInput(&ai.baseDraft).Placeholder(base).Key("base" + a.cfg.AIProvider)
+			textInput(&ai.baseDraft).Placeholder(base).Key("base" + a.cfg.AIProvider)
 		})
 		ui.Text("使用代理或中转服务时填写，留空使用官方地址。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		ui.Text("API Key 保存在本机的应用配置文件中（仅当前用户可读）。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(ai.msgs) > 0 && ai.provider != a.cfg.AIProvider {
 			ui.Text("换了服务商，下一条消息会开始新的对话。").Style(style.FontSize(12), style.TextColor(style.Palette.Warning))
 		}
 		ui.Row().Style(style.Gap(8)).Children(func() {
-			// TODO(mygo 1.0): this handler changes a.cfg.DSKey, a.cfg.DSBaseURL, a.cfg.AIKey, a.cfg.AIBaseURL, ai.settings, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			inkButton("保存", true).OnClick(func() {
 				key := strings.TrimSpace(ai.keyDraft)
 				url := strings.TrimRight(strings.TrimSpace(ai.baseDraft), "/")
@@ -491,9 +455,11 @@ func (a *app) aiSettings() {
 				a.cfg.save()
 				ai.settings = false
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if providerKey(a.cfg) != "" && button("取消").Clicked() {
-				ai.settings = false
+			if providerKey(a.cfg) != "" {
+				button("取消").OnClick(func() {
+					defer touch()
+					ai.settings = false
+				})
 			}
 		})
 	})
@@ -512,19 +478,17 @@ var aiScopes = []struct{ name, desc string }{
 func (a *app) scopeChip() {
 	ai := &a.ai
 	chip := ui.Row().Key("ai-scope").Style(style.Gap(4), style.Padding(3, 8), style.Radius(999), style.Align(style.Center), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Cursor(style.CursorPointer)).Label("AI 范围").Tooltip("AI 能看到的内容：" + aiScopes[ai.scope].desc)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if chip.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		chip.Style(style.Background(style.Palette.SurfaceHover))
 	} else {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		chip.Style(style.Background(style.Palette.Surface))
 	}
 	chip.Menu(func(m *ui.Menu) {
 		for i, s := range aiScopes {
-			if m.Item(s.name + "  ·  " + s.desc).Checked(ai.scope == i).Chosen() {
+			m.Item(s.name + "  ·  " + s.desc).Checked(ai.scope == i).OnClick(func() {
+				defer touch()
 				ai.scope = i
-			}
+			})
 		}
 	})
 	chip.Children(func() {

@@ -137,7 +137,6 @@ func (a *app) taskThoughts(it taskItem) {
 		return
 	}
 	section(iconPencil, "随记", nil, func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, cl := range clips {
 			card := paper(ui.Column().Key("thought:"+cl.ID).Style(s.Padding(10, 12), s.Gap(4), s.Radius(radiusRow), s.Width(s.Fill), s.Cursor(s.CursorPointer)).Label("打开随记 "+refName(cl)).Tooltip("在收集里打开"), t)
 			card.OnClick(func() {

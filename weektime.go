@@ -202,7 +202,6 @@ func (a *app) hoursView(items []taskItem, days []time.Time) {
 		a.tasks.weekScroll.X, a.tasks.weekScroll.Y = 0, max(float32(first/60*hourHeight)-12, 0) // its name in sight
 	}
 	if !now.Before(start) && now.Before(end) { // now's line goes on with the minutes
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(time.Minute - time.Duration(now.Second())*time.Second)
 	}
 	// Leaving the hours, what was being written is let go.
@@ -212,10 +211,8 @@ func (a *app) hoursView(items []taskItem, days []time.Time) {
 	if p := a.tasks.pick; p != nil && (p.day.Before(start) || !p.day.Before(end)) {
 		a.tasks.pick = nil
 	}
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	week := ui.Column().Key("week").Style(style.Grow(1), style.MinHeight(0)).Style(style.Margin(10, 28, 0))
 	if narrowLayout {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		week.Style(style.Margin(0, 8, 0)) // a phone's strip over it says the day (phoneWeek)
 	}
 	week.Children(func() {
@@ -223,7 +220,7 @@ func (a *app) hoursView(items []taskItem, days []time.Time) {
 			a.weekHead(days, now)
 		}
 		a.weekAllDay(days, allDay)
-		ui.ScrollView().Key("week-hours").Style(style.Grow(1), style.MinHeight(0)).TrackScroll(&a.tasks.weekScroll).Children(func() {
+		scrollView().Key("week-hours").Style(style.Grow(1), style.MinHeight(0)).TrackScroll(&a.tasks.weekScroll).Children(func() {
 			ui.Row().Style(style.Width(style.Fill), style.Height(24*hourHeight)).Children(func() {
 				a.weekHours(days, now)
 				for i, d := range days {
@@ -252,17 +249,13 @@ func (a *app) weekHead(days []time.Time, now time.Time) {
 		for i, d := range days {
 			isToday := sameDay(d, now)
 			rest := restDay(d)
-			// TODO(mygo 1.0): .BorderColor(style.Palette.Border.Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			col := ui.Column().Key(fmt.Sprint("week-day:", i)).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(4), style.BorderColor(style.Palette.
 				Border.Alpha(0.55)), style.BorderWidth(0, 0, 0, 1)).Style(style.Padding(6, 10, 10))
 
 			if rest {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				col.Style(style.Background(restFill(t)))
 			}
 			if len(days) > 1 {
-				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 				col.Style(style.Cursor(style.CursorPointer)).Tooltip("只看这一天")
 				// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 				if col.DoubleClicked() {
@@ -337,12 +330,9 @@ func (a *app) weekAllDay(days []time.Time, allDay [][]weekTask) {
 			ui.Text("全天").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 		})
 		for i, d := range days {
-			// TODO(mygo 1.0): .BorderColor(style.Palette.Border.Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 			col := ui.Column().Key(fmt.Sprint("allday:", i)).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.MinHeight(34), style.Padding(4), style.Gap(3), style.BorderColor(style.Palette.
 				Border.Alpha(0.55)), style.Background(style.Palette.
-				Text.Alpha(0)), style.BorderWidth(0, 0, 0, 1)).Transition(easeLook)
+				Text.Alpha(0)), style.BorderWidth(0, 0, 0, 1)).Style(easeLook)
 			dayGround(col, t, d, a.now())
 			a.dropTaskAt(col, d, dropWholeDay)
 			list := allDay[i]
@@ -370,12 +360,10 @@ func (a *app) weekAllDay(days []time.Time, allDay [][]weekTask) {
 					return
 				}
 				// The blank under them: a click writes a task of the day.
-				// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				blank := ui.Box().Key("allday-blank").Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(22), style.Radius(radiusSmall), style.Cursor(style.CursorPointer), style.Background(style.Palette.
 					Text.Alpha(0))).Label(fmt.Sprintf("新建全天任务 %d月%d日", d.Month(), d.Day())).
 					Tooltip("新建这天的全天任务")
 				hoverLook(blank)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				blank.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.04))))
 				blank.OnClick(func() {
 					day := d
@@ -402,7 +390,6 @@ func (a *app) weekHours(days []time.Time, now time.Time) {
 				TextMuted), style.FontFeatures("tnum"), style.NoWrap(true))
 		}
 		if nowAt >= 0 {
-			// TODO(mygo 1.0): .Top(float32(nowAt*hourHeight)/60 - 8) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(now.Format("15:04")).Key("now").Style(style.Position(style.Absolute), style.Top(float32(nowAt*hourHeight)/60-8), style.Right(10), style.FontSize(textCaption), style.FontWeight(600), style.TextColor(style.Palette.
 				Danger), style.FontFeatures("tnum"), style.NoWrap(true))
 		}
@@ -432,7 +419,6 @@ func pickSpan(p hourPick) (from, to int) {
 func (a *app) weekDay(i int, d time.Time, timed []weekTask, now time.Time) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): .BorderColor(style.Palette.Border.Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	col := ui.Box().Key(fmt.Sprint("hours:", i)).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(style.Fill), style.BorderColor(style.Palette.
 		Border.Alpha(0.55)), style.BorderWidth(0, 0, 0, 1))
 	isToday := sameDay(d, now)
@@ -442,12 +428,10 @@ func (a *app) weekDay(i int, d time.Time, timed []weekTask, now time.Time) {
 	at := minuteAt(py)
 	dragOver := false
 	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if _, over := ui.DragOver[taskDrag](col); over {
 		dragOver = true
 	}
 	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if dd, ok := ui.Drop[taskDrag](col); ok {
 		a.moveTaskWhen(dd, d, at/slotMinutes*slotMinutes)
 	}
@@ -482,7 +466,6 @@ func (a *app) weekDay(i int, d time.Time, timed []weekTask, now time.Time) {
 		if dragOver {
 			from := at / slotMinutes * slotMinutes
 			long := slotMinutes
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if dd, ok := ui.DragOver[taskDrag](col); ok {
 				if it, ok := a.dragged(dd); ok && it.node.Task.Time != "" && it.node.Task.EndTime != "" {
 					long = max(clockMinutes(it.node.Task.EndTime)-clockMinutes(it.node.Task.Time), stretchStep)
@@ -490,11 +473,7 @@ func (a *app) weekDay(i int, d time.Time, timed []weekTask, now time.Time) {
 			}
 			a.hourShade(from, min(from+long, 24*60), "移到 "+strings.TrimPrefix(clockText(from), "0"))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if dr := a.tasks.draft; dr != nil && dr.from >= 0 && sameDay(dr.day, d) {
-			// TODO(mygo 1.0): .Top(float32(dr.from*hourHeight)/60 + 1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Height(max(float32((dr.to-dr.from)*hourHeight)/60-2, 30)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(style.Palette.Accent.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Key("draft").Style(style.Position(style.Absolute), style.Top(float32(dr.from*hourHeight)/60+1), style.Height(max(float32((dr.to-dr.from)*hourHeight)/60-2, 30)), style.Left(2), style.Right(2), style.Padding(3, 4), style.Radius(radiusSmall), style.Background(style.Palette.
 				Background), style.BorderWidth(1), style.BorderColor(style.Palette.
 				Accent.Alpha(0.6)), style.ZIndex(5)).Children(func() {
@@ -503,12 +482,9 @@ func (a *app) weekDay(i int, d time.Time, timed []weekTask, now time.Time) {
 				a.hourDraftInput(dr)
 			})
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if isToday {
 			y := float32((now.Hour()*60+now.Minute())*hourHeight) / 60
-			// TODO(mygo 1.0): .Top(y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Key("now-line").Style(style.Position(style.Absolute), style.Top(y), style.Left(0), style.Right(0), style.Height(1.5), style.Background(style.Palette.Danger), style.ZIndex(4)).PassThrough(true)
-			// TODO(mygo 1.0): .Top(y - 3.25) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Key("now-dot").Style(style.Position(style.Absolute), style.Top(y-3.25), style.Left(-4), style.Radius(4), style.Background(style.Palette.Danger), style.ZIndex(4)).Style(style.Width(8), style.Height(8)).PassThrough(true)
 		}
 	})
@@ -542,11 +518,8 @@ func (a *app) hourDraftAt(d time.Time, p hourPick) {
 func (a *app) hourShade(from, to int, label string) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): .Height(float32((to-from)*hourHeight)/60 - 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Key("shade").Style(style.Position(style.Absolute), style.Top(float32(from*hourHeight)/60+1), style.Height(float32((to-from)*hourHeight)/60-2), style.Left(2), style.Right(2), style.Padding(3, 6), style.Radius(radiusSmall), style.Background(style.Palette.
 		Accent.Alpha(0.14)), style.ZIndex(3)).PassThrough(true).Children(func() {
-		// TODO(mygo 1.0): .TextColor(t.Accent.MixOklab(t.Text, 0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label).Style(style.FontSize(textCaption), style.FontWeight(600), style.TextColor(t.Accent.MixOklab(t.Text, 0.25)), style.FontFeatures("tnum"), style.NoWrap(true))
 	})
 }
@@ -556,8 +529,7 @@ func (a *app) hourShade(from, to int, label string) {
 // by Escape or left blank.
 func (a *app) hourDraftInput(dr *hourDraft) {
 	c := ui.Current()
-	// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep dr.text in a *ui.Signal and pass it
-	in := ui.TextInputBase(&dr.text).Placeholder("写下要做的事").Key("draft-text").Label("新任务").AutoFocus().
+	in := textInputBase(&dr.text).Placeholder("写下要做的事").Key("draft-text").Label("新任务").AutoFocus().
 		Style(style.FontSize(textSmall), style.Width(style.Fill), style.Padding(3, 4), style.Radius(radiusSmall), style.Background(style.Palette.Background))
 	keep := func() {
 		text := strings.TrimSpace(dr.text)
@@ -575,8 +547,6 @@ func (a *app) hourDraftInput(dr *hourDraft) {
 		}
 		a.later(func() { a.addTaskAt(text, &day, at, till) })
 	}
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 	switch {
 	case in.Focused() && c.Shortcut(0, ui.KeyEscape):
 		a.tasks.draft = nil
@@ -616,12 +586,6 @@ func (a *app) weekBlock(w weekTask, d time.Time) bool {
 		strength = 0.22
 	}
 	bg := t.Background.MixOklab(a.mapColor(it.path), strength)
-	// TODO(mygo 1.0): .Top(top + 1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .LeftPercent(left) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LeftPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .WidthPercent(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .BorderColor(a.mapColor(it.path)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.Column().Key(key).Style(style.Position(style.Absolute), style.Top(top+1), style.Height(height), style.Left(style.Percent(left)), style.Width(style.Percent(width)), style.Padding(3, 6), style.Radius(radiusSmall), style.Overflow(style.Clip), style.Cursor(style.CursorPointer), style.Background(bg), style.ZIndex(1), style.BorderColor(a.mapColor(it.path)), style.BorderWidth(0, 0, 0, 3))
 	hoverLook(b)
 	span := it.node.Task.Span()
@@ -630,22 +594,17 @@ func (a *app) weekBlock(w weekTask, d time.Time) bool {
 	}
 	b.Tooltip(it.mapName + " · " + it.node.Title + "  " + span)
 	if w.ghost {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Style(style.Background(bg.Alpha(0.35))).Style(style.BorderColor(a.mapColor(it.path).Alpha(0.4))).Label("到时再做 " + it.node.Title)
 	} else {
 		b.Label("任务 " + it.node.Title).Drag(taskDrag{it.path, it.node.ID})
 		b.ContextMenu(func(m *ui.Menu) { a.taskMenu(m, it) })
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if a.tasks.sel == it.key() && !w.ghost {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Style(style.Background(bg.MixOklab(ink, 0.12)))
 	} else {
 		b.Style(style.Hover(style.Background(bg.MixOklab(ink, 0.06))))
 	}
 	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	switch {
 	case b.DoubleClicked() && !w.ghost:
 		a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
@@ -659,36 +618,26 @@ func (a *app) weekBlock(w weekTask, d time.Time) bool {
 	b.Children(func() {
 		roomy := height >= 34
 		ui.Row().Style(style.Gap(5), style.Align(style.Center)).PassThrough(true).Children(func() {
-			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			txt := ui.Text(title).Style(style.FontSize(textCaption), style.FontWeight(600), style.TextColor(ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
 			if it.done() || w.ghost {
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				txt.Style(style.TextColor(ink.Alpha(0.6)))
 			}
 			if it.done() {
-				// TODO(mygo 1.0): .Strikethrough is an attribute now: put s.Strikethrough(…) in the element's Style, given a signal or a function of the state
 				txt.Style(style.Strikethrough(true))
 			}
 			if !roomy {
-				// TODO(mygo 1.0): .TextColor(ink.Alpha(0.7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(span).Style(style.FontSize(textCaption), style.TextColor(ink.Alpha(0.7)), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true)).PassThrough(true)
 			}
 		})
 		if roomy {
-			// TODO(mygo 1.0): .TextColor(ink.Alpha(0.7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(span).Style(style.FontSize(textCaption), style.TextColor(ink.Alpha(0.7)), style.FontFeatures("tnum"), style.SingleLine(true)).PassThrough(true)
 		}
 	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	on := b.Hovered() || b.Pressed()
 	if w.ghost || it.node.Task.Time == "" {
 		return on
 	}
 	// Its foot, drawn: when it ends, by the quarter hour.
-	// TODO(mygo 1.0): .Top(top + height - 4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .LeftPercent(left) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LeftPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .WidthPercent(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	foot := ui.Box().Key("foot:"+it.key()).Style(style.Position(style.Absolute), style.Top(top+height-4), style.Height(8), style.Left(style.Percent(left)), style.Width(style.Percent(width)), style.Cursor(style.CursorResizeNS), style.ZIndex(2)).Label("调整结束时间 " + it.node.Title).Tooltip("调整结束时间")
 	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 	if _, dy, ok := foot.Dragged(); ok {
@@ -697,7 +646,6 @@ func (a *app) weekBlock(w weekTask, d time.Time) bool {
 		}
 		a.tasks.stretch.to += dy * 60 / hourHeight
 	}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if s := a.tasks.stretch; s != nil && s.key == it.key() && !foot.Pressed() {
 		a.tasks.stretch = nil
 		end := stretchTo(s.to, w.from)
@@ -716,8 +664,6 @@ func (a *app) weekBlock(w weekTask, d time.Time) bool {
 			})
 		}
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	return on || foot.Hovered() || foot.Pressed()
 }
 

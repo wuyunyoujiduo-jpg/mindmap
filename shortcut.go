@@ -150,14 +150,11 @@ func (a *app) shortcutField(name, value, def string, set func(acc string) error,
 		label, col = "请按下新的快捷键…", s.Palette.TextMuted
 	}
 	ui.Row().Key("sc:"+name).Style(s.Gap(10), s.Align(s.Center)).Children(func() {
-		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-		box := ui.Row().Key("rec").Style(s.Width(180), s.Height(30), s.Padding(0, 10), s.Align(s.Center), s.Radius(radiusPill), s.Cursor(s.CursorPointer)).Transition(easeLook).Focusable().
+		box := ui.Row().Key("rec").Style(s.Width(180), s.Height(30), s.Padding(0, 10), s.Align(s.Center), s.Radius(radiusPill), s.Cursor(s.CursorPointer)).Style(easeLook).Focusable().
 			Label(name).Tooltip("点一下，再按下新的组合键")
 		fieldFace(box, t)
 		if recording { // as a field written in: white, in the accent's line
-			// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.InsetShadow(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			box.Style(s.Background(s.Palette.Background)).InsetShadow(0, 0, 0, 1.5, s.Palette.Accent)
+			box.Style(s.Background(s.Palette.Background)).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1.5, Color: s.Palette.Accent, Inset: true}))
 		}
 		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 		box.HandleInput(func(ev ui.InputEvent) bool {
@@ -184,28 +181,29 @@ func (a *app) shortcutField(name, value, def string, set func(acc string) error,
 			}
 			return true
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if box.Clicked() && !recording {
 			a.recordingKey = name
 			delete(a.keyErr, name)
 			pause()
 		}
-		// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
-		if recording && !box.Focused() && box.PressedOutside() {
-			a.stopRecording(set, value) // clicked elsewhere
+		if recording && !box.Focused() {
+			box.OnPressOutside(func() {
+				defer touch()
+				a.stopRecording(set, value) // clicked elsewhere
+			})
 		}
 		box.Children(func() {
 			ui.Text(label).Style(s.FontSize(textBody), s.TextColor(col), s.NoWrap(true)).PassThrough(true)
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if value != "" && !recording && ui.Link("恢复默认", "").Style(s.FontSize(12)).Clicked() {
-			if err := set(""); err != nil {
-				a.keyErr[name] = err.Error()
-			}
+		if value != "" && !recording {
+			ui.Link("恢复默认", "").Style(s.FontSize(12)).OnClick(func() {
+				defer touch()
+				if err := set(""); err != nil {
+					a.keyErr[name] = err.Error()
+				}
+			})
 		}
 	})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if msg := a.keyErr[name]; msg != "" {
 		ui.Text(msg).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
 	}
