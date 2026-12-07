@@ -1,0 +1,177 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// diaRoom is the room a kind is drawn in: one that fills the page and,
+// where scroll is set, scrolls; or, drawn bare as a figure (diaFigure), a
+// plain column as tall as what is in it.
+func (a *app) diaRoom(c *ui.Context, key string, scroll bool) ui.Element {
+	if a.diaBare {
+		return ui.Column(c.Key(key)).FillWidth()
+	}
+	if !scroll {
+		return ui.Column(c.Key(key)).Grow(1).Basis(0).MinHeight(0)
+	}
+	if strings.HasPrefix(key, "dia-graph:") {
+		return ui.ScrollBoth(c.Key(key)).Grow(1).Basis(0).MinHeight(0).Bind(&a.diaBody)
+	}
+	return ui.Scroll(c.Key(key)).Grow(1).Basis(0).MinHeight(0).Bind(&a.diaBody)
+}
+
+// figWidth is how wide a kind is as a figure, at its own size: a drawing
+// as its layout is, the rest a column to read.
+func (a *app) figWidth(f *diaFile, kind string, as int) float32 {
+	steps := kind == "flow" && f.Flow != nil && (as == flowAsSteps || as == flowAsSuits && stepsSuit(f.Flow))
+	switch {
+	case kind == "flow" && f.Flow != nil && !steps:
+		return f.Flow.LayoutFlow().Width
+	case kind == "state" && f.State != nil:
+		return f.State.LayoutState().Width
+	}
+	return 760
+}
+
+// diaFigure draws a kind of a set as a figure, with nothing to press: at
+// its own size while that fits in maxW by maxH, else scaled down to (and
+// on a large slide, a little up). What it measures is known a frame after
+// it is first drawn, which it then is, unseen.
+func (a *app) diaFigure(c *ui.Context, f *diaFile, kind string, as int, maxW, maxH float32) {
+	was, bare := a.dia, a.diaBare
+	a.dia, a.diaBare = diaState{node: f.Node, kind: kind, as: as}, true
+	defer func() { a.dia, a.diaBare = was, bare }()
+	natW := a.figWidth(f, kind, as)
+	key := fmt.Sprint(f.Node, kind, as, f.Updated.UnixNano(), f.Lean)
+	if a.figNat == nil || len(a.figNat) > 64 {
+		a.figNat = map[string]float32{}
+	}
+	natH := a.figNat[key]
+	if natH == 0 && a.figLast == key { // drawn in the frame before: as tall as it came out
+		if b := a.figHandle.Bounds(c); b.H > 0 {
+			natH = b.H
+			a.figNat[key] = natH
+		}
+	}
+	a.figLast = key
+	s := float32(1)
+	if natH > 0 {
+		s = min(maxW/natW, maxH/natH, 1.6)
+	}
+	box := ui.Box(c.Key("figure:"+key)).Size(natW*s, max(natH, 1)*s).Shrink(0)
+	box.Children(func() {
+		in := ui.Column(c.Key("own")).Absolute().Left(0).Top(0).Width(natW).Bind(&a.figHandle).TransformOrigin(0, 0).Scale(s, s)
+		if natH == 0 {
+			in.Opacity(0)
+			c.Invalidate()
+		}
+		in.Children(func() {
+			switch {
+			case a.flowSteps(f):
+				a.diaSteps(c, f)
+			case kind == "flow" && f.Flow != nil:
+				a.diaGraph(c, f, f.Flow, true)
+			case kind == "state" && f.State != nil:
+				a.diaGraph(c, f, f.State, false)
+			case kind == "table" && f.Table != nil:
+				a.diaTable(c, f)
+			case kind == "compare" && f.Compare != nil:
+				a.diaCompare(c, f)
+			case kind == "objects":
+				a.diaObjects(c, f)
+			}
+		})
+		// Over it, so that nothing of it is pressed: a press on a slide's
+		// figure goes on to the next slide, as one beside it does.
+		if still := ui.Box(c.Key("still")).Absolute().Left(0).Top(0).Size(natW*s, max(natH, 1)*s).Label("图"); still.Clicked() && a.presenting {
+			a.later(a.nextSlide)
+		}
+	})
+}
+
+// presentDia puts a set's diagrams among its canvas's slides, or takes
+// them out.
+func (a *app) presentDia(f *diaFile, on bool) {
+	f.Present = on
+	if err := a.writeDia(f); err != nil {
+		a.saveErr = "保存图解失败：" + err.Error()
+		return
+	}
+	if on {
+		a.tellAct("放进演说了：在这个主题的那一页后面，每种图一页", "开始演说", func() { a.startPresenting(f.Node) })
+	} else {
+		a.tell("从演说里拿掉了")
+	}
+}
+
+// askExportDia asks where to save the picture of a kind of a set, as it
+// shows.
+func (a *app) askExportDia(f *diaFile, kind string, as int) {
+	name := cmpOr(f.Title, "图解") + " - " + diaKinds[kind]
+	a.plat.SaveFile(name+".png", "png", func(path string) {
+		if path == "" {
+			return
+		}
+		if !strings.EqualFold(filepath.Ext(path), ".png") {
+			path += ".png"
+		}
+		data, err := a.diaImage(f, kind, as)
+		if err == nil {
+			err = os.WriteFile(path, data, 0o644)
+		}
+		if err != nil {
+			a.saveErr = "导出失败: " + err.Error()
+			return
+		}
+		a.plat.ShowInFolder(path)
+	})
+}
+
+// diaImage draws a kind of a set into a PNG: at its own size, on white,
+// with what it is of over it, at twice its size for sharp text.
+func (a *app) diaImage(f *diaFile, kind string, as int) (data []byte, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("%v", r)
+		}
+	}()
+	const margin, head = 28, 44
+	w := a.figWidth(f, kind, as)
+	last, handle := a.figLast, a.figHandle // the window's own figure is not this one's
+	defer func() { a.figLast, a.figHandle = last, handle }()
+	a.figLast = ""
+	tt := ui.NewTester(func(c *ui.Context) {
+		t := quietTheme(c.Theme())
+		c.SetTheme(t)
+		ui.Column(c).Fill().Background(t.Background).Padding(margin).Gap(14).Children(func() {
+			ui.Row(c).Height(head - 14).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, cmpOr(f.Title, "图解")).FontSize(textTitle + 2).FontWeight(700).NoWrap()
+				ui.Text(c, diaKinds[kind]).FontSize(textBody).TextColor(t.TextMuted).NoWrap()
+			})
+			a.diaFigure(c, f, kind, as, w, 100000)
+		})
+	}, int(w)+2*margin, 600)
+	tt.Frame() // drawn unseen, to be measured
+	tt.Frame() // measured
+	key := fmt.Sprint(f.Node, kind, as, f.Updated.UnixNano(), f.Lean)
+	h := a.figNat[key]
+	if h <= 0 {
+		return nil, fmt.Errorf("没有可导出的图")
+	}
+	tt.SetSize(int(w)+2*margin, int(h+0.5)+2*margin+head)
+	tt.SetScale(exportScale)
+	tt.Frame()
+	tt.Frame()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, tt.Image()); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
