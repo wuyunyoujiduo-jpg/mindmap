@@ -376,6 +376,27 @@ func (a *app) syncDue() {
 	}
 }
 
+// syncTurnGap is the least time between rounds that the app's coming
+// back or going away starts (syncOnTurn): an app switched to and from
+// all day on a desktop would send a round each time.
+const syncTurnGap = time.Minute
+
+// syncOnTurn starts a round as the app is come back to, for what the
+// other devices did meanwhile, and as a phone's app is put away, for what
+// was done on it: written on the Mac, the phone opened showed it only
+// at its next round, up to five minutes on (0.115.2). Not a round after
+// each change: the user's (0.101.3), for the calls each costs.
+func (a *app) syncOnTurn() {
+	if !a.syncReady() || a.cfg.SyncOff || a.syncBusy || a.restoring {
+		return
+	}
+	now := a.now()
+	if now.Before(a.syncHold) || !a.syncTried.IsZero() && now.Sub(a.syncTried) < syncTurnGap {
+		return
+	}
+	a.syncNow()
+}
+
 // syncNow syncs, in the background.
 func (a *app) syncNow() {
 	if !a.syncReady() || a.syncBusy || a.restoring { // never over a folder half put back

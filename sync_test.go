@@ -294,3 +294,43 @@ func TestSyncWithWebDAV(t *testing.T) {
 		t.Fatalf("runs %+v", runs)
 	}
 }
+
+// TestSyncOnTurn: the app come back to, or a phone's put away, starts a
+// round, at most one a minute: written on the Mac, the phone showed it
+// only at its round, up to five minutes on (0.115.2).
+func TestSyncOnTurn(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.cfg.SyncKind, a.cfg.SyncRepo, a.cfg.SyncToken = "github", "me/notes", "github_pat_x"
+	rounds := 0
+	a.syncRun = func(context.Context, string, ghsync.Config, func(string)) (ghsync.Result, error) {
+		rounds++
+		return ghsync.Result{}, nil
+	}
+	now := testNow
+	a.now = func() time.Time { return now }
+	a.syncTried = now.Add(-3 * time.Minute) // a round three minutes ago: the next in two
+	a.syncOnTurn()
+	tt.Frame()
+	if rounds != 1 {
+		t.Fatalf("come back to: %d rounds", rounds)
+	}
+	now = now.Add(20 * time.Second)
+	a.syncOnTurn() // switched away and back at once
+	tt.Frame()
+	if rounds != 1 {
+		t.Fatalf("a round again within the minute: %d", rounds)
+	}
+	now = now.Add(time.Minute)
+	a.cfg.SyncOff = true
+	a.syncOnTurn()
+	tt.Frame()
+	if rounds != 1 {
+		t.Fatal("a round with the sync turned off")
+	}
+	a.cfg.SyncOff = false
+	a.syncOnTurn()
+	tt.Frame()
+	if rounds != 2 {
+		t.Fatalf("a minute on: %d rounds", rounds)
+	}
+}

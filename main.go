@@ -632,6 +632,12 @@ func main() {
 			winUpdate(win, fn)
 		}
 		early = nil
+		// A sync round as the app is come back to, and as a phone's is put
+		// away (syncOnTurn).
+		mygo.App.OnDidBecomeActive(func() { winUpdate(win, a.syncOnTurn) })
+		if onPhone {
+			mygo.App.OnDidResignActive(func() { winUpdate(win, a.syncOnTurn) })
+		}
 		if onPhone { // the last picture over the window as the app comes back (resume.go)
 			a.cover = resumeCover()
 			mygo.App.OnDidBecomeActive(func() { winUpdate(win, a.coverBack) })

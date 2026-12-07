@@ -566,3 +566,24 @@ func TestDoneListShownInSteps(t *testing.T) {
 		t.Fatalf("%d rows shown after 再显示", n)
 	}
 }
+
+// TestLiveDotRests: 今天 open and idle, with the motion on, draws no
+// frame once its dots of 进行中 have breathed: their loop drew the whole
+// window sixty times a second for as long as it lay open (0.115.2).
+func TestLiveDotRests(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.noMotion = false
+	a.goToday()
+	for range 5 {
+		tt.Frame()
+	}
+	if !tt.HasText("进行中") {
+		t.Fatal("no task 进行中 on 今天 to breathe")
+	}
+	tt.Tester.Advance(8 * time.Second) // three breaths of 1.8 s
+	before := tt.Stats().Frames
+	tt.Tester.Advance(5 * time.Second)
+	if n := tt.Stats().Frames - before; n > 15 {
+		t.Fatalf("今天 idle drew %d frames in 5 s", n)
+	}
+}

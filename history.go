@@ -238,7 +238,7 @@ func (a *app) historyView() {
 		line().Style(s.Gap(16)).Style(s.Width(room)).Style(s.Height(tall)).Style(s.Align(s.Stretch)).Children(func() {
 			list := scrollView().Key("versions").Style(s.NoShrink(true))
 			if narrowLayout {
-				list.Style(s.Height(min(200, tall/3)))
+				list.Style(s.MaxHeight(min(200, tall/3))) // as tall as its versions: one stood over an empty third
 			} else {
 				list.Style(s.Width(240))
 			}
@@ -276,6 +276,14 @@ func (a *app) historyView() {
 				}
 				ui.Text(a.historyTitle()).Style(s.FontSize(13), s.FontWeight(s.Bold))
 				scrollView().Key("changes").Style(s.Grow(1)).Children(func() {
+					if len(a.historyDiff) == 0 { // the earliest, or one the same as the one before: said, not a blank
+						said := "和上一版一样，没有改动。"
+						if a.historySel == len(a.historyList)-1 {
+							said = "这是留下的第一个版本，没有更早的可以比较。恢复它，导图就回到那时的样子。"
+						}
+						ui.Text(said).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5))
+						return
+					}
 					ui.Column().Style(s.Gap(4)).Children(func() {
 						for _, ch := range a.historyDiff {
 							a.changeRow(ch)

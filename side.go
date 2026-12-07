@@ -484,13 +484,16 @@ func (a *app) libSide() {
 }
 
 // liveDot is a small dot of col that breathes: a thing in hand now (a
-// task 进行中). A ring grows from it and fades, over and over; with the
-// motion turned off it is a still dot.
+// task 进行中). A ring grows from it and fades, three times, then the dot
+// is still; with the motion turned off it is still from the first.
 func liveDot(key string, col style.Color) {
 	dot := ui.Box().Key(key).Style(style.Width(9), style.Height(9)).Style(style.NoShrink(true)).PassThrough(true)
 	var loop *ui.Animated
 	if !motionOff {
-		loop = ui.Loop(1800*time.Millisecond, ui.EaseOut)
+		// Three breaths, then still: a loop drew the whole window sixty
+		// times a second while 今天 lay open, idle (0.115.2,
+		// TestLiveDotRests). It breathes again once the page is drawn anew.
+		loop = ui.Keyframes([]ui.Keyframe{{At: 0, Value: 0}, {At: 1800 * time.Millisecond, Value: 1, Ease: ui.EaseOut}}, ui.KeyframeOptions{Repeat: 2})
 		ui.Effect(func() {
 			loop.Get()
 			dot.Repaint()
