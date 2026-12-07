@@ -21,7 +21,7 @@ func (n *Node) Copy() *Node {
 // there are and how many are done.
 func (n *Node) Progress() (done, total int) {
 	for _, c := range n.Children {
-		if c.Task != nil {
+		if c.Task.Counted() { // an idea with no day is not among them
 			total++
 			if c.Task.Status == StatusDone {
 				done++

@@ -39,9 +39,15 @@ func (a *app) keyIssues() []model.TaskNode {
 			for _, c := range n.Children {
 				walk(c, parents)
 			}
+			if t := n.SummaryTopic(); t != nil { // as Document.Tasks walks
+				walk(t, parents)
+			}
 		}
 		if d.Root != nil {
 			walk(d.Root, nil)
+		}
+		for _, n := range d.Floating {
+			walk(n, nil)
 		}
 	}
 	return out
@@ -157,7 +163,7 @@ func (a *app) showOnBoard(id string) {
 		return
 	}
 	a.selectNode(id)
-	a.mode = viewBoard
+	a.showView(viewBoard)
 	a.boardReveal = id
 }
 
@@ -225,7 +231,7 @@ func (a *app) taskCard(c *ui.Context, tn model.TaskNode, showStatus bool) {
 		a.selectTask(tn)
 	}
 	if card.DoubleClicked() {
-		a.mode = viewMap
+		a.showView(viewMap)
 		a.selectTask(tn)
 		a.selectNode(n.ID)
 		a.canvas.Focus()
@@ -236,7 +242,7 @@ func (a *app) taskCard(c *ui.Context, tn model.TaskNode, showStatus bool) {
 	card.ContextMenu(func(m *ui.Menu) {
 		a.selectTask(tn)
 		if m.Item("在导图中显示").Chosen() {
-			a.mode = viewMap
+			a.showView(viewMap)
 			a.selectNode(n.ID)
 		}
 		m.Submenu("任务状态", func(m *ui.Menu) {

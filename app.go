@@ -836,7 +836,16 @@ func (a *app) toasts(c *ui.Context) {
 		c.ToastAction(a.notice, cmpOr(a.noticeAct, "撤销"), func() { undo() })
 		return
 	}
+	if failing(a.notice) { // a cross on red: every toast had the check of what went well (0.114.1)
+		c.AddToast(ui.Toast{Title: a.notice, Type: "error"})
+		return
+	}
 	c.Toast(a.notice)
+}
+
+// failing tells a notice of what did not go, by the app's words for it.
+func failing(msg string) bool {
+	return strings.HasPrefix(msg, "没能") || strings.HasPrefix(msg, "出错") || strings.Contains(msg, "失败")
 }
 
 // freeMapPath is the path of a map named name in dir, numbered past the
@@ -911,6 +920,9 @@ func (a *app) save() {
 	touched := a.foldersTouched() // before the write, which is one
 	if err := a.file.Save(a.path); err != nil {
 		a.saveErr = "保存失败: " + err.Error()
+		// Tried again in a few seconds, not each frame: a disk full was
+		// written to, and every folder looked at, sixty times a second.
+		a.changed, a.unsaved = a.now().Add(saveRetry), a.now().Add(saveRetry)
 		return
 	}
 	a.dirty, a.saveErr = false, ""
@@ -1051,6 +1063,9 @@ func (a *app) flush() {
 	a.rememberView()
 	a.saveViews()
 }
+
+// saveRetry is how long a save that failed waits to be tried again.
+const saveRetry = 4 * time.Second
 
 // tick saves after a pause in editing and reloads the file when another
 // program, as an AI agent, changed it. It runs every frame.

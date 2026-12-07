@@ -13,7 +13,7 @@ import (
 // calls search_library and read_clip, which the app answers at once from
 // the local index, and goes on.
 
-const libraryPrompt = `用户还有一个本地「资料库」，收藏了文字、链接（网页正文）、图片和文件，每条有标题、摘要、分类和标签；界面上它叫「收集」，回答时也这样称呼它。当问题可能和用户收藏过的资料有关（“我之前存过…”、“资料里…”、查找某个主题的资料、引用资料来写东西等），先调用 search_library 检索（可以换不同关键词多搜几次），需要全文时用 read_clip 读取。回答时说明依据的是哪几条资料（写出标题），不要编造资料库里没有的内容；没找到就直说。
+const libraryPrompt = `用户还有一个本地的「收集」，收藏了文字、链接（网页正文）、图片和文件，每条有标题、摘要、分类和标签；回答时就叫它「收集」。当问题可能和用户收藏过的资料有关（“我之前存过…”、“资料里…”、查找某个主题的资料、引用资料来写东西等），先调用 search_library 检索（可以换不同关键词多搜几次），需要全文时用 read_clip 读取。回答时说明依据的是哪几条资料（写出标题），不要编造收集里没有的内容；没找到就直说。
 用户的导图（项目、计划、知识整理）也是资料：问题可能和其他导图有关时，用 search_maps 按关键词找导图，用 read_map 读取某张导图的内容（当前打开的导图已在快照里，不用再读）。`
 
 // Tools of the library.
@@ -44,7 +44,7 @@ type toolSchema struct {
 func librarySchemas() []toolSchema {
 	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 	return append(projectSchemas(), []toolSchema{
-		{toolSearchLibrary, "在用户的本地资料库中按关键词检索，返回最相关的资料：ID、标题、分类、标签、摘要和匹配的片段。",
+		{toolSearchLibrary, "在用户的收集中按关键词检索，返回最相关的资料：ID、标题、分类、标签、摘要和匹配的片段。",
 			map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -54,7 +54,7 @@ func librarySchemas() []toolSchema {
 				"required":             []string{"query", "category"},
 				"additionalProperties": false,
 			}},
-		{toolReadClip, "读取资料库中一条资料的全文。",
+		{toolReadClip, "读取收集中一条资料的全文。",
 			map[string]any{
 				"type":                 "object",
 				"properties":           map[string]any{"id": str("资料的 ID，来自 search_library 的结果")},
@@ -167,7 +167,7 @@ func (a *app) runLibraryTool(call aiCall) (result, shown string) {
 // the conversation is about: what it holds, and the clip shown.
 func (a *app) librarySnapshot() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "今天是 %s。\n用户正在看资料库：共 %d 条资料。", a.now().Format("2006-01-02"), len(a.lib.Clips))
+	fmt.Fprintf(&b, "今天是 %s。\n用户正在看收集：共 %d 条资料。", a.now().Format("2006-01-02"), len(a.lib.Clips))
 	if cats := a.lib.Categories(); len(cats) > 0 {
 		var s []string
 		for _, k := range cats {

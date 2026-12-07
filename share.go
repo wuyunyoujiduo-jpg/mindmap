@@ -82,6 +82,12 @@ func (a *app) openFile(path string) {
 func (a *app) receive(in incoming) {
 	var kept []*library.Clip
 	fail := ""
+	// What was there before: one shared again is said as kept already,
+	// and 撤销 is not to take it away (it trashed the clip the user had).
+	had := map[string]bool{}
+	for _, c := range a.lib.Clips {
+		had[c.ID] = true
+	}
 	text := strings.TrimSpace(in.text)
 	link := strings.TrimSpace(in.url)
 	subject := strings.TrimSpace(in.subject)
@@ -111,7 +117,13 @@ func (a *app) receive(in incoming) {
 		}
 	}
 	done := func() {
-		a.received(kept, fail)
+		var fresh []*library.Clip
+		for _, c := range kept {
+			if !had[c.ID] {
+				fresh = append(fresh, c)
+			}
+		}
+		a.received(fresh, fail)
 	}
 	if len(in.files) == 0 {
 		done()

@@ -686,7 +686,7 @@ func accentOn(filled bool, onFill, accent ui.Color) ui.Color {
 }
 
 // progressOf counts the tasks under every node below root: done and all.
-func progressOf(root *model.Node) map[string][2]int {
+func progressOf(roots ...*model.Node) map[string][2]int {
 	out := map[string][2]int{}
 	var walk func(n *model.Node) [2]int
 	walk = func(n *model.Node) [2]int {
@@ -695,7 +695,7 @@ func progressOf(root *model.Node) map[string][2]int {
 			below := walk(c)
 			sum[0] += below[0]
 			sum[1] += below[1]
-			if c.Task != nil {
+			if c.Task.Counted() { // as 今天 counts, an idea with no day not among them
 				sum[1]++
 				if c.Task.Status == model.StatusDone {
 					sum[0]++
@@ -707,7 +707,9 @@ func progressOf(root *model.Node) map[string][2]int {
 		}
 		return sum
 	}
-	walk(root)
+	for _, root := range roots {
+		walk(root)
+	}
 	return out
 }
 

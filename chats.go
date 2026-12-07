@@ -4,6 +4,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"os"
 	"path/filepath"
 	"slices"
@@ -113,7 +114,7 @@ func (a *app) saveChat() {
 		return
 	}
 	_ = os.MkdirAll(filepath.Dir(path), 0o700)
-	_ = os.WriteFile(path, data, 0o600)
+	_ = atomicfile.Write(path, data, 0o600)
 }
 
 // switchChat shows the last conversation about what is shown now, when it

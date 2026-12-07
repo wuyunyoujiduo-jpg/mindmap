@@ -486,7 +486,7 @@ func TestBackupHoldsSkills(t *testing.T) {
 	os.WriteFile(skill, []byte("# Review"), 0o644)
 	dst := filepath.Join(t.TempDir(), "b.zip")
 	var failed error
-	a.backupTo(dst, func(err error) { failed = err })
+	a.backupTo(dst, func(_ int, err error) { failed = err })
 	if failed != nil {
 		t.Fatal(failed)
 	}

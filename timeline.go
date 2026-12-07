@@ -249,7 +249,7 @@ func (a *app) timelineRow(c *ui.Context, row tlRow, first time.Time, dayW, width
 			a.selectTask(row.task)
 		}
 		if label.DoubleClicked() {
-			a.mode = viewMap
+			a.showView(viewMap)
 			a.selectNode(n.ID)
 		}
 		label.Children(func() {

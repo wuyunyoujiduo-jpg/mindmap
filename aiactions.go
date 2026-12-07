@@ -20,10 +20,14 @@ import (
 // aiAction sends a request as the user would, with context added.
 func (a *app) aiAction(prompt string, scope int, extra string) {
 	a.aiOpen = true
+	// The action's scope is for its request: kept after it, later
+	// questions of an open map sent none (0.114.1).
+	was := a.ai.scope
 	a.ai.scope = scope
 	a.ai.draft = prompt
 	a.ai.extra = extra
 	a.aiSend()
+	a.ai.scope = was
 }
 
 // changesSince describes what changed in the map from the version kept

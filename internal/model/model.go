@@ -157,13 +157,29 @@ func DayIn(t time.Time, loc *time.Location) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, loc)
 }
 
-// Overdue reports whether the task is unfinished past its due day, by the
-// calendar's days where now is.
+// Overdue reports whether the task is unfinished past its day, by the
+// calendar's days where now is: its due day, else the day it starts, as
+// 今天 counts what is late (one count everywhere: a task with a start
+// alone was late on 今天 and not on its map, 0.114.1).
 func (t *Task) Overdue(now time.Time) bool {
-	if t == nil || t.Due == nil || t.Status == StatusDone {
+	if t == nil || t.Status == StatusDone {
 		return false
 	}
-	return DayIn(*t.Due, now.Location()).Before(dayOf(now))
+	d := t.Due
+	if d == nil {
+		d = t.Start
+	}
+	if d == nil {
+		return false
+	}
+	return DayIn(*d, now.Location()).Before(dayOf(now))
+}
+
+// Counted tells whether the task counts among the tasks, done or to do:
+// an idea with no day is a thought kept, not yet a thing to do (as 今天
+// counts them, countsAsTask), whatever view counts.
+func (t *Task) Counted() bool {
+	return t != nil && (t.Status == StatusDone || t.Status != StatusIdea || t.Due != nil || t.Start != nil)
 }
 
 // Node is one topic of the map.

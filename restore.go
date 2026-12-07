@@ -154,8 +154,8 @@ func putBack(from, dir, before string, skip ...string) error {
 			gone = append(gone, p) // removed below if left empty
 			return nil
 		}
-		if d.Type().IsRegular() && !strings.HasSuffix(p, ".tmp") && !kept[filepath.Clean(p)] {
-			_ = os.Remove(p)
+		if d.Type().IsRegular() && !strings.HasSuffix(p, ".tmp") && !kept[filepath.Clean(p)] && readable(p) {
+			_ = os.Remove(p) // what cannot be read is in no backup, and stays
 		}
 		return nil
 	})
@@ -220,17 +220,10 @@ func backupsIn(dir string) []backupFile {
 		if !ok || !strings.HasSuffix(name, ".zip") {
 			continue
 		}
-		rest = strings.TrimSuffix(rest, ".zip")
 		b := backupFile{path: filepath.Join(dir, name)}
-		date, at, before := strings.Cut(rest, backupBefore)
-		day, err := time.ParseInLocation("2006-01-02", date, time.Local)
-		if err != nil {
+		day, before, ok := backupNamed(rest)
+		if !ok {
 			continue
-		}
-		if before {
-			if t, err := time.ParseInLocation("1504", at, time.Local); err == nil {
-				day = day.Add(time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute)
-			}
 		}
 		b.day, b.before = day, before
 		if info, err := e.Info(); err == nil {
@@ -259,7 +252,9 @@ func (a *app) restoreBackup(from string, undo bool) {
 			into = defaultBackupDir()
 		}
 		now := a.now()
-		before = filepath.Join(into, backupPrefix+now.Format("2006-01-02")+backupBefore+now.Format("1504")+".zip")
+		// To the second: a second restore in the same minute wrote over
+		// the first's, the folder as it was before either (0.114.1).
+		before = filepath.Join(into, backupPrefix+now.Format("2006-01-02")+backupBefore+now.Format("150405")+".zip")
 	}
 	a.backupBusy, a.restoring = true, true
 	a.async(func() (any, error) {
@@ -281,12 +276,34 @@ func (a *app) restoreBackup(from string, undo bool) {
 
 // backupDay is the day a backup says it is of, as 12月1日.
 func backupDay(p string) string {
-	for _, b := range backupsIn(filepath.Dir(p)) {
-		if b.path == p {
-			return b.day.Format("1月2日")
+	// By its name alone: asked in a frame, it read the folder (0.114.1).
+	if rest, ok := strings.CutPrefix(filepath.Base(p), backupPrefix); ok {
+		if day, _, ok := backupNamed(rest); ok {
+			return day.Format("1月2日")
 		}
 	}
 	return filepath.Base(p)
+}
+
+// backupNamed reads a backup's day, and whether it was made before a
+// restore, from its name after the prefix.
+func backupNamed(rest string) (day time.Time, before, ok bool) {
+	rest = strings.TrimSuffix(rest, ".zip")
+	date, at, before := strings.Cut(rest, backupBefore)
+	day, err := time.ParseInLocation("2006-01-02", date, time.Local)
+	if err != nil {
+		return day, false, false
+	}
+	if before {
+		layout := "150405"
+		if len(at) == 4 { // named to the minute, before 0.114.1
+			layout = "1504"
+		}
+		if t, err := time.ParseInLocation(layout, at, time.Local); err == nil {
+			day = day.Add(time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute + time.Duration(t.Second())*time.Second)
+		}
+	}
+	return day, before, true
 }
 
 // afterPutBack reads again what a backup put back: the maps, 收集, and
@@ -389,4 +406,15 @@ func sizeWord(n int64) string {
 		return fmt.Sprintf("%d KB", n/(1<<10))
 	}
 	return fmt.Sprintf("%d B", n)
+}
+
+// readable tells whether a file can be opened: one that cannot was not
+// put in the backup made before a restore, and is not taken away by it.
+func readable(p string) bool {
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	f.Close()
+	return true
 }

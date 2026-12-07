@@ -186,10 +186,19 @@ func (f *File) AddSheet(after int) *Document {
 // IDs, and returns it.
 func (f *File) DuplicateSheet(index int) *Document {
 	d := f.Sheets[index].Clone()
+	d.Renew()
+	d.Title = f.Sheets[index].Name() + " 副本" // as its tab reads, not 画布 N 副本
+	f.Sheets = slices.Insert(f.Sheets, index+1, d)
+	return d
+}
+
+// Renew gives the canvas, every topic of it and its relations new IDs,
+// the relations joining the topics anew: a copy's, as a canvas
+// duplicated or a map made from a template (whose relations were lost,
+// 0.114.1). With the IDs copied, a floating topic was found on the first
+// canvas, and a relation joined nothing here.
+func (d *Document) Renew() {
 	d.ID = NewID()
-	// Every topic anew, the floating ones too, and the relations between
-	// the copies: with the IDs of the canvas copied, a floating topic was
-	// found on the first canvas, and a relation joined nothing here.
 	ids := map[string]string{}
 	d.Walk(func(n, _ *Node, _ int) bool {
 		id := NewID()
@@ -206,9 +215,6 @@ func (f *File) DuplicateSheet(index int) *Document {
 			r.To = to
 		}
 	}
-	d.Title = f.Sheets[index].Name() + " 副本" // as its tab reads, not 画布 N 副本
-	f.Sheets = slices.Insert(f.Sheets, index+1, d)
-	return d
 }
 
 // DeleteSheet removes the canvas at index. The last canvas stays.

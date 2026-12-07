@@ -104,15 +104,18 @@ func zipInto(zw *zip.Writer, dir, name string, skip []string) (files int, err er
 		}
 		h.Name = filepath.ToSlash(filepath.Join(name, rel))
 		h.Method = zip.Deflate
-		w, err := zw.CreateHeader(h)
-		if err != nil {
-			return err
-		}
+		// Opened before its entry is made: a file that cannot be read left
+		// an empty entry, which checked well and was put back as an empty
+		// file over the real one (0.114.1).
 		f, err := os.Open(path)
 		if err != nil {
 			return nil
 		}
 		defer f.Close()
+		w, err := zw.CreateHeader(h)
+		if err != nil {
+			return err
+		}
 		files++
 		_, err = io.Copy(w, f)
 		return err
@@ -122,7 +125,7 @@ func zipInto(zw *zip.Writer, dir, name string, skip []string) (files int, err er
 
 // backupTo zips the maps folder into a file, in the background, and says
 // how it went.
-func (a *app) backupTo(dst string, done func(err error)) {
+func (a *app) backupTo(dst string, done func(files int, err error)) {
 	if a.backupBusy {
 		return
 	}
@@ -146,10 +149,8 @@ func (a *app) backupTo(dst string, done func(err error)) {
 		return files, nil
 	}, func(files any, err error) {
 		a.backupBusy = false
-		if n, ok := files.(int); ok && err == nil {
-			a.cfg.BackupFiles = n
-		}
-		done(err)
+		n, _ := files.(int)
+		done(n, err)
 	})
 }
 
@@ -159,7 +160,7 @@ func (a *app) backupNow() {
 		if path == "" {
 			return
 		}
-		a.backupTo(path, func(err error) {
+		a.backupTo(path, func(_ int, err error) { // a backup of its own: the settings' figure is the day's
 			if err != nil {
 				a.saveErr = "备份失败：" + err.Error()
 				return
@@ -187,12 +188,17 @@ func (a *app) autoBackup() {
 	dst := filepath.Join(dir, backupPrefix+now.Format("2006-01-02")+".zip")
 	a.cfg.BackupLast = now // tried today, whatever comes of it
 	a.cfg.save()
-	a.backupTo(dst, func(err error) {
+	a.backupTo(dst, func(files int, err error) {
 		if err != nil {
+			// The memory of the error is gone at the next launch: the
+			// figure of a backup checked goes, not to be read of this one.
 			a.backupErr = err.Error()
+			a.cfg.BackupFiles = 0
+			a.cfg.save()
 			return
 		}
 		a.backupErr = ""
+		a.cfg.BackupFiles = files
 		a.cfg.save() // how many files it held
 		pruneBackups(dir)
 	})

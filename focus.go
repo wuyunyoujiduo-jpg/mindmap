@@ -113,7 +113,7 @@ func (a *app) menuNewSheet() {
 		return
 	}
 	a.toMap()
-	a.mode = viewMap
+	a.showView(viewMap)
 	a.addSheet()
 }
 

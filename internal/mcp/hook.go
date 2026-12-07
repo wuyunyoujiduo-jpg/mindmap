@@ -4,6 +4,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"os"
 	"path/filepath"
 	"time"
@@ -71,7 +72,7 @@ func (s *Server) keepState(dir string, st codeState) {
 		return
 	}
 	if data, err := json.Marshal(st); err == nil && os.MkdirAll(filepath.Dir(path), 0o755) == nil {
-		_ = os.WriteFile(path, data, 0o644)
+		_ = atomicfile.Write(path, data, 0o644)
 	}
 }
 

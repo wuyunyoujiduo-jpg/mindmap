@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"io"
 	"io/fs"
 	"os"
@@ -614,7 +615,7 @@ func Remember(env Env, r *Report) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(p, data, 0o644)
+	return atomicfile.Write(p, data, 0o644)
 }
 
 // InstallHere links a skill another computer has to the same tools here,

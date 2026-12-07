@@ -551,10 +551,26 @@ func scan(dir string, s *state, mounts map[string]string) (files map[string]stri
 			err = walk(d, prefix, false)
 		case e != nil && !errors.Is(e, fs.ErrNotExist): // there, and not to be looked at
 			asBefore(prefix, true)
+		case e != nil && mountKnown(s, prefix):
+			// Not there, though its files were synced: a link to a disk
+			// not mounted, a folder moved. Read as empty, every skill was
+			// deleted from the repository and the other computers; it is
+			// held as it was, as what cannot be read (0.114.1).
+			asBefore(prefix, true)
 		}
 	}
 	s.Hashes = hashes
 	return files, skipped, held, exec, err
+}
+
+// mountKnown tells whether the last sync had files of a mounted folder.
+func mountKnown(s *state, prefix string) bool {
+	for p := range s.Base {
+		if strings.HasPrefix(p, prefix+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // Sync merges the folder dir and the repository, as the package says.

@@ -44,18 +44,6 @@ func relTime(now, at time.Time) string {
 	return at.Format("01-02")
 }
 
-// kindColor and kindTile are a clip's, or a map's, in the cards.
-func kindColor(kind string) ui.Color {
-	switch kind {
-	case kindMap:
-		return tileBlue
-	case library.KindLink:
-		return tileGreen
-	case library.KindImage:
-		return tilePink
-	}
-	return tileOrange
-}
 
 func kindTile(kind string) icon {
 	if kind == kindMap {

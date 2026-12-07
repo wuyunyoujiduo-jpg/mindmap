@@ -460,7 +460,7 @@ func (a *app) aiSend() {
 	if a.aiOnProjects() {
 		q.snapshot, q.gone = "项目概况：\n"+a.projectsSnapshot(), projectsGone
 	} else if a.libOpen || a.doc == nil {
-		q.snapshot, q.gone = "资料库：\n"+a.librarySnapshot(), libraryGone
+		q.snapshot, q.gone = "收集：\n"+a.librarySnapshot(), libraryGone
 	} else if ai.scope == scopeNone {
 		q.extra = "（这次没有附带导图内容。要新建导图时用 propose_new_map。）"
 	} else {
@@ -491,7 +491,7 @@ type aiQuestion struct {
 // newer one.
 const (
 	snapshotGone = "（当时的导图快照已省略，以最新的为准）"
-	libraryGone  = "（当时的资料库概况已省略，以最新的为准）"
+	libraryGone  = "（当时的收集概况已省略，以最新的为准）"
 	projectsGone = "（当时的项目概况已省略，以最新的为准）"
 )
 
@@ -679,7 +679,8 @@ func (a *app) aiParams() anthropic.BetaMessageNewParams {
 	}
 	// A refusal of the model's safeguards is answered again by another
 	// model the API picks, where the model has such fallbacks.
-	if m != "claude-haiku-5-5" {
+	// Not through a relay (AIBaseURL), which may refuse a beta it does not know.
+	if m != "claude-haiku-5-5" && a.cfg.AIBaseURL == "" {
 		p.Betas = []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01}
 		p.Fallbacks = anthropic.BetaFallbacksParamUnion{OfDefault: constant.ValueOf[constant.Default]()}
 	}
@@ -689,7 +690,17 @@ func (a *app) aiParams() anthropic.BetaMessageNewParams {
 // claudeReply turns Claude's answer into what the panel shows.
 func claudeReply(resp *anthropic.BetaMessage) aiReply {
 	if resp.StopReason == anthropic.BetaStopReasonRefusal {
-		return aiReply{refusal: string(resp.StopDetails.Category)}
+		// Said in the app's words, whatever the category, which may be
+		// none: an empty one read as no refusal, and the reply with no
+		// commit was taken (0.114.1).
+		why := "AI 拒绝回答这条"
+		switch resp.StopDetails.Category {
+		case "cyber":
+			why += "（涉及网络安全）"
+		case "bio":
+			why += "（涉及生物安全）"
+		}
+		return aiReply{refusal: why}
 	}
 	r := aiReply{truncated: resp.StopReason == anthropic.BetaStopReasonMaxTokens}
 	for _, block := range resp.Content {
@@ -723,7 +734,10 @@ func (a *app) aiReceive(r aiReply, err error) {
 		ai.msgs = append(ai.msgs, chatMsg{role: "error", text: aiError(err)})
 		return
 	case r.refusal != "":
-		ai.msgs = append(ai.msgs, chatMsg{role: "error", text: "请求被模型拒绝：" + r.refusal})
+		ai.msgs = append(ai.msgs, chatMsg{role: "error", text: r.refusal})
+		return
+	case r.commit == nil: // nothing came back to keep
+		ai.msgs = append(ai.msgs, chatMsg{role: "error", text: "AI 没有回答，再试一次"})
 		return
 	}
 	r.commit(ai)

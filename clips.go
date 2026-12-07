@@ -712,7 +712,7 @@ func analysisShown(c *library.Clip) bool {
 	return c.Analysis != "" && clipContentLen(c, nil) >= analysisLen && c.Kind != library.KindImage && !isVideo(c)
 }
 
-const organizeSystem = `你是一个资料整理助手。用户把看到的文字、链接、图片和文件收进资料库，你为每条资料起标题、写摘要、分类、打标签，并给出检索关键词，方便以后查找和让 AI 检索。只输出一个 JSON 对象，不要输出其他内容。`
+const organizeSystem = `你是一个资料整理助手。用户把看到的文字、链接、图片和文件收进「收集」，你为每条资料起标题、写摘要、分类、打标签，并给出检索关键词，方便以后查找和让 AI 检索。只输出一个 JSON 对象，不要输出其他内容。`
 
 // organizePrompt asks the AI to sort out a clip, with the categories and
 // tags already in use.

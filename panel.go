@@ -341,7 +341,7 @@ func (a *app) nodeFigures(c *ui.Context, n *model.Node) {
 	walk = func(n *model.Node) {
 		for _, ch := range n.Children {
 			nodes++
-			if ch.Task != nil {
+			if ch.Task.Counted() {
 				tasks++
 				if ch.Task.Status == model.StatusDone {
 					done++

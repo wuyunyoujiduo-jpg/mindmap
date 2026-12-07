@@ -741,9 +741,9 @@ func main() {
 				mygo.Separator(),
 				mapItem("显示/隐藏右侧面板", "CmdOrCtrl+Alt+I", (*app).togglePanel),
 				mygo.Separator(),
-				mapItem("显示全部主题", "", func(a *app) { a.taskFilter = taskFilterNone }),
-				mapItem("只亮没做完的任务", "", func(a *app) { a.taskFilter = taskFilterOpen; a.mode = viewMap }),
-				mapItem("只亮本周的任务", "", func(a *app) { a.taskFilter = taskFilterWeek; a.mode = viewMap }),
+				mapItem("显示全部主题", "", func(a *app) { a.menuView(viewMap); a.taskFilter = taskFilterNone }),
+				mapItem("只亮没做完的任务", "", func(a *app) { a.menuView(viewMap); a.taskFilter = taskFilterOpen }),
+				mapItem("只亮本周的任务", "", func(a *app) { a.menuView(viewMap); a.taskFilter = taskFilterWeek }),
 				mygo.Separator(),
 				// The canvas's lenses (lens.go), as its row at the lower left.
 				{Label: "镜头", Submenu: []*mygo.MenuItem{

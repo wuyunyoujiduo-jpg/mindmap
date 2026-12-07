@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"maps"
 	"os"
 	"path/filepath"
@@ -163,7 +164,7 @@ func (a *app) skillsFetchTable() {
 			return nil, err
 		}
 		_ = os.MkdirAll(filepath.Dir(p), 0o755)
-		return nil, os.WriteFile(p, data, 0o644)
+		return nil, atomicfile.Write(p, data, 0o644)
 	}, func(any, error) {})
 }
 

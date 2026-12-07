@@ -324,10 +324,9 @@ func clipTall(clip *library.Clip, cols int) float32 {
 
 // libraryDialogs are the library's questions.
 func (a *app) libraryDialogs(c *ui.Context) {
-	gone := "删除后无法恢复。"
-	if n := len(a.clipBacklinks(a.libSel)); n > 0 {
-		gone = fmt.Sprintf("它挂在 %d 个主题上，删除后这些链接会失效。删除后无法恢复。", n)
-	}
+	// Deleted, it goes to the trash with 撤销 (deleteClipUndoably): the
+	// links are what is asked about.
+	gone := fmt.Sprintf("它挂在 %d 个主题上，删除后这些链接会失效。删除后可以撤销。", len(a.clipBacklinks(a.libSel)))
 	// What nothing links to goes at once, with a way back; what a topic
 	// links to is asked about first, for the links would break.
 	if a.libConfirm && len(a.clipBacklinks(a.libSel)) == 0 {
@@ -906,12 +905,12 @@ func (a *app) clipDetail(c *ui.Context, clip *library.Clip) {
 	t := c.Theme()
 	// The bar: what it is and when, and what to do with it.
 	ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-		tile(c, kindTile(clip.Kind), kindColor(clip.Kind), 22)
+		tile(c, kindTile(clip.Kind), clipColor(clip.Kind), 22)
 		kind := clipKindLabel(clip)
 		if isMemo(clip) {
 			kind = "随记" // as its card says
 		}
-		ui.Text(c, kind).FontSize(textCaption).Bold().TextColor(kindColor(clip.Kind)).NoWrap().Margin(0, 0, 0, 4)
+		ui.Text(c, kind).FontSize(textCaption).Bold().TextColor(clipColor(clip.Kind)).NoWrap().Margin(0, 0, 0, 4)
 		ui.Text(c, cmpOr(clip.Source, "手动")+" · "+clip.Created.Format("2006-01-02 15:04")).FontSize(textCaption).
 			TextColor(t.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0).Margin(0, 0, 0, 4)
 		star := iconStar

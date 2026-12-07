@@ -127,21 +127,18 @@ func (a *app) newFromTemplate(tp template) {
 		}
 		f = g.Clone()
 		notOfAProject(f)
-		for _, d := range f.Sheets { // new IDs, as for a copy
-			d.ID = model.NewID()
-			d.Root = d.Root.Copy()
-			for i := range d.Floating {
-				d.Floating[i] = d.Floating[i].Copy()
-			}
-			d.Relations = nil
+		for _, d := range f.Sheets { // new IDs, as for a copy, the relations kept
+			d.Renew()
 		}
 	} else {
 		f = formats.ParseMarkdown(tp.outline, tp.name)
 	}
 	path := freeMapPath(a.currentFolder(), tp.name)
 	if tp.path != "" {
-		for _, d := range f.Sheets {
-			copyAssets(d.Root, model.AssetsDir(tp.path), model.AssetsDir(path))
+		for _, d := range f.Sheets { // the floating topics' too, as saveAsTemplate copies them
+			for _, n := range append([]*model.Node{d.Root}, d.Floating...) {
+				copyAssets(n, model.AssetsDir(tp.path), model.AssetsDir(path))
+			}
 		}
 	}
 	if err := f.Save(path); err != nil {

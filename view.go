@@ -590,7 +590,7 @@ func (a *app) viewTabs(c *ui.Context, room float32) {
 		tab("more", more, on).MinWidth(2*pad + widest + 5 + 10).Justify(ui.Center).Label("更多视图").Menu(func(m *ui.Menu) {
 			for _, v := range moreViews {
 				if m.Item(v.name).Checked(a.mode == v.mode).Chosen() {
-					a.mode = v.mode
+					a.showView(v.mode) // what is being written is kept first
 				}
 			}
 		})

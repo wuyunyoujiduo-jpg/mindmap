@@ -342,7 +342,7 @@ func (a *app) syncDue() {
 
 // syncNow syncs, in the background.
 func (a *app) syncNow() {
-	if !a.syncReady() || a.syncBusy {
+	if !a.syncReady() || a.syncBusy || a.restoring { // never over a folder half put back
 		return
 	}
 	a.syncAdoptState()

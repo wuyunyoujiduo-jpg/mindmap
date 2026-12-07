@@ -101,6 +101,7 @@ func (a *app) keepTakenIn(in takenIn) {
 		}
 	}
 	var added []string
+	moved := map[string]string{} // an ID given, and the ID of the clip it is already
 	kept, same, pictures := 0, 0, 0
 	for j, n := range in.notes {
 		if there[j] {
@@ -154,11 +155,32 @@ func (a *app) keepTakenIn(in takenIn) {
 		switch {
 		case errors.As(err, &dup):
 			same++
+			// Kept already under another ID: the links to it are to that
+			// one, or they led nowhere (0.114.1).
+			if dup.Clip.ID != ids[j] {
+				moved[ids[j]] = dup.Clip.ID
+			}
 		case err != nil:
 			a.tell("导入时出错：" + err.Error())
 		default:
 			added = append(added, c.ID)
 			kept++
+		}
+	}
+	if len(moved) > 0 {
+		for _, id := range added {
+			c := a.lib.Find(id)
+			if c == nil || c.Kind != library.KindText {
+				continue
+			}
+			text := c.Text
+			for from, to := range moved {
+				text = strings.ReplaceAll(text, "<"+clipScheme+from+">", "<"+clipScheme+to+">")
+			}
+			if text != c.Text {
+				c.Text = text
+				_ = a.lib.Save(c, now)
+			}
 		}
 	}
 	a.noteLibraryWrite()

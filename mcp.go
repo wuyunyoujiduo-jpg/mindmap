@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -234,7 +235,7 @@ func installHooks(path, exe string) (bool, error) {
 	if len(data) > 0 { // what was there, should it be wanted back
 		_ = os.WriteFile(path+".mymind-backup", data, 0o600)
 	}
-	return true, os.WriteFile(path, append(out, '\n'), 0o644)
+	return true, atomicfile.Write(path, append(out, '\n'), 0o644)
 }
 
 // executable is the path of the app's program, which agents run.
