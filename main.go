@@ -707,11 +707,15 @@ func main() {
 				mapItem("快速切换导图…", "CmdOrCtrl+P", func(a *app) { a.openPalette(paletteMaps) }),
 				mapItem("搜索所有导图…", "CmdOrCtrl+Shift+F", func(a *app) { a.openPalette(paletteSearch) }),
 				mygo.Separator(),
+				mapItem("后退", "CmdOrCtrl+[", (*app).goBack),
+				mapItem("前进", "CmdOrCtrl+]", (*app).goForward),
+				mygo.Separator(),
 				item("今天", "CmdOrCtrl+Alt+1", a.goToday),
 				item("项目", "CmdOrCtrl+Alt+2", a.showProjects),
 				item("收集", "CmdOrCtrl+Alt+3", a.goCollect),
 				item("技能", "CmdOrCtrl+Alt+4", a.showSkills),
 				item("记一条…", "CmdOrCtrl+J", a.openBar),
+				item("收工…", "", func() { a.goToday(); a.startWrapUp() }),
 				mygo.Separator(),
 				// What changes the map, or how it shows, is done to the map
 				// seen: with 今天, 收集 or 技能 over it, these show it first

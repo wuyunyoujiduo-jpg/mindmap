@@ -101,3 +101,23 @@ Code: `taskspage.go` (the page), `taskitems.go`, `taskrows.go`, `taskdetail.go`,
   is a breath of the accent (`todayFill`), a day of another month
   faint figures. The small calendar is the app's own (`datepick.go`),
   MyGo's having no way to mark a day.
+
+## 0.113
+
+- Several tasks chosen (`taskpick.go`): ⌘ and a click adds or takes
+  one out, ⇧ and a click the rows between, by the order the list last
+  drew (`rowsWas`, swapped with `rowsNow` each frame). The right column
+  is then `pickedSheet`: 完成, a day, 清除日期, 删除, each one 撤销 for
+  all (`taskKept` holds what a task was, `removeTask` gives a deleted
+  one back). One left chosen is the task shown. Not on a phone, which
+  has no ⌘. Moving the chosen to another project is not there yet.
+- 收工 (`wrapup.go`): the head's key, the palette and 前往's menu go
+  through what is left of today and late, one at a time (做完, 明天,
+  下周一, 放回项目, 不做了, 先留着, or the rest to tomorrow), said at
+  the end with one 撤销; closing it midway keeps what was done and says
+  so.
+- A project's row in the left column says its next step under its name
+  (`nextSteps`: the first in hand, else the first to do by the lists'
+  order); a starred row of 快捷访问 does not, nor a phone's. The rows are
+  44 high for it: `TestTodaySideProjects` holds that 全部项目 stays in an
+  800-high window.

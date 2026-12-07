@@ -159,6 +159,7 @@ type aiState struct {
 	attach    []aiAttach // attached to the draft
 	busy      bool
 	scope     int
+	focus     bool   // the field takes the keyboard in the next frame (askAboutTopic)
 	settings  bool   // the settings form is shown
 	extra     string // context an action adds to the next message, after the map
 	rounds    int    // replies in a row that only looked things up in the library

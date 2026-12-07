@@ -173,7 +173,9 @@ type app struct {
 
 	// Selection and in-place editing.
 	selected  string
-	editing   string // the node whose title is edited on the canvas
+	nav       navState  // the spots gone through, for ⌘[ and ⌘] (nav.go)
+	wrap      wrapState // 收工, the day's leftovers gone through (wrapup.go)
+	editing   string    // the node whose title is edited on the canvas
 	editText  string
 	editFocus bool         // the title input has had the focus
 	editW     float32      // the widest the title edited has been

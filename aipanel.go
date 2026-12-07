@@ -31,6 +31,9 @@ func (a *app) aiPanel(c *ui.Context) {
 				about = "所有项目"
 			} else if !a.libOpen && a.doc != nil {
 				about = "「" + mapName(a.path) + "」"
+				if n, _ := a.selectedNode(); n != nil && ai.scope == scopeSubtree && n != a.doc.Root {
+					about = "「" + n.Title + "」"
+				}
 			}
 			ui.Text(c, "· 关于"+about).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 			if len(ai.msgs) > 0 && iconButton(c, iconPlus, "新对话", "新对话", 28, !ai.busy).Clicked() && !ai.busy {
@@ -106,7 +109,11 @@ func (a *app) aiPanel(c *ui.Context) {
 						}
 					}
 					sectionHeader(c, "试着问").Margin(10, 10, 4)
-					for _, s := range []string{"总结这个画布的进展和风险", "给没有备注的功能补上实现要点"} {
+					asks := []string{"总结这个画布的进展和风险", "给没有备注的功能补上实现要点"}
+					if n, _ := a.selectedNode(); n != nil && ai.scope == scopeSubtree && strings.TrimSpace(n.Title) != "" {
+						asks = topicAsks(n.Title)
+					}
+					for _, s := range asks {
 						if listRow(c, iconSparkle, s).Clicked() {
 							ai.draft = s
 							a.aiSend()
@@ -154,6 +161,10 @@ func (a *app) aiPanel(c *ui.Context) {
 			in := ui.TextAreaBase(c.Key("draft"), &ai.draft).Lines(2, 6).Placeholder("问点什么，或让它帮你拆任务…").Label("AI 消息").
 				Padding(10, 12).Radius(10).Border(1, hairline(t)).Background(t.Background).FontSize(13).
 				OnPaste(func(text string) bool { return text == "" && a.pasteAttach() })
+			if ai.focus {
+				in.Focus()
+				ai.focus = false
+			}
 			// Return sends, as in chats; Shift+Return, the field's own, is
 			// a new line. The field takes keys before shortcuts: its key
 			// handler, which comes first, takes Return. A Return that ends

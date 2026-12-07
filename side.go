@@ -51,8 +51,18 @@ const sideMaps = 6
 // place, told whether the row is pointed at: a key that shows only then;
 // with no trail, the count. It is the one body of the two.
 func sideRowTrail(c *ui.Context, key, name, count string, on bool, lead, trail func(hot bool)) ui.Element {
+	return sideRowSub(c, key, name, "", count, on, lead, trail)
+}
+
+// sideRowSub is sideRowTrail with a line under the name, small and faint:
+// a project's next step on 今天 (0.113). The row is taller for it.
+func sideRowSub(c *ui.Context, key, name, sub, count string, on bool, lead, trail func(hot bool)) ui.Element {
 	t := c.Theme()
-	row := ui.Row(c.Key(key)).Height(36).Padding(0, 10).Gap(10).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
+	height := float32(36)
+	if sub != "" {
+		height = 44
+	}
+	row := ui.Row(c.Key(key)).Height(height).Padding(0, 10).Gap(10).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
 		Cursor(ui.CursorPointer).Label(name).Background(t.Text.Alpha(0))
 	hoverLook(row)
 	switch {
@@ -68,7 +78,15 @@ func sideRowTrail(c *ui.Context, key, name, count string, on bool, lead, trail f
 		if lead != nil {
 			lead(on || row.Hovered())
 		}
-		txt := ui.Text(c, name).FontSize(textBody + 0.5).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
+		var txt ui.Element
+		if sub == "" {
+			txt = ui.Text(c, name).FontSize(textBody + 0.5).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
+		} else {
+			ui.Column(c).Gap(1).Grow(1).Shrink(1).MinWidth(0).PassThrough().Children(func() {
+				txt = ui.Text(c, name).FontSize(textBody + 0.5).SingleLine().PassThrough()
+				ui.Text(c, sub).FontSize(textCaption).TextColor(t.TextMuted).SingleLine().PassThrough()
+			})
+		}
 		if on {
 			txt.FontWeight(700)
 		} else if !row.Hovered() {
@@ -178,6 +196,7 @@ func (a *app) todaySide(c *ui.Context) {
 		// A project's count is the lists' count (countsAsTask), and how far
 		// it is, of its tasks: those done among them all.
 		open, total := map[string]int{}, map[string]int{}
+		next := nextSteps(all)
 		for _, it := range all {
 			if countsAsTask(it) {
 				open[it.path]++
@@ -196,7 +215,11 @@ func (a *app) todaySide(c *ui.Context) {
 				done = float32(total[path]-n) / float32(total[path])
 			}
 			toMap := false // its key under the pointer was pressed
-			row := sideRowTrail(c, "map:"+path, mapName(path), "", a.tasks.onMap == path, func(bool) {
+			sub := ""
+			if it, ok := next[path]; ok && !narrowLayout && !direct { // a starred row goes to its map, kept short
+				sub = it.node.Title
+			}
+			row := sideRowSub(c, "map:"+path, mapName(path), sub, "", a.tasks.onMap == path, func(bool) {
 				// Its dot, and round it how far it is, in its own color: one
 				// mark where a ring, a count and an arrow in a row were three
 				// (the user: not good to look at).
@@ -383,6 +406,28 @@ func (a *app) libSide(c *ui.Context) {
 			}
 		}
 	}, nil)
+}
+
+// nextSteps is each project's next step, the task to do first: the first
+// in hand (进行中), else the first to do by its day, as the lists order
+// them (taskItems: by day, then priority). No AI asked: a glance at the
+// left column says where each project stands, where a count said only
+// how much was left (the user's, 0.113).
+func nextSteps(all []taskItem) map[string]taskItem {
+	out := map[string]taskItem{}
+	for _, it := range all {
+		if !it.done() && it.node.Task.Status == model.StatusDoing {
+			if _, ok := out[it.path]; !ok {
+				out[it.path] = it
+			}
+		}
+	}
+	for _, it := range all {
+		if _, ok := out[it.path]; !ok && countsAsTask(it) {
+			out[it.path] = it
+		}
+	}
+	return out
 }
 
 // toggled is what a choice becomes when one is clicked: it, or none when

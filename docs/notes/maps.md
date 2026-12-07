@@ -120,3 +120,16 @@ Code: `canvas.go`, `canvasnode.go`, `canvasedges.go`, `canvassheets.go`, `canvas
   checked against the fonts by three as it opens), first written two
   minutes after it; the week's and month's chips tighten in narrow days
   (`chipTight`, `daysTight`).
+
+## 0.113
+
+- A clip's card of 收集 drags with its Go value (`clipDrag`) and its
+  title as text (`DragData`), which makes the drag the system's: a
+  topic takes it in its own window and in a map's window
+  (`dropClipOnNode`: a link to the clip, said with 撤销; one already
+  linked is said so). The tester cannot end a system drag, so the test
+  calls `dropClipOnNode`; not yet tried on a Mac.
+- 问 AI 关于这个主题… heads a topic's AI submenu, also in the palette
+  (`askAboutTopic`): the AI opens on the topic's subtree, its field
+  focused, its empty state offering questions of that topic
+  (`topicAsks`).

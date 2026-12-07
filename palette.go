@@ -65,8 +65,16 @@ func (a *app) commands() []command {
 		{"开始演说", "⌘↩", func() { a.startPresenting("") }, hasDoc},
 		{"搜索所有导图", "⌘⇧F", func() { a.openPalette(paletteSearch) }, nil},
 		{"快速切换导图", "⌘P", func() { a.openPalette(paletteMaps) }, nil},
+		{"后退（回到上一个位置）", "⌘[", a.goBack, nil},
+		{"收工：逐条安排今天没做完的", "", func() { a.goToday(); a.startWrapUp() }, nil},
+		{"前进", "⌘]", a.goForward, nil},
 		{"快捷键速查", "⌘?", func() { a.cheatsOpen = true }, nil},
 		{"打开 AI 助手", "", func() { a.aiOpen = true }, hasDoc},
+		{"问 AI 关于所选主题", "", func() {
+			if n, _ := a.selectedNode(); n != nil {
+				a.askAboutTopic(n.ID)
+			}
+		}, hasDoc},
 		{"添加子主题", "Tab", a.addChild, hasDoc},
 		{"添加同级主题", "↩", a.addSibling, hasDoc},
 		{"在上方添加同级主题", "⇧↩", func() { a.addSiblingAt(false) }, hasDoc},
@@ -513,6 +521,9 @@ func snippet(text, q string) string {
 
 // goToNode opens a map, its canvas and selects the node in the map view.
 func (a *app) goToNode(path, sheet, id string) {
+	if path == a.path && id != a.selected && !a.libOpen {
+		a.navJump() // within the map: a step the frame would not see
+	}
 	if path != a.path {
 		if err := a.open(path); err != nil {
 			return
@@ -795,11 +806,13 @@ var shortcuts = []struct {
 }{
 	{"全局", [][2]string{
 		{"⌘K", "命令面板"}, {"⌘P", "快速切换导图"}, {"⌘⇧F", "搜索所有导图"}, {"⌘N", "新建导图"},
+		{"⌘[ / ⌘]", "后退 / 前进：回到跳转前的导图、主题、资料或列表"},
 		{"⌘T", "新建画布"}, {"⌘1–6", "导图 / 大纲 / 看板 / 时间线 / 总览 / 图解"}, {"⌘↩", "开始演说"}, {"⌘?", "快捷键速查"},
 		{"⌘⌥I", "显示 / 收起主题面板"}, {"⌘⇧H", "历史版本"}, {"⌘F，然后 ↩", "在导图里搜索，跳到下一个"},
 	}},
 	{"今天和收集", [][2]string{
-		{"⌥⌘1 / ⌥⌘2 / ⌥⌘3 / ⌥⌘4", "今天 / 项目 / 收集 / 技能"}, {"⌘J", "记一条随记或任务"}, {"[[", "写随记或主题备注时：链接到随记、资料、导图或主题"}, {"↑ ↓", "在任务或卡片间移动，详情跟着换"},
+		{"⌥⌘1 / ⌥⌘2 / ⌥⌘3 / ⌥⌘4", "今天 / 项目 / 收集 / 技能"}, {"⌘J", "记一条随记或任务"}, {"[[", "写随记或主题备注时：链接到随记、资料、导图或主题"}, {"↑ ↓", "在任务或卡片间移动，详情跟着换"}, {"⌘ 点击 / ⇧ 点击", "今天的列表里选中多个任务，一起改日期、完成或删除"},
+		{"把收集的卡片拖到导图的主题上", "挂上链接（导图在单独的窗口里打开时）"},
 		{"← →", "收集里到旁边一栏的卡片"}, {"Space", "勾掉选中的任务"}, {"Esc", "关闭右侧的详情"},
 		{"↩ / ⇧↩", "输入条和添加任务的一行：记下 / 换行"}, {"⌘↩", "写随记的卡片和主题备注：记下 / 完成"},
 		{"双击周视图里某一天的表头", "只看这一天"}, {"在时间格上按住往下拖", "新建任务，拖过多长就是多长"},

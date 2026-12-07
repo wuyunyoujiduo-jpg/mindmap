@@ -95,6 +95,27 @@ func (a *app) aiBreakDown() {
 	a.aiAction(prompt, scopeSubtree, "")
 }
 
+// askAboutTopic opens the AI on a topic and its branch, the field ready
+// to write in (the user's, 0.113): the topic's menu had only 拆解成任务,
+// and anything else asked of a topic was the panel opened, its scope
+// changed and the field clicked.
+func (a *app) askAboutTopic(id string) {
+	a.selectNode(id)
+	a.aiOpen = true
+	a.switchChat()
+	a.ai.scope = scopeSubtree
+	a.ai.focus = true
+}
+
+// topicAsks are questions offered of the topic chosen.
+func topicAsks(title string) []string {
+	return []string{
+		"「" + title + "」还缺哪些要考虑的？",
+		"把「" + title + "」整理成一段说明，写进它的备注",
+		"「" + title + "」下面哪些可以合并或删掉？",
+	}
+}
+
 // riskFacts lists what in the map may need attention, for the risk scan.
 func (a *app) riskFacts() string {
 	now := a.now()

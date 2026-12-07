@@ -390,6 +390,31 @@ type canvasDrop interface{ droppedOnNode() }
 
 func (nodeDrag) droppedOnNode() {}
 func (fileDrag) droppedOnNode() {}
+func (clipDrag) droppedOnNode() {} // from 收集, in the main window, onto a map in a window of its own
+
+// dropClipOnNode links a clip dragged from 收集 to the topic it was
+// dropped on, and says so with the way back (the user's, 0.113: with a
+// map in a window of its own, 收集 beside it, 挂上 in the right column
+// was the long way).
+func (a *app) dropClipOnNode(id, clipID string) {
+	n := a.file.Node(id)
+	clip := a.lib.Find(clipID)
+	if n == nil || clip == nil {
+		return
+	}
+	link := clipScheme + clipID
+	if slices.Contains(n.Links, link) {
+		a.tell("「" + n.Title + "」已经链着这条资料")
+		return
+	}
+	a.addLink(n, link)
+	a.selectNode(id)
+	a.tellUndo("已把「"+clip.Label()+"」挂到「"+n.Title+"」", func() {
+		if n := a.file.Node(id); n != nil {
+			a.removeLink(n, link)
+		}
+	})
+}
 
 // dropMaterial links a map dropped on a node of the open map.
 func (a *app) dropMaterial(id string, d fileDrag) {

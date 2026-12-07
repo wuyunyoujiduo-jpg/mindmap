@@ -261,6 +261,8 @@ func (a *app) nodeView(c *ui.Context, n *model.Node, depth int, box layout.Rect,
 				a.later(func() { a.moveNode(d.ID, id) })
 			case fileDrag:
 				a.later(func() { a.dropMaterial(id, d) })
+			case clipDrag:
+				a.later(func() { a.dropClipOnNode(id, d.id) })
 			}
 		}
 		if !narrowLayout { // a phone's long press takes the topic up; its menu is the bar's ⋯
@@ -608,6 +610,10 @@ func (a *app) nodeMenu(m *ui.Menu, n *model.Node, depth int) {
 	}
 	m.Separator()
 	m.Submenu("AI", func(m *ui.Menu) {
+		if m.Item("问 AI 关于这个主题…").Chosen() {
+			id := n.ID
+			a.later(func() { a.askAboutTopic(id) })
+		}
 		if m.Item("拆解成任务").Chosen() {
 			a.later(a.aiBreakDown)
 		}

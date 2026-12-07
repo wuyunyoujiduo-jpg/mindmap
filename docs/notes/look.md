@@ -115,3 +115,10 @@ gives under the pointer, a card that opens with it (`wallCard`),
 `easeDetent` the curve, `cubic-bezier(.22,1,.36,1)`); nothing may move what
 is under the pointer away from it on a click, as a part opening on
 focus would. The tests run with no motion (`app.noMotion`).
+
+Back and forward (⌘[ ⌘], `nav.go`, 0.113): where the window is, a
+`spot`, is seen once a frame (`navTick`, after `tick`); a change of the
+place, map, sheet, view, clip, list or task shown is a step, a topic
+chosen on the canvas is not, but a jump to another topic of the map is
+(`goToNode` calls `navJump`). A spot gone (a map deleted, a clip put
+away) is passed over. In 前往's menu and the palette.

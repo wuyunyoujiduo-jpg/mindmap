@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 )
@@ -682,7 +683,11 @@ func (a *app) clipRow(c *ui.Context, clip *library.Clip) {
 	kcol := clipColor(clip.Kind)
 	look := cardOf(clip, a.libQuery)
 	row := ui.Column(c).FillWidth().Padding(16, 18).Gap(12).Radius(radiusCard).Cursor(ui.CursorPointer).
-		Label("资料 " + look.label).Drag(clipDrag{clip.ID})
+		Label("资料 " + look.label).Drag(clipDrag{clip.ID}).
+		// With its words too, so that it reaches a map open in a window
+		// of its own (MyGo gives the value to the typed drops of the
+		// process's other windows), and another app as text.
+		DragData(transfer.TextData(look.label))
 	// A white card, as all are: a note is its text, the others have their
 	// kind's icon by their title.
 	wallCard(row, t)

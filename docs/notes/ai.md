@@ -20,3 +20,8 @@ Code: `ai.go` (the conversation and what is sent), `aipanel.go`, `aiedits.go`, `
   another way; a map's last change is its topics' (`Node.Changed`), its
   file's being the sync's. It proposes no edit there: a map is changed
   with the map open.
+
+At 0.113 a topic's menu asks the AI of it (`askAboutTopic`): the scope
+is the topic's subtree (`scopeSubtree`), the header names the topic, the
+field takes the keys at once (`ai.focus`, used once), and the empty
+state's 试着问 are of the topic (`topicAsks`).

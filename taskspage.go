@@ -45,6 +45,8 @@ const todayWidth = 760
 
 // tasksView is 今天, the tasks' page.
 func (a *app) tasksView(c *ui.Context) {
+	a.tasks.rowsWas, a.tasks.rowsNow = a.tasks.rowsNow, a.tasks.rowsWas[:0]
+	a.mods = c.Modifiers() // ⌘ or ⇧ with a click chooses several (taskpick.go)
 	// The day shown follows midnight where it was today: the app left open
 	// over a night, the calendars showed yesterday as their day, and a
 	// line with no day was kept on it, late as it was written.
@@ -158,8 +160,13 @@ func (a *app) tasksView(c *ui.Context) {
 		if rail {
 			a.waitingRail(c, items)
 		}
+		if a.picking() {
+			if items := a.pickedItems(all); len(items) > 1 {
+				sheet(c, "task-sheet", 400, a.unpick, func() { a.pickedSheet(c, items) })
+			}
+		}
 		for _, it := range all {
-			if it.key() == a.tasks.sel {
+			if it.key() == a.tasks.sel && !a.picking() {
 				// The task chosen, in a sheet over the page's right.
 				sheet(c, "task-sheet", 400, func() { a.saveTaskDrafts(); a.tasks.sel, a.tasks.draftOf = "", "" }, func() { a.taskDetail(c, it) })
 			}
@@ -251,8 +258,16 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 				return
 			}
 			// The day in three figures: the figure in the ink, what it counts faint.
-			figures(c, figure{len(a.dueToday(now)), "要做"}, figure{len(a.doneToday(now)), "做完"}, figure{len(a.waiting()), "等着归位"}).Margin(6, 0, 0).
-				Label(fmt.Sprintf("%d 件要做，做完 %d 件，%d 条等着归位", len(a.dueToday(now)), len(a.doneToday(now)), len(a.waiting())))
+			ui.Row(c).Gap(14).AlignItems(ui.Center).Margin(6, 0, 0).Children(func() {
+				figures(c, figure{len(a.dueToday(now)), "要做"}, figure{len(a.doneToday(now)), "做完"}, figure{len(a.waiting()), "等着归位"}).
+					Label(fmt.Sprintf("%d 件要做，做完 %d 件，%d 条等着归位", len(a.dueToday(now)), len(a.doneToday(now)), len(a.waiting())))
+				// The day's end: what is left of it gone through (wrapup.go).
+				if a.tasks.view == tasksToday && len(a.dueToday(now)) > 0 && !narrowLayout {
+					if textKey(c, "收工…", "收工", "把今天没做完的逐条安排好：做完、明天、下周一、放回项目或不做了").Clicked() {
+						a.later(a.startWrapUp)
+					}
+				}
+			})
 		})
 		if narrowLayout {
 			// A phone's: the list, or a day's hours (日程) under a strip of

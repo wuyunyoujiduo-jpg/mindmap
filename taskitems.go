@@ -72,6 +72,12 @@ type tasksState struct {
 	// sel is the task whose details show, as path#id; onMap the map whose
 	// tasks show alone, "" for all.
 	sel, onMap string
+	// picked are the tasks chosen together, by their keys (taskpick.go),
+	// pickFrom the one a ⇧ click chooses from; rowsWas the order of the
+	// rows the list showed last frame, rowsNow this frame's.
+	picked           map[string]bool
+	pickFrom         string
+	rowsWas, rowsNow []string
 	// selRail is the task chosen from what waits in the column beside
 	// the tasks: while its details show, that column stays.
 	selRail string

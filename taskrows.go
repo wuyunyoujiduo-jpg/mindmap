@@ -40,6 +40,12 @@ func (a *app) taskKeys(c *ui.Context, shown func(yield func(taskItem) bool)) {
 	if len(list) == 0 {
 		return
 	}
+	if tick && a.picking() {
+		items := a.pickedItems(list)
+		a.later(func() { a.pickedDone(items) })
+		return
+	}
+	a.later(a.unpick)
 	if tick {
 		if at >= 0 {
 			it := list[at]
@@ -124,11 +130,26 @@ func (a *app) taskRowAs(c *ui.Context, it taskItem, overdue, once bool) {
 // deleteTask takes a task off its map, its own topics with it, and says
 // so with the way back: put back under the same topic, in the same place.
 func (a *app) deleteTask(it taskItem) {
+	back, err := a.removeTask(it)
+	if err != nil {
+		a.tell("没有删掉：" + err.Error())
+		return
+	}
+	a.tasks.read = time.Time{}
+	a.tellUndo("已删除「"+it.node.Title+"」", func() {
+		back()
+		a.tasks.read = time.Time{}
+	})
+}
+
+// removeTask takes a task off its map, its own topics with it, and gives
+// what puts it back under the same topic, in the same place.
+func (a *app) removeTask(it taskItem) (back func(), err error) {
 	var parent, sheet string
 	var index int
 	var floating bool
 	var kept *model.Node
-	err := a.editMapAt(it.path, "删除任务", func(f *model.File) error {
+	err = a.editMapAt(it.path, "删除任务", func(f *model.File) error {
 		d := f.SheetOf(it.node.ID)
 		if d == nil {
 			return fmt.Errorf("找不到任务「%s」", it.node.Title)
@@ -144,14 +165,12 @@ func (a *app) deleteTask(it taskItem) {
 		return err
 	})
 	if err != nil {
-		a.tell("没有删掉：" + err.Error())
-		return
+		return nil, err
 	}
 	if a.tasks.sel == it.key() {
 		a.tasks.sel, a.tasks.draftOf = "", ""
 	}
-	a.tasks.read = time.Time{}
-	a.tellUndo("已删除「"+it.node.Title+"」", func() {
+	return func() {
 		_ = a.editMapAt(it.path, "撤销删除任务", func(f *model.File) error {
 			d, _ := f.Sheet(sheet)
 			if d == nil {
@@ -169,8 +188,7 @@ func (a *app) deleteTask(it taskItem) {
 			}
 			return nil
 		})
-		a.tasks.read = time.Time{}
-	})
+	}, nil
 }
 
 // taskRowBody is a task's row itself.
@@ -197,7 +215,19 @@ func (a *app) taskRowBody(c *ui.Context, it taskItem, overdue, once bool) {
 	case row.DoubleClicked():
 		a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
 	case row.Clicked():
-		a.later(func() { a.showTask(it) })
+		a.later(func() {
+			if !once && a.pickClick(it) {
+				return
+			}
+			a.unpick()
+			a.showTask(it)
+		})
+	}
+	if !once {
+		a.tasks.rowsNow = append(a.tasks.rowsNow, it.key())
+	}
+	if a.tasks.picked[it.key()] && !once {
+		row.Background(chosen(t)).Radius(radiusRow).BorderColor(t.Text.Alpha(0))
 	}
 	if a.tasks.sel == it.key() && !once {
 		// Chosen, it is a round block; its line goes, keeping its room.
