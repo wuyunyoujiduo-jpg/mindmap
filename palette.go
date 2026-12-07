@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -684,9 +685,9 @@ type indexEntry struct {
 }
 
 // paletteView shows the palette over the window.
-func (a *app) paletteView(c *ui.Context) {
-	t := c.Theme()
-	modal(c, "palette", &a.paletteOpen, func() {
+func (a *app) paletteView() {
+	c := ui.Current()
+	modal("palette", &a.paletteOpen, func() {
 		items := a.paletteItems()
 		if a.paletteIndex >= len(items) {
 			a.paletteIndex = max(len(items)-1, 0)
@@ -708,7 +709,7 @@ func (a *app) paletteView(c *ui.Context) {
 		if a.paletteMode == paletteClip && a.floatAt != nil {
 			placeholder = "在收集里查找要放到画布上的那一条…"
 		}
-		w, h := c.Size()
+		w, h := winSize(c)
 		width, tall := min(640, w-80), float32(420)
 		if narrowLayout { // the page's width and height, under ‹ 返回 (phonePage)
 			width, tall = w-2*pagePad(), max(h-140, 200)
@@ -716,70 +717,75 @@ func (a *app) paletteView(c *ui.Context) {
 				placeholder = "搜索导图、主题、随记，或输入命令"
 			}
 		}
-		ui.Column(c).Width(width).Gap(8).Children(func() {
+		ui.Column().Style(style.Width(width), style.Gap(8)).Children(func() {
 			var in ui.Element
 			if narrowLayout { // the app's field of search, the page's width
-				in = searchBox(c, "palette-query", &a.paletteQuery, placeholder, "搜索", "", width).AutoFocus()
+				in = searchBox("palette-query", &a.paletteQuery, placeholder, "搜索", "", width).AutoFocus()
 			} else {
-				in = ui.TextInput(c.Key("palette-query"), &a.paletteQuery).Placeholder(placeholder).AutoFocus().FontSize(15)
+				in = textInput(&a.paletteQuery).Placeholder(placeholder).Key("palette-query").AutoFocus().Style(style.FontSize(15))
 			}
-			if in.Changed() {
+			in.OnChange(func() {
+				defer touch()
 				a.paletteIndex = 0
-			}
+			})
 			run := func(i int) {
 				if i < len(items) {
 					a.paletteOpen = false
 					a.later(items[i].run)
 				}
 			}
-			switch {
-			case in.Shortcut(0, ui.KeyDown):
+			in.OnShortcut(0, ui.KeyDown, func() {
 				a.paletteIndex = min(a.paletteIndex+1, len(items)-1)
-			case in.Shortcut(0, ui.KeyUp):
+				touch()
+			})
+			in.OnShortcut(0, ui.KeyUp, func() {
 				a.paletteIndex = max(a.paletteIndex-1, 0)
-			case in.Submitted():
+				touch()
+			})
+			in.OnShortcut(0, ui.KeyEnter, func() {
 				run(a.paletteIndex)
-			}
-			ui.Scroll(c.Key("palette-list")).MaxHeight(tall).Children(func() {
-				ui.Column(c).Gap(1).Children(func() {
+				touch()
+			})
+			scrollView().Key("palette-list").Style(style.MaxHeight(tall)).Children(func() {
+				ui.Column().Style(style.Gap(1)).Children(func() {
 					for i, it := range items {
-						row := ui.Row(c.Key(fmt.Sprint("item", i))).Padding(8, 12).Gap(10).Radius(radiusRow).AlignItems(ui.Center).
-							Cursor(ui.CursorPointer).Label(it.title)
+						row := ui.Row().Key(fmt.Sprint("item", i)).Style(style.Padding(8, 12), style.Gap(10), style.Radius(radiusRow), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(it.title)
 						if i == a.paletteIndex {
-							row.Background(t.Accent.Alpha(0.14))
+							row.Style(style.Background(style.Palette.Accent.Alpha(0.14)))
 							if a.paletteShown != i { // moved to by the keys
-								row.ScrollIntoView()
+								reveal(row, ui.ScrollIntoViewOptions{})
 								a.paletteShown = i
 							}
-						} else if row.Hovered() {
-							row.Background(t.SurfaceHover)
+						} else {
+							row.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 						}
-						if row.Clicked() {
+						row.OnClick(func() {
 							run(i)
-						}
+							touch()
+						})
 						row.Children(func() {
-							ui.Text(c, it.kind).FontSize(11).TextColor(t.TextMuted).Width(30).Shrink(0)
+							ui.Text(it.kind).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Width(30), style.NoShrink(true))
 							if it.task != nil { // a task: ticked off and put on tomorrow here
 								task := *it.task
-								a.taskCircle(c, task, 16)
-								ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
-									ui.Text(c, it.title).FontSize(14).MaxLines(1)
-									ui.Text(c, it.detail).FontSize(11).TextColor(t.TextMuted).MaxLines(1)
+								a.taskCircle(task, 16)
+								ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+									ui.Text(it.title).Style(style.FontSize(14), style.MaxLines(1))
+									ui.Text(it.detail).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.MaxLines(1))
 								})
-								if ghostButton(c, "明天", "改到明天").Label("改到明天 " + task.node.Title).Clicked() {
+								ghostButton("明天", "改到明天").Label("改到明天 " + task.node.Title).OnClick(func() {
 									d := today(a.now()).AddDate(0, 0, 1)
 									a.later(func() { a.moveTaskDay(task, &d) }) // said, with the way back
-								}
+								})
 								return
 							}
 							if it.kind == "命令" { // a command, with its keys at the end
-								ui.Text(c, it.title).FontSize(14).Grow(1)
-								ui.Text(c, it.detail).FontSize(12).TextColor(t.TextMuted).NoWrap()
+								ui.Text(it.title).Style(style.FontSize(14), style.Grow(1))
+								ui.Text(it.detail).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 								return
 							}
-							ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
-								ui.Text(c, it.title).FontSize(14).MaxLines(1)
-								ui.Text(c, it.detail).FontSize(11).TextColor(t.TextMuted).MaxLines(1)
+							ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+								ui.Text(it.title).Style(style.FontSize(14), style.MaxLines(1))
+								ui.Text(it.detail).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.MaxLines(1))
 							})
 						})
 					}
@@ -788,12 +794,12 @@ func (a *app) paletteView(c *ui.Context) {
 						if a.paletteMode == paletteSearch && strings.TrimSpace(a.paletteQuery) == "" {
 							msg = "输入关键词，在文件夹里所有导图中查找"
 						}
-						ui.Text(c, msg).FontSize(13).TextColor(t.TextMuted).Margin(8, 10)
+						ui.Text(msg).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.Margin(8, 10))
 					}
 				})
 			})
 			if !onPhone { // a keyboard's keys
-				ui.Text(c, "↑↓ 选择 · ↩ 执行 · Esc 关闭 · ⌘K 全部 · ⌘P 导图 · ⌘⇧F 搜索所有导图").FontSize(11).TextColor(t.TextMuted)
+				ui.Text("↑↓ 选择 · ↩ 执行 · Esc 关闭 · ⌘K 全部 · ⌘P 导图 · ⌘⇧F 搜索所有导图").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			}
 		})
 	})
@@ -836,26 +842,25 @@ var shortcuts = []struct {
 }
 
 // cheatSheet shows every shortcut.
-func (a *app) cheatSheet(c *ui.Context) {
-	t := c.Theme()
-	modal(c, "cheats", &a.cheatsOpen, func() {
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "快捷键").FontSize(18).Bold().Grow(1)
-			if iconButton(c, iconClose, "关闭", "关闭", 28, true).Clicked() {
+func (a *app) cheatSheet() {
+	modal("cheats", &a.cheatsOpen, func() {
+		ui.Row().Style(style.Align(style.Center)).Children(func() {
+			ui.Text("快捷键").Style(style.FontSize(18), style.FontWeight(style.Bold), style.Grow(1))
+			iconButton(iconClose, "关闭", "关闭", 28, true).OnClick(func() {
 				a.cheatsOpen = false
-			}
+			})
 		})
-		ui.Scroll(c.Key("cheat-list")).MaxHeight(520).Children(func() {
-			ui.Row(c).Gap(28).Wrap().AlignItems(ui.Start).Children(func() {
+		scrollView().Key("cheat-list").Style(style.MaxHeight(520)).Children(func() {
+			ui.Row().Style(style.Gap(28), style.Wrap(true), style.Align(style.Start)).Children(func() {
 				for _, g := range shortcuts {
-					ui.Column(c.Key(g.group)).Gap(6).Width(300).Children(func() {
-						ui.Text(c, g.group).FontSize(12).Bold().TextColor(t.TextMuted)
+					ui.Column().Key(g.group).Style(style.Gap(6), style.Width(300)).Children(func() {
+						ui.Text(g.group).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted))
 						for _, k := range g.keys {
-							ui.Row(c.Key(k[0])).Gap(10).Children(func() {
-								ui.Box(c).Padding(1, 6).Radius(4).Background(t.Surface).Border(1, t.Border).Shrink(0).Children(func() {
-									ui.Text(c, k[0]).FontSize(12).NoWrap()
+							ui.Row().Key(k[0]).Style(style.Gap(10)).Children(func() {
+								ui.Box().Style(style.Padding(1, 6), style.Radius(4), style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.NoShrink(true)).Children(func() {
+									ui.Text(k[0]).Style(style.FontSize(12), style.NoWrap(true))
 								})
-								ui.Text(c, k[1]).FontSize(13).Wrap().Grow(1)
+								ui.Text(k[1]).Style(style.FontSize(13), style.Grow(1))
 							})
 						}
 					})

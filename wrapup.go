@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -128,58 +129,64 @@ func wrapSaid(w wrapState) string {
 }
 
 // wrapView is 收工's window: the task shown, how far, and the choices.
-func (a *app) wrapView(c *ui.Context) {
+func (a *app) wrapView() {
+	c := ui.Current()
 	if !a.wrap.open {
 		return
 	}
 	t := c.Theme()
 	w := &a.wrap
-	open := true
-	modal(c, "wrap-up", &open, func() {
-		ui.Column(c).Width(modalRoom(c, "wrap-up", 460)).Gap(16).Children(func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).FillWidth().Children(func() {
-				ui.Text(c, "收工").FontSize(textTitle).FontWeight(700)
+	open := windowFlag("wrap-up")
+	if !*open { // closed midway: what was done stays, said with its 撤销
+		*open = true
+		a.later(a.wrapEnd)
+		return
+	}
+	modal("wrap-up", open, func() {
+		ui.Column().Style(style.Width(modalRoom("wrap-up", 460)), style.Gap(16)).Children(func() {
+			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+				ui.Text("收工").Style(style.FontSize(textTitle), style.FontWeight(700))
 				if w.at < len(w.items) {
-					ui.Text(c, fmt.Sprintf("%d / %d", w.at+1, len(w.items))).FontSize(textSmall).TextColor(t.TextMuted).FontFeatures("tnum")
+					ui.Textf("%d / %d", w.at+1, len(w.items)).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.FontFeatures("tnum"))
 				}
-				ui.Spacer(c)
-				modalClose(c, &open)
+				ui.Spacer()
+				modalClose(open)
 			})
 			if w.at >= len(w.items) {
-				ui.Text(c, "今天的都安排好了。").FontSize(textBody)
-				ui.Text(c, wrapSaid(*w)+"。").FontSize(textSmall).TextColor(t.TextMuted).Wrap()
-				ui.Row(c).Justify(ui.End).FillWidth().Children(func() {
-					if accentButton(c, "好", "关闭收工").Clicked() {
+				ui.Text("今天的都安排好了。").Style(style.FontSize(textBody))
+				ui.Text(wrapSaid(*w)+"。").Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))
+				ui.Row().Style(style.Justify(style.End), style.Width(style.Fill)).Children(func() {
+					accentButton("好", "关闭收工").OnClick(func() {
 						a.later(a.wrapEnd)
-					}
+					})
 				})
 				return
 			}
 			it := w.items[w.at]
 			// The task: its name, its project and where in it, its day.
-			raise(ui.Column(c.Key("wrap-task:"+it.key())).Padding(16, 18).Gap(6).FillWidth().Radius(radiusCard), t).Children(func() {
-				ui.Text(c, it.node.Title).FontSize(textTitle).FontWeight(600).Wrap()
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					mapDot(c, a.mapColor(it.path), 6)
+			raise(ui.Column().Key("wrap-task:"+it.key()).Style(style.Padding(16, 18), style.Gap(6), style.Width(style.Fill), style.Radius(radiusCard)), t).Children(func() {
+				ui.Text(it.node.Title).Style(style.FontSize(textTitle), style.FontWeight(600))
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					mapDot(a.mapColor(it.path), 6)
 					sub := it.mapName
 					if wh := it.placeIn(); wh != "" {
 						sub += " · " + wh
 					}
-					ui.Text(c, sub).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0)
+					ui.Text(sub).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				})
 				if d := it.date(); d != nil {
-					col := t.TextMuted
+					col := style.Palette.TextMuted
 					if d.Before(today(a.now())) {
-						col = t.Danger
+						col = style.Palette.Danger
 					}
-					mono(ui.Text(c, rowDay(*d, a.now())).FontSize(textSmall).TextColor(col))
+					mono(ui.Text(rowDay(*d, a.now())).Style(style.FontSize(textSmall), style.TextColor(col)))
 				}
 			})
-			ui.Row(c).Wrap().Gap(8).GapY(8).FillWidth().Children(func() {
+			ui.Row().Style(style.Wrap(true), style.Gap(8), style.GapY(8), style.Width(style.Fill)).Children(func() {
 				step := func(text, tip, choice string) {
-					if key(textKey(c, text, text+"（收工）", tip), t).Clicked() {
+					key(textKey(text, text+"（收工）", tip), t).OnClick(func() {
 						a.later(func() { a.wrapStep(choice) })
-					}
+					})
 				}
 				step("做完了", "标为完成", "done")
 				step("明天", "改到明天", "tomorrow")
@@ -187,24 +194,21 @@ func (a *app) wrapView(c *ui.Context) {
 				step("放回项目", "去掉日期，留在项目里以后再排", "undated")
 				step("不做了", "从导图里删掉（收工结束时可以撤销）", "drop")
 			})
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-				ui.Spacer(c) // 先留着 says what it does: no caption to say it again
-				if ghostButton(c, "先留着", "这件不动，看下一件").Clicked() {
+			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
+				ui.Spacer() // 先留着 says what it does: no caption to say it again
+				ghostButton("先留着", "这件不动，看下一件").OnClick(func() {
 					a.later(func() { a.wrapStep("skip") })
-				}
+				})
 				if left := len(w.items) - w.at; left > 1 {
-					if ghostButton(c, fmt.Sprintf("剩下 %d 件都改到明天", left), "这一件和后面的都改到明天").Clicked() {
+					ghostButton(fmt.Sprintf("剩下 %d 件都改到明天", left), "这一件和后面的都改到明天").OnClick(func() {
 						a.later(func() {
 							for w.at < len(w.items) {
 								a.wrapStep("tomorrow")
 							}
 						})
-					}
+					})
 				}
 			})
 		})
 	})
-	if !open { // closed midway: what was done stays, said with its 撤销
-		a.later(a.wrapEnd)
-	}
 }

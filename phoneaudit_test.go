@@ -60,7 +60,7 @@ func TestPhoneAudit(t *testing.T) {
 	defer func() { onPhone = was }()
 	a, tt := newTestApp(t)
 	const W, H = 390, 844
-	tt.SetSize(W, H)
+	tt.Resize(W, H)
 	tt.SetInsets(47, 0, 34, 0)
 	phoneSeed(t, a)
 	ergora := filepath.Join(a.dir, model.FileName("ergora"))
@@ -75,7 +75,7 @@ func TestPhoneAudit(t *testing.T) {
 	// a key to show its tip, which an Escape would close first (CI's
 	// fonts put a key under where the last click was).
 	back := func(done func() bool) {
-		tt.Move(-50, -50)
+		tt.MoveTo(ui.Point{X: -50, Y: -50})
 		settle()
 		was := strings.Join(tt.Texts(), "|")
 		tt.Key(0, ui.KeyEscape)

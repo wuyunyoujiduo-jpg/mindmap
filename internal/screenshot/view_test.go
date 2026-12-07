@@ -19,10 +19,10 @@ func TestOverlaySelectAndAnnotate(t *testing.T) {
 	s, sh := newTestSession(800, 600)
 	tt := ui.NewTester(s.view(sh), 800, 600)
 
-	tt.Press(100, 100)
-	tt.Move(200, 150)
-	tt.Move(300, 200)
-	tt.Release(300, 200)
+	tt.Press(ui.Point{X: 100, Y: 100}, 0)
+	tt.MoveTo(ui.Point{X: 200, Y: 150})
+	tt.MoveTo(ui.Point{X: 300, Y: 200})
+	tt.Release(ui.Point{X: 300, Y: 200})
 	if !sh.ed.hasSel || sh.ed.sel != (ui.Rect{X: 100, Y: 100, W: 200, H: 100}) {
 		t.Fatalf("选区 %v %v", sh.ed.hasSel, sh.ed.sel)
 	}
@@ -41,9 +41,9 @@ func TestOverlaySelectAndAnnotate(t *testing.T) {
 	if sh.ed.tool != toolRect {
 		t.Fatalf("点矩形后工具 %v", sh.ed.tool)
 	}
-	tt.Press(120, 120)
-	tt.Move(160, 160)
-	tt.Release(180, 170)
+	tt.Press(ui.Point{X: 120, Y: 120}, 0)
+	tt.MoveTo(ui.Point{X: 160, Y: 160})
+	tt.Release(ui.Point{X: 180, Y: 170})
 	if len(sh.ed.marks) != 1 {
 		t.Fatalf("应画上一个矩形，marks=%+v", sh.ed.marks)
 	}
@@ -59,12 +59,12 @@ func TestOverlaySelectAndAnnotate(t *testing.T) {
 func TestOverlayTextAnnotation(t *testing.T) {
 	s, sh := newTestSession(800, 600)
 	tt := ui.NewTester(s.view(sh), 800, 600)
-	tt.Press(100, 100)
-	tt.Release(400, 300)
+	tt.Press(ui.Point{X: 100, Y: 100}, 0)
+	tt.Release(ui.Point{X: 400, Y: 300})
 	if err := tt.Click("文字"); err != nil {
 		t.Fatal(err)
 	}
-	tt.ClickAt(150, 150)
+	tt.ClickAt(ui.Point{X: 150, Y: 150})
 	if !sh.ed.editing {
 		t.Fatal("点选区应开始输入文字")
 	}
@@ -84,16 +84,16 @@ func TestOverlayColorsAndEnter(t *testing.T) {
 	var act Action = -1
 	s.deliver = func(_ []byte, a Action) { act = a }
 	tt := ui.NewTester(s.view(sh), 800, 600)
-	tt.Press(100, 100)
-	tt.Release(400, 300)
+	tt.Press(ui.Point{X: 100, Y: 100}, 0)
+	tt.Release(ui.Point{X: 400, Y: 300})
 	if err := tt.Click("黄色"); err != nil {
 		t.Fatal(err)
 	}
 	if sh.ed.tool != toolRect {
 		t.Fatalf("a color chosen picks a tool: %v", sh.ed.tool)
 	}
-	tt.Press(150, 150)
-	tt.Release(250, 250)
+	tt.Press(ui.Point{X: 150, Y: 150}, 0)
+	tt.Release(ui.Point{X: 250, Y: 250})
 	if len(sh.ed.marks) != 1 || sh.ed.marks[0].col != markColors[1] {
 		t.Fatalf("marks %+v", sh.ed.marks)
 	}
@@ -106,8 +106,8 @@ func TestOverlayBelowMenuBar(t *testing.T) {
 	s, sh := newTestSession(800, 600)
 	sh.off = pt{0, 30}
 	tt := ui.NewTester(s.view(sh), 800, 570)
-	tt.Press(100, 100)
-	tt.Release(300, 200)
+	tt.Press(ui.Point{X: 100, Y: 100}, 0)
+	tt.Release(ui.Point{X: 300, Y: 200})
 	size, sel, _ := sh.exportArea()
 	if sel != (ui.Rect{X: 100, Y: 130, W: 200, H: 100}) || size != (pt{800, 600}) {
 		t.Fatalf("sel %v size %v", sel, size)

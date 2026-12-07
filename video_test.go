@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/video"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
@@ -29,7 +30,7 @@ func TestVideoClip(t *testing.T) {
 		t.Fatalf("not a video: %+v", clip)
 	}
 	a.showLibrary()
-	tt.SetSize(1280, 800)
+	tt.Resize(1280, 800)
 	// The system's player opens in the background: frames till it shows
 	// (seconds on CI's machines, which have no screen).
 	settle := func() bool {
@@ -130,8 +131,8 @@ func TestVideoSeenByTheAI(t *testing.T) {
 		// A player that comes to no picture in a test (CI's Mac: AVFoundation
 		// answering on a run loop go test may not turn) says nothing of the
 		// app; one that does, and gave none, does.
-		probe := ui.NewTester(func(c *ui.Context) { ui.Video(c, p).Fill() }, 160, 90)
-		ready := framesTill(probe, 10*time.Second, p.Ready)
+		probe := ui.NewTester(func() { ui.Video(p).Style(style.Width(style.Fill), style.Height(style.Fill)) }, 160, 90)
+		ready := framesTill(&tester{Tester: probe}, 10*time.Second, p.Ready)
 		p.Close()
 		if !ready {
 			t.Skip("the system's player has no picture in a test here")
@@ -249,7 +250,7 @@ func TestVideoPosterGrabGivesWay(t *testing.T) {
 
 // framesTill draws frames till done, a frame at least, or for at most d:
 // what the system's player does comes in its own time.
-func framesTill(tt *ui.Tester, d time.Duration, done func() bool) bool {
+func framesTill(tt *tester, d time.Duration, done func() bool) bool {
 	end := time.Now().Add(d)
 	for {
 		tt.Frame()

@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/ghsync"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
+	"golang.org/x/net/webdav"
 )
 
 // The sync is set up in the settings, runs when asked, by itself after a
@@ -33,6 +36,14 @@ func TestSyncWithGitHub(t *testing.T) {
 	}
 
 	a.openSyncSettings()
+	tt.Frame()
+	if !tt.HasText("应用密码") { // 坚果云's is offered first
+		t.Fatalf("not 坚果云 first: %q", tt.Texts())
+	}
+	if err := tt.Click("同步存放在 GitHub"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	tt.Frame()
 	snapshot(t, tt, "settings-sync")
 	if err := tt.Click("同步仓库"); err != nil {
@@ -234,5 +245,52 @@ func TestConflictCopyMerged(t *testing.T) {
 	}
 	if m, _ := model.Load(path); m.Node(added.ID) != nil {
 		t.Fatal("the map not as it was")
+	}
+}
+
+// 坚果云's WebDAV is set up as GitHub was: its address, account and 应用密码,
+// checked against the server, and the sync runs to it.
+func TestSyncWithWebDAV(t *testing.T) {
+	a, tt := newTestApp(t)
+	srv := httptest.NewServer(http.StripPrefix("/dav", &webdav.Handler{FileSystem: webdav.NewMemFS(), LockSystem: webdav.NewMemLS()}))
+	defer srv.Close()
+	var runs []ghsync.Config
+	a.syncRun = func(_ context.Context, dir string, cfg ghsync.Config, progress func(string)) (ghsync.Result, error) {
+		runs = append(runs, cfg)
+		return ghsync.Result{Pushed: 1}, nil
+	}
+	a.openSyncSettings()
+	tt.Frame()
+	if a.syncDrafts[2] != davDefault {
+		t.Fatalf("address offered %q", a.syncDrafts[2])
+	}
+	a.syncDrafts[2] = srv.URL + "/dav/MyMind"
+	for _, f := range []struct{ field, text string }{{"WebDAV 账号", "me@example.com"}, {"WebDAV 应用密码", "app-password"}} {
+		if err := tt.Click(f.field); err != nil {
+			t.Fatal(err)
+		}
+		tt.Type(f.text)
+	}
+	snapshot(t, tt, "settings-sync-webdav")
+	if err := tt.Click("检查连接"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 50 && a.syncChecking; i++ {
+		time.Sleep(20 * time.Millisecond)
+		tt.Frame()
+	}
+	tt.Frame()
+	if a.cfg.SyncDAVUser != "me@example.com" || a.cfg.SyncDAVPassword != "app-password" || !tt.HasText("✓ 已连接WebDAV，文件夹可以读写") {
+		t.Fatalf("user %q: %q", a.cfg.SyncDAVUser, tt.Texts())
+	}
+	if !a.syncReady() {
+		t.Fatal("not ready")
+	}
+	if err := tt.Click("立即同步"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(runs) != 1 || runs[0].Store == nil || runs[0].Repo != "webdav:"+srv.URL+"/dav/MyMind" {
+		t.Fatalf("runs %+v", runs)
 	}
 }

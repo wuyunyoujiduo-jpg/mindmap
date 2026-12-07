@@ -2,8 +2,10 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 )
@@ -53,15 +55,15 @@ const pageWidth = 1080
 
 // pageColumn is a page's column, in the middle of the room it has; grow
 // has it take the height left.
-func pageColumn(c *ui.Context, key string, grow bool) ui.Element {
+func pageColumn(key string, grow bool) ui.Element {
 	// It starts at the left column's line, on every page: a page's name
 	// stays where it is from a place to another, and the room left is on
 	// the right, where what is chosen opens.
-	col := ui.Column(c.Key(key)).FillWidth().MaxWidth(pageWidth+56).Padding(0, pagePad())
+	col := ui.Column().Key(key).Style(s.Width(s.Fill), s.MaxWidth(pageWidth+56), s.Padding(0, pagePad()))
 	if grow {
-		return col.Grow(1).Basis(0).MinHeight(0)
+		return col.Style(s.Grow(1)).Style(s.Basis(0)).Style(s.MinHeight(0))
 	}
-	return col.Shrink(0)
+	return col.Style(s.NoShrink(true))
 }
 
 // pagePad is the room at each side of a page: less on a phone's.
@@ -75,28 +77,28 @@ func pagePad() float32 {
 // The inks, four and no more (DESIGN.md): the theme's Text for what is
 // read first, ink2 for what is read second (a row not chosen), the
 // theme's TextMuted for words on things, faint for counts and small names.
-func ink2(t *ui.Theme) ui.Color {
+func ink2(t *ui.Theme) s.Color {
 	if t.Dark {
-		return ui.Hex("#C9CAD1")
+		return s.Hex("#C9CAD1")
 	}
-	return ui.Hex("#3F4148")
+	return s.Hex("#3F4148")
 }
 
-func faint(t *ui.Theme) ui.Color {
+func faint(t *ui.Theme) s.Color {
 	if t.Dark {
-		return ui.Hex("#6C6F7A")
+		return s.Hex("#6C6F7A")
 	}
-	return ui.Hex("#9A9DA6")
+	return s.Hex("#9A9DA6")
 }
 
 // teal is the hue of the lens 来源 (lens.go), and of nothing else: calm,
 // and none of the colors that mean something elsewhere (the accent for
 // what acts, green for done, red for late).
-func teal(t *ui.Theme) ui.Color {
+func teal(t *ui.Theme) s.Color {
 	if t.Dark {
-		return ui.Hex("#4CC7D3")
+		return s.Hex("#4CC7D3")
 	}
-	return ui.Hex("#0E8F9C")
+	return s.Hex("#0E8F9C")
 }
 
 // pageHeadHeight is the height of a page's heading: more than the
@@ -111,13 +113,12 @@ type figure struct {
 
 // figures shows a page in a few figures under its name: the figure in the
 // ink, what it counts in the muted ink.
-func figures(c *ui.Context, fs ...figure) ui.Element {
-	t := c.Theme()
-	return ui.Row(c.Key("figures")).Gap(18).Shrink(0).Children(func() {
+func figures(fs ...figure) ui.Element {
+	return ui.Row().Key("figures").Style(s.Gap(18), s.NoShrink(true)).Children(func() {
 		for _, f := range fs {
-			ui.Row(c.Key(f.name)).Gap(5).AlignItems(ui.Center).Label(fmt.Sprintf("%d %s", f.n, f.name)).Children(func() {
-				mono(ui.Text(c, fmt.Sprint(f.n)).FontSize(textSmall).FontWeight(700))
-				ui.Text(c, f.name).FontSize(textSmall).TextColor(t.TextMuted).NoWrap()
+			ui.Row().Key(f.name).Style(s.Gap(5), s.Align(s.Center)).Label(fmt.Sprintf("%d %s", f.n, f.name)).Children(func() {
+				mono(ui.Text(fmt.Sprint(f.n)).Style(s.FontSize(textSmall), s.FontWeight(700)))
+				ui.Text(f.name).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
 			})
 		}
 	})
@@ -140,34 +141,35 @@ type figureCell struct {
 // draft the user chose): each a cell, its figure large in the monospace,
 // two digits at least, what it counts after it; cells cut by hairlines;
 // what tail builds at its end (今天's 收工).
-func figureStrip(c *ui.Context, cells []figureCell, tail func()) ui.Element {
+func figureStrip(cells []figureCell, tail func()) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	strip := ui.Row(c.Key("figures")).FillWidth().Shrink(0).AlignItems(ui.Stretch).Radius(radiusRow+2).
-		Border(1, t.Border).Clip()
+	strip := ui.Row().Key("figures").Style(s.Width(s.Fill), s.NoShrink(true), s.Align(s.Stretch), s.Radius(radiusRow+2), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Border), s.Overflow(s.Clip))
 	strip.Children(func() {
 		for i, f := range cells {
-			cell := ui.Row(c.Key(f.name)).Grow(1).Basis(0).MinWidth(0).Padding(8, 14).Gap(8).AlignItems(ui.End).
+			cell := ui.Row().Key(f.name).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(8, 14), s.Gap(8), s.Align(s.End)).
 				Label(fmt.Sprintf("%d %s", f.n, f.name))
 			if i < len(cells)-1 || tail != nil {
-				cell.BorderWidth(0, 1, 0, 0).BorderColor(hairline(t))
+				cell.Style(s.BorderWidth(0, 1, 0, 0)).Style(s.BorderColor(hairline(t)))
 			}
 			if narrowLayout {
-				cell.Padding(7, 10).Gap(5)
+				cell.Style(s.Padding(7, 10)).Style(s.Gap(5))
 			}
 			cell.Children(func() {
-				col := t.Text
+				col := s.Palette.Text
 				switch {
 				case f.tone == toneDone && f.n > 0:
-					col = t.Success
+					col = s.Palette.Success
 				case f.tone == toneLate && f.n > 0:
-					col = t.Danger
+					col = s.Palette.Danger
 				}
-				mono(ui.Text(c, fmt.Sprintf("%02d", f.n)).FontSize(19).FontWeight(600).TextColor(col).LineHeight(1.1).NoWrap())
-				ui.Text(c, f.name).FontSize(textCaption).TextColor(t.TextMuted).Margin(0, 0, 2).SingleLine().Shrink(1).MinWidth(0)
+				mono(ui.Textf("%02d", f.n).Style(s.FontSize(19), s.FontWeight(600), s.TextColor(col), s.LineHeight(1.1), s.NoWrap(true)))
+				ui.Text(f.name).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).Style(s.Margin(0, 0, 2))
 			})
 		}
 		if tail != nil {
-			ui.Row(c.Key("tail")).Shrink(0).AlignItems(ui.Center).Padding(0, 6).Children(tail)
+			ui.Row().Key("tail").Style(s.NoShrink(true), s.Align(s.Center), s.Padding(0, 6)).Children(tail)
 		}
 	})
 	return strip
@@ -176,25 +178,24 @@ func figureStrip(c *ui.Context, cells []figureCell, tail func()) ui.Element {
 // meter is how far a thing is in steps, as many as there are, each a
 // short bar, those done in done's green (今天's tasks under its figures).
 // Past 24 it is one bar, filled to how far.
-func meter(c *ui.Context, key string, done, all int) {
-	t := c.Theme()
+func meter(key string, done, all int) {
 	if all == 0 {
 		return
 	}
-	row := ui.Row(c.Key(key)).Height(4).Gap(3).FillWidth().Shrink(0).PassThrough()
+	row := ui.Row().Key(key).Style(s.Height(4), s.Gap(3), s.Width(s.Fill), s.NoShrink(true)).PassThrough(true)
 	if all > 24 {
-		row.Gap(0).Radius(2).Background(t.Text.Alpha(0.08)).Children(func() {
-			ui.Box(c).WidthPercent(100 * float32(done) / float32(all)).FillHeight().Radius(2).Background(t.Success)
+		row.Style(s.Gap(0)).Style(s.Radius(2)).Style(s.Background(s.Palette.Text.Alpha(0.08))).Children(func() {
+			ui.Box().Style(s.Width(s.Percent(100*float32(done)/float32(all))), s.Height(s.Fill), s.Radius(2), s.Background(s.Palette.Success))
 		})
 		return
 	}
 	row.Children(func() {
 		for i := range all {
-			col := t.Text.Alpha(0.08)
+			col := s.Palette.Text.Alpha(0.08)
 			if i < done {
-				col = t.Success
+				col = s.Palette.Success
 			}
-			ui.Box(c).Grow(1).Basis(0).FillHeight().Radius(1).Background(col)
+			ui.Box().Style(s.Grow(1), s.Basis(0), s.Height(s.Fill), s.Radius(1), s.Background(col))
 		}
 	})
 }
@@ -204,32 +205,33 @@ func meter(c *ui.Context, key string, done, all int) {
 const monoFont = "monospace"
 
 // mono sets a text in the monospace, its digits of one width.
-func mono(el ui.Element) ui.Element { return el.Font(monoFont).FontFeatures("tnum") }
+func mono(el ui.Element) ui.Element { return el.Style(s.Font(monoFont)).Style(s.FontFeatures("tnum")) }
 
 // kbd is a key of the keyboard written on the page (⌘J, ⌘K): small, in
 // the monospace, in a hairline box. Not on a phone, which has none.
-func kbd(c *ui.Context, text string) {
+func kbd(text string) {
 	if onPhone {
 		return
 	}
-	t := c.Theme()
-	ui.Box(c.Key("kbd:"+text)).Padding(1, 5).Radius(4).Border(1, t.Border).Shrink(0).PassThrough().Children(func() {
-		mono(ui.Text(c, text).FontSize(11).TextColor(t.TextMuted).NoWrap().PassThrough())
+
+	ui.Box().Key("kbd:"+text).Style(s.Padding(1, 5), s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.NoShrink(true)).PassThrough(true).Children(func() {
+		mono(ui.Text(text).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoWrap(true)).PassThrough(true))
 	})
 }
 
 // pageHead is a page's heading where it is told in figures: its name
 // large, a word beside it, the figures under them, and at the end what
 // right builds. 今天, 项目 and 收集 are headed so.
-func pageHead(c *ui.Context, key, title, sub string, fs []figure, right func()) {
-	pageHeadOver(c, key, title, sub, fs, right, false)
+func pageHead(key, title, sub string, fs []figure, right func()) {
+	pageHeadOver(key, title, sub, fs, right, false)
 }
 
 // pageHeadOver is pageHead, with what is at its right under its name when
 // over is true, as on a phone: a page narrowed by what is chosen beside it
 // in a small window, whose head would not shrink to it and pushed the
 // details out of the window (收集 at 900 points with a clip chosen).
-func pageHeadOver(c *ui.Context, key, title, sub string, fs []figure, right func(), over bool) {
+func pageHeadOver(key, title, sub string, fs []figure, right func(), over bool) {
+	c := ui.Current()
 	t := c.Theme()
 	line := ui.Row
 	if narrowLayout || over {
@@ -237,28 +239,28 @@ func pageHeadOver(c *ui.Context, key, title, sub string, fs []figure, right func
 	}
 	// What is at its right stands level with its name, and the strip of
 	// figures is under them both, the page's width (0.114, as 今天's).
-	head := line(c.Key(key)).Padding(14, 0, 10).Gap(12).AlignItems(ui.Center).Shrink(0).FillWidth().DragWindow()
+	head := line().Key(key).Style(s.Padding(14, 0, 10)).Style(s.Gap(12)).Style(s.Align(s.Center)).Style(s.NoShrink(true)).Style(s.Width(s.Fill)).DragWindow()
 	if narrowLayout { // under the row of keys at once, its parts one under another
-		head.AlignItems(ui.Stretch).Padding(2, 0, 10).Gap(10)
+		head.Style(s.Align(s.Stretch)).Style(s.Padding(2, 0, 10)).Style(s.Gap(10))
 	}
 	if over && !narrowLayout {
-		head.AlignItems(ui.Start).Gap(10)
+		head.Style(s.Align(s.Start)).Style(s.Gap(10))
 	}
 	head.Children(func() {
-		name := ui.Column(c).Gap(6).Shrink(1).MinWidth(0)
+		name := ui.Column().Style(s.Gap(6), s.Shrink(1), s.MinWidth(0))
 		if !narrowLayout && !over {
-			name.Grow(1).Basis(0)
+			name.Style(s.Grow(1)).Style(s.Basis(0))
 		}
 		name.Children(func() {
-			ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
-				ui.Text(c, title).FontSize(26).FontWeight(700).LetterSpacing(-0.7).LineHeight(1.2).NoWrap()
+			ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
+				ui.Text(title).Style(s.FontSize(26), s.FontWeight(700), s.LetterSpacing(-0.7), s.LineHeight(1.2), s.NoWrap(true))
 				if sub != "" {
-					ui.Text(c, sub).FontSize(textBody).TextColor(ink2(t)).Margin(0, 0, 4).SingleLine().Shrink(1).MinWidth(0)
+					ui.Text(sub).Style(s.FontSize(textBody), s.TextColor(ink2(t)), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).Style(s.Margin(0, 0, 4))
 				}
 			})
 		})
 		if right != nil {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0).Children(right)
+			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true)).Children(right)
 		}
 	})
 	if len(fs) > 0 {
@@ -266,7 +268,7 @@ func pageHeadOver(c *ui.Context, key, title, sub string, fs []figure, right func
 		for i, f := range fs {
 			cells[i] = figureCell{figure: f}
 		}
-		figureStrip(c, cells, nil).Margin(0, 0, 12)
+		figureStrip(cells, nil).Style(s.Margin(0, 0, 12))
 	}
 }
 
@@ -274,24 +276,25 @@ func pageHeadOver(c *ui.Context, key, title, sub string, fs []figure, right func
 // on 今天's lists and in 收集: a pale block, a plus before what the caller
 // builds. The caller turns it white in the accent's line while its field
 // has the focus (captureFocus).
-func captureBox(c *ui.Context, key string) ui.Element {
-	t := c.Theme()
+func captureBox(key string) ui.Element {
 	// A dashed line on the white, where a thing is yet to be written
 	// (0.114's look); white with the accent's line while written in.
-	return ui.Row(c.Key(key)).MinHeight(44).Padding(4, 8, 4, 14).Gap(10).Radius(radiusRow+2).AlignItems(ui.Center).FillWidth().Shrink(0).
-		Background(t.Text.Alpha(0)).Border(1, t.Text.Alpha(0.2)).BorderStyle(ui.BorderDashed).Transition(easeLook)
+	return ui.Row().Key(key).Style(s.MinHeight(44), s.Padding(4, 8, 4, 14), s.Gap(10), s.Radius(radiusRow+2), s.Align(s.Center), s.Width(s.Fill), s.NoShrink(true), s.Background(s.Palette.
+		Text.Alpha(0)), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Text.Alpha(0.2)), s.BorderStyle(s.Dashed)).Style(easeLook)
 }
 
 // captureFocus outlines a captureBox whose field has the focus.
-func captureFocus(c *ui.Context, box, field ui.Element) {
-	if field.Focused() {
-		focusHalo(box.Background(cardColor(c.Theme())).BorderStyle(ui.BorderSolid), c.Theme()) // white, in the accent's line
-	}
+func captureFocus(box, field ui.Element) {
+	c := ui.Current()
+	_ = field
+	t := c.Theme() // white, in the accent's line, while its field has the focus
+	box.Style(s.FocusWithin(s.Background(cardColor(t)), s.BorderStyle(s.Solid), s.BorderWidth(1.5), s.BorderColor(t.Accent)))
 }
 
 // focusHalo outlines what is written in: a line in the accent, on white.
 func focusHalo(el ui.Element, t *ui.Theme) ui.Element {
-	return el.Border(1.5, t.Accent).NoShadow()
+	return el.Style(s.BorderWidth(1.5), s.BorderColor(t.Accent)).Style(s.Shadow(s.BoxShadow{}))
 }
 
 // lifted is the edge of what floats over the page: a bar on the canvas, a
@@ -300,7 +303,7 @@ func focusHalo(el ui.Element, t *ui.Theme) ui.Element {
 // edge drawn rather than the depth). The line is inside the element, so
 // that nothing moves.
 func lifted(el ui.Element, t *ui.Theme) ui.Element {
-	return el.NoShadow().InsetShadow(0, 0, 0, 1, surfaceLine(t))
+	return el.Style(s.Shadow(s.BoxShadow{})).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: surfaceLine(t), Inset: true}))
 }
 
 // floated is the edge of what comes forward of the page while it is used,
@@ -308,16 +311,16 @@ func lifted(el ui.Element, t *ui.Theme) ui.Element {
 func floated(el ui.Element, t *ui.Theme) ui.Element {
 	line := t.Text.Alpha(0.17)
 	if t.Dark {
-		line = ui.RGBA(255, 255, 255, 0.18)
+		line = s.RGBA(255, 255, 255, 0.18)
 	}
-	return el.NoShadow().InsetShadow(0, 0, 0, 1, line)
+	return el.Style(s.Shadow(s.BoxShadow{})).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: line, Inset: true}))
 }
 
 // surfaceLine is the line round what floats: the ink at 13%, light on
 // dark at 14%.
-func surfaceLine(t *ui.Theme) ui.Color {
+func surfaceLine(t *ui.Theme) s.Color {
 	if t.Dark {
-		return ui.RGBA(255, 255, 255, 0.14)
+		return s.RGBA(255, 255, 255, 0.14)
 	}
 	return t.Text.Alpha(0.13)
 }
@@ -329,34 +332,34 @@ type pillMatch struct{ group string }
 // slidePill is the white pill under the part chosen of a group (a
 // segmented control, a row of tabs, the places' switch): built first in that
 // part, it fills it, and slides there from the part chosen before.
-func slidePill(c *ui.Context, group string, radius float32) {
+func slidePill(group string, radius float32) {
+	c := ui.Current()
 	t := c.Theme()
-	pill := ui.Box(c.Key("pill")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(radius).PassThrough().ZIndex(-1).
-		Background(pillColor(t)).
-		Transition(ui.ElementTransition{Animation: &springMove, Match: pillMatch{group}})
+	pill := ui.Box().Key("pill").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(radius), s.ZIndex(-1), s.Background(pillColor(t)), ui.Animate(&ui.Transition{Animation: springMove, Position: true, Size: true, Colors: true, Shadow: true, Match: pillMatch{group}})).PassThrough(true)
+
 	if t.Dark {
-		pill.Shadow(0, 0, 0, 1, ui.RGBA(255, 255, 255, 0.08))
+		pill.Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: s.RGBA(255, 255, 255, 0.08)}))
 	} else {
-		pill.Shadow(0, 0, 0, 1, ui.RGBA(0, 0, 0, 0.09)) // a hairline round it, no fall of shadow (0.114)
+		pill.Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: s.RGBA(0, 0, 0, 0.09)})) // a hairline round it, no fall of shadow (0.114)
 	}
 }
 
 // pillColor is the fill of the pill chosen: white, or, dark, a gray over
 // its track.
-func pillColor(t *ui.Theme) ui.Color {
+func pillColor(t *ui.Theme) s.Color {
 	if t.Dark {
-		return ui.Hex("#34363E")
+		return s.Hex("#34363E")
 	}
-	return ui.Hex("#FFFFFF")
+	return s.Hex("#FFFFFF")
 }
 
 // ground is the window's own color, which the top row stands on and the
 // leaf lies on.
-func ground(t *ui.Theme) ui.Color {
+func ground(t *ui.Theme) s.Color {
 	if t.Dark {
-		return ui.Hex("#0D0E11")
+		return s.Hex("#0D0E11")
 	}
-	return ui.Hex(groundNow().ground)
+	return s.Hex(groundNow().ground)
 }
 
 // A groundLook is a color the window's ground may take, in the light
@@ -391,17 +394,17 @@ func groundNow() groundLook {
 // with a hairline round it, no shadow (0.114's look: exact edges; a pale
 // block with no line before); its color goes smoothly where it changes.
 func raise(el ui.Element, t *ui.Theme) ui.Element {
-	return el.Background(t.Text.Alpha(0.022)).InsetShadow(0, 0, 0, 1, t.Text.Alpha(0.09)).Transition(easeLook)
+	return el.Style(s.Background(t.Text.Alpha(0.022))).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: t.Text.Alpha(0.09), Inset: true})).Style(easeLook)
 }
 
 // blockFill is the fill of a block on the leaf: a card, a field, a track.
-func blockFill(t *ui.Theme) ui.Color { return t.Text.Alpha(0.045) }
+func blockFill(t *ui.Theme) s.Color { return t.Text.Alpha(0.045) }
 
 // restFill is the ground of a day of rest in the calendars (restDay): a
 // week's column, a month's cell, a day of the small calendar. The block's
 // fill at two thirds, of the ink, a little more of it in the dark;
 // gray says rest there and nothing else.
-func restFill(t *ui.Theme) ui.Color {
+func restFill(t *ui.Theme) s.Color {
 	if t.Dark {
 		return t.Text.Alpha(0.04)
 	}
@@ -410,41 +413,32 @@ func restFill(t *ui.Theme) ui.Color {
 
 // todayFill is the breath down today's column of the hours: of the
 // accent, as today's date is, the gray being the days of rest's.
-func todayFill(t *ui.Theme) ui.Color { return t.Accent.Alpha(0.045) }
+func todayFill(t *ui.Theme) s.Color { return t.Accent.Alpha(0.045) }
 
 // paper gives an element the look of a card on a block (a task in a
 // column of the board, of the week): white, with a hairline at its edge.
 func paper(el ui.Element, t *ui.Theme) ui.Element {
-	return el.Background(cardColor(t)).Shadow(0, 0, 0, 0.5, t.Text.Alpha(0.12)).Transition(easeLook)
+	return el.Style(s.Background(cardColor(t))).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 0.5, Color: t.Text.Alpha(0.12)})).Style(easeLook)
 }
 
 // leaf is the white sheet the pages are on, in the gray window: round
 // corners, and what is in it cut to them.
-func leaf(c *ui.Context, key string) ui.Element {
-	return ui.Column(c.Key(key)).Background(c.Theme().Background).Radius(radiusCard).Clip()
+func leaf(key string) ui.Element {
+	return ui.Column().Key(key).Style(s.Background(s.Palette.Background), s.Radius(radiusCard), s.Overflow(s.Clip))
 }
 
 // easeLook has an element's colors and shadows change smoothly, and no
 // more: what is chosen, opened or turned on changes rather than switches.
 // Under the pointer, hoverLook.
-var easeLook = ui.ElementTransition{Duration: motionQuick, Ease: ui.CubicBezier(0, 0, 0.58, 1), Colors: true, Shadows: true}
+var easeLook = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: motionQuick, Ease: ui.CubicBezier(0, 0, 0.58, 1)}, Colors: true, Shadow: true})
 
 // hoverLook has what is under the pointer light up at once, in
-// motionHoverIn, and fade back slowly, in motionHoverOut, as the pointer
-// leaves (after Incipit's, the user's choice, 0.108.20): one length both
-// ways was slow to answer or quick to drop. The length is the one of the
-// frame the change begins in, which MyGo keeps for the change.
-func hoverLook(el ui.Element) ui.Element {
-	if el.Hovered() || el.Pressed() {
-		return el.Transition(lookIn)
-	}
-	return el.Transition(lookOut)
-}
+// motionHoverIn (after Incipit's, the user's choice, 0.108.20). 1.0 times
+// a change of state one way only: the slower fade back of before is gone.
+func hoverLook(el ui.Element) ui.Element { return el.Style(lookMotion) }
 
-var (
-	lookIn  = ui.ElementTransition{Duration: motionHoverIn, Ease: ui.CubicBezier(0, 0, 0.58, 1), Colors: true, Shadows: true}
-	lookOut = ui.ElementTransition{Duration: motionHoverOut, Ease: ui.CubicBezier(0, 0, 0.58, 1), Colors: true, Shadows: true}
-)
+// lookMotion is hoverLook's, with a press's give (press).
+var lookMotion = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: motionHoverIn, Ease: ui.CubicBezier(0, 0, 0.58, 1)}, Colors: true, Shadow: true, Pose: true})
 
 // springMove is how what moves or changes its size goes: a spring that
 // passes its place a little and settles (Incipit's, 0.108.20), not a
@@ -472,26 +466,19 @@ const (
 // easeDetent is the curve things move along: fast at first, settling long.
 var easeDetent = ui.CubicBezier(0.22, 1, 0.36, 1)
 
-// rowMotion is how a row of a list comes, goes and makes room: it fades
-// in from a little above, the others move to their places, and one gone
-// fades out where it was.
-var rowMotion = ui.ElementTransition{
-	Animation: &springMove, Position: true, Colors: true,
-	Enter: &ui.Motion{Y: -8, Scale: 0.98}, Exit: &ui.Motion{Scale: 0.97}, ExitDuration: motionQuick,
-}
+// rowMotion is how a row of a list changes: its colors glide. It came
+// in, went and moved before 1.0; made anew with the view at each change
+// (bridge.go), a row would come in again at every click.
+var rowMotion = easeLook
 
 // press has an element give a little under the pointer, as a key does.
 func press(el ui.Element, by float32) ui.Element {
-	p := ui.Pose{Scale: 1}
-	if el.Pressed() {
-		p.Scale = by
-	}
-	return el.AnimatePose(p, springPress)
+	return el.Style(s.Pressed(s.Scale(by)), lookMotion)
 }
 
 // chosenCard marks the card chosen: the accent's line around it.
 func chosenCard(el ui.Element, t *ui.Theme) ui.Element {
-	return el.NoShadow().Shadow(0, 0, 0, 1.5, t.Accent)
+	return el.Style(s.Shadow(s.BoxShadow{})).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1.5, Color: t.Accent}))
 }
 
 // wallCard is a card of 收集's wall, which stands by itself on the page:
@@ -502,31 +489,29 @@ func wallCard(el ui.Element, t *ui.Theme) ui.Element {
 	if t.Dark {
 		rest, hot = 0.065, 0.16
 	}
-	el.Background(cardColor(t)).InsetShadow(0, 0, 0, 1, t.Text.Alpha(rest))
-	if el.Hovered() {
-		el.InsetShadow(0, 0, 0, 1, t.Text.Alpha(hot))
-	}
+	el.Style(s.Background(cardColor(t)), s.Shadow(inLine(t.Text.Alpha(rest))), s.Hover(s.Shadow(inLine(t.Text.Alpha(hot)))))
 	return press(hoverLook(el), 0.992)
 }
 
 // tray is a part of a page: a soft ground with its heading on it
 // (trayHead) and what it holds in a white card (listCard), as the columns
 // of the board.
-func tray(c *ui.Context, key string) ui.Element {
-	return ui.Column(c.Key(key)).FillWidth()
+func tray(key string) ui.Element {
+	return ui.Column().Key(key).Style(s.Width(s.Fill))
 }
 
 // trayHead is a tray's heading: its title, a word on it, and at its end
 // what right builds. It is as high on every tray, so that trays side by
 // side start level.
-func trayHead(c *ui.Context, key, title, sub string, right func()) ui.Element {
+func trayHead(key, title, sub string, right func()) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	return ui.Row(c.Key(key)).Height(30).Padding(0, 4, 6).Gap(8).AlignItems(ui.Center).FillWidth().Shrink(0).Children(func() {
-		mono(ui.Text(c, title).FontSize(11.5).FontWeight(600).LetterSpacing(0.8).TextColor(t.Text.MixOklab(t.TextMuted, 0.45)).NoWrap())
+	return ui.Row().Key(key).Style(s.Height(30), s.Gap(8), s.Align(s.Center), s.Width(s.Fill), s.NoShrink(true)).Style(s.Padding(0, 4, 6)).Children(func() {
+		mono(ui.Text(title).Style(s.FontSize(11.5), s.FontWeight(600), s.LetterSpacing(0.8), s.TextColor(t.Text.MixOklab(t.TextMuted, 0.45)), s.NoWrap(true)))
 		if sub != "" {
-			ui.Text(c, sub).FontSize(textSmall).TextColor(t.TextMuted).Shrink(1).MinWidth(0).SingleLine()
+			ui.Text(sub).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.Shrink(1), s.MinWidth(0), s.SingleLine(true))
 		}
-		ui.Spacer(c)
+		ui.Spacer()
 		if right != nil {
 			right()
 		}
@@ -535,61 +520,48 @@ func trayHead(c *ui.Context, key, title, sub string, right func()) ui.Element {
 
 // listCard is a list of rows (listCardRow) on the leaf: no block around
 // them, a thin line under each.
-func listCard(c *ui.Context, key string) ui.Element {
-	return ui.Column(c.Key(key)).FillWidth()
+func listCard(key string) ui.Element {
+	return ui.Column().Key(key).Style(s.Width(s.Fill))
 }
 
 // listCardRow is a row of a list on the leaf: a thin line under it, a
 // shade under the pointer.
-func listCardRow(c *ui.Context, key string) ui.Element {
+func listCardRow(key string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	row := ui.Row(c.Key(key)).MinHeight(50).Padding(8, 6).Gap(12).AlignItems(ui.Center).FillWidth().
-		BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Background(t.Text.Alpha(0)).Transition(rowMotion)
-	switch {
-	case row.Pressed():
-		row.Background(t.Text.Alpha(0.06))
-	case row.Hovered():
-		row.Background(t.Text.Alpha(0.035))
-	}
+	row := ui.Row().Key(key).Style(s.MinHeight(50), s.Padding(8, 6), s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.BorderColor(hairline(t)), s.Background(s.Palette.
+		Text.Alpha(0)), s.BorderWidth(0, 0, 1, 0)).Style(rowMotion)
+	row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.035))), s.Pressed(s.Background(s.Palette.Text.Alpha(0.06))))
 	return row
 }
 
 // textLink is a few words in the accent that go somewhere: no box, so
 // that it ends where the part it heads ends.
-func textLink(c *ui.Context, text, label string) ui.Element {
-	t := c.Theme()
-	l := ui.Box(c.Key("link:"+label)).Padding(0, 4).Cursor(ui.CursorPointer).Label(label).Shrink(0)
-	col := t.TextMuted
-	if l.Hovered() {
-		col = t.Accent
-	}
-	l.Children(func() { ui.Text(c, text).FontSize(textSmall).TextColor(col).PassThrough() })
+func textLink(text, label string) ui.Element {
+	l := ui.Box().Key("link:"+label).Style(s.Padding(0, 4), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(label)
+	l.Style(s.TextColor(s.Palette.TextMuted), s.Hover(s.TextColor(s.Palette.Accent)))
+	l.Children(func() { ui.Text(text).Style(s.FontSize(textSmall)).PassThrough(true) })
 	return l
 }
 
 // fieldFace is the face of a field at rest (0.114): white, a hairline
 // round it; darker under the pointer.
 func fieldFace(el ui.Element, t *ui.Theme) ui.Element {
-	el.Background(cardColor(t)).Border(1, t.Text.Alpha(0.13))
-	if el.Hovered() {
-		el.BorderColor(t.Text.Alpha(0.24))
-	}
+	el.Style(s.Background(cardColor(t))).Style(s.BorderWidth(1), s.BorderColor(t.Text.Alpha(0.13)))
+	el.Style(s.Hover(s.BorderColor(t.Text.Alpha(0.24))))
 	return el
 }
 
 // accentLink is a few words in the accent, bold, with a chevron after
 // them, that start something: 收工 at the end of 今天's figures (0.114).
-func accentLink(c *ui.Context, text, label, tip string) ui.Element {
-	t := c.Theme()
-	b := ui.Row(c.Key("accent-link:"+label)).Height(28).Padding(0, 10).Gap(5).Radius(radiusPill).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Label(label).Tooltip(tip).Shrink(0).Background(t.Accent.Alpha(0))
+func accentLink(text, label, tip string) ui.Element {
+	b := ui.Row().Key("accent-link:"+label).Style(s.Height(28), s.Padding(0, 10), s.Gap(5), s.Radius(radiusPill), s.Align(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true), s.Background(s.Palette.
+		Accent.Alpha(0))).Label(label).Tooltip(tip)
 	hoverLook(b)
-	if b.Hovered() {
-		b.Background(t.Accent.Alpha(0.08))
-	}
+	b.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.08))))
 	b.Children(func() {
-		ui.Text(c, text).FontSize(textSmall).FontWeight(700).TextColor(t.Accent).NoWrap().PassThrough()
-		glyph(c, iconForward, 10, t.Accent)
+		ui.Text(text).Style(s.FontSize(textSmall), s.FontWeight(700), s.TextColor(s.Palette.Accent), s.NoWrap(true)).PassThrough(true)
+		glyph(iconForward, 10, s.Palette.Accent)
 	})
 	return press(b, 0.96)
 }
@@ -598,31 +570,36 @@ func accentLink(c *ui.Context, text, label, tip string) ui.Element {
 // round it; under the pointer a breath of the accent, its line too
 // (0.114's look, the draft the user chose; a shade of the ground before).
 func key(b ui.Element, t *ui.Theme) ui.Element {
-	keyFace(b, t, b.Hovered(), b.Pressed())
+	keyFace(b, t, false)
 	return press(hoverLook(b), 0.97)
 }
 
-// keyFace is the face of a key, pointed at (hot) or pressed.
-func keyFace(b ui.Element, t *ui.Theme, hot, pressed bool) {
-	switch {
-	case pressed:
-		b.Background(t.Accent.Alpha(0.14)).InsetShadow(0, 0, 0, 1, t.Accent.Alpha(0.45))
-	case hot:
-		b.Background(t.Accent.Alpha(0.07)).InsetShadow(0, 0, 0, 1, t.Accent.Alpha(0.35))
-	default:
-		b.Background(cardColor(t)).InsetShadow(0, 0, 0, 1, t.Text.Alpha(0.13))
+// keyFace is the face of a key: under the pointer, pressed, or held hot
+// (its menu open).
+func keyFace(b ui.Element, t *ui.Theme, hot bool) {
+	if hot {
+		b.Style(s.Background(t.Accent.Alpha(0.07)), s.Shadow(inLine(t.Accent.Alpha(0.35))))
+	} else {
+		b.Style(s.Background(cardColor(t)), s.Shadow(inLine(t.Text.Alpha(0.13))))
 	}
+	b.Style(s.Hover(s.Background(t.Accent.Alpha(0.07)), s.Shadow(inLine(t.Accent.Alpha(0.35)))),
+		s.Pressed(s.Background(t.Accent.Alpha(0.14)), s.Shadow(inLine(t.Accent.Alpha(0.45)))))
+}
+
+// inLine is a line of 1 inside an element's edge, in col.
+func inLine(col s.Color) s.BoxShadow {
+	return s.BoxShadow{Spread: 1, Color: col, Inset: true}
 }
 
 // dropButton is a key that opens a menu (the caller's Menu): its text
 // and a mark that it opens.
-func dropButton(c *ui.Context, k, text, label, tip string) ui.Element {
+func dropButton(k, text, label, tip string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	b := key(ui.Row(c.Key(k)).Height(keyHeight).Padding(0, 11, 0, 14).Gap(5).Radius(radiusPill).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-		Label(label).Tooltip(tip).Shrink(0), t)
+	b := key(ui.Row().Key(k).Style(s.Height(keyHeight), s.Padding(0, 11, 0, 14), s.Gap(5), s.Radius(radiusPill), s.Align(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(label).Tooltip(tip), t)
 	b.Children(func() {
-		ui.Text(c, text).FontSize(textBody).MaxWidth(160).SingleLine().PassThrough()
-		chevron(c, t.TextMuted)
+		ui.Text(text).Style(s.FontSize(textBody), s.MaxWidth(160), s.SingleLine(true)).PassThrough(true)
+		chevron(s.Palette.TextMuted)
 	})
 	return b
 }
@@ -630,103 +607,89 @@ func dropButton(c *ui.Context, k, text, label, tip string) ui.Element {
 // chevron is the mark that something opens a menu or a choice: a small
 // angle drawn as a thin line, the same wherever it is. Never a letter
 // (⌄, ▾), which sits low and is of another weight on each font.
-func chevron(c *ui.Context, col ui.Color) ui.Element {
-	return ui.Box(c).Size(10, 10).Shrink(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+func chevron(col s.Color) ui.Element {
+	return ui.Box().Style(s.Width(10), s.Height(10)).Style(s.NoShrink(true)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		cx, cy := r.X+r.W/2, r.Y+r.H/2+0.5
 		p.StrokePath(new(ui.Path).MoveTo(cx-3.5, cy-1.75).LineTo(cx, cy+1.75).LineTo(cx+3.5, cy-1.75), 1.3, col)
 	})
 }
 
 // hairline is the color of the thin lines between parts.
-func hairline(t *ui.Theme) ui.Color { return t.Border.Alpha(0.75) }
+func hairline(t *ui.Theme) s.Color { return t.Border.Alpha(0.75) }
 
 // sectionHeader is the small heading of a part of a panel.
-func sectionHeader(c *ui.Context, text string) ui.Element {
-	return partName(c, text)
+func sectionHeader(text string) ui.Element {
+	return partName(text)
 }
 
 // partName is the small name of a part: in the monospace, spaced, muted
 // (0.114's look; the heads of the left column, of a list's groups, of a
 // field of the settings).
-func partName(c *ui.Context, text string) ui.Element {
-	return mono(ui.Text(c, text).FontSize(11).FontWeight(600).LetterSpacing(0.8).TextColor(c.Theme().TextMuted))
+func partName(text string) ui.Element {
+	return mono(ui.Text(text).Style(s.FontSize(11), s.FontWeight(600), s.LetterSpacing(0.8), s.TextColor(s.Palette.TextMuted)))
 }
 
 // inlineInput is a line of text edited in place: no box until hovered or
 // focused, as titles in Notes and Things.
-func inlineInput(c *ui.Context, value *string, size float32, bold bool, placeholder, label string) ui.Element {
-	t := c.Theme()
-	in := ui.TextInputBase(c, value).FontSize(size).Placeholder(placeholder).Label(label).
-		Padding(4, 6).Radius(radiusSmall).FillWidth()
+func inlineInput(value *string, size float32, bold bool, placeholder, label string) ui.Element {
+	in := textInputBase(value).Placeholder(placeholder).Style(s.FontSize(size), s.Padding(4, 6), s.Radius(radiusSmall), s.Width(s.Fill)).Label(label)
+
 	if bold { // a name: heavy, and at a heading's size a little together
-		in.FontWeight(700)
+		in.Style(s.FontWeight(700))
 		if size >= textHeadline {
-			in.LetterSpacing(-0.4)
+			in.Style(s.LetterSpacing(-0.4))
 		}
 	}
-	switch {
-	case in.Focused():
-		in.Background(t.Background).Border(1, t.Accent.Alpha(0.6))
-	case in.Hovered():
-		in.Background(t.Text.Alpha(0.05))
-	}
+	in.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))), s.Focused(s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.6))))
 	return in
 }
 
 // inlineArea is inlineInput's many-line kind.
-func inlineArea(c *ui.Context, value *string, size float32, minLines, maxLines int, placeholder, label string) ui.Element {
-	t := c.Theme()
-	in := ui.TextAreaBase(c, value).FontSize(size).Lines(minLines, maxLines).Placeholder(placeholder).Label(label).
-		Padding(8, 10).Radius(radiusRow).FillWidth().LineHeight(1.5)
-	switch {
-	case in.Focused():
-		in.Background(t.Background).Border(1, t.Accent.Alpha(0.6))
-	case in.Hovered():
-		in.Background(t.Text.Alpha(0.05))
-	}
+func inlineArea(value *string, size float32, minLines, maxLines int, placeholder, label string) ui.Element {
+	in := textAreaBase(value).Lines(minLines, maxLines).Placeholder(placeholder).Style(s.FontSize(size), s.Padding(8, 10), s.Radius(radiusRow), s.Width(s.Fill), s.LineHeight(1.5)).Label(label)
+
+	in.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))), s.Focused(s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.6))))
 	return in
 }
 
 // propRow is a property of an inspector: its name on the left, its value.
-func propRow(c *ui.Context, name string, fn func()) {
-	t := c.Theme()
+func propRow(name string, fn func()) {
 	// The name stands by the value's first line, should the value wrap.
-	ui.Row(c.Key("prop:" + name)).Gap(8).AlignItems(ui.Start).FillWidth().Children(func() {
-		ui.Row(c).Width(44).Height(30).Shrink(0).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, name).FontSize(textSmall).TextColor(t.TextMuted)
+	ui.Row().Key("prop:"+name).Style(s.Gap(8), s.Align(s.Start), s.Width(s.Fill)).Children(func() {
+		ui.Row().Style(s.Width(44), s.Height(30), s.NoShrink(true), s.Align(s.Center)).Children(func() {
+			ui.Text(name).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted))
 		})
-		ui.Row(c).Grow(1).Shrink(1).MinWidth(0).MinHeight(30).Gap(6).Wrap().GapY(6).AlignItems(ui.Center).Children(fn)
+		ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.MinHeight(30), s.Gap(6), s.Wrap(true), s.GapY(6), s.Align(s.Center)).Children(fn)
 	})
 }
 
 // segmented is a choice among a few, all of them shown: as tabGroup, but
 // as wide as the room it has, its parts equal; label names the choice
 // before each part's name. It gives the part clicked, else the one chosen.
-func segmented(c *ui.Context, key, label string, names []string, chosenPart int) int {
+func segmented(key, label string, names []string, chosenPart int) int {
+	c := ui.Current()
 	t := c.Theme()
-	out := chosenPart
-	well(ui.Row(c.Key(key)).Padding(2).Gap(2).Radius(radiusRow).Grow(1).Basis(0).MinWidth(0), t).Children(func() {
+	out := picked(key, chosenPart)
+	well(ui.Row().Key(key).Style(s.Padding(2), s.Gap(2), s.Radius(radiusRow), s.Grow(1), s.Basis(0), s.MinWidth(0)), t).Children(func() {
 		for i, name := range names {
 			on := i == chosenPart
-			b := ui.Box(c.Key("part:" + name)).Height(28).Radius(radiusSmall).Center().Grow(1).Basis(0).MinWidth(0).Cursor(ui.CursorPointer).
-				Label(label + " " + name).Background(t.Text.Alpha(0))
+			b := ui.Box().Key("part:"+name).Style(s.Height(28), s.Radius(radiusSmall), s.Align(s.Center), s.Justify(s.Center), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+				Text.Alpha(0))).Label(label + " " + name)
 			hoverLook(b)
-			if !on && b.Hovered() {
-				b.Background(t.Text.Alpha(0.05))
+			if !on {
+				b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 			}
-			if b.Clicked() {
-				out = i
-			}
+			b.OnClick(func() { pick(key, i) })
 			b.Children(func() {
 				if on {
-					slidePill(c, key, radiusSmall)
-					b.ZIndex(-1) // under the others, which the pill slides behind
+					slidePill(key, radiusSmall)
+					b.Style(s.ZIndex(-1)) // under the others, which the pill slides behind
 				}
-				txt := ui.Text(c, name).FontSize(textSmall).NoWrap().PassThrough()
+				txt := ui.Text(name).Style(s.FontSize(textSmall), s.NoWrap(true)).PassThrough(true)
 				if on {
-					txt.FontWeight(700)
+					txt.Style(s.FontWeight(700))
 				} else {
-					txt.TextColor(t.Text.MixOklab(t.TextMuted, 0.6))
+					txt.Style(s.TextColor(t.Text.MixOklab(t.TextMuted, 0.6)))
 				}
 			})
 		}
@@ -734,115 +697,122 @@ func segmented(c *ui.Context, key, label string, names []string, chosenPart int)
 	return out
 }
 
+// picks are the parts chosen by a click, which the next making of the
+// view returns from segmented or tabGroup, as a click was polled before
+// 1.0: a caller sets what it chose the build after the click.
+var picks = map[string]int{}
+
+func pick(key string, i int) {
+	picks[key] = i
+	touch()
+}
+
+// picked is what was picked of key since the last build, once, else at.
+func picked(key string, at int) int {
+	if i, ok := picks[key]; ok {
+		delete(picks, key)
+		touch() // what the caller sets now shows in the next
+		return i
+	}
+	return at
+}
+
 // chipButton is a small round button of a word, as a day to choose.
-func chipButton(c *ui.Context, text, label, tip string) ui.Element {
+func chipButton(text, label, tip string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	b := ui.Box(c.Key("chip:"+label)).Height(28).Padding(0, 12).Radius(radiusPill).Center().Cursor(ui.CursorPointer).
-		Label(label).Tooltip(tip).Shrink(0)
+	b := ui.Box().Key("chip:"+label).Style(s.Height(28), s.Padding(0, 12), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(label).Tooltip(tip)
 	hoverLook(b)
 	press(b, 0.96)
-	keyFace(b, t, b.Hovered(), b.Pressed())
-	b.Children(func() { ui.Text(c, text).FontSize(textSmall).NoWrap().PassThrough() })
+	keyFace(b, t, false)
+	b.Children(func() { ui.Text(text).Style(s.FontSize(textSmall), s.NoWrap(true)).PassThrough(true) })
 	return b
 }
 
 // dateProp is the row of a day that may not be set: the day to change
 // and to clear (dateField, the app's small calendar), or, with none, a
 // few days near to choose from.
-func (a *app) dateProp(c *ui.Context, name, label string, date *time.Time, now time.Time, set func(*time.Time)) {
-	propRow(c, name, func() {
+func (a *app) dateProp(name, label string, date *time.Time, now time.Time, set func(*time.Time)) {
+	propRow(name, func() {
 		if date == nil {
 			day := today(now)
 			for _, q := range []struct {
 				label string
 				d     time.Time
 			}{{"今天", day}, {"明天", day.AddDate(0, 0, 1)}, {"下周一", weekStart(day).AddDate(0, 0, 7)}} {
-				if chipButton(c, q.label, label+" "+q.label, label+"定在"+q.label+"，之后可以再改").Clicked() {
+				chipButton(q.label, label+" "+q.label, label+"定在"+q.label+"，之后可以再改").OnClick(func() {
 					d := q.d
 					set(&d)
-				}
+				})
 			}
 			return
 		}
 		d := *date
-		if a.dateField(c, "date:"+label, label, &d) {
+		if a.dateField("date:"+label, label, &d) {
 			d = today(d)
 			set(&d)
 		}
-		if iconButton(c, iconClose, "清除"+label, "清除"+label, 24, true).Clicked() {
+		iconButton(iconClose, "清除"+label, "清除"+label, 24, true).OnClick(func() {
 			set(nil)
-		}
+		})
 	})
 }
 
 // ghostButton is a button of text with no box until hovered.
-func ghostButton(c *ui.Context, text, tip string) ui.Element {
-	t := c.Theme()
-	b := ui.Box(c.Key("ghost:"+text)).Padding(5, 10).Radius(radiusPill).Cursor(ui.CursorPointer).Label(text).Tooltip(tip).Shrink(0).
-		Background(t.Text.Alpha(0))
+func ghostButton(text, tip string) ui.Element {
+	b := ui.Box().Key("ghost:"+text).Style(s.Padding(5, 10), s.Radius(radiusPill), s.Cursor(s.CursorPointer), s.NoShrink(true), s.Background(s.Palette.
+		Text.Alpha(0))).Label(text).Tooltip(tip)
+
 	hoverLook(b)
 	press(b, 0.96)
-	switch {
-	case b.Pressed():
-		b.Background(t.Text.Alpha(0.1))
-	case b.Hovered():
-		b.Background(t.Text.Alpha(0.06))
-	}
-	b.Children(func() { ui.Text(c, text).FontSize(textSmall).TextColor(t.Accent).PassThrough() })
+	b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))), s.Pressed(s.Background(s.Palette.Text.Alpha(0.1))))
+	b.Children(func() {
+		ui.Text(text).Style(s.FontSize(textSmall), s.TextColor(s.Palette.Accent)).PassThrough(true)
+	})
 	return b
 }
 
 // searchBox is a field of search as in a toolbar: a rounded, tinted box
 // with a magnifier, outlined while focused.
-func searchBox(c *ui.Context, key string, value *string, placeholder, label, tip string, width float32) ui.Element {
+func searchBox(key string, value *string, placeholder, label, tip string, width float32) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	box := ui.Row(c.Key(key+"-box")).Height(keyHeight).Width(width).Shrink(1).MinWidth(80).Padding(0, 12).Gap(7).Radius(radiusPill).
-		AlignItems(ui.Center).Background(cardColor(t)).Border(1, t.Text.Alpha(0.13))
+	box := ui.Row().Key(key+"-box").Style(s.Height(keyHeight), s.Width(width), s.Shrink(1), s.MinWidth(80), s.Padding(0, 12), s.Gap(7), s.Radius(radiusPill), s.Align(s.Center), s.Background(cardColor(t)), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Text.Alpha(0.13)))
 	hoverLook(box)
 	var in ui.Element
 	box.Children(func() {
-		ui.Box(c).Size(14, 14).Shrink(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 13, iconSearch, t.TextMuted) })
-		in = ui.TextInputBase(c.Key(key), value).Placeholder(placeholder).Label(label).FontSize(textBody).Grow(1).Tooltip(tip)
-		switch {
-		case in.Focused():
-			focusHalo(box.Background(cardColor(t)), t)
-		case box.Hovered():
-			box.BorderColor(t.Text.Alpha(0.24))
-		}
+		ui.Box().Style(s.Width(14), s.Height(14)).Style(s.NoShrink(true)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 13, iconSearch, s.Palette.TextMuted) })
+		in = textInputBase(value).Placeholder(placeholder).Key(key).Label(label).Style(s.FontSize(textBody), s.Grow(1)).Tooltip(tip)
+		box.Style(s.Hover(s.BorderColor(s.Palette.Text.Alpha(0.24))), s.FocusWithin(s.Background(cardColor(t)), s.BorderWidth(1.5), s.BorderColor(t.Accent)))
 	})
 	return in
 }
 
 // listRow is a row of a list that acts when clicked: text on the left, a
 // soft highlight under the pointer, as the suggestions of Spotlight.
-func listRow(c *ui.Context, ic icon, text string) ui.Element {
-	t := c.Theme()
-	b := ui.Row(c.Key("row:"+text)).Padding(8, 10).Gap(10).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
-		Cursor(ui.CursorPointer).Label(text).Background(t.Text.Alpha(0))
+func listRow(ic icon, text string) ui.Element {
+	b := ui.Row().Key("row:"+text).Style(s.Padding(8, 10), s.Gap(10), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+		Text.Alpha(0))).Label(text)
 	hoverLook(b)
-	switch {
-	case b.Pressed():
-		b.Background(t.Text.Alpha(0.1))
-	case b.Hovered():
-		b.Background(t.Text.Alpha(0.06))
-	}
+	b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))), s.Pressed(s.Background(s.Palette.Text.Alpha(0.1))))
 	b.Children(func() {
-		ui.Box(c).Size(16, 16).Shrink(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 14, ic, t.Accent) })
-		ui.Text(c, text).FontSize(textBody).Grow(1).PassThrough()
+		ui.Box().Style(s.Width(16), s.Height(16)).Style(s.NoShrink(true)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 14, ic, s.Palette.Accent) })
+		ui.Text(text).Style(s.FontSize(textBody), s.Grow(1)).PassThrough(true)
 	})
 	return b
 }
 
 // pill is a small rounded label, as a kind or a category.
-func pill(c *ui.Context, text string, bg, fg ui.Color) ui.Element {
-	return ui.Box(c.Key("pill:"+text)).Padding(2, 7).Radius(4).Background(bg).Shrink(0).Children(func() {
-		ui.Text(c, text).FontSize(textCaption).TextColor(fg).NoWrap()
+func pill(text string, bg, fg s.Color) ui.Element {
+	return ui.Box().Key("pill:"+text).Style(s.Padding(2, 7), s.Radius(4), s.Background(bg), s.NoShrink(true)).Children(func() {
+		ui.Text(text).Style(s.FontSize(textCaption), s.TextColor(fg), s.NoWrap(true))
 	})
 }
 
 // chosen is the fill of the row chosen in a list: a breath of the accent
 // (0.114's look, after the draft the user chose; a neutral gray before).
-func chosen(t *ui.Theme) ui.Color {
+func chosen(t *ui.Theme) s.Color {
 	if t.Dark {
 		return t.Accent.Alpha(0.16)
 	}
@@ -850,18 +820,18 @@ func chosen(t *ui.Theme) ui.Color {
 }
 
 // chosenLine is the hairline round a row chosen, of the accent.
-func chosenLine(t *ui.Theme) ui.Color { return t.Accent.Alpha(0.35) }
+func chosenLine(t *ui.Theme) s.Color { return t.Accent.Alpha(0.35) }
 
 // section is a part of a panel or a detail: a quiet heading, an icon and a
 // title in the muted text, with what right builds at its end, then body,
 // under a hairline rather than in a card.
-func section(c *ui.Context, ic icon, title string, right func(), body func()) {
+func section(ic icon, title string, right func(), body func()) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Column(c.Key("section:"+title)).Padding(14, 0, 4).Gap(10).FillWidth().
-		BorderWidth(1, 0, 0, 0).BorderColor(hairline(t)).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).MinHeight(20).Children(func() {
-			glyph(c, ic, 13, t.TextMuted)
-			partName(c, title).Grow(1)
+	ui.Column().Key("section:"+title).Style(s.Padding(14, 0, 4)).Style(s.Gap(10), s.Width(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.MinHeight(20)).Children(func() {
+			glyph(ic, 13, s.Palette.TextMuted)
+			partName(title).Style(s.Grow(1))
 			if right != nil {
 				right()
 			}
@@ -872,13 +842,13 @@ func section(c *ui.Context, ic icon, title string, right func(), body func()) {
 
 // accentButton is the one key of a part that acts: in the ink, its text
 // in the page's color. The accent is kept for what is chosen.
-func accentButton(c *ui.Context, text, tip string) ui.Element {
+func accentButton(text, tip string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	b := ui.Box(c.Key("accent:"+text)).Height(keyHeight).Padding(0, 16).Radius(radiusPill).Center().
-		Cursor(ui.CursorPointer).Label(text).Tooltip(tip).Shrink(0)
+	b := ui.Box().Key("accent:"+text).Style(s.Height(keyHeight), s.Padding(0, 16), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(text).Tooltip(tip)
 	jewel(b, t, true)
 	b.Children(func() {
-		ui.Text(c, text).FontSize(textSmall).FontWeight(700).TextColor(t.AccentText).NoWrap().PassThrough()
+		ui.Text(text).Style(s.FontSize(textSmall), s.FontWeight(700), s.TextColor(s.Palette.AccentText), s.NoWrap(true)).PassThrough(true)
 	})
 	return press(hoverLook(b), 0.97)
 }
@@ -886,25 +856,26 @@ func accentButton(c *ui.Context, text, tip string) ui.Element {
 // inkButton is the key that acts, where the system's would be a button
 // in the accent: in the ink, taking the keyboard as a button does, dimmed
 // and deaf when not enabled.
-func inkButton(c *ui.Context, text string, enabled bool) ui.Element {
+func inkButton(text string, enabled bool) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	b := ui.ButtonBase(c.Key("ink:"+text)).Height(keyHeight).Padding(0, 16).Radius(radiusPill).Label(text).Shrink(0).Disabled(!enabled)
+	b := ui.ButtonBase().Key("ink:"+text).Style(s.Height(keyHeight), s.Padding(0, 16), s.Radius(radiusPill), s.NoShrink(true)).Label(text).Disabled(!enabled)
 	jewel(b, t, enabled)
 	if enabled {
-		b.Cursor(ui.CursorPointer)
+		b.Style(s.Cursor(s.CursorPointer))
 	}
 	b.Children(func() {
-		ui.Text(c, text).FontSize(textSmall).FontWeight(700).TextColor(t.AccentText).NoWrap().PassThrough()
+		ui.Text(text).Style(s.FontSize(textSmall), s.FontWeight(700), s.TextColor(s.Palette.AccentText), s.NoWrap(true)).PassThrough(true)
 	})
 	return press(hoverLook(b), 0.97)
 }
 
 // softButton is a key of a word, for what is beside the one that acts.
-func softButton(c *ui.Context, text, tip string) ui.Element {
+func softButton(text, tip string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	b := key(ui.Box(c.Key("soft:"+text)).Height(keyHeight).Padding(0, 14).Radius(radiusPill).Center().
-		Cursor(ui.CursorPointer).Label(text).Tooltip(tip).Shrink(0), t)
-	b.Children(func() { ui.Text(c, text).FontSize(textSmall).NoWrap().PassThrough() })
+	b := key(ui.Box().Key("soft:"+text).Style(s.Height(keyHeight), s.Padding(0, 14), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(text).Tooltip(tip), t)
+	b.Children(func() { ui.Text(text).Style(s.FontSize(textSmall), s.NoWrap(true)).PassThrough(true) })
 	return b
 }
 
@@ -913,30 +884,44 @@ func softButton(c *ui.Context, text, tip string) ui.Element {
 // near-black ink, lines thin and warm; a violet-blue for what is chosen
 // and for the AI, used sparingly. Color is kept for small things that
 // mean something: a map's dot, a kind's pill.
+// quietThemes gives the window c the app's light and dark themes, which
+// it follows the system's appearance by (or the one chosen), and returns
+// the one it has. They are set anew only as the ground changes: a theme
+// set at each build starts its change at each, and the build again.
+func quietThemes(c *ui.Context) *ui.Theme {
+	if g, ok := themesSet[c]; !ok || g != groundKey {
+		themesSet[c] = groundKey
+		c.SetThemes(quietTheme(ui.LightTheme()), quietTheme(ui.DarkTheme()))
+	}
+	return c.Theme()
+}
+
+var themesSet = map[*ui.Context]string{}
+
 func quietTheme(base *ui.Theme) *ui.Theme {
 	t := *base
 	if t.Dark {
-		t.Background, t.Surface = ui.Hex("#17181C"), ui.Hex("#212228")
-		t.SurfaceHover, t.SurfacePressed = ui.Hex("#2C2E35"), ui.Hex("#383A42")
-		t.Border = ui.Hex("#2F3139")
-		t.Text, t.TextMuted = ui.Hex("#ECEDF1"), ui.Hex("#9195A1")
-		t.Accent, t.AccentHover, t.AccentPressed = ui.Hex("#7D89FF"), ui.Hex("#909AFF"), ui.Hex("#6A76F0")
-		t.Danger = ui.Hex("#FF6B6B")
+		t.Background, t.Surface = s.Hex("#17181C"), s.Hex("#212228")
+		t.SurfaceHover, t.SurfacePressed = s.Hex("#2C2E35"), s.Hex("#383A42")
+		t.Border = s.Hex("#2F3139")
+		t.Text, t.TextMuted = s.Hex("#ECEDF1"), s.Hex("#9195A1")
+		t.Accent, t.AccentHover, t.AccentPressed = s.Hex("#7D89FF"), s.Hex("#909AFF"), s.Hex("#6A76F0")
+		t.Danger = s.Hex("#FF6B6B")
 	} else {
 		g := groundNow()
 		// MyGo's own fields, selects and steppers are drawn on Surface
 		// within Border: white within a hairline, as the app's (fieldFace).
-		t.Background, t.Surface = ui.Hex(g.leaf), ui.Hex("#FFFFFF")
-		t.SurfaceHover, t.SurfacePressed = ui.Hex("#EEEFF3"), ui.Hex("#E3E5EA")
-		t.Border = ui.Hex("#DFE1E6")
-		t.Text, t.TextMuted = ui.Hex("#15161A"), ui.Hex("#6B6E78")
-		t.Accent, t.AccentHover, t.AccentPressed = ui.Hex("#4C5BF5"), ui.Hex("#3E4CE6"), ui.Hex("#3240CC")
-		t.Danger = ui.Hex("#D93F45")
+		t.Background, t.Surface = s.Hex(g.leaf), s.Hex("#FFFFFF")
+		t.SurfaceHover, t.SurfacePressed = s.Hex("#EEEFF3"), s.Hex("#E3E5EA")
+		t.Border = s.Hex("#DFE1E6")
+		t.Text, t.TextMuted = s.Hex("#15161A"), s.Hex("#6B6E78")
+		t.Accent, t.AccentHover, t.AccentPressed = s.Hex("#4C5BF5"), s.Hex("#3E4CE6"), s.Hex("#3240CC")
+		t.Danger = s.Hex("#D93F45")
 	}
-	t.AccentText = ui.Hex("#FFFFFF")
+	t.AccentText = s.Hex("#FFFFFF")
 	// Scroll bars are thin and faint until the pointer is on them.
 	t.ScrollbarStyle = ui.ScrollbarStyle{ThumbWidth: 4, TrackWidth: 10, Thumb: t.Text.Alpha(0.13), Hover: t.Text.Alpha(0.3), Active: t.Text.Alpha(0.4)}
-	t.Success = ui.Hex("#30A46C")
+	t.Success = s.Hex("#30A46C")
 	t.Radius = 8
 	t.Selection = t.Accent.Alpha(0.22)
 	t.Focus = t.Accent.Alpha(0.45)
@@ -945,11 +930,11 @@ func quietTheme(base *ui.Theme) *ui.Theme {
 
 // cardColor is the fill of a card: white, or, dark, lighter than the
 // tray it is in.
-func cardColor(t *ui.Theme) ui.Color {
+func cardColor(t *ui.Theme) s.Color {
 	if t.Dark {
-		return ui.Hex("#17181C")
+		return s.Hex("#17181C")
 	}
-	return ui.Hex("#FFFFFF")
+	return s.Hex("#FFFFFF")
 }
 
 // mapPalette are the colors maps take: coral, amber, green, blue, purple
@@ -958,7 +943,7 @@ var mapPalette = []string{"#E8684A", "#E8A13A", "#3DAA7D", "#3B8FE0", "#8B6FE0",
 
 // tinted is a color as a light fill and as a deep ink to write on it: a
 // chip of the color that reads.
-func tinted(t *ui.Theme, col ui.Color) (bg, ink ui.Color) {
+func tinted(t *ui.Theme, col s.Color) (bg, ink s.Color) {
 	if t.Dark {
 		return col.Alpha(0.22), col.MixOklab(t.Text, 0.45)
 	}
@@ -967,31 +952,31 @@ func tinted(t *ui.Theme, col ui.Color) (bg, ink ui.Color) {
 
 // tabGroup is a few tabs in a gray box, the one chosen raised on white,
 // as a segmented control; it gives the one clicked, else the one chosen.
-func tabGroup(c *ui.Context, key string, names []string, chosenTab int) int {
+func tabGroup(key string, names []string, chosenTab int) int {
+	c := ui.Current()
 	t := c.Theme()
-	out := chosenTab
-	well(ui.Row(c.Key(key)).Padding(2).Gap(2).Radius(radiusPill).Shrink(0), t).Children(func() {
+	out := picked(key, chosenTab)
+	well(ui.Row().Key(key).Style(s.Padding(2), s.Gap(2), s.Radius(radiusPill), s.NoShrink(true)), t).Children(func() {
 		for i, name := range names {
 			on := i == chosenTab
-			b := ui.Box(c.Key("tab:"+name)).Height(28).Padding(0, 14).Radius(radiusPill).Center().Cursor(ui.CursorPointer).Label(name).
-				Background(t.Text.Alpha(0))
+			b := ui.Box().Key("tab:"+name).Style(s.Height(28), s.Padding(0, 14), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+				Text.Alpha(0))).Label(name)
+
 			hoverLook(b)
-			if !on && b.Hovered() {
-				b.Background(t.Text.Alpha(0.05))
+			if !on {
+				b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 			}
-			if b.Clicked() {
-				out = i
-			}
+			b.OnClick(func() { pick(key, i) })
 			b.Children(func() {
 				if on {
-					slidePill(c, key, radiusPill)
-					b.ZIndex(-1) // under the others, which the pill slides behind
+					slidePill(key, radiusPill)
+					b.Style(s.ZIndex(-1)) // under the others, which the pill slides behind
 				}
-				txt := ui.Text(c, name).FontSize(textSmall).PassThrough()
+				txt := ui.Text(name).Style(s.FontSize(textSmall)).PassThrough(true)
 				if on {
-					txt.FontWeight(700)
+					txt.Style(s.FontWeight(700))
 				} else {
-					txt.TextColor(t.Text.MixOklab(t.TextMuted, 0.6))
+					txt.Style(s.TextColor(t.Text.MixOklab(t.TextMuted, 0.6)))
 				}
 			})
 		}
@@ -1001,37 +986,29 @@ func tabGroup(c *ui.Context, key string, names []string, chosenTab int) int {
 
 // addButton is a button that adds a part to a page: as ghostButton, in
 // the muted text, for a row of them is not what the page is about.
-func addButton(c *ui.Context, text, tip string) ui.Element {
-	t := c.Theme()
-	b := ui.Box(c.Key("add:"+text)).Padding(5, 10).Radius(radiusPill).Cursor(ui.CursorPointer).Label(text).Tooltip(tip).Shrink(0).
-		Background(t.Text.Alpha(0))
+func addButton(text, tip string) ui.Element {
+	b := ui.Box().Key("add:"+text).Style(s.Padding(5, 10), s.Radius(radiusPill), s.Cursor(s.CursorPointer), s.NoShrink(true), s.Background(s.Palette.
+		Text.Alpha(0))).Label(text).Tooltip(tip)
+
 	hoverLook(b)
-	col := t.TextMuted
-	switch {
-	case b.Pressed():
-		b.Background(t.Text.Alpha(0.1))
-		col = t.Text
-	case b.Hovered():
-		b.Background(t.Text.Alpha(0.06))
-		col = t.Text
-	}
-	b.Children(func() { ui.Text(c, text).FontSize(textSmall).TextColor(col).PassThrough() })
+	b.Style(s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.Text.Alpha(0.06)), s.TextColor(s.Palette.Text)), s.Pressed(s.Background(s.Palette.Text.Alpha(0.1)), s.TextColor(s.Palette.Text)))
+	b.Children(func() { ui.Text(text).Style(s.FontSize(textSmall)).PassThrough(true) })
 	return b
 }
 
 // emptyState says that a page or a list has nothing yet: an icon, a line,
 // a word on what to do, and, when act builds one, the key that does it.
-func emptyState(c *ui.Context, key, icon, title, sub string, act func()) {
+func emptyState(key, icon, title, sub string, act func()) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Column(c.Key("empty:"+key)).Padding(36, 20).Gap(6).AlignItems(ui.Center).FillWidth().
-		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 12}}).Children(func() {
-		kubaiIcon(c, icon, 64, false).Margin(0, 0, 6)
-		ui.Text(c, title).FontSize(textTitle).FontWeight(700).TextColor(ink2(t))
+	ui.Column().Key("empty:"+key).Style(s.Padding(36, 20), s.Gap(6), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+		kubaiIcon(icon, 64, false).Style(s.Margin(0, 0, 6))
+		ui.Text(title).Style(s.FontSize(textTitle), s.FontWeight(700), s.TextColor(ink2(t)))
 		if sub != "" {
-			ui.Text(c, sub).FontSize(textSmall).TextColor(t.TextMuted).LineHeight(1.5).MaxWidth(420).Wrap().TextAlign(ui.Center)
+			ui.Text(sub).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5), s.MaxWidth(420), s.TextAlign(s.Center))
 		}
 		if act != nil {
-			ui.Box(c).Margin(10, 0, 0).Children(act)
+			ui.Box().Style(s.Margin(10, 0, 0)).Children(act)
 		}
 	})
 }
@@ -1041,10 +1018,10 @@ var motionOff bool
 
 // skeleton stands for lines being read or written by the AI: pale bars
 // of the widths given (a part of the room each), which breathe.
-func skeleton(c *ui.Context, key string, widths ...float32) {
-	skeletonShapes(c, key, func(shade ui.Color) {
+func skeleton(key string, widths ...float32) {
+	skeletonShapes(key, func(shade s.Color) {
 		for i, w := range widths {
-			ui.Box(c.Key(i)).Height(11).WidthPercent(w * 100).Radius(6).Background(shade)
+			ui.Box().Key(i).Style(s.Height(11), s.Width(s.Percent(w*100)), s.Radius(6), s.Background(shade))
 		}
 	})
 }
@@ -1053,36 +1030,53 @@ func skeleton(c *ui.Context, key string, widths ...float32) {
 // shape: body builds pale shapes of the shade given, where and as large
 // as what will come, and they breathe together. What comes then takes
 // their places, and nothing moves.
-func skeletonShapes(c *ui.Context, key string, body func(shade ui.Color)) ui.Element {
-	t := c.Theme()
-	col := ui.Column(c.Key("skeleton:"+key)).Gap(9).Padding(4, 0).FillWidth().Label("正在载入")
-	lit := float32(1)
-	if !motionOff {
-		const beat = 900 * time.Millisecond
-		now := time.Now()
-		if (now.UnixMilli()/beat.Milliseconds())%2 == 1 {
-			lit = 0.45
-		}
-		c.After(beat - time.Duration(now.UnixNano())%beat)
-		lit = col.AnimateTo("breath", lit, ui.Animation{Duration: beat, NonMotion: true})
+func skeletonShapes(key string, body func(shade s.Color)) ui.Element {
+	col := ui.Column().Key("skeleton:"+key).Style(s.Gap(9), s.Padding(4, 0), s.Width(s.Fill)).Label("正在载入")
+	if !motionOff { // they breathe together: the column's opacity, in a loop
+		breath := ui.Loop(1800*time.Millisecond, ui.EaseInOut)
+		col.Style(s.Opacity(func() float32 { return 1 - 0.55*float32(math.Sin(math.Pi*float64(breath.Get()))) }))
 	}
-	return col.Children(func() { body(t.Text.Alpha(0.08 * lit)) })
+	return col.Children(func() { body(s.Palette.Text.Alpha(0.08)) })
 }
 
 // emptyNote says, under a part's heading, that the part has nothing yet.
-func emptyNote(c *ui.Context, text string) {
-	ui.Text(c, text).FontSize(textSmall).TextColor(c.Theme().TextMuted).Margin(2, 10, 10)
+func emptyNote(text string) {
+	ui.Text(text).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted)).Style(s.Margin(2, 10, 10))
 }
 
 // modal is a dialog over the dimmed window, as ui.Modal's, in the app's
 // look: large round corners, lifted well over the page.
-func modal(c *ui.Context, key string, open *bool, fn func()) ui.Element {
+func modal(key string, open *bool, fn func()) {
+	c := ui.Current()
 	if narrowLayout && !smallModals[key] { // a page of its own on a phone (phonePage)
-		return phonePage(c, key, open, fn)
+		phonePage(key, open, fn)
+		return
 	}
 	t := c.Theme()
-	return lifted(ui.Modal(c.Key(key), open, fn).Radius(radiusCard+2), t) // over the dimmed window, its edge drawn
+	w, _ := winSize(c)
+	ui.Dialog(bind(open), func(panel ui.Element) { // over the dimmed window, its edge drawn
+		// As wide as what it holds asks (modalRoom), within the window:
+		// MyGo 1.0's dialog is at most 560, and the settings ran past it.
+		lifted(observed(panel.Key(key).Style(s.Radius(radiusCard+2), s.MaxWidth(max(w-40, 280)), ui.Animate(nil))), t)
+		fn()
+	})
 }
+
+// windowFlag is the flag a window is open by, for a window open while
+// the app's state says so (the tour's step): the same from build to
+// build, so that the window put away (Escape, a press beside it) is seen
+// as the view is made anew, which it asks; set again once seen.
+func windowFlag(key string) *bool {
+	f := windowFlags[key]
+	if f == nil {
+		f = new(bool)
+		*f = true
+		windowFlags[key] = f
+	}
+	return f
+}
+
+var windowFlags = map[string]*bool{}
 
 // smallModals are the windows that stay windows on a phone: a few lines
 // and keys, which fit one there. The others are pages (phonePage).
@@ -1092,8 +1086,9 @@ var smallModals = map[string]bool{"tour": true, "apk-update": true, "merge": tru
 // the window's sides; on a phone a page's width (phonePage), or a small
 // window's 24 in. A width of the window less 80 left a page cut short of
 // a phone's side (the user's screenshot of the search, 0.108.7).
-func modalRoom(c *ui.Context, key string, most float32) float32 {
-	w, _ := c.Size()
+func modalRoom(key string, most float32) float32 {
+	c := ui.Current()
+	w, _ := winSize(c)
 	switch {
 	case narrowLayout && !smallModals[key]:
 		return w - 2*pagePad()
@@ -1105,13 +1100,13 @@ func modalRoom(c *ui.Context, key string, most float32) float32 {
 
 // modalClose is a window's ✕ at its head's end: none on a phone, whose
 // page has ‹ 返回 over it and the system's back.
-func modalClose(c *ui.Context, open *bool) {
+func modalClose(open *bool) {
 	if narrowLayout {
 		return
 	}
-	if iconButton(c, iconClose, "关闭", "关闭（Esc）", 28, true).Clicked() {
+	iconButton(iconClose, "关闭", "关闭（Esc）", 28, true).OnClick(func() {
 		*open = false
-	}
+	})
 }
 
 // sheetsOpen are the phone's sheets' flags, by the sheet (sheet).
@@ -1123,7 +1118,8 @@ var sheetsOpen = map[string]*bool{}
 // the window's foot over the page (mobile.Sheet), a finger pulling it
 // down and away, which close takes; a clip, which is read at length,
 // covers the page instead, under the way back to 收集 (phone.go).
-func sheet(c *ui.Context, key string, width float32, close func(), body func()) {
+func sheet(key string, width float32, close func(), body func()) {
+	c := ui.Current()
 	t := c.Theme()
 	if narrowLayout && key != "clip-sheet" {
 		// MyGo keeps a sheet's state by its flag's address: one flag a
@@ -1131,35 +1127,40 @@ func sheet(c *ui.Context, key string, width float32, close func(), body func()) 
 		open := sheetsOpen[key]
 		if open == nil {
 			open = new(bool)
+			*open = true
 			sheetsOpen[key] = open
 		}
-		*open = true
-		mobile.Sheet(c, open, mobile.SheetOptions{Detents: []float32{0.92}, Label: "详情"}, func() {
+		if !*open {
+			// Put away (back, a finger pulling it down): what it shows is
+			// let go, and the flag set for the next it shows. Set before
+			// it was read, it opened the sheet again at once (0.115).
+			*open = true
+			close()
+			touch()
+			return
+		}
+		mobile.Sheet(bind(open), mobile.SheetOptions{Detents: []float32{0.92}, Label: "详情"}, func() {
 			// The focus a sheet moves into it lands on it, not on its first
 			// field, which would bring the keyboard up over what is read.
-			ui.Column(c.Key(key)).Grow(1).Basis(0).MinHeight(0).FillWidth().Focusable().FocusRing(false).Children(body)
+			col := observed(ui.Column().Key(key).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false))
+			keepFocus(col, "sheet:"+key)
+			col.Children(body)
 		})
-		if !*open {
-			close()
-		}
 		return
 	}
 	if narrowLayout {
-		ui.Column(c.Key(key)).Absolute().Left(0).Top(0).Right(0).Bottom(0).ZIndex(12).Background(cardColor(t)).
-			Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{X: 24}}).Children(func() {
-			sheetBackTo(c, "收集", close) // a clip's: the one sheet that covers the page
-			ui.Column(c.Key("body")).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(body)
+		ui.Column().Key(key).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.ZIndex(12), s.Background(cardColor(t))).Children(func() {
+			sheetBackTo("收集", close) // a clip's: the one sheet that covers the page
+			ui.Column().Key("body").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Children(body)
 		})
 		return
 	}
-	sw, over := sheetWidth(c, key, width)
+	sw, over := sheetWidth(key, width)
 	if over { // a small window: over the page's right, its edge drawn, the page left as it is
-		floated(ui.Column(c.Key(key)).Absolute().Top(0).Right(0).Bottom(0).Width(sw).ZIndex(12).Background(cardColor(t)), t).
-			Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{X: 24}}).Children(body)
+		floated(ui.Column().Key(key).Style(s.Position(s.Absolute), s.Top(0), s.Right(0), s.Bottom(0), s.Width(sw), s.ZIndex(12), s.Background(cardColor(t))), t).Children(body)
 		return
 	}
-	ui.Column(c.Key(key)).Width(sw).Shrink(0).FillHeight().BorderWidth(0, 0, 0, 1).BorderColor(hairline(t)).
-		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{X: 24}}).Children(body)
+	ui.Column().Key(key).Style(s.Width(sw), s.NoShrink(true), s.Height(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(0, 0, 0, 1)).Children(body)
 }
 
 // sideBeside is the width of the left column as the page is built
@@ -1180,8 +1181,9 @@ func pageLeast(key string) float32 {
 // over the page: in a small window the page would keep less than
 // pageLeast beside it, and the two would not fit, the details running
 // out of the window (今天 at 900 points with a task chosen).
-func sheetWidth(c *ui.Context, key string, width float32) (float32, bool) {
-	w, _ := c.Size()
+func sheetWidth(key string, width float32) (float32, bool) {
+	c := ui.Current()
+	w, _ := winSize(c)
 	if sw := min(width, w*0.4); w-12-sideBeside-sw >= pageLeast(key) {
 		return sw, false
 	}
@@ -1190,8 +1192,8 @@ func sheetWidth(c *ui.Context, key string, width float32) (float32, bool) {
 
 // sheetTakes is the room a sheet of most width takes from the page
 // beside it: none when it lies over the page.
-func sheetTakes(c *ui.Context, key string, width float32) float32 {
-	if sw, over := sheetWidth(c, key, width); !over {
+func sheetTakes(key string, width float32) float32 {
+	if sw, over := sheetWidth(key, width); !over {
 		return sw
 	}
 	return 0
@@ -1199,20 +1201,22 @@ func sheetTakes(c *ui.Context, key string, width float32) float32 {
 
 // field is a part of the settings: its name, small, over a white card
 // that holds what body builds.
-func field(c *ui.Context, title string, body func()) ui.Element {
+func field(title string, body func()) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	return ui.Column(c.Key("field:" + title)).Gap(8).FillWidth().Children(func() {
-		partName(c, title).Margin(0, 6)
-		raise(ui.Column(c.Key("card")).Padding(16, 18).Gap(12).Radius(radiusCard).FillWidth(), t).Children(body)
+	return ui.Column().Key("field:"+title).Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
+		partName(title).Style(s.Margin(0, 6))
+		raise(ui.Column().Key("card").Style(s.Padding(16, 18), s.Gap(12), s.Radius(radiusCard), s.Width(s.Fill)), t).Children(body)
 	})
 }
 
 // button is the system's button in the app's look: a pill.
-func button(c *ui.Context, text string) ui.Element {
-	b := ui.Button(c, text).Radius(radiusPill).Padding(0, 14).MinHeight(30)
-	keyFace(b, c.Theme(), b.Hovered(), b.Pressed()) // a key's face, as the app's own (0.114)
-	if narrowLayout {                               // a finger's: 36 high, as the phone's other keys
-		b.MinHeight(36)
+func button(text string) ui.Element {
+	c := ui.Current()
+	b := ui.Button(text).Style(s.Radius(radiusPill), s.Padding(0, 14), s.MinHeight(30))
+	keyFace(b, c.Theme(), false) // a key's face, as the app's own (0.114)
+	if narrowLayout {            // a finger's: 36 high, as the phone's other keys
+		b.Style(s.MinHeight(36))
 	}
 	return b
 }
@@ -1220,51 +1224,50 @@ func button(c *ui.Context, text string) ui.Element {
 // rowsField is a part of the settings whose card holds rows (setRow),
 // one under another with a thin line between (setLine); note, if any, is
 // said small under the card.
-func rowsField(c *ui.Context, title, note string, body func()) ui.Element {
+func rowsField(title, note string, body func()) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	return ui.Column(c.Key("field:" + title)).Gap(8).FillWidth().Children(func() {
+	return ui.Column().Key("field:"+title).Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
 		if title != "" {
 			// A group's name, small and quiet, as a list's groups are named.
-			ui.Text(c, title).FontSize(textCaption).FontWeight(700).LetterSpacing(0.3).TextColor(t.TextMuted).Margin(0, 6)
+			ui.Text(title).Style(s.FontSize(textCaption), s.FontWeight(700), s.LetterSpacing(0.3), s.TextColor(s.Palette.TextMuted), s.Margin(0, 6))
 		}
-		raise(ui.Column(c.Key("card")).Padding(4, 18).Radius(radiusCard).FillWidth(), t).Children(body)
+		raise(ui.Column().Key("card").Style(s.Padding(4, 18), s.Radius(radiusCard), s.Width(s.Fill)), t).Children(body)
 		if note != "" {
-			ui.Text(c, note).FontSize(textCaption).TextColor(t.TextMuted).LineHeight(1.5).Wrap().Margin(0, 8)
+			ui.Text(note).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5), s.Margin(0, 8))
 		}
 	})
 }
 
 // setRow is a row of the settings: what it is, a word on it under its
 // name, and at its end what sets it.
-func setRow(c *ui.Context, title, sub string, control func()) {
-	setRowSays(c, title, sub, "", control)
+func setRow(title, sub string, control func()) {
+	setRowSays(title, sub, "", control)
 }
 
 // setRowSays is setRow with what is wrong with what was written in it,
 // said under its name as it is written (wrong == "" for nothing).
-func setRowSays(c *ui.Context, title, sub, wrong string, control func()) {
-	t := c.Theme()
-	row := ui.Row(c.Key("row:"+title)).MinHeight(52).Padding(10, 0).Gap(16).AlignItems(ui.Center).FillWidth()
+func setRowSays(title, sub, wrong string, control func()) {
+	row := ui.Row().Key("row:"+title).Style(s.MinHeight(52), s.Padding(10, 0), s.Gap(16), s.Align(s.Center), s.Width(s.Fill))
 	name := float32(0)
 	if narrowLayout { // on a phone, what sets it goes under its name where it has no room beside it
-		row.Wrap()
+		row.Style(s.Wrap(true))
 		name = 150
 	}
 	row.Children(func() {
-		ui.Column(c).Gap(2).Grow(1).Shrink(1).Basis(name).MinWidth(0).Children(func() {
-			ui.Text(c, title).FontSize(textBody) // a row's name is read, not shouted: regular, its word under it muted
+		ui.Column().Style(s.Gap(2), s.Grow(1), s.Shrink(1), s.Basis(name), s.MinWidth(0)).Children(func() {
+			ui.Text(title).Style(s.FontSize(textBody)) // a row's name is read, not shouted: regular, its word under it muted
 			switch {
 			case wrong != "":
-				ui.Text(c.Key("wrong"), wrong).FontSize(textSmall).TextColor(t.Danger).LineHeight(1.45).Wrap().
-					Transition(ui.ElementTransition{Duration: motionQuick, Ease: easeDetent, Enter: &ui.Motion{Y: -4}})
+				ui.Text(wrong).Key("wrong").Style(s.FontSize(textSmall), s.TextColor(s.Palette.Danger), s.LineHeight(1.45))
 			case sub != "":
-				ui.Text(c, sub).FontSize(textSmall).TextColor(t.TextMuted).LineHeight(1.45).Wrap()
+				ui.Text(sub).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.45))
 			}
 		})
 		if control != nil {
-			keys := ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0)
+			keys := ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true))
 			if narrowLayout { // a few to a line, as the screen holds them
-				keys.Wrap().GapY(8).Shrink(1).MinWidth(0)
+				keys.Style(s.Wrap(true)).Style(s.GapY(8)).Style(s.Shrink(1)).Style(s.MinWidth(0))
 			}
 			keys.Children(control)
 		}
@@ -1272,55 +1275,48 @@ func setRowSays(c *ui.Context, title, sub, wrong string, control func()) {
 }
 
 // setLine is the thin line between two rows of a card of the settings.
-func setLine(c *ui.Context) {
-	ui.Box(c).Height(1).FillWidth().Shrink(0).Background(hairline(c.Theme()))
+func setLine() {
+	c := ui.Current()
+	ui.Box().Style(s.Height(1), s.Width(s.Fill), s.NoShrink(true), s.Background(hairline(c.Theme())))
 }
 
 // area is a box to write several lines in, in the app's look: a pale
 // shade of the page with round corners, white with the accent's line and
 // halo while written in, as the one bar is.
-func area(c *ui.Context, value *string) ui.Element {
+func area(value *string) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	in := ui.TextAreaBase(c, value).Padding(10, 12).Radius(radiusRow+2).FillWidth().LineHeight(1.5).FontSize(textBody).
-		Background(cardColor(t)).Border(1, t.Text.Alpha(0.13))
+	in := textAreaBase(value).Style(s.Padding(10, 12), s.Radius(radiusRow+2), s.Width(s.Fill), s.LineHeight(1.5), s.FontSize(textBody), s.Background(cardColor(t)), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Text.Alpha(0.13)))
 	hoverLook(in)
-	switch {
-	case in.Focused():
-		focusHalo(in.Background(cardColor(t)), t)
-	case in.Hovered():
-		in.BorderColor(t.Text.Alpha(0.24))
-	}
+	in.Style(s.Hover(s.BorderColor(s.Palette.Text.Alpha(0.24))), s.Focused(s.Background(cardColor(t)), s.BorderWidth(1.5), s.BorderColor(t.Accent)))
 	return in
 }
 
 // well is a track (of tabs, of a segmented control): a pale block, which
 // the white pill chosen stands on.
 func well(el ui.Element, t *ui.Theme) ui.Element {
-	return el.Background(t.Text.Alpha(0.055))
+	return el.Style(s.Background(t.Text.Alpha(0.055)))
 }
 
 // jewel is the key that acts: the accent, flat; a shade deeper under the
 // pointer and when pressed.
 func jewel(b ui.Element, t *ui.Theme, enabled bool) ui.Element {
-	switch {
-	case !enabled:
-		return b.Background(t.Text.Alpha(0.14))
-	case b.Pressed():
-		return b.Background(t.AccentPressed)
-	case b.Hovered():
-		return b.Background(t.AccentHover)
+	if !enabled {
+		return b.Style(s.Background(t.Text.Alpha(0.14)))
 	}
-	return b.Background(t.Accent)
+	return b.Style(s.Background(t.Accent), s.Hover(s.Background(t.AccentHover)), s.Pressed(s.Background(t.AccentPressed)))
 }
 
 // escRest is where the focus goes when Escape is pressed while a field of
 // a pane is written in (app.escLeave): the field is left, and the next
 // Escape puts the pane away. MyGo takes the focus off a field only by
 // giving it to another thing.
-func (a *app) escRest(c *ui.Context) {
-	rest := ui.Box(c.Key("esc-rest")).Size(0, 0).Focusable().FocusRing(false).Label("详情")
+func (a *app) escRest() {
+	rest := ui.Box().Key("esc-rest").Style(s.Width(0), s.Height(0)).Focusable().FocusRing(false).Label("详情")
 	if a.escLeave {
 		a.escLeave = false
-		rest.Focus()
+		leaveField() // the field is not given the focus back as the view is made anew
+		rest.AutoFocus()
 	}
 }

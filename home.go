@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 )
@@ -13,18 +14,19 @@ import (
 
 // Colors of the kinds of things, muted.
 var (
-	tileBlue   = ui.Hex("#5B83C9")
-	tileOrange = ui.Hex("#D08A55")
-	tileGreen  = ui.Hex("#5FA37E")
-	tilePink   = ui.Hex("#C77796")
+	tileBlue   = style.Hex("#5B83C9")
+	tileOrange = style.Hex("#D08A55")
+	tileGreen  = style.Hex("#5FA37E")
+	tilePink   = style.Hex("#C77796")
 )
 
 // tile is an icon of a kind of thing, drawn as a line in a quiet shade of
 // its color: a hint of the color, no block of it.
-func tile(c *ui.Context, ic icon, col ui.Color, size float32) {
+func tile(ic icon, col style.Color, size float32) {
+	c := ui.Current()
 	t := c.Theme()
 	ink := col.MixOklab(t.TextMuted, 0.4)
-	ui.Box(c).Size(size, size).Shrink(0).PassThrough().
+	ui.Box().Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true)).PassThrough(true).
 		Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, size*0.72, ic, ink) })
 }
 

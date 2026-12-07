@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -14,10 +15,10 @@ import (
 
 // mapColors are the maps' colors (mapPalette), read once: a frame asks
 // for a map's color at every dot of it.
-var mapColors = func() []ui.Color {
-	var cols []ui.Color
+var mapColors = func() []s.Color {
+	var cols []s.Color
 	for _, hex := range mapPalette {
-		cols = append(cols, ui.Hex(hex))
+		cols = append(cols, s.Hex(hex))
 	}
 	return cols
 }()
@@ -25,7 +26,7 @@ var mapColors = func() []ui.Color {
 // mapColor is the color of the map at path. It looks at no file: a map
 // not open is as it was last read (indexed), which a tick brings up to
 // date.
-func (a *app) mapColor(path string) ui.Color {
+func (a *app) mapColor(path string) s.Color {
 	f := a.file
 	if path != a.path {
 		f = a.indexed(path)
@@ -34,7 +35,7 @@ func (a *app) mapColor(path string) ui.Color {
 		if i := slices.Index(mapPalette, f.Color); i >= 0 {
 			return mapColors[i]
 		}
-		return ui.Hex(f.Color)
+		return s.Hex(f.Color)
 	}
 	var h uint32 = 2166136261
 	for _, b := range []byte(mapName(path)) {
@@ -55,15 +56,16 @@ func (a *app) setMapColor(hex string) {
 func (a *app) mapColorMenu(m *ui.Menu) {
 	names := []string{"珊瑚", "琥珀", "青绿", "天蓝", "紫", "玫红"}
 	for i, hex := range mapPalette {
-		if m.Item(names[i]).Checked(a.file != nil && a.file.Color == hex).Chosen() {
+		m.Item(names[i]).Checked(a.file != nil && a.file.Color == hex).OnClick(func() {
+			defer touch()
 			a.later(func() { a.setMapColor(hex) })
-		}
+		})
 	}
 }
 
 // mapDot is a small dot of a map's color.
-func mapDot(c *ui.Context, col ui.Color, size float32) ui.Element {
-	return ui.Box(c).Size(size, size).Radius(size / 2).Background(col).Shrink(0).PassThrough()
+func mapDot(col s.Color, size float32) ui.Element {
+	return ui.Box().Style(s.Width(size), s.Height(size)).Style(s.Radius(size/2), s.Background(col), s.NoShrink(true)).PassThrough(true)
 }
 
 // mapSwitchMenu is the menu of the map's name: the maps opened last, to
@@ -79,22 +81,31 @@ func (a *app) mapSwitchMenu(m *ui.Menu) {
 		if a.starred(path) {
 			name = "★ " + name
 		}
-		if m.Item(name).Checked(path == a.path).Chosen() && path != a.path {
-			a.later(func() { _ = a.open(path) })
-		}
+		m.Item(name).Checked(path == a.path).OnClick(func() {
+			defer touch()
+			if path != a.path {
+				_ = a.open(path)
+			}
+		})
 	}
 	m.Separator()
-	if !onPhone && !a.second && m.Item("在新窗口打开这张导图").Chosen() {
-		path := a.path
-		a.later(func() { a.plat.OpenMapWindow(path) })
+	if !onPhone && !a.second {
+		m.Item("在新窗口打开这张导图").OnClick(func() {
+			defer touch()
+			path := a.path
+			a.later(func() { a.plat.OpenMapWindow(path) })
+		})
 	}
-	if m.Item("所有项目").Chosen() {
+	m.Item("所有项目").OnClick(func() {
+		defer touch()
 		a.later(a.showProjects)
-	}
-	if m.Item("搜索导图…").Shortcut(ui.Cmd, ui.KeyP).Chosen() {
+	})
+	m.Item("搜索导图…").Shortcut(ui.Cmd, ui.KeyP).OnClick(func() {
+		defer touch()
 		a.later(func() { a.openPalette(paletteMaps) })
-	}
-	if m.Item("新建导图").Shortcut(ui.Cmd, ui.KeyN).Chosen() {
+	})
+	m.Item("新建导图").Shortcut(ui.Cmd, ui.KeyN).OnClick(func() {
+		defer touch()
 		a.later(a.newMap)
-	}
+	})
 }

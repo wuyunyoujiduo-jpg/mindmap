@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -44,7 +45,8 @@ var taskLists = []struct {
 const todayWidth = 760
 
 // tasksView is 今天, the tasks' page.
-func (a *app) tasksView(c *ui.Context) {
+func (a *app) tasksView() {
+	c := ui.Current()
 	a.tasks.rowsWas, a.tasks.rowsNow = a.tasks.rowsNow, a.tasks.rowsWas[:0]
 	a.mods = c.Modifiers() // ⌘ or ⇧ with a click chooses several (taskpick.go)
 	// The day shown follows midnight where it was today: the app left open
@@ -76,7 +78,7 @@ func (a *app) tasksView(c *ui.Context) {
 	// under them, cut from them by a band; in a wide window beside them, in
 	// a column of its own, the tasks' column wider for the room there is.
 	band := a.tasks.view == tasksToday && a.tasks.onMap == ""
-	roomy := band && a.todayRoom(c) >= railRoom
+	roomy := band && a.todayRoom() >= railRoom
 	// A task chosen in the list has its details beside the list: what
 	// waits gives its column up and is under the tasks meanwhile. It stood
 	// between the two, the user found, the details of a task a column away
@@ -86,7 +88,7 @@ func (a *app) tasksView(c *ui.Context) {
 	// With room, the list is a table: a column for a task's project and
 	// one for its day, named once over them.
 	plain := a.tasks.view == tasksWaiting || a.tasks.view == tasksReview || a.tasks.view == tasksAgents // a page of its own, not a list of tasks
-	a.tasks.table = !calendar && !plain && a.todayRoom(c) >= tableRoom
+	a.tasks.table = !calendar && !plain && a.todayRoom() >= tableRoom
 	listWidth := float32(todayWidth)
 	switch {
 	case a.tasks.sel != "" && !rail && !calendar:
@@ -97,78 +99,78 @@ func (a *app) tasksView(c *ui.Context) {
 	case roomy:
 		listWidth = 920
 	}
-	ui.Row(c.Key("tasks")).Grow(1).AlignItems(ui.Stretch).Label("任务").Children(func() {
-		ui.Column(c).Grow(3).Basis(0).MinWidth(0).Children(func() {
-			top := pageColumn(c, "tasks-top", false)
+	ui.Row().Key("tasks").Style(style.Grow(1), style.Align(style.Stretch)).Label("任务").Children(func() {
+		ui.Column().Style(style.Grow(3), style.Basis(0), style.MinWidth(0)).Children(func() {
+			top := pageColumn("tasks-top", false)
 			if !calendar {
-				top.MaxWidth(listWidth + 56) // one calm column, as what is under it
+				top.Style(style.MaxWidth(listWidth + 56)) // one calm column, as what is under it
 			}
 			top.Children(func() {
-				a.tasksHead(c, all)
+				a.tasksHead(all)
 				if !plain && !narrowLayout { // a phone's is the bar at the window's foot (phoneBar)
-					a.tasksAdd(c, now) // onto the day chosen; a list's, onto its own
+					a.tasksAdd(now) // onto the day chosen; a list's, onto its own
 				}
 			})
 			if calendar {
-				ui.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Margin(10, 0, 0).Children(func() {
+				ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Width(style.Fill)).Style(style.Margin(10, 0, 0)).Children(func() {
 					switch a.tasks.view {
 					case tasksWeek:
-						a.weekView(c, items)
+						a.weekView(items)
 					case tasksDay:
 						if narrowLayout {
-							a.phoneWeek(c)
+							a.phoneWeek()
 						}
-						a.hoursView(c, items, []time.Time{today(a.tasks.day)})
+						a.hoursView(items, []time.Time{today(a.tasks.day)})
 					default:
-						a.monthView(c, items)
+						a.monthView(items)
 					}
 				})
 				return
 			}
 			// One column, read down: what is to do, by its lists, then what was
 			// written down and waits for a place.
-			ui.Scroll(c.Key(fmt.Sprint("today-scroll:", a.tasks.view))).Grow(1).Basis(0).MinHeight(0).Children(func() {
+			scrollView().Key(fmt.Sprint("today-scroll:", a.tasks.view)).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 				foot := float32(40)
 				if band && !rail {
 					foot = 22
 				}
-				pageColumn(c, "tasks-column", false).MaxWidth(listWidth+56).Padding(4, pagePad(), foot).Gap(6).Children(func() {
+				pageColumn("tasks-column", false).Style(style.MaxWidth(listWidth+56), style.Gap(6)).Style(style.Padding(4, pagePad(), foot)).Children(func() {
 					// Which list shows is chosen in the left column (todaySide).
 					if a.tasks.view == tasksWaiting {
-						a.homeWaiting(c)
+						a.homeWaiting()
 						return
 					}
 					if a.tasks.view == tasksReview {
-						a.weekReview(c, all)
+						a.weekReview(all)
 						return
 					}
 					if a.tasks.view == tasksAgents {
-						a.agentsView(c)
+						a.agentsView()
 						return
 					}
 					if band { // what the agents reported since it was last looked at
-						a.agentsLine(c)
-						a.diaLine(c)
+						a.agentsLine()
+						a.diaLine()
 					}
-					a.taskList(c, items)
+					a.taskList(items)
 				})
 				if band && !rail {
-					a.waitingBand(c, items)
+					a.waitingBand(items)
 				}
 			})
 		})
 		if rail {
-			a.waitingRail(c, items)
+			a.waitingRail(items)
 		}
 		if a.picking() {
 			if items := a.pickedItems(all); len(items) > 1 {
-				sheet(c, "task-sheet", 400, a.unpick, func() { a.pickedSheet(c, items) })
+				sheet("task-sheet", 400, a.unpick, func() { a.pickedSheet(items) })
 			}
 		}
 		for _, it := range all {
 			if it.key() == a.tasks.sel && !a.picking() {
 				// The task chosen, in a sheet over the page's right.
-				sheet(c, "task-sheet", 400, func() { a.saveTaskDrafts(); a.tasks.sel, a.tasks.draftOf = "", "" }, func() { a.taskDetail(c, it) })
+				sheet("task-sheet", 400, func() { a.saveTaskDrafts(); a.tasks.sel, a.tasks.draftOf = "", "" }, func() { a.taskDetail(it) })
 			}
 		}
 	})
@@ -176,7 +178,8 @@ func (a *app) tasksView(c *ui.Context) {
 
 // tasksHead is the tasks' heading: the map whose tasks show, the weeks or
 // months to go through, and how they show.
-func (a *app) tasksHead(c *ui.Context, all []taskItem) {
+func (a *app) tasksHead(all []taskItem) {
+	c := ui.Current()
 	now := a.now()
 	th := c.Theme()
 	// The day, large, and under it how it stands; at the end what narrows
@@ -188,12 +191,12 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 	// What is at its end stands level with the day's name, as in the draft
 	// (0.114): under it the strip of figures takes the page's width.
 	var under func() // the strip of figures, under the whole head (0.114)
-	head := line(c.Key("tasks-head")).MinHeight(64).Padding(16, 0, 12).Gap(10).AlignItems(ui.Start).Shrink(0).FillWidth().DragWindow()
+	head := line().Key("tasks-head").Style(style.MinHeight(64)).Style(style.Padding(16, 0, 12)).Style(style.Gap(10)).Style(style.Align(style.Start)).Style(style.NoShrink(true)).Style(style.Width(style.Fill)).DragWindow()
 	if narrowLayout {
-		head.AlignItems(ui.Stretch).MinHeight(0).Padding(2, 0, 8)
+		head.Style(style.Align(style.Stretch)).Style(style.MinHeight(0)).Style(style.Padding(2, 0, 8))
 	}
 	head.Children(func() {
-		ui.Column(c).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
+		ui.Column().Style(style.Gap(3), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(func() {
 			name := "今天"
 			for _, l := range taskLists {
 				if l.view == a.tasks.view {
@@ -215,34 +218,34 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 			if a.tasks.onMap != "" {
 				name = mapName(a.tasks.onMap)
 			}
-			ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
-				ui.Text(c, name).FontSize(26).FontWeight(700).LetterSpacing(-0.7).LineHeight(1.2).NoWrap()
+			ui.Row().Style(style.Gap(10), style.Align(style.End)).Children(func() {
+				ui.Text(name).Style(style.FontSize(26), style.FontWeight(700), style.LetterSpacing(-0.7), style.LineHeight(1.2), style.NoWrap(true))
 				if path := a.tasks.onMap; path != "" { // a project's tasks: the way to its map, and to its record
 					record := a.tasks.view == tasksAgents
 					if record {
-						ui.Text(c, "项目记录").FontSize(textBody).TextColor(ink2(th)).Margin(0, 0, 4).NoWrap()
+						ui.Text("项目记录").Style(style.FontSize(textBody), style.TextColor(ink2(th)), style.NoWrap(true)).Style(style.Margin(0, 0, 4))
 					}
-					ui.Row(c).Gap(4).Margin(0, 0, 2).Children(func() {
-						if textLink(c, "打开导图 ›", "打开导图").Clicked() {
+					ui.Row().Style(style.Gap(4)).Style(style.Margin(0, 0, 2)).Children(func() {
+						textLink("打开导图 ›", "打开导图").OnClick(func() {
 							a.later(func() { _ = a.open(path) })
-						}
+						})
 						switch {
 						case record:
-							if textLink(c, "任务 ›", "看这个项目的任务").Clicked() {
+							textLink("任务 ›", "看这个项目的任务").OnClick(func() {
 								a.tasks.view = tasksAll
-							}
+							})
 						case len(a.mapFile(path).LogOrNil()) > 0:
-							if textLink(c, "项目记录 ›", "AI 在这个项目上做过什么、定过什么").Clicked() {
+							textLink("项目记录 ›", "AI 在这个项目上做过什么、定过什么").OnClick(func() {
 								a.later(func() { a.showAgents(path) })
-							}
+							})
 						}
 					})
 					return
 				}
 				// The day in the monospace, with its week of the year (0.114).
 				_, wk := now.ISOWeek()
-				mono(ui.Text(c, fmt.Sprintf("%s · %s · W%02d", now.Format("2006-01-02"), weekdays[now.Weekday()], wk)).FontSize(textSmall).TextColor(th.TextMuted)).
-					Margin(0, 0, 5).NoWrap()
+				mono(ui.Textf("%s · %s · W%02d", now.Format("2006-01-02"), weekdays[now.Weekday()], wk).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))).
+					Style(style.Margin(0, 0, 5)).Style(style.NoWrap(true))
 			})
 			if path := a.tasks.onMap; path != "" {
 				open, done := 0, 0
@@ -257,8 +260,8 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 				}
 				if a.tasks.view != tasksAgents { // the record's figures head its own page
 					under = func() {
-						figureStrip(c, []figureCell{{figure{open, "要做"}, toneInk}, {figure{done, "做完"}, toneDone}}, nil)
-						meter(c, "meter", done, open+done)
+						figureStrip([]figureCell{{figure{open, "要做"}, toneInk}, {figure{done, "做完"}, toneDone}}, nil)
+						meter("meter", done, open+done)
 					}
 				}
 				return
@@ -284,9 +287,9 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 			// The day's end: what is left of it gone through (wrapup.go).
 			if a.tasks.view == tasksToday && len(due) > 0 && !narrowLayout {
 				tail = func() {
-					if accentLink(c, "收工", "收工", "把今天没做完的逐条安排好：做完、明天、下周一、放回项目或不做了").Clicked() {
+					accentLink("收工", "收工", "把今天没做完的逐条安排好：做完、明天、下周一、放回项目或不做了").OnClick(func() {
 						a.later(a.startWrapUp)
-					}
+					})
 				}
 			}
 			// What waits for a place is counted where it is gone to (the
@@ -300,12 +303,12 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 				for i, f := range cells {
 					figs[i] = f.figure
 				}
-				figures(c, figs...).Margin(6, 0, 0).Label(said)
+				figures(figs...).Style(style.Margin(6, 0, 0)).Label(said)
 				return
 			}
 			under = func() {
-				figureStrip(c, cells, tail).Label(said)
-				meter(c, "meter", doneN, len(due)+doneN)
+				figureStrip(cells, tail).Label(said)
+				meter("meter", doneN, len(due)+doneN)
 			}
 		})
 		if narrowLayout {
@@ -321,18 +324,18 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 			if a.tasks.view != tasksToday && a.tasks.view != tasksDay {
 				return // of today's list alone: 等着归位 and 本周回顾 showed it, chosen as 列表
 			}
-			ui.Row(c.Key("tasks-mode-row")).FillWidth().Margin(4, 0, 0).Children(func() {
-				if m := segmented(c, "tasks-mode", "列表或日程", []string{"列表", "日程"}, mode); m != mode {
+			ui.Row().Key("tasks-mode-row").Style(style.Width(style.Fill)).Style(style.Margin(4, 0, 0)).Children(func() {
+				if m := segmented("tasks-mode", "列表或日程", []string{"列表", "日程"}, mode); m != mode {
 					a.tasks.view = []int{tasksToday, tasksDay}[m]
 				}
 			})
 			return
 		}
 		if a.cfg.HideTree { // with no left column, the map to narrow by is here
-			a.taskMapMenu(c, all)
+			a.taskMapMenu(all)
 		}
 		if a.tasks.view == tasksWeek || a.tasks.view == tasksMonth || a.tasks.view == tasksDay {
-			a.calendarNav(c)
+			a.calendarNav()
 		}
 		if !a.tasks.ofDay() { // how today shows: on another list it would say 列表 chosen of a list it is not
 			return
@@ -346,23 +349,24 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 		case tasksMonth:
 			mode = 3
 		}
-		if m := tabGroup(c, "tasks-mode", []string{"列表", "日", "周", "月"}, mode); m != mode {
+		if m := tabGroup("tasks-mode", []string{"列表", "日", "周", "月"}, mode); m != mode {
 			a.tasks.view = []int{tasksToday, tasksDay, tasksWeek, tasksMonth}[m]
 		}
 
 	})
 	if under != nil {
-		ui.Column(c.Key("tasks-figures")).Gap(8).FillWidth().Shrink(0).Margin(0, 0, 14).Children(under)
+		ui.Column().Key("tasks-figures").Style(style.Gap(8), style.Width(style.Fill), style.NoShrink(true)).Style(style.Margin(0, 0, 14)).Children(under)
 	}
 }
 
 // tasksAdd is the line to add a task, which says the day and the
 // priority it reads as it is written.
-func (a *app) tasksAdd(c *ui.Context, now time.Time) {
+func (a *app) tasksAdd(now time.Time) {
+	c := ui.Current()
 	t := c.Theme()
-	box := captureBox(c, "tasks-add")
+	box := captureBox("tasks-add")
 	box.Children(func() {
-		glyph(c, iconPlus, 15, t.Accent)
+		glyph(iconPlus, 15, style.Palette.Accent)
 		// The day a line with none goes on, said where it is not today's
 		// list's own: the calendars each have one, and the week's was
 		// nowhere to be read.
@@ -374,27 +378,29 @@ func (a *app) tasksAdd(c *ui.Context, now time.Time) {
 		case tasksMonth:
 			ph = "添加任务，不写日期就记在" + dayLabel(*day, now)
 		}
-		in := ui.TextInputBase(c.Key("task-add"), &a.tasks.add).Placeholder(ph).FontSize(textBody + 1).Grow(1).Label("添加任务")
-		captureFocus(c, box, in)
+		in := textInputBase(&a.tasks.add).Placeholder(ph).Key("task-add").Style(style.FontSize(textBody+1), style.Grow(1)).Label("添加任务")
+		captureFocus(box, in)
 		// What the line says, as it is written: its day and time, how it
 		// repeats, its priority, each as it will be kept (readTaskLine).
 		if strings.TrimSpace(a.tasks.add) != "" {
 			tl := readTaskLine(a.tasks.add, now, day, "", "")
 			if when := tl.day(now); when != "" {
-				pill(c, when, t.Background, t.Text)
+				pill(when, style.Palette.Background, style.Palette.Text)
 			}
 			if tl.repeat != nil {
-				pill(c, tl.repeat.Label(), t.Background, t.Text)
+				pill(tl.repeat.Label(), style.Palette.Background, style.Palette.Text)
 			}
 			if tl.prio != model.PriorityNone {
-				pill(c, tl.prio.Label(), t.Background, taskPriorityColor(t, tl.prio))
+				pill(tl.prio.Label(), style.Palette.Background, taskPriorityColor(t, tl.prio))
 			}
 		}
-		if in.Submitted() && strings.TrimSpace(a.tasks.add) != "" {
-			line := a.tasks.add
-			a.tasks.add = ""
-			a.later(func() { a.addTask(line, day) })
-		}
+		fieldEnds(in, nil, func() {
+			if strings.TrimSpace(a.tasks.add) != "" {
+				line := a.tasks.add
+				a.tasks.add = ""
+				a.addTask(line, day)
+			}
+		}, nil)
 	})
 }
 
@@ -422,7 +428,7 @@ func (a *app) addDay(now time.Time) *time.Time {
 }
 
 // taskMapMenu chooses the map whose tasks show alone, as TickTick's lists.
-func (a *app) taskMapMenu(c *ui.Context, items []taskItem) {
+func (a *app) taskMapMenu(items []taskItem) {
 	open := map[string]int{}
 	for _, it := range items {
 		if countsAsTask(it) {
@@ -433,17 +439,19 @@ func (a *app) taskMapMenu(c *ui.Context, items []taskItem) {
 	if a.tasks.onMap != "" {
 		label = mapName(a.tasks.onMap)
 	}
-	dropButton(c, "tasks-map", label, "按导图筛选", "只看一张导图的任务").Menu(func(m *ui.Menu) {
-		if m.Item("全部导图").Checked(a.tasks.onMap == "").Chosen() {
+	dropButton("tasks-map", label, "按导图筛选", "只看一张导图的任务").Menu(func(m *ui.Menu) {
+		m.Item("全部导图").Checked(a.tasks.onMap == "").OnClick(func() {
+			defer touch()
 			a.tasks.onMap = ""
-		}
+		})
 		m.Separator()
 		for _, fi := range a.files {
 			if n := open[fi.Path]; n > 0 || a.tasks.onMap == fi.Path {
 				path := fi.Path
-				if m.Item(fmt.Sprintf("%s  %d", mapName(path), n)).Checked(a.tasks.onMap == path).Chosen() {
+				m.Item(fmt.Sprintf("%s  %d", mapName(path), n)).Checked(a.tasks.onMap == path).OnClick(func() {
+					defer touch()
 					a.chooseMap(path)
-				}
+				})
 			}
 		}
 	})
@@ -451,7 +459,8 @@ func (a *app) taskMapMenu(c *ui.Context, items []taskItem) {
 
 // calendarNav goes back and forth by a day, a week or a month, and back to
 // today.
-func (a *app) calendarNav(c *ui.Context) {
+func (a *app) calendarNav() {
+	c := ui.Current()
 	t := c.Theme()
 	step := func(n int) {
 		switch a.tasks.view {
@@ -476,26 +485,26 @@ func (a *app) calendarNav(c *ui.Context) {
 	default:
 		label = fmt.Sprintf("%d年%d月", d.Year(), d.Month())
 	}
-	ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-		if iconButton(c, iconBack, "上一个", "往前", 26, true).Clicked() {
+	ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
+		iconButton(iconBack, "上一个", "往前", 26, true).OnClick(func() {
 			step(-1)
-		}
-		ui.Text(c, label).FontSize(textBody).FontWeight(700).MinWidth(120).TextAlign(ui.Center)
-		if iconButton(c, iconForward, "下一个", "往后", 26, true).Clicked() {
+		})
+		ui.Text(label).Style(style.FontSize(textBody), style.FontWeight(700), style.MinWidth(120), style.TextAlign(style.Center))
+		iconButton(iconForward, "下一个", "往后", 26, true).OnClick(func() {
 			step(1)
-		}
-		if ghostButton(c, "今天", "回到今天").Clicked() {
+		})
+		ghostButton("今天", "回到今天").OnClick(func() {
 			a.tasks.day = today(a.now())
-		}
+		})
 	})
 	// ← and → go back and forth, while nothing is written in.
 	if !c.FocusTakesText() && a.tasks.draft == nil {
-		if c.Shortcut(0, ui.KeyLeft) {
+		ui.Shortcut(0, ui.KeyLeft, func() {
 			step(-1)
-		}
-		if c.Shortcut(0, ui.KeyRight) {
+		})
+		ui.Shortcut(0, ui.KeyRight, func() {
 			step(1)
-		}
+		})
 	}
 	_ = t
 }
@@ -503,7 +512,8 @@ func (a *app) calendarNav(c *ui.Context) {
 // taskList is the lists: today (with what is overdue), the next 7 days a
 // day each, all by when, a project's, the inbox, what is late, what is
 // done.
-func (a *app) taskList(c *ui.Context, items []taskItem) {
+func (a *app) taskList(items []taskItem) {
+	c := ui.Current()
 	t := c.Theme()
 	now := a.now()
 	day := today(now)
@@ -676,17 +686,17 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 	for _, g := range groups {
 		empty = empty && len(g.items) == 0
 	}
-	ui.Box(c.Key(fmt.Sprint("task-list:", a.tasks.view))).FillWidth().Children(func() {
-		ui.Column(c).Padding(6, 0, 8).Gap(10).FillWidth().Children(func() {
+	ui.Box().Key(fmt.Sprint("task-list:", a.tasks.view)).Style(style.Width(style.Fill)).Children(func() {
+		ui.Column().Style(style.Padding(6, 0, 8)).Style(style.Gap(10), style.Width(style.Fill)).Children(func() {
 			if empty && len(done) == 0 {
-				emptyState(c, "tasks", "circle-check", "没有要做的事", "在上面写一句加任务，或在导图里把主题设为任务、给它一个日期", nil)
+				emptyState("tasks", "circle-check", "没有要做的事", "在上面写一句加任务，或在导图里把主题设为任务、给它一个日期", nil)
 				return
 			}
 			if a.tasks.view == tasksInbox {
-				a.placeBar(c, len(groups[0].items))
+				a.placeBar(len(groups[0].items))
 			}
 			if a.tasks.table {
-				taskTableHead(c, a.tasks.onMap != "")
+				taskTableHead(a.tasks.onMap != "")
 			}
 			for _, g := range groups {
 				// Empty, a group of a day still shows, quietly: a place to drop
@@ -701,41 +711,39 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 				}
 				// The whole group, its heading and its tasks, takes a task
 				// dropped on it, to its day.
-				box := tray(c, "group:"+g.title)
+				box := tray("group:" + g.title)
 				if g.drop != nil {
 					a.dropTaskAt(box, *g.drop, dropDayAlone)
 				}
 				folded := len(g.items) > 0 && slices.Contains(a.cfg.TasksFolded, g.title)
 				box.Children(func() {
-					ui.Row(c).Height(32).Padding(6, 8, 0).Gap(6).AlignItems(ui.Center).FillWidth().Children(func() {
+					ui.Row().Style(style.Height(32), style.Gap(6), style.Align(style.Center), style.Width(style.Fill)).Style(style.Padding(6, 8, 0)).Children(func() {
 						// A day of rest's name is on the ground of rest, as its
 						// column of the week is (restDay).
 						if g.day != nil && restDay(*g.day) {
-							ui.Box(c.Key("rest")).Absolute().Top(6).Left(0).Right(0).Bottom(0).Radius(radiusSmall).Background(restFill(t)).PassThrough()
+							ui.Box().Key("rest").Style(style.Position(style.Absolute), style.Top(6), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radiusSmall), style.Background(restFill(t))).PassThrough(true)
 						}
 						// A group's name is small and quiet: the tasks are what is read.
-						col := t.TextMuted
+						col := style.Palette.TextMuted
 						switch {
 						case g.danger:
-							col = t.Danger
+							col = style.Palette.Danger
 						case len(g.items) == 0:
 							col = faint(t)
 						}
 						// Its name, with what it holds, folds it and unfolds it,
 						// a chevron before them saying which.
-						name := ui.Row(c.Key("fold")).Gap(5).AlignItems(ui.Center).Radius(radiusSmall).Padding(2, 4).Margin(0, 0, 0, -4)
+						name := ui.Row().Key("fold").Style(style.Gap(5), style.Align(style.Center), style.Radius(radiusSmall), style.Padding(2, 4), style.Margin(0, 0, 0, -4))
 						if len(g.items) > 0 {
 							word := "收起"
 							if folded {
 								word = "展开"
 							}
-							name.Cursor(ui.CursorPointer).Label(word + g.title).Tooltip(word)
-							if name.Hovered() {
-								name.Background(t.Text.Alpha(0.04))
-							}
-							if name.Clicked() {
+							name.Style(style.Cursor(style.CursorPointer)).Label(word + g.title).Tooltip(word)
+							name.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.04))))
+							name.OnClick(func() {
 								a.foldTasks(g.title, !folded)
-							}
+							})
 						}
 						name.Children(func() {
 							if len(g.items) > 0 {
@@ -743,52 +751,50 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 								if folded {
 									ic = iconForward
 								}
-								glyph(c, ic, 10, col)
+								glyph(ic, 10, col)
 							}
-							mono(ui.Text(c, g.title).FontSize(11).FontWeight(600).LetterSpacing(0.8).TextColor(col).PassThrough())
+							mono(ui.Text(g.title).Style(style.FontSize(11), style.FontWeight(600), style.LetterSpacing(0.8), style.TextColor(col)).PassThrough(true))
 							if len(g.items) > 0 {
 								ncol := faint(t)
 								if g.danger {
 									ncol = col
 								}
-								mono(ui.Text(c, fmt.Sprintf("%02d", len(g.items))).FontSize(11).TextColor(ncol).PassThrough())
+								mono(ui.Textf("%02d", len(g.items)).Style(style.FontSize(11), style.TextColor(ncol)).PassThrough(true))
 							}
 						})
 						// A hairline runs on from its name to the row's end
 						// (0.114's look), of the danger's tint for what is late.
 						rule := hairline(t)
 						if g.danger {
-							rule = t.Danger.Alpha(0.2)
+							rule = style.Palette.Danger.Alpha(0.2)
 						}
-						ui.Box(c.Key("rule")).Height(1).Grow(1).Basis(0).MinWidth(12).Background(rule).PassThrough()
+						ui.Box().Key("rule").Style(style.Height(1), style.Grow(1), style.Basis(0), style.MinWidth(12), style.Background(rule)).PassThrough(true)
 						if g.day != nil {
-							holidayMark(c, *g.day)
+							holidayMark(*g.day)
 						}
 						if g.danger && len(g.items) > 0 {
 							// What is late is put on today in one go, as TickTick's 顺延.
 							items := g.items
-							move := ui.Box(c.Key("postpone")).Height(24).Padding(0, 8).Radius(radiusSmall).Center().Cursor(ui.CursorPointer).Shrink(0).
-								Label("顺延到今天").Tooltip(fmt.Sprintf("把这 %d 件逾期的任务都改到今天", len(items))).
-								Background(t.Accent.Alpha(0))
+							move := ui.Box().Key("postpone").Style(style.Height(24), style.Padding(0, 8), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.NoShrink(true), style.Background(style.Palette.
+								Accent.Alpha(0))).Label("顺延到今天").Tooltip(fmt.Sprintf("把这 %d 件逾期的任务都改到今天", len(items)))
+
 							hoverLook(move)
-							if move.Hovered() {
-								move.Background(t.Accent.Alpha(0.09))
-							}
-							if move.Clicked() {
+							move.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.09))))
+							move.OnClick(func() {
 								a.later(func() { a.postponeToToday(items) })
-							}
+							})
 							move.Children(func() {
-								ui.Text(c, "顺延到今天").FontSize(textCaption).FontWeight(700).TextColor(t.Accent).NoWrap().PassThrough()
+								ui.Text("顺延到今天").Style(style.FontSize(textCaption), style.FontWeight(700), style.TextColor(style.Palette.Accent), style.NoWrap(true)).PassThrough(true)
 							})
 						}
 					})
 					if len(g.items) > 0 && !folded {
 						if view == tasksDone {
-							a.doneRows(c, "rows", view, g.items)
+							a.doneRows("rows", view, g.items)
 						} else {
-							listCard(c, "rows").Children(func() {
+							listCard("rows").Children(func() {
 								for _, it := range g.items {
-									a.taskRow(c, it, g.danger)
+									a.taskRow(it, g.danger)
 								}
 							})
 						}
@@ -796,30 +802,30 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 				})
 			}
 			if len(done) > 0 {
-				tray(c, "done-tray").Children(func() {
-					head := ui.Row(c.Key("group:done")).Height(34).Padding(0, 10, 2).Gap(6).AlignItems(ui.Center).FillWidth().Cursor(ui.CursorPointer).
+				tray("done-tray").Children(func() {
+					head := ui.Row().Key("group:done").Style(style.Height(34), style.Gap(6), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer)).Style(style.Padding(0, 10, 2)).
 						Label(fmt.Sprintf("已完成 %d", len(done)))
-					if head.Clicked() {
+					head.OnClick(func() {
 						a.tasks.showDone = !a.tasks.showDone
-					}
+					})
 					head.Children(func() {
 						// As a group's head (0.114): its name and count in the
 						// monospace, a hairline on to the word that opens it.
-						mono(ui.Text(c, "已完成").FontSize(11).FontWeight(600).LetterSpacing(0.8).TextColor(t.TextMuted))
-						mono(ui.Text(c, fmt.Sprintf("%02d", len(done))).FontSize(11).TextColor(faint(t)))
-						ui.Box(c).Height(1).Grow(1).Basis(0).MinWidth(12).Background(hairline(t)).PassThrough()
+						mono(ui.Text("已完成").Style(style.FontSize(11), style.FontWeight(600), style.LetterSpacing(0.8), style.TextColor(style.Palette.TextMuted)))
+						mono(ui.Textf("%02d", len(done)).Style(style.FontSize(11), style.TextColor(faint(t))))
+						ui.Box().Style(style.Height(1), style.Grow(1), style.Basis(0), style.MinWidth(12), style.Background(hairline(t))).PassThrough(true)
 						word := "展开"
 						if a.tasks.showDone {
 							word = "收起"
 						}
-						ui.Text(c, word).FontSize(textSmall).TextColor(t.TextMuted)
+						ui.Text(word).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))
 					})
 					if a.tasks.showDone {
-						a.doneRows(c, "done-rows", view, done)
+						a.doneRows("done-rows", view, done)
 					}
 				})
 			}
-			a.taskKeys(c, func(yield func(taskItem) bool) {
+			a.taskKeys(func(yield func(taskItem) bool) {
 				for _, g := range groups {
 					for _, it := range g.items {
 						if view == tasksDone && !it.done() {
@@ -856,8 +862,8 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 				if len(done) > 0 {
 					foot += fmt.Sprintf(" · 做完 %d 件", len(done))
 				}
-				ui.Row(c).Height(36).Padding(0, 8).AlignItems(ui.Center).FillWidth().Children(func() {
-					mono(ui.Text(c, foot).FontSize(11).TextColor(faint(t)))
+				ui.Row().Style(style.Height(36), style.Padding(0, 8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+					mono(ui.Text(foot).Style(style.FontSize(11), style.TextColor(faint(t))))
 				})
 			}
 		})

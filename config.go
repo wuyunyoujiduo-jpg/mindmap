@@ -115,6 +115,14 @@ type config struct {
 	SyncBranch string `json:"syncBranch,omitempty"`
 	SyncToken  string `json:"syncToken,omitempty"`
 	SyncOff    bool   `json:"syncOff,omitempty"`
+	// SyncKind is where the sync keeps them: "github", the repository, or
+	// "webdav", a WebDAV folder (坚果云's, 0.115) at SyncDAV, reached with
+	// SyncDAVUser and its password (坚果云's 应用密码, not the login's);
+	// "" is GitHub when SyncRepo is set (as before 0.115), else WebDAV.
+	SyncKind        string `json:"syncKind,omitempty"`
+	SyncDAV         string `json:"syncDAV,omitempty"`
+	SyncDAVUser     string `json:"syncDAVUser,omitempty"`
+	SyncDAVPassword string `json:"syncDAVPassword,omitempty"`
 	// SyncStateOut is set once the sync's state of before 0.105.2, kept in
 	// the maps folder, was looked for and moved out of it (syncState): it
 	// is looked for that once, in the folder the app had then. Found

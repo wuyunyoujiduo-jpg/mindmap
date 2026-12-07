@@ -57,11 +57,11 @@ func TestDragIntoFolder(t *testing.T) {
 	if !ok1 || !ok2 {
 		t.Fatal("no map or folder")
 	}
-	tt.Press(src.X+20, src.Y+src.H/2)
+	tt.Press(ui.Point{X: src.X + 20, Y: src.Y + src.H/2}, 0)
 	for i := 1; i <= 10; i++ {
-		tt.Move(src.X+20, src.Y+src.H/2+(dst.Y-src.Y)*float32(i)/10)
+		tt.MoveTo(ui.Point{X: src.X + 20, Y: src.Y + src.H/2 + (dst.Y-src.Y)*float32(i)/10})
 	}
-	tt.Release(dst.X+20, dst.Y+dst.H/2)
+	tt.Release(ui.Point{X: dst.X + 20, Y: dst.Y + dst.H/2})
 	tt.Frame()
 	if filepath.Dir(a.path) != dir {
 		t.Fatalf("map at %q", a.path)
@@ -284,7 +284,7 @@ func TestWideProjectsAndWall(t *testing.T) {
 	if tt.HasText("接下来的任务") {
 		t.Fatal("the rail shows in an ordinary window")
 	}
-	tt.SetSize(2000, 1000)
+	tt.Resize(2000, 1000)
 	tt.Frame()
 	tt.Frame()
 	for _, want := range []string{"接下来的任务", "最近在做", "任务 写周报"} {

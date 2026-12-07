@@ -1,21 +1,20 @@
 package main
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 )
 
 // dropOnFolder takes a map dropped on a row into the folder dir.
+// While a map is dragged over the row, it shows in the accent.
 func (a *app) dropOnFolder(row ui.Element, dir string) {
-	if d, ok := ui.Drop[fileDrag](row); ok && d.Path != "" {
-		a.later(func() { a.moveMap(d.Path, dir) })
-	}
-}
-
-// draggedOver tells whether a map is dragged over a row.
-func draggedOver(row ui.Element) bool {
-	d, over := ui.DragOver[fileDrag](row)
-	return over && d.Path != ""
+	dropped(row, func(d fileDrag) {
+		if d.Path != "" {
+			a.later(func() { a.moveMap(d.Path, dir) })
+		}
+	})
+	dropLook(row, func(d fileDrag) bool { return d.Path != "" }, s.Background(s.Palette.Accent.Alpha(0.16)))
 }
 
 // The kinds the list of 资料 shows (app.libKind).

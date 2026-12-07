@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 )
@@ -32,17 +33,17 @@ type writeCard struct {
 	inline                  bool                   // one line with its tools at its end, growing down as it is written
 }
 
-func (a *app) writeCard(c *ui.Context, w writeCard) {
+func (a *app) writeCard(w writeCard) {
+	c := ui.Current()
 	t := c.Theme()
-	box := ui.Column(c.Key(w.key)).Radius(radiusCard).Padding(10, 10, 8, 14).Gap(2).FillWidth().Shrink(0).
-		Background(cardColor(t)).Border(1.5, t.Text.Alpha(0)).Transition(easeLook)
+	box := ui.Column().Key(w.key).Style(style.Radius(radiusCard), style.Padding(10, 10, 8, 14), style.Gap(2), style.Width(style.Fill), style.NoShrink(true), style.Background(cardColor(t)), style.BorderWidth(1.5), style.BorderColor(style.Palette.
+		Text.Alpha(0))).Style(easeLook)
 	if w.inline {
-		box.Radius(radiusPill).Padding(2.5, 4.5, 2.5, 12.5).Gap(0).MinHeight(36).Justify(ui.Center)
+		box.Style(style.Radius(radiusPill)).Style(style.Padding(2.5, 4.5, 2.5, 12.5)).Style(style.Gap(0)).Style(style.MinHeight(36)).Style(style.Justify(style.Center))
 	}
 	if w.over {
 		// It floats: come forward from the line it was, its edge drawn.
-		floated(box.NoShadow(), t).Transition(ui.ElementTransition{Animation: &springMove,
-			Enter: &ui.Motion{Y: -4, Scale: 0.97}})
+		floated(box.Style(style.Shadow(style.BoxShadow{})), t)
 	}
 	// What a #, an @ or a [[ at the words' end offers: a list under the
 	// card, as at a caret in a clip's words (offerList).
@@ -86,43 +87,60 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 		if w.lines > 0 {
 			lines = w.lines
 		}
-		keep := false
-		input := func() {
-			in := ui.TextAreaBase(c.Key(w.key+"-input"), w.draft).Lines(lines, 6).
-				Placeholder(w.placeholder).FontSize(textTitle).LineHeight(1.5).FillWidth().Label(w.label)
-			if w.inline {
-				in.FontSize(textBody).Grow(1).Basis(0).MinWidth(60).Margin(0, 0, 4.5)
+		save := func() {
+			if strings.TrimSpace(*w.draft) != "" {
+				w.save()
+				touch()
 			}
+		}
+		input := func() {
+			field := textAreaBase(w.draft).Lines(lines, 6).Placeholder(w.placeholder)
 			if w.paste != nil {
-				in.OnPaste(w.paste)
+				field.OnPaste(w.paste)
+			}
+			in := field.Key(w.key+"-input").
+				Style(style.FontSize(textTitle), style.LineHeight(1.5), style.Width(style.Fill)).Label(w.label)
+			if w.inline {
+				in.Style(style.FontSize(textBody)).Style(style.Grow(1)).Style(style.Basis(0)).Style(style.MinWidth(60)).Style(style.Margin(0, 0, 4.5))
 			}
 			if !w.over { // what floats is told by its flat edge (lifted)
-				captureFocus(c, box, in)
+				captureFocus(box, in)
 			}
-			if w.focused != nil && in.Focused() {
+			focused := fieldFocused(w.draft)
+			if w.focused != nil && focused {
 				w.focused()
 			}
-			p.focused = in.Focused()
-			in.HandleInput(func(ev ui.InputEvent) bool {
-				return ev.Kind == ui.InputKeyDown && p.key(ev.Key, ev.Mods, take)
-			})
-			if w.esc != nil && !offering && in.Shortcut(0, ui.KeyEscape) {
-				w.esc()
-			}
-			if a.writeRefocus == w.key {
-				a.writeRefocus = ""
-				in.Focus()
-			}
-			keep = in.Shortcut(ui.Cmd, ui.KeyEnter)
+			p.focused = focused
+			// The keys of what is offered come first (OnKey runs the last
+			// given first: given after Return's, this one).
 			if w.enterSaves {
-				in.HandleInput(func(ev ui.InputEvent) bool {
-					if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEnter && ev.Mods&ui.Shift == 0 {
+				in.OnKey(func(ev ui.KeyEvent) bool {
+					if ev.Key == ui.KeyEnter && ev.Mods&ui.Shift == 0 {
 						a.later(w.save)
+						touch()
 						return true
 					}
 					return false
 				})
 			}
+			in.OnKey(func(ev ui.KeyEvent) bool {
+				if p.key(ev.Key, ev.Mods, take) {
+					touch()
+					return true
+				}
+				return false
+			})
+			if w.esc != nil && !offering {
+				in.OnShortcut(0, ui.KeyEscape, func() {
+					defer touch()
+					w.esc()
+				})
+			}
+			if a.writeRefocus == w.key {
+				a.writeRefocus = ""
+				in.AutoFocus()
+			}
+			in.OnShortcut(ui.Cmd, ui.KeyEnter, save)
 		}
 		text := strings.TrimSpace(*w.draft)
 		size := float32(32)
@@ -131,23 +149,25 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 		}
 		tools := func() {
 			tool := func(key, mark string, ic icon, tip string, click func()) {
-				b := ui.Box(c.Key(key)).Size(size, size).Radius(radiusPill).Center().Cursor(ui.CursorPointer).Label(key).Tooltip(tip).
-					Background(t.Text.Alpha(0))
+				b := ui.Box().Key(key).Style(style.Width(size), style.Height(size)).Style(style.Radius(radiusPill), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
+					Text.Alpha(0))).Label(key).Tooltip(tip)
+
 				hoverLook(b)
-				ink := t.TextMuted
-				if b.Hovered() {
-					b.Background(t.Text.Alpha(0.05))
-					ink = t.Text
+				b.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
+				ink := style.Palette.TextMuted
+				if hovered(b) {
+					ink = style.Palette.Text
 				}
-				if b.Clicked() {
+				b.OnClick(func() {
 					click()
 					a.writeRefocus = w.key // writing goes on
-				}
+					touch()
+				})
 				b.Children(func() {
 					if mark != "" {
-						ui.Text(c, mark).FontSize(16).FontWeight(700).TextColor(ink).PassThrough()
+						ui.Text(mark).Style(style.FontSize(16), style.FontWeight(700), style.TextColor(ink)).PassThrough(true)
 					} else {
-						glyph(c, ic, 17, ink)
+						glyph(ic, 17, ink)
 					}
 				})
 			}
@@ -168,7 +188,7 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 				})
 			})
 			if !w.inline {
-				ui.Box(c).Width(1).Height(16).Margin(0, 4).Background(hairline(t))
+				ui.Box().Style(style.Width(1), style.Height(16), style.Margin(0, 4), style.Background(hairline(t)))
 			}
 			tool("加粗", "B", 0, "加粗：在要加粗的字前后各加一次（**粗体**）", func() { *w.draft += "**" })
 			tool("圆点列表", "", iconLevels, "列表：每行一个点", func() { line("- ") })
@@ -182,7 +202,7 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 				line(fmt.Sprintf("%d. ", n))
 			})
 			if !w.inline {
-				ui.Box(c).Width(1).Height(16).Margin(0, 4).Background(hairline(t))
+				ui.Box().Style(style.Width(1), style.Height(16), style.Margin(0, 4), style.Background(hairline(t)))
 			}
 			tool("引用", "[[", 0, "链接到随记、资料、导图、导图里的主题或 AI 技能：写 [[ 再写几个字，从列出的里面选", func() { add("[[") })
 			if a.listener != nil && w.key == "home-line" { // a phone's (voice.go)
@@ -201,45 +221,39 @@ func (a *app) writeCard(c *ui.Context, w writeCard) {
 		sendKey := func() {
 			// What it does, not the key that does it too: the keys are the
 			// cheat sheet's (shortcuts), and a phone has none.
-			send := ui.Box(c.Key("send")).Size(52-(32-size)*2, size).Shrink(0).Radius(radiusPill).Center().Label(w.sendLabel).Tooltip(cmpOr(w.sendLabel, "记下")).
-				Background(t.Text.Alpha(0.12)).Transition(easeLook)
+			send := ui.Box().Key("send").Style(style.Width(52-(32-size)*2), style.Height(size)).Style(style.NoShrink(true), style.Radius(radiusPill), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
+				Text.Alpha(0.12))).Label(w.sendLabel).Tooltip(cmpOr(w.sendLabel, "记下")).
+				Style(easeLook)
 			press(send, 0.94)
 			if text != "" {
-				jewel(send, t, true).Cursor(ui.CursorPointer)
-				if send.Clicked() {
-					keep = true
-				}
+				jewel(send, t, true).Style(style.Cursor(style.CursorPointer))
+				send.OnClick(save)
 				press(send, 0.94)
 			}
-			send.Children(func() { glyph(c, iconSend, 16, ui.Hex("#FFFFFF")) })
+			send.Children(func() { glyph(iconSend, 16, style.Hex("#FFFFFF")) })
 		}
 		if w.inline {
 			// One row, the tools at the foot of the words as these grow;
 			// what is offered for a tag or a reference comes under it.
-			ui.Row(c.Key("tools")).Gap(2).AlignItems(ui.End).FillWidth().Children(func() {
+			ui.Row().Key("tools").Style(style.Gap(2), style.Align(style.End), style.Width(style.Fill)).Children(func() {
 				input()
-				ui.Row(c.Key("reads")).Height(size).AlignItems(ui.Center).Shrink(0).Children(reads)
+				ui.Row().Key("reads").Style(style.Height(size), style.Align(style.Center), style.NoShrink(true)).Children(reads)
 				tools()
-				ui.Box(c).Width(4)
+				ui.Box().Style(style.Width(4))
 				sendKey()
 			})
 		} else {
 			input()
-			ui.Row(c.Key("tools")).Gap(6).AlignItems(ui.Center).FillWidth().Wrap().GapY(4).Children(func() {
+			ui.Row().Key("tools").Style(style.Gap(6), style.Align(style.Center), style.Width(style.Fill), style.Wrap(true), style.GapY(4)).Children(func() {
 				tools()
 				reads()
-				ui.Spacer(c)
+				ui.Spacer()
 				sendKey()
 			})
 		}
-		if keep && text != "" {
-			a.later(w.save)
-		}
 	})
 	if p.focused && p.offerOf != "" {
-		a.offerList(c, w.key, p, func(list ui.Element) ui.Element {
-			return list.AttachTo(box, ui.AnchorBottomLeft, ui.AnchorTopLeft).Margin(6, 0)
-		}, take)
+		a.offerList(w.key, p, box, ui.Placement{Offset: 6}, take)
 	}
 }
 
@@ -340,8 +354,7 @@ func (a *app) resolveRefs(text string) string {
 // noteText shows a note's words: as they are, or, where they are marked
 // (bold, lists), as the marks say; the notes it refers to are under the
 // words, each going to its note.
-func (a *app) noteText(c *ui.Context, text string, size float32, lines int) {
-	t := c.Theme()
+func (a *app) noteText(text string, size float32, lines int) {
 	var refs []*library.Clip
 	for _, m := range clipRef.FindAllStringSubmatch(text, -1) {
 		if cl := a.lib.Find(m[1]); cl != nil && !slices.Contains(refs, cl) {
@@ -352,25 +365,22 @@ func (a *app) noteText(c *ui.Context, text string, size float32, lines int) {
 	switch {
 	case body == "":
 	case noteHasMarks(body): // as noteMarked tells, read off the text (memos.go)
-		markdownView(c.Key("marked"), body, size)
+		markdownView(body, size)
 	default:
-		ui.Text(c, body).FontSize(size).LineHeight(1.65).Wrap().MaxLines(lines).FillWidth()
+		ui.Text(body).Style(style.FontSize(size), style.LineHeight(1.65), style.MaxLines(lines), style.Width(style.Fill))
 	}
 	for _, cl := range refs {
-		b := ui.Row(c.Key("ref:" + cl.ID)).Gap(6).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label("前往引用 " + refName(cl)).Tooltip("打开这条")
-		ink := t.TextMuted
-		if b.Hovered() {
-			ink = t.Accent
-		}
-		if b.Clicked() {
+		b := ui.Row().Key("ref:"+cl.ID).Style(style.Gap(6), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label("前往引用 " + refName(cl)).Tooltip("打开这条")
+		b.Style(style.TextColor(style.Palette.TextMuted), style.Hover(style.TextColor(style.Palette.Accent)))
+		b.OnClick(func() {
 			a.later(func() {
 				a.openList(kindAll, "")
 				a.libSel = cl.ID
 			})
-		}
+		})
 		b.Children(func() {
-			ui.Text(c, "↗").FontSize(textSmall).TextColor(ink)
-			ui.Text(c, cl.Label()).FontSize(textSmall).TextColor(ink).SingleLine().Shrink(1).MinWidth(0)
+			ui.Text("↗").Style(style.FontSize(textSmall))
+			ui.Text(cl.Label()).Style(style.FontSize(textSmall), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})
 	}
 	// The topics, maps and skills it links to, each going there.
@@ -383,17 +393,14 @@ func (a *app) noteText(c *ui.Context, text string, size float32, lines int) {
 			continue
 		}
 		_, label := a.linkLabel(link)
-		b := ui.Row(c.Key("ref:" + link)).Gap(6).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label("前往链接 " + label).Tooltip(tip)
-		ink := t.TextMuted
-		if b.Hovered() {
-			ink = t.Accent
-		}
-		if b.Clicked() {
+		b := ui.Row().Key("ref:"+link).Style(style.Gap(6), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label("前往链接 " + label).Tooltip(tip)
+		b.Style(style.TextColor(style.Palette.TextMuted), style.Hover(style.TextColor(style.Palette.Accent)))
+		b.OnClick(func() {
 			a.later(func() { a.openLink(link) })
-		}
+		})
 		b.Children(func() {
-			ui.Text(c, "↗").FontSize(textSmall).TextColor(ink)
-			ui.Text(c, label).FontSize(textSmall).TextColor(ink).SingleLine().Shrink(1).MinWidth(0)
+			ui.Text("↗").Style(style.FontSize(textSmall))
+			ui.Text(label).Style(style.FontSize(textSmall), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})
 	}
 }

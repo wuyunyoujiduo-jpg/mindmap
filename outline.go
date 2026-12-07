@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -58,63 +59,72 @@ func outlineRows(d *model.Document) []outlineRow {
 // first row. The line with the focus stays built when it is scrolled away
 // (the list sees to that), and a line the focus is sent to that is not
 // built is scrolled to, where the focus finds it.
-func (a *app) outlineView(c *ui.Context) {
+func (a *app) outlineView() {
 	rows := outlineRows(a.doc)
 	if a.outlineBlock && (a.outlineIndex(rows, a.outlineAnchor) < 0 || a.outlineIndex(rows, a.outlineEnd) < 0) {
 		a.outlineBlock = false // lines deleted, or folded away
 	}
 	// Where the lines were drawn: those built in the last frame, and no
 	// others.
-	was := a.outlineRowAt
-	a.outlineRowAt = make(map[string]ui.Rect, len(was))
-	st := a.outlineList(a.doc.ID)
-	if f := a.outlineFocus; f != a.outlineFocusWas {
-		a.outlineFocusWas = f
-		if _, built := was[f]; !built && f != "" && f != outlineBlockFocus {
-			if i := a.outlineIndex(rows, f); i >= 0 {
-				st.ScrollIntoView(i + 1)
-			} else if f == a.doc.Root.ID {
-				st.ScrollIntoView(0)
-			}
-		}
+	// The lines built when the views were made last: one the focus goes
+	// to that is not is scrolled to.
+	was := outlineEls
+	outlineEls = make(map[string]ui.Element, len(was))
+	ids := make([]string, 0, len(rows)+1)
+	at := make(map[string]int, len(rows)+1)
+	ids = append(ids, a.doc.Root.ID)
+	at[a.doc.Root.ID] = 0 // the heading, the first row
+	for i, r := range rows {
+		at[r.node.ID] = i + 1
+		ids = append(ids, r.node.ID)
 	}
-	root := a.doc.Root
-	list := ui.List(c.Key("outline:"+a.doc.ID), st, len(rows)+1).Grow(1).Padding(32, 0).Gap(4).ObserveInput(a.stepEnds).
-		ItemKey(func(i int) any {
-			if i == 0 {
-				return root.ID
-			}
-			return rows[i-1].node.ID
-		}).
-		FocusBind(&a.outlineFocus, outlineBlockFocus).Label("大纲")
-	a.outlineBlockKeys(list, rows)
-	// Where the pointer is, in the window, which a line dragged from
-	// selects to: the list sees it move over the other lines.
-	if _, y, ok := list.PointerPosition(); ok {
-		a.outlineDragY = list.Bounds().Y + y
-	}
-	a.outlineDragSeen = false
-	list.Rows(func(r ui.ListRow) {
-		c := r.Context
+	// A row is as wide as the list, a width it is given: the list
+	// measures a row at the width its content asks, and a text area asks
+	// for none, its words measured a few a line and its line too high
+	// (MyGo 1.0's List).
+	rowW := boxOf("outline-list").W
+	list := ui.List(ids, func(id string) string { return id }, func(id string, _ ui.ListRow) {
+		i := at[id]
 		// The lines are a column in the page's middle, as wide as reads
 		// well, each row its part of it.
-		ui.Box(c).FillWidth().Children(func() {
+		row := ui.Box().Style(s.Width(s.Fill))
+		if rowW > 0 {
+			row.Style(s.Width(rowW))
+		}
+		row.Children(func() {
 			side := float32(40)
 			if narrowLayout {
 				side = pagePad()
 			}
-			ui.Column(c).Padding(0, side).Gap(4).MaxWidth(860).Margin(0, ui.Auto).FillWidth().Children(func() {
-				if r.Index == 0 {
-					a.outlineHead(c, len(rows) == 0)
+			ui.Column().Style(s.Padding(0, side), s.Gap(4), s.MaxWidth(860), s.Margin(0, s.AutoMargin), s.Width(s.Fill)).Children(func() {
+				if i == 0 {
+					a.outlineHead(len(rows) == 0)
 					return
 				}
-				a.outlineLine(c.Key(rows[r.Index-1].node.ID), rows, r.Index-1)
+				a.outlineLine(rows, i-1)
 			})
 		})
 	})
-	a.outlineDrag(c, rows)
+	// The line written in stays built scrolled away, as the list made
+	// anew would lose it, and the focus with it, at the next key; and the
+	// line the focus is sent to is built wherever it is, its focus
+	// scrolling the list to it (focusAs).
+	f := a.outlineFocus
+	if f != a.outlineFocusWas && focusHad[&a.outlineFocus] == f || f == outlineBlockFocus {
+		a.outlineFocusWas = f // it is on it
+	}
+	if i, ok := at[f]; ok && (f != a.outlineFocusWas || was[f].Valid()) {
+		kept := []int{i}
+		list.Keep(func() []int { return kept })
+	}
+	list.TrackScroll(a.outlineList(a.doc.ID))
+	list.Key("outline:"+a.doc.ID).Style(s.Grow(1), s.Padding(32, 0), s.Gap(4)).ObserveInput(a.stepEnds).Label("大纲")
+	keepBox("outline-list", list.Element)
+	focusAs(list.Element, &a.outlineFocus, outlineBlockFocus)
+	a.outlineBlockKeys(list.Element, rows)
+	a.outlineDrag()
 	if narrowLayout {
-		a.outlineKeys(c)
+		a.outlineKeys()
 	}
 }
 
@@ -122,7 +132,8 @@ func (a *app) outlineView(c *ui.Context) {
 // none of them: a row over the keyboard while a line is written in, to
 // put it out or in, up or down among its own, make it a task, and be done
 // (Shift-Tab, Tab, ⌘↑, ⌘↓ beside the page).
-func (a *app) outlineKeys(c *ui.Context) {
+func (a *app) outlineKeys() {
+	c := ui.Current()
 	n, _ := a.doc.Find(a.outlineFocus)
 	if n == nil || n == a.doc.Root {
 		return
@@ -132,12 +143,11 @@ func (a *app) outlineKeys(c *ui.Context) {
 	step := func(fn func()) {
 		a.later(func() { a.mutate("", fn); a.outlineFocus = id })
 	}
-	ui.Row(c.Key("outline-keys")).Height(48).Padding(0, 12, 0, 6).Gap(2).AlignItems(ui.Center).Shrink(0).FillWidth().
-		Background(ground(t)).BorderWidth(1, 0, 0, 0).BorderColor(hairline(t)).Label("大纲的键").Children(func() {
+	ui.Row().Key("outline-keys").Style(s.Height(48), s.Padding(0, 12, 0, 6), s.Gap(2), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill), s.Background(ground(t)), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Label("大纲的键").Children(func() {
 		key := func(label string, ic icon, do func()) {
-			if iconButton(c, ic, label, label, 44, true).Clicked() {
+			iconButton(ic, label, label, 44, true).OnClick(func() {
 				do()
-			}
+			})
 		}
 		key("反缩进", iconBack, func() { step(func() { _ = a.doc.Outdent(id) }) })
 		key("缩进", iconForward, func() { step(func() { _ = a.doc.Indent(id) }) })
@@ -148,52 +158,55 @@ func (a *app) outlineKeys(c *ui.Context) {
 			task = "取消任务"
 		}
 		key(task, iconCheck, func() { a.later(func() { a.toggleTask(n); a.outlineFocus = id }) })
-		ui.Spacer(c)
-		if accentButton(c, "完成", "写完了，收起键盘").Clicked() {
+		ui.Spacer()
+		accentButton("完成", "写完了，收起键盘").OnClick(func() {
 			a.outlineFocus = ""
-		}
+		})
 	})
 }
 
-// outlineList is the list of a canvas's outline: where it is scrolled to,
+// outlineList is where the list of a canvas's outline is scrolled to,
 // each canvas its own.
-func (a *app) outlineList(id string) *ui.ListState {
+func (a *app) outlineList(id string) *ui.ScrollState {
 	if a.outlineLists == nil || len(a.outlineLists) > 64 && a.outlineLists[id] == nil { // of canvases long left
-		a.outlineLists = map[string]*ui.ListState{}
+		a.outlineLists = map[string]*ui.ScrollState{}
 	}
 	if a.outlineLists[id] == nil {
-		a.outlineLists[id] = &ui.ListState{}
+		a.outlineLists[id] = ui.NewScrollState()
 	}
 	return a.outlineLists[id]
 }
 
 // outlineHead is the outline's first row: the root as a heading, and,
 // with no line under it, how to write the first.
-func (a *app) outlineHead(c *ui.Context, empty bool) {
-	t := c.Theme()
+func (a *app) outlineHead(empty bool) {
 	root := a.doc.Root
-	title := root.Title
-	head := ui.Box(c).Padding(0, 0, 4)
+	title := a.outlineWords(root)
+	head := ui.Box().Style(s.Padding(0, 0, 4))
 	head.Children(func() {
-		in := ui.TextInputBase(c.Key("outline-root"), &title).FontSize(26).FontWeight(700).LetterSpacing(-0.7).FillWidth().
-			Placeholder("中心主题").FocusBind(&a.outlineFocus, root.ID)
-		if in.Changed() {
-			a.mutate("title:"+root.ID, func() { root.Title = title })
-		}
-		if in.Focused() {
-			a.selected = root.ID
-		}
-		if in.Submitted() || in.Shortcut(0, ui.KeyDown) {
+		down := func() {
+			defer touch()
 			if len(root.Children) == 0 {
 				a.outlineAdd(root.ID, true)
 			} else {
 				a.outlineFocus = root.Children[0].ID
 			}
 		}
+		ti := textInputBase(title).Placeholder("中心主题").OnSubmit(down)
+		in := ti.Key("outline-root").Style(s.FontSize(26), s.FontWeight(700), s.LetterSpacing(-0.7), s.Width(s.Fill))
+		focusAs(in, &a.outlineFocus, root.ID)
+		in.OnChange(func() {
+			defer touch()
+			a.mutate("title:"+root.ID, func() { root.Title = *title })
+		})
+		if a.outlineFocus == root.ID {
+			a.selected = root.ID
+		}
+		in.OnShortcut(0, ui.KeyDown, down)
 	})
-	ui.Box(c).Height(8)
+	ui.Box().Style(s.Height(8))
 	if empty {
-		ui.Text(c, "在标题后另起一行，写下第一行").TextColor(t.TextMuted).Margin(8, 14)
+		ui.Text("在标题后另起一行，写下第一行").Style(s.TextColor(s.Palette.TextMuted), s.Margin(8, 14))
 	}
 }
 
@@ -206,135 +219,208 @@ func (a *app) outlineHead(c *ui.Context, empty bool) {
 // list's edge, the row is built no more, and the drag ended there, the
 // selection no longer growing. While it is not built, the press lasts
 // till the pointer is let go (outlineLetGo).
-func (a *app) outlineDrag(c *ui.Context, rows []outlineRow) {
-	from := a.outlineDragFrom
-	if from == "" {
+//
+// The line's field hears the drag (outlineLineDrag), and the lines it
+// selects show it at once (outlineLive). The views are made anew only as
+// it is let go (bridge.go's held), when this ends it: there, or, the line
+// it began on gone from view, wherever.
+func (a *app) outlineDrag() {
+	if a.outlineDragFrom == "" || held() {
 		return
 	}
-	if !a.outlineDragSeen {
-		a.outlinePressed = !a.outlineLetGo && a.outlineIndex(rows, from) >= 0
+	a.outlineDragFrom, a.outlineLetGo = "", false
+	a.later(func() { outlineLive.Set(outlineSpan{}) }) // not in the making: after it
+	if a.outlineBlock {
+		a.outlineFocus = outlineBlockFocus // the drag ended: the lines take the keys
 	}
-	// Up to where it was let go: the pointer's place may come a frame
-	// after the press it moves with.
-	block := a.outlineBlock
-	if over := a.outlineRowUnder(a.outlineDragY); over != "" && over != from {
-		a.outlineSelect(rows, from, over)
-	} else if over == from && a.outlineBlock {
-		a.outlineBlock, a.multi, a.selected = false, nil, from
+}
+
+// outlineSpan is what a drag from a line selects as it goes: the rows
+// from lo to hi, once it has said (set).
+type outlineSpan struct {
+	lo, hi   int
+	set, any bool
+}
+
+// What the outline keeps outside the views made anew: each line's words,
+// by its topic, so that its field stays the same field to the bridge (its
+// caret kept); the lines built, whose places outlineRects reads; and the
+// lines a drag selects, shown as it goes.
+var (
+	outlineWordsOf = map[string]*string{}
+	outlineEls     = map[string]ui.Element{}
+	outlineLive    = ui.NewSignal(outlineSpan{})
+)
+
+// outlineWords is the words of the field of n's line, as its title says.
+func (a *app) outlineWords(n *model.Node) *string {
+	p := outlineWordsOf[n.ID]
+	if p == nil {
+		if len(outlineWordsOf) > 4096 {
+			clear(outlineWordsOf)
+		}
+		p = new(string)
+		outlineWordsOf[n.ID] = p
 	}
-	if !a.outlinePressed {
-		a.outlineDragFrom, a.outlineLetGo = "", false
-		if a.outlineBlock {
-			a.outlineFocus = outlineBlockFocus // the drag ended: the lines take the keys
+	*p = n.Title
+	if a.outlineFocus != n.ID && focusField == p {
+		leaveField() // the focus went to another line: this one does not take it back
+	}
+	return p
+}
+
+// outlineRects reads where the lines built are, in the window.
+func (a *app) outlineRects() {
+	a.outlineRowAt = make(map[string]ui.Rect, len(outlineEls))
+	for id, el := range outlineEls {
+		if el.Valid() {
+			a.outlineRowAt[id] = el.Bounds()
 		}
 	}
-	if a.outlineBlock != block {
-		c.Invalidate() // the lines are drawn again, as selected or not
+}
+
+// outlineLineDrag is a drag from the line of from, at a height of the
+// window: onto others it selects the lines whole; back on the line, its
+// text is selected again.
+func (a *app) outlineLineDrag(rows []outlineRow, from string, y float32) {
+	a.outlineDragY = y
+	a.outlineRects()
+	over := a.outlineRowUnder(y)
+	switch {
+	case over != "" && over != from:
+		a.outlineSelect(rows, from, over)
+		i, j := a.outlineIndex(rows, from), a.outlineIndex(rows, over)
+		outlineLive.Set(outlineSpan{lo: min(i, j), hi: max(i, j), set: true, any: true})
+	case over == from:
+		if a.outlineBlock {
+			a.outlineBlock, a.multi, a.selected = false, nil, from
+		}
+		outlineLive.Set(outlineSpan{set: true})
 	}
 }
 
 // outlineBuilt counts the lines built, for the tests.
 var outlineBuilt int
 
-func (a *app) outlineLine(c *ui.Context, rows []outlineRow, i int) {
+func (a *app) outlineLine(rows []outlineRow, i int) {
 	outlineBuilt++
-	t := c.Theme()
+
 	n, depth := rows[i].node, rows[i].depth
-	title := n.Title
-	line := ui.Row(c).Padding(3, 0, 3, float32(depth)*26).Gap(8).AlignItems(ui.Start).Radius(6)
-	a.outlineRowAt[n.ID] = line.Bounds()
-	if a.outlineBlock && a.isSelected(n.ID) {
-		line.Background(t.Accent.Alpha(0.18))
-	}
+	title := a.outlineWords(n)
+	line := ui.Row().Style(s.Padding(3, 0, 3, float32(depth)*26), s.Gap(8), s.Align(s.Start), s.Radius(6))
+	outlineEls[n.ID] = line
+	chosen := a.outlineBlock && a.isSelected(n.ID)
+	line.Style(s.When(func() bool {
+		if l := outlineLive.Get(); l.set {
+			return l.any && l.lo <= i && i <= l.hi
+		}
+		return chosen
+	}, s.Background(s.Palette.Accent.Alpha(0.18))))
 	line.Children(func() {
 		// The bullet: a dot, or, for a line with lines under it, an arrow
 		// that folds them.
-		bullet := ui.Box(c).Size(18, 18).Center().Shrink(0)
+		bullet := ui.Box().Style(s.Width(18), s.Height(18)).Style(s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true))
 		if len(n.Children) > 0 {
-			bullet.Cursor(ui.CursorPointer).Label("折叠")
-			if bullet.Clicked() {
+			bullet.Style(s.Cursor(s.CursorPointer)).Label("折叠")
+			bullet.OnClick(func() {
 				a.later(func() { a.toggleCollapse(n.ID) })
-			}
+			})
 		}
 		bullet.Children(func() {
 			switch {
 			case rows[i].summary: // a brace, as the map draws it
-				ui.Text(c, "}").FontSize(15).Bold().TextColor(t.Accent)
+				ui.Text("}").Style(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent))
 			case len(n.Children) > 0 && n.Collapsed:
-				ui.Text(c, "▸").FontSize(13).TextColor(t.TextMuted)
+				ui.Text("▸").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 			case len(n.Children) > 0:
-				ui.Text(c, "▾").FontSize(13).TextColor(t.TextMuted)
+				ui.Text("▾").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 			case depth == 0: // a main topic: a dot of its branch's color
-				ui.Box(c).Size(7, 7).Radius(999).Background(lookOf(a.doc.Style).branch(rows[i].branch))
+				ui.Box().Style(s.Width(7), s.Height(7)).Style(s.Radius(999), s.Background(lookOf(a.doc.Style).branch(rows[i].branch)))
 			default:
-				ui.Box(c).Size(5, 5).Radius(999).Background(t.TextMuted.Alpha(0.6))
+				ui.Box().Style(s.Width(5), s.Height(5)).Style(s.Radius(999), s.Background(s.Palette.TextMuted.Alpha(0.6)))
 			}
 		})
 		if rows[i].summary {
-			pill(c, "概要", t.Accent.Alpha(0.14), t.Accent)
+			pill("概要", s.Palette.Accent.Alpha(0.14), s.Palette.Accent)
 		}
 		if n.Task != nil {
-			a.taskCheck(c, n, 15)
+			a.taskCheck(n, 15)
 		}
 		for _, m := range n.Markers {
 			if n.Task != nil && strings.HasPrefix(m, "task:") {
 				continue // the task's box above shows its status
 			}
-			markerView(c, m, 16)
+			markerView(m, 16)
 		}
 		if n.Image != nil {
-			if ui.Text(c, "🖼").FontSize(14).Cursor(ui.CursorPointer).Tooltip("查看图片").Clicked() {
+			ui.Text("🖼").Style(s.FontSize(14), s.Cursor(s.CursorPointer)).Tooltip("查看图片").OnClick(func() {
 				a.lightbox = n.ID
-			}
+			})
 		}
 		size := float32(15)
 		if depth == 0 {
 			size = 16
 		}
 		// A long line wraps: the field grows to show it all.
-		in := ui.TextAreaBase(c.Key("line"), &title).Lines(1, 30).FontSize(size).Grow(1).Shrink(1).MinWidth(40).
-			Placeholder("输入内容").Label("大纲 "+n.Title).FocusBind(&a.outlineFocus, n.ID)
-		if depth == 0 {
-			in.FontWeight(700)
-		}
-		if n.Task != nil && n.Task.Status == model.StatusDone {
-			in.TextColor(t.TextMuted)
-		}
-		if in.Changed() {
-			title = strings.ReplaceAll(strings.ReplaceAll(title, "\r", ""), "\n", " ") // a title is one line
-			a.mutate("title:"+n.ID, func() { n.Title = title })
-		}
-		if in.Focused() && !a.outlineBlock {
-			a.selected, a.multi = n.ID, nil
-			a.titleTagOffer(c, in, "outline:"+n.ID, title, func(part, tag string) { a.takeFieldTag(n, part, tag) })
-		}
-		a.fieldTitleTags(in, "outline:"+n.ID, n, title, false)
-		// Its tags after it, each taken off by a click, as on the canvas.
-		for _, tag := range n.Tags {
-			chip := tagChip(c.Key("tag:"+tag), tag, tag+" ✕", false, 12).KeepFocus().Shrink(0).
-				Label("去掉「" + n.Title + "」的标签 " + tag).Tooltip("点一下去掉这个标签")
-			if chip.Clicked() {
-				tg := tag
-				a.later(func() { a.toggleTag(n, tg) })
-			}
-		}
-		// A drag from the line selects lines whole (outlineDrag): pressed
-		// as it begins, held wherever the pointer goes after.
-		switch button, held := in.PressedButton(); {
-		case in.Pressed() && a.outlineDragFrom != n.ID:
-			a.outlineDragFrom, a.outlineLetGo = n.ID, false
-			a.outlineDragSeen, a.outlinePressed = true, true
-		case n.ID == a.outlineDragFrom:
-			a.outlineDragSeen, a.outlinePressed = true, held && button == 0
-		}
 		// Lines pasted, as copied from here or another outliner, come in
 		// as lines after this one, nested as they were.
-		in.OnPaste(func(text string) bool {
+		ta := textAreaBase(title).Lines(1, 30).Placeholder("输入内容").OnPaste(func(text string) bool {
 			if !strings.Contains(strings.TrimSpace(text), "\n") {
 				return false
 			}
 			a.later(func() { a.outlinePaste(n.ID) })
 			return true
+		})
+		in := ta.Key("line").Style(s.FontSize(size), s.Grow(1), s.Shrink(1), s.MinWidth(40)).Label("大纲 " + n.Title)
+		focusAs(in, &a.outlineFocus, n.ID)
+		if depth == 0 {
+			in.Style(s.FontWeight(700))
+		}
+		if n.Task != nil && n.Task.Status == model.StatusDone {
+			in.Style(s.TextColor(s.Palette.TextMuted))
+		}
+		in.OnChange(func() {
+			defer touch()
+			*title = strings.ReplaceAll(strings.ReplaceAll(*title, "\r", ""), "\n", " ") // a title is one line
+			a.mutate("title:"+n.ID, func() { n.Title = *title })
+		})
+		if a.outlineFocus == n.ID && !a.outlineBlock {
+			a.selected, a.multi = n.ID, nil
+			a.titleTagOffer(in, "outline:"+n.ID, *title, func(part, tag string) { a.takeFieldTag(n, part, tag) })
+		}
+		a.fieldTitleTags(in, "outline:"+n.ID, n, *title, false)
+		// Its tags after it, each taken off by a click, as on the canvas.
+		for _, tag := range n.Tags {
+			chip := tagChip(tag, tag+" ✕", false, 12).KeepFocus().Style(s.NoShrink(true)).
+				Label("去掉「" + n.Title + "」的标签 " + tag).Tooltip("点一下去掉这个标签")
+			chip.OnClick(func() {
+				tg := tag
+				a.later(func() { a.toggleTag(n, tg) })
+			})
+		}
+		// A drag from the line selects lines whole (outlineDrag): pressed
+		// as it begins, the field holding the pointer wherever it goes.
+		onPointer(in, func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				if ev.Button == 0 {
+					a.outlineDragFrom, a.outlineLetGo = n.ID, false
+					outlineLive.Set(outlineSpan{})
+				}
+			case ui.PointerMove:
+				if a.outlineDragFrom == n.ID && ev.Button == 0 {
+					a.outlineLineDrag(rows, n.ID, ev.Window.Y)
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				if a.outlineDragFrom == n.ID {
+					a.outlineDragFrom = ""
+					outlineLive.Set(outlineSpan{})
+					if a.outlineBlock {
+						a.outlineFocus = outlineBlockFocus
+					}
+					touch()
+				}
+			}
 		})
 		prev, next := "", ""
 		if i > 0 {
@@ -349,7 +435,7 @@ func (a *app) outlineLine(c *ui.Context, rows []outlineRow, i int) {
 		// comes first, makes the outline's keys. Return adds a line, Tab
 		// indents, the arrows go to the line above or below, Backspace on
 		// an empty line deletes it.
-		in.HandleInput(func(ev ui.InputEvent) bool {
+		handleInput(in, func(ev ui.InputEvent) bool {
 			if ev.Kind != ui.InputKeyDown {
 				return false
 			}
@@ -478,7 +564,7 @@ func (a *app) outlineBlockKeys(col ui.Element, rows []outlineRow) {
 	}
 	// ⌘C, ⌘X and ⌘A come as the Edit menu's commands, which take the keys
 	// first, as Delete may.
-	col.HandleInput(func(ev ui.InputEvent) bool {
+	handleInput(col, func(ev ui.InputEvent) bool {
 		if ev.Kind != ui.InputCommand || !a.outlineBlock {
 			return false
 		}
@@ -499,38 +585,50 @@ func (a *app) outlineBlockKeys(col ui.Element, rows []outlineRow) {
 			return false
 		}
 		return true
-	})
+	}, a.stepEnds) // the list's own observer, which this one takes the place of
 	end := a.outlineIndex(rows, a.outlineEnd)
 	edit := func(id string) {
 		a.outlineBlock, a.multi, a.selected = false, nil, id
 		a.outlineFocus = id
 	}
-	switch {
-	case col.Shortcut(ui.Shift, ui.KeyUp) && end > 0:
-		a.outlineSelect(rows, a.outlineAnchor, rows[end-1].node.ID)
-	case col.Shortcut(ui.Shift, ui.KeyDown) && end+1 < len(rows):
-		a.outlineSelect(rows, a.outlineAnchor, rows[end+1].node.ID)
-	case col.Shortcut(ui.Cmd, ui.KeyC):
-		a.copyNodes(false)
-	case col.Shortcut(ui.Cmd, ui.KeyX):
+	on := func(mods ui.Modifiers, k ui.Key, fn func()) {
+		col.OnShortcut(mods, k, func() {
+			defer touch()
+			fn()
+		})
+	}
+	on(ui.Shift, ui.KeyUp, func() {
+		if end > 0 {
+			a.outlineSelect(rows, a.outlineAnchor, rows[end-1].node.ID)
+		}
+	})
+	on(ui.Shift, ui.KeyDown, func() {
+		if end+1 < len(rows) {
+			a.outlineSelect(rows, a.outlineAnchor, rows[end+1].node.ID)
+		}
+	})
+	on(ui.Cmd, ui.KeyC, func() { a.copyNodes(false) })
+	on(ui.Cmd, ui.KeyX, func() {
 		a.copyNodes(true)
 		a.outlineBlock = false
 		a.outlineFocus = a.selected
-	case col.Shortcut(0, ui.KeyBackspace), col.Shortcut(0, ui.KeyDelete):
-		a.deleteSelection()
-		a.outlineBlock = false
-		a.outlineFocus = a.selected
-	case col.Shortcut(ui.Cmd, ui.KeyA):
+	})
+	for _, k := range []ui.Key{ui.KeyBackspace, ui.KeyDelete} {
+		on(0, k, func() {
+			a.deleteSelection()
+			a.outlineBlock = false
+			a.outlineFocus = a.selected
+		})
+	}
+	on(ui.Cmd, ui.KeyA, func() {
 		if len(rows) > 0 {
 			a.outlineSelect(rows, rows[0].node.ID, rows[len(rows)-1].node.ID)
 		}
-	case col.Shortcut(0, ui.KeyEscape), col.Shortcut(0, ui.KeyEnter):
-		edit(a.outlineEnd)
-	case col.Shortcut(0, ui.KeyUp):
-		edit(rows[max(end-1, 0)].node.ID)
-	case col.Shortcut(0, ui.KeyDown):
-		edit(rows[min(end+1, len(rows)-1)].node.ID)
-	}
+	})
+	on(0, ui.KeyEscape, func() { edit(a.outlineEnd) })
+	on(0, ui.KeyEnter, func() { edit(a.outlineEnd) })
+	on(0, ui.KeyUp, func() { edit(rows[max(end-1, 0)].node.ID) })
+	on(0, ui.KeyDown, func() { edit(rows[min(end+1, len(rows)-1)].node.ID) })
 }
 
 // outlinePaste puts what is on the clipboard after a line, as lines at its
@@ -575,7 +673,7 @@ func (a *app) outlinePaste(id string) {
 }
 
 // branchColor is the color of the branch a node is on, as the map draws it.
-func (a *app) branchColor(id string) ui.Color {
+func (a *app) branchColor(id string) s.Color {
 	lk := lookOf(a.doc.Style)
 	if p := a.doc.Path(id); len(p) > 1 {
 		for i, ch := range p[0].Children {

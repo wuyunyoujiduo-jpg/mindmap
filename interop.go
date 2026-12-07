@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/formats"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -162,14 +163,23 @@ func (a *app) slidesPDF(buf *bytes.Buffer) (err error) {
 	var pages []image.Image
 	for i, s := range slides {
 		s := s
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Children(func() {
-				a.slideView(c, a.doc, s, i, len(slides), w, h, -1) // all of it shown
+		// Made anew as again changes, as the app's views are (bridge.go).
+		again := ui.NewSignal(0)
+		tt := ui.NewTester(func() {
+			ui.Dynamic(func() {
+				again.Get()
+				ui.Untrack(func() struct{} { // made as again alone asks
+					ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+						a.slideView(a.doc, s, i, len(slides), w, h, -1) // all of it shown
+					})
+					return struct{}{}
+				})
 			})
-		}, int(w), int(h))
+		}, w, h)
 		tt.SetScale(2)
 		tt.Frame()
 		if s.kind == slideDiagram { // its figure is measured in a frame, and drawn to it in the next
+			again.Set(1)
 			tt.Frame()
 			tt.Frame()
 		}

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/diagram"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -14,7 +15,7 @@ import (
 // diaBlue is the color of a diagram's steps and states: one calm blue on
 // every map. In its topic's own color a step read, on a map whose color
 // is near red or green, as an end refused or an end reached.
-var diaBlue = ui.Hex("#3B8FE0")
+var diaBlue = style.Hex("#3B8FE0")
 
 // diaLayout places the graph shown.
 func diaLayout(g *diagram.Graph, flow bool) diagram.Layout {
@@ -70,18 +71,17 @@ func diaForget(n int) {
 // diaGraph draws a flow or the states: the lanes and the arrows painted,
 // each node a box to choose. It fits the page's width, and is made
 // larger or smaller by the bar at its corner.
-func (a *app) diaGraph(c *ui.Context, f *diaFile, g *diagram.Graph, flow bool) {
+func (a *app) diaGraph(f *diaFile, g *diagram.Graph, flow bool) {
+	c := ui.Current()
 	t := c.Theme()
 	l := diaLayout(g, flow)
 	lit := a.diaLight(f)
 	changed := a.diaChanges(f).changed
 	const pad = 20
 	fit := float32(1)
-	if room := a.diaBody.Bounds(c).W - 2*pad; room > 0 {
+	if room := boxOf("dia-body").W - 2*pad; room > 0 {
 		fit = max(min(room/l.Width, 1), 0.72) // no smaller than reads
-	} else {
-		c.Invalidate() // once more, with the page's width
-	}
+	} // else not laid out yet: keepBox makes the view anew with the page's width
 	z := fit
 	if a.diaZoom > 0 {
 		z = a.diaZoom
@@ -90,7 +90,7 @@ func (a *app) diaGraph(c *ui.Context, f *diaFile, g *diagram.Graph, flow bool) {
 		z = 1
 	}
 	w, h := l.Width*z, l.Height*z
-	left := max((a.diaBody.Bounds(c).W-w)/2, pad)
+	left := max((boxOf("dia-body").W-w)/2, pad)
 	dim := func(on bool) float32 {
 		if on {
 			return 1
@@ -108,17 +108,16 @@ func (a *app) diaGraph(c *ui.Context, f *diaFile, g *diagram.Graph, flow bool) {
 			}
 		}
 	}
-	hover := a.diaHover
-	a.diaHover = ""
-	a.diaRoom(c, "dia-graph-room", false).Children(func() {
-		a.diaRoom(c, "dia-graph:"+a.dia.kind, true).Children(func() {
-			cv := ui.Box(c.Key("dia-canvas")).Size(w, h).Shrink(0).Label("图")
+	a.diaHover = "" // set again as its node is made, under the pointer (diaNode)
+	a.diaRoom("dia-graph-room", false).Children(func() {
+		a.diaRoom("dia-graph:"+a.dia.kind, true).Children(func() {
+			cv := ui.Box().Key("dia-canvas").Style(style.Width(w), style.Height(h)).Style(style.NoShrink(true)).Label("图")
 			if !a.diaBare {
-				cv.Margin(6, pad, pad, left)
+				cv.Style(style.Margin(6, pad, pad, left))
 			}
-			if cv.Clicked() {
+			cv.OnClick(func() {
 				a.dia.pick = ""
-			}
+			})
 			cv.Draw(func(p *ui.Painter, r ui.Rect) {
 				x := func(v float32) float32 { return r.X + v*z }
 				y := func(v float32) float32 { return r.Y + v*z }
@@ -134,7 +133,7 @@ func (a *app) diaGraph(c *ui.Context, f *diaFile, g *diagram.Graph, flow bool) {
 					ink := faint(t)
 					e := g.Edges[rt.Edge]
 					if lit != nil && lit.hot[rt.Edge] || lit == nil && a.dia.pick != "" && (e.From == a.dia.pick || e.To == a.dia.pick) {
-						ink = t.Accent // taken by what is told or walked, or of the box chosen: followed among many
+						ink = style.Palette.Accent // taken by what is told or walked, or of the box chosen: followed among many
 					}
 					ink = ink.Alpha(dim(edgeLit(rt.Edge)))
 					pts := make([][2]float32, len(rt.Points))
@@ -160,41 +159,41 @@ func (a *app) diaGraph(c *ui.Context, f *diaFile, g *diagram.Graph, flow bool) {
 					b := l.Boxes[n.ID]
 					dia := new(ui.Path).MoveTo(x(b.X), y(b.Y+b.H/2)).LineTo(x(b.X+b.W/2), y(b.Y)).LineTo(x(b.X+b.W), y(b.Y+b.H/2)).LineTo(x(b.X+b.W/2), y(b.Y+b.H)).Close()
 					o := dim(nodeLit(n.ID))
-					fill := t.Background
-					if hover == n.ID {
+					fill := style.Palette.Background
+					if a.diaHover == n.ID {
 						fill = diaBlue.Alpha(0.09)
 					}
 					p.FillPath(dia, fill)
 					line, lw := diaBlue.Alpha(0.6*o), max(1.5*z, 1)
 					switch {
 					case lit != nil && lit.miss == n.ID:
-						line, lw = t.Warning, 2
+						line, lw = style.Palette.Warning, 2
 					case a.dia.pick == n.ID || lit != nil && lit.cur[n.ID]:
-						line, lw = t.Accent, 2
+						line, lw = style.Palette.Accent, 2
 					}
 					p.StrokePath(dia, lw, line)
 				}
 			})
 			cv.Children(func() {
 				for i, name := range g.Lanes {
-					ui.Box(c.Key(fmt.Sprint("lane", i))).Absolute().Left(l.Lanes[i].X*z).Top(0).Size(l.Lanes[i].W*z, l.Head*z).Center().PassThrough().Children(func() {
-						ui.Text(c, name).FontSize(12 * z).FontWeight(700).LetterSpacing(0.4).TextColor(t.TextMuted).NoWrap().PassThrough()
+					ui.Box().Key(fmt.Sprint("lane", i)).Style(style.Position(style.Absolute), style.Left(l.Lanes[i].X*z), style.Top(0), style.Align(style.Center), style.Justify(style.Center)).Style(style.Width(l.Lanes[i].W*z), style.Height(l.Head*z)).PassThrough(true).Children(func() {
+						ui.Text(name).Style(style.FontSize(12*z), style.FontWeight(700), style.LetterSpacing(0.4), style.TextColor(style.Palette.TextMuted), style.NoWrap(true)).PassThrough(true)
 					})
 				}
 				for _, rt := range l.Routes {
 					if e := g.Edges[rt.Edge]; e.Label != "" {
-						a.diaEdgeLabel(c, rt, e.Label, z, dim(edgeLit(rt.Edge)),
+						a.diaEdgeLabel(rt, e.Label, z, dim(edgeLit(rt.Edge)),
 							lit != nil && lit.hot[rt.Edge] || lit == nil && a.dia.pick != "" && (e.From == a.dia.pick || e.To == a.dia.pick))
 					}
 				}
 				for _, n := range g.Nodes {
 					b := l.Boxes[n.ID]
 					if !flow && n.Kind == diagram.KindStart { // the dot the states begin at
-						ui.Box(c.Key(n.ID)).Absolute().Left(b.X*z).Top(b.Y*z).Size(b.W*z, b.H*z).Radius(b.W * z).Background(t.Text).
-							Opacity(dim(nodeLit(n.ID))).Transition(easeLook).PassThrough()
+						ui.Box().Key(n.ID).Style(style.Position(style.Absolute), style.Left(b.X*z), style.Top(b.Y*z), style.Radius(b.W*z), style.Background(style.Palette.Text), style.Opacity(dim(nodeLit(n.ID)))).Style(style.Width(b.W*z), style.Height(b.H*z)).
+							Style(easeLook).PassThrough(true)
 						continue
 					}
-					a.diaNode(c, n, b, z, flow, lit, dim(nodeLit(n.ID)), slices.ContainsFunc(n.Src, func(id string) bool { return changed[id] }), order[n.ID])
+					a.diaNode(n, b, z, flow, lit, dim(nodeLit(n.ID)), slices.ContainsFunc(n.Src, func(id string) bool { return changed[id] }), order[n.ID])
 				}
 			})
 		})
@@ -203,68 +202,66 @@ func (a *app) diaGraph(c *ui.Context, f *diaFile, g *diagram.Graph, flow bool) {
 		}
 		// Larger and smaller, over the diagram's corner as over the canvas's;
 		// and, of a flow, whether it is this drawing or its steps.
-		lifted(ui.Row(c.Key("dia-zoom")).Absolute().Right(14).Bottom(8).Gap(0).Padding(3, 5).Radius(radiusPill).AlignItems(ui.Center).
-			Background(cardColor(t)), t).Children(func() {
+		lifted(ui.Row().Key("dia-zoom").Style(style.Position(style.Absolute), style.Right(14), style.Bottom(8), style.Gap(0), style.Padding(3, 5), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))), t).Children(func() {
 			if flow {
-				a.flowAsKeys(c, f)
-				ui.Box(c).Width(1).Height(14).Background(hairline(t)).Margin(0, 4)
+				a.flowAsKeys(f)
+				ui.Box().Style(style.Width(1), style.Height(14), style.Background(hairline(t)), style.Margin(0, 4))
 			}
-			if iconButton(c, iconMinus, "缩小图解", "缩小", 28, z > 0.5).Clicked() {
+			iconButton(iconMinus, "缩小图解", "缩小", 28, z > 0.5).OnClick(func() {
 				a.diaZoom = max(float32(int(z*10+0.5)-1)/10, 0.5)
-			}
-			fits := ui.Box(c.Key("dia-fit")).Height(28).MinWidth(48).Padding(0, 8).Radius(6).Center().Cursor(ui.CursorPointer).
-				Label("图解的大小").Tooltip("适合页面的宽度")
-			if fits.Hovered() {
-				fits.Background(t.SurfaceHover)
-			}
-			if fits.Clicked() {
-				a.diaZoom = 0
-			}
-			fits.Children(func() {
-				ui.Text(c, fmt.Sprintf("%d%%", int(z*100+0.5))).FontSize(11).TextColor(t.TextMuted).PassThrough()
 			})
-			if iconButton(c, iconPlus, "放大图解", "放大", 28, z < 1.6).Clicked() {
+			fits := ui.Box().Key("dia-fit").Style(style.Height(28), style.MinWidth(48), style.Padding(0, 8), style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).
+				Label("图解的大小").Tooltip("适合页面的宽度")
+			fits.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
+			fits.OnClick(func() {
+				a.diaZoom = 0
+			})
+			fits.Children(func() {
+				ui.Textf("%d%%", int(z*100+0.5)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)).PassThrough(true)
+			})
+			iconButton(iconPlus, "放大图解", "放大", 28, z < 1.6).OnClick(func() {
 				a.diaZoom = min(float32(int(z*10+0.5)+1)/10, 1.6)
-			}
+			})
 		})
 	})
 }
 
 // nounChip says, over a diagram, the noun it is lit for, with the way out
 // of it.
-func (a *app) nounChip(c *ui.Context, f *diaFile, lit *diaLit) {
+func (a *app) nounChip(f *diaFile, lit *diaLit) {
 	if a.dia.way != diaRead || a.dia.noun < 1 || a.dia.noun > len(f.Objects) || a.dia.kind == "objects" {
 		return
 	}
-	t := c.Theme()
+
 	text := "只亮提到「" + f.Objects[a.dia.noun-1].Name + "」的"
 	if lit != nil && len(lit.nodes) == 0 && len(lit.rows) == 0 && len(lit.cells) == 0 {
 		text = "这张图上没有提到「" + f.Objects[a.dia.noun-1].Name + "」"
 	}
-	chip := ui.Row(c.Key("noun-chip")).Margin(0, 16, 6).Height(28).Padding(0, 8, 0, 10).Gap(6).Radius(radiusPill).AlignItems(ui.Center).
-		AlignSelf(ui.Start).Shrink(0).Background(t.Accent.Alpha(0.12)).Cursor(ui.CursorPointer).Label("不只亮这个名词了").Tooltip("亮回全部")
-	if chip.Clicked() {
+	chip := ui.Row().Key("noun-chip").Style(style.Margin(0, 16, 6)).Style(style.Height(28), style.Padding(0, 8, 0, 10), style.Gap(6), style.Radius(radiusPill), style.Align(style.Center), style.AlignSelf(style.Start), style.NoShrink(true), style.Background(style.Palette.
+		Accent.Alpha(0.12)), style.Cursor(style.CursorPointer)).Label("不只亮这个名词了").Tooltip("亮回全部")
+	chip.OnClick(func() {
 		a.dia.noun = 0
-	}
+	})
 	chip.Children(func() {
-		ui.Text(c, text).FontSize(textCaption).FontWeight(700).TextColor(t.Accent).NoWrap().PassThrough()
-		glyph(c, iconClose, 10, t.Accent)
+		ui.Text(text).Style(style.FontSize(textCaption), style.FontWeight(700), style.TextColor(style.Palette.Accent), style.NoWrap(true)).PassThrough(true)
+		glyph(iconClose, 10, style.Palette.Accent)
 	})
 }
 
 // diaNode is a box of a graph: a step, an end, a state; of a question,
 // what is written in its diamond. ord, from 1, is its place in the case
 // walked.
-func (a *app) diaNode(c *ui.Context, n diagram.Node, b diagram.Rect, z float32, flow bool, lit *diaLit, opacity float32, stale bool, ord int) {
+func (a *app) diaNode(n diagram.Node, b diagram.Rect, z float32, flow bool, lit *diaLit, opacity float32, stale bool, ord int) {
+	c := ui.Current()
 	t := c.Theme()
-	el := ui.Column(c.Key(n.ID)).Absolute().Left(b.X*z).Top(b.Y*z).Size(b.W*z, b.H*z).Center().Gap(1 * z).Radius(radiusPill * z).
-		Cursor(ui.CursorPointer).Label(n.Title).Opacity(opacity)
+	el := ui.Column().Key(n.ID).Style(style.Position(style.Absolute), style.Left(b.X*z), style.Top(b.Y*z), style.Align(style.Center), style.Justify(style.Center), style.Gap(1*z), style.Radius(radiusPill*z), style.Cursor(style.CursorPointer), style.Opacity(opacity)).Style(style.Width(b.W*z), style.Height(b.H*z)).
+		Label(n.Title)
 	hoverLook(el)
 	if a.diaReveal == n.ID { // told or walked to, and maybe off the page
 		a.diaReveal = ""
-		el.ScrollIntoView()
+		el.ScrollIntoView(ui.ScrollIntoViewOptions{})
 	}
-	hovered := el.Hovered()
+	hovered := hovered(el)
 	if hovered {
 		a.diaHover = n.ID
 	}
@@ -275,31 +272,31 @@ func (a *app) diaNode(c *ui.Context, n diagram.Node, b diagram.Rect, z float32, 
 	if hovered {
 		tint += 0.09
 	}
-	ink, sub := t.Text, ink2(t)
+	ink, sub := style.Palette.Text, ink2(t)
 	bold := false
 	switch n.Kind {
 	case diagram.KindDecision: // its diamond is painted (diaGraph)
 	case diagram.KindStart:
-		el.Background(t.Text)
-		ink, sub, bold = t.Background, t.Background.Alpha(0.7), true
+		el.Style(style.Background(style.Palette.Text))
+		ink, sub, bold = style.Palette.Background, style.Palette.Background.Alpha(0.7), true
 	case diagram.KindEnd:
-		el.Background(t.Text.Alpha(0.045 + (tint-0.14)/2))
+		el.Style(style.Background(style.Palette.Text.Alpha(0.045 + (tint-0.14)/2)))
 		ink = ink2(t)
 	case diagram.KindOK:
-		el.Background(t.Success.Alpha(tint + 0.04))
+		el.Style(style.Background(style.Palette.Success.Alpha(tint + 0.04)))
 	case diagram.KindBad:
-		el.Background(t.Danger.Alpha(tint - 0.01))
+		el.Style(style.Background(style.Palette.Danger.Alpha(tint - 0.01)))
 	default:
-		el.Background(diaBlue.Alpha(tint))
+		el.Style(style.Background(diaBlue.Alpha(tint)))
 	}
 	if n.Kind != diagram.KindDecision {
 		switch {
 		case lit != nil && lit.miss == n.ID:
-			el.Border(2, t.Warning)
+			el.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Warning))
 		case a.dia.pick == n.ID || lit != nil && lit.cur[n.ID]:
-			el.Border(2, t.Accent)
+			el.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Accent))
 		default:
-			el.Border(2, t.Text.Alpha(0))
+			el.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Text.Alpha(0)))
 		}
 	}
 	// What a line of it holds; a longer title takes two.
@@ -314,7 +311,7 @@ func (a *app) diaNode(c *ui.Context, n diagram.Node, b diagram.Rect, z float32, 
 	if len([]rune(n.Title)) > 2*line || len([]rune(n.Sub)) > 12 {
 		el.Tooltip(strings.TrimSpace(n.Title + "\n" + n.Sub))
 	}
-	if el.Clicked() {
+	el.OnClick(func() {
 		switch {
 		case a.dia.way == diaTell && flow: // to the step that tells it
 			if f := a.diaOf(a.dia.node); f != nil && f.Flow != nil {
@@ -330,7 +327,7 @@ func (a *app) diaNode(c *ui.Context, n diagram.Node, b diagram.Rect, z float32, 
 		default:
 			a.dia.pick = n.ID
 		}
-	}
+	})
 	el.Children(func() {
 		wide := (b.W - 14) * z
 		if n.Kind == diagram.KindDecision {
@@ -340,24 +337,24 @@ func (a *app) diaNode(c *ui.Context, n diagram.Node, b diagram.Rect, z float32, 
 		if !flow && long {
 			size = 13 * z
 		}
-		title := ui.Text(c, n.Title).FontSize(size).TextColor(ink).MaxWidth(wide).PassThrough()
+		title := ui.Text(n.Title).Style(style.FontSize(size), style.TextColor(ink), style.MaxWidth(wide)).PassThrough(true)
 		if long {
-			title.Wrap().MaxLines(2).LineHeight(1.2).TextAlign(ui.Center)
+			title.Style(style.Wrap(true)).Style(style.MaxLines(2)).Style(style.LineHeight(1.2)).Style(style.TextAlign(style.Center))
 		} else {
-			title.NoWrap().Ellipsis("…")
+			title.Style(style.NoWrap(true)).Style(style.Ellipsis("…"))
 		}
 		if bold {
-			title.FontWeight(700)
+			title.Style(style.FontWeight(700))
 		}
 		if n.Sub != "" && n.Kind != diagram.KindDecision {
-			ui.Text(c, n.Sub).FontSize(11.5 * z).TextColor(sub).NoWrap().MaxWidth(wide).Ellipsis("…").PassThrough()
+			ui.Text(n.Sub).Style(style.FontSize(11.5*z), style.TextColor(sub), style.NoWrap(true), style.MaxWidth(wide), style.Ellipsis("…")).PassThrough(true)
 		}
 		if stale { // what it was drawn from has changed
-			ui.Box(c.Key("stale")).Absolute().Right(-3).Top(-3).Size(10, 10).Radius(5).Background(t.Warning).Border(2, t.Background).PassThrough()
+			ui.Box().Key("stale").Style(style.Position(style.Absolute), style.Right(-3), style.Top(-3), style.Radius(5), style.Background(style.Palette.Warning), style.BorderWidth(2), style.BorderColor(style.Palette.Background)).Style(style.Width(10), style.Height(10)).PassThrough(true)
 		}
 		if ord > 0 { // which step of the case it is
-			ui.Box(c.Key("ord")).Absolute().Left(-7).Top(-7).Size(18, 18).Radius(9).Background(t.Accent).Border(2, t.Background).Center().PassThrough().Children(func() {
-				ui.Text(c, strconv.Itoa(ord)).FontSize(10).FontWeight(700).TextColor(t.AccentText).FontFeatures("tnum").PassThrough()
+			ui.Box().Key("ord").Style(style.Position(style.Absolute), style.Left(-7), style.Top(-7), style.Radius(9), style.Background(style.Palette.Accent), style.BorderWidth(2), style.BorderColor(style.Palette.Background), style.Align(style.Center), style.Justify(style.Center)).Style(style.Width(18), style.Height(18)).PassThrough(true).Children(func() {
+				ui.Text(strconv.Itoa(ord)).Style(style.FontSize(10), style.FontWeight(700), style.TextColor(style.Palette.AccentText), style.FontFeatures("tnum")).PassThrough(true)
 			})
 		}
 	})
@@ -365,48 +362,48 @@ func (a *app) diaNode(c *ui.Context, n diagram.Node, b diagram.Rect, z float32, 
 
 // diaEdgeLabel writes an arrow's label by it, on the leaf's white so that
 // a line under it does not cross its words.
-func (a *app) diaEdgeLabel(c *ui.Context, rt diagram.Route, text string, z, opacity float32, hot bool) {
+func (a *app) diaEdgeLabel(rt diagram.Route, text string, z, opacity float32, hot bool) {
+	c := ui.Current()
 	t := c.Theme()
 	const wide = 160
 	x, y := rt.LabelAt.X*z, rt.LabelAt.Y*z-13*z
-	box := ui.Row(c.Key(fmt.Sprint("label", rt.Edge))).Absolute().Top(y).Width(wide).PassThrough().Opacity(opacity).Transition(easeLook)
+	box := ui.Row().Key(fmt.Sprint("label", rt.Edge)).Style(style.Position(style.Absolute), style.Top(y), style.Width(wide), style.Opacity(opacity)).PassThrough(true).Style(easeLook)
 	switch rt.Anchor {
 	case diagram.AnchorStart:
-		box.Left(x).Justify(ui.Start)
+		box.Style(style.Left(x)).Style(style.Justify(style.Start))
 	case diagram.AnchorEnd:
-		box.Left(x - wide).Justify(ui.End)
+		box.Style(style.Left(x - wide)).Style(style.Justify(style.End))
 	default:
-		box.Left(x - wide/2).Justify(ui.Center)
+		box.Style(style.Left(x - wide/2)).Style(style.Justify(style.Center))
 	}
 	ink := ink2(t)
 	if hot {
-		ink = t.Accent
+		ink = style.Palette.Accent
 	}
 	box.Children(func() {
-		ui.Text(c, text).FontSize(12*z).TextColor(ink).NoWrap().Background(t.Background).Padding(0, 3).Radius(3).PassThrough()
+		ui.Text(text).Style(style.FontSize(12*z), style.TextColor(ink), style.NoWrap(true), style.Background(style.Palette.Background), style.Padding(0, 3), style.Radius(3)).PassThrough(true)
 	})
 }
 
 // diaMark is, at the corner of a topic on the canvas, that it has a set:
 // a click opens it. It is over the corner, taking no room of the topic's
 // box, so that drawing a set or forgetting one moves nothing.
-func (a *app) diaMark(c *ui.Context, f *diaFile, z float32) {
-	t := c.Theme()
-	col, tip := t.Accent, "有图解：点开看"
+func (a *app) diaMark(f *diaFile, z float32) {
+	col, tip := style.Palette.Accent, "有图解：点开看"
 	if due := a.dueKind(f); due != "" {
-		col, tip = t.Warning, "有图解，"+diaKinds[due]+"该再考了：点开看"
+		col, tip = style.Palette.Warning, "有图解，"+diaKinds[due]+"该再考了：点开看"
 	}
 	s := 15 * z
-	mark := ui.Box(c.Key("dia-mark")).Absolute().Right(-s*0.4).Top(-s*0.4).Size(s, s).Radius(s/2).Background(col).Border(1.5, t.Background).
-		Cursor(ui.CursorPointer).Label("图解").Tooltip(tip)
-	if mark.Clicked() {
+	mark := ui.Box().Key("dia-mark").Style(style.Position(style.Absolute), style.Right(-s*0.4), style.Top(-s*0.4), style.Radius(s/2), style.Background(col), style.BorderWidth(1.5), style.BorderColor(style.Palette.Background), style.Cursor(style.CursorPointer)).Style(style.Width(s), style.Height(s)).
+		Label("图解").Tooltip(tip)
+	mark.OnClick(func() {
 		id := f.Node
 		a.later(func() { a.openDia(id, "") })
-	}
+	})
 	mark.Draw(func(p *ui.Painter, r ui.Rect) {
 		// Two boxes joined: a step and the next.
 		u := r.W / 15
-		ink := t.AccentText
+		ink := style.Palette.AccentText
 		p.Fill(ui.Rect{X: r.X + 3.5*u, Y: r.Y + 4*u, W: 4 * u, H: 2.6 * u}, ink, 0.8*u)
 		p.Fill(ui.Rect{X: r.X + 7.5*u, Y: r.Y + 8.4*u, W: 4 * u, H: 2.6 * u}, ink, 0.8*u)
 		p.StrokePolyline([][2]float32{{r.X + 5.5*u, r.Y + 6.6*u}, {r.X + 5.5*u, r.Y + 9.7*u}, {r.X + 7.5*u, r.Y + 9.7*u}}, max(u, 0.8), ink)
@@ -482,7 +479,7 @@ func (a *app) revealCase(f *diaFile) {
 
 // diaSourceStrip says where what is chosen comes from in a window too
 // narrow for the right column: the first topic, and how many more.
-func (a *app) diaSourceStrip(c *ui.Context, f *diaFile) {
+func (a *app) diaSourceStrip(f *diaFile) {
 	var src []string
 	switch g := a.diaGraphOf(f); {
 	case g != nil && g.Node(a.dia.pick) != nil:
@@ -505,19 +502,19 @@ func (a *app) diaSourceStrip(c *ui.Context, f *diaFile) {
 	if first == nil {
 		return
 	}
-	t := c.Theme()
+
 	text := "出自「" + first.Title + "」"
 	if len(src) > 1 {
 		text += fmt.Sprintf("等 %d 个主题", len(src))
 	}
-	row := ui.Row(c.Key("dia-source-strip")).Margin(0, 16, 8).Padding(8, 12).Gap(8).Radius(radiusPill).AlignItems(ui.Center).Shrink(0).
-		Background(t.Accent.Alpha(0.08)).Cursor(ui.CursorPointer).Label("回到导图里的出处")
-	if row.Clicked() {
+	row := ui.Row().Key("dia-source-strip").Style(style.Margin(0, 16, 8)).Style(style.Padding(8, 12), style.Gap(8), style.Radius(radiusPill), style.Align(style.Center), style.NoShrink(true), style.Background(style.Palette.
+		Accent.Alpha(0.08)), style.Cursor(style.CursorPointer)).Label("回到导图里的出处")
+	row.OnClick(func() {
 		id := first.ID
 		a.later(func() { a.diaSource(id) })
-	}
+	})
 	row.Children(func() {
-		ui.Text(c, text).FontSize(textSmall).Grow(1).Shrink(1).MinWidth(0).SingleLine().PassThrough()
-		ui.Text(c, "在导图里看 ›").FontSize(textSmall).TextColor(t.Accent).NoWrap().PassThrough()
+		ui.Text(text).Style(style.FontSize(textSmall), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).PassThrough(true)
+		ui.Text("在导图里看 ›").Style(style.FontSize(textSmall), style.TextColor(style.Palette.Accent), style.NoWrap(true)).PassThrough(true)
 	})
 }

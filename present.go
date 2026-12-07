@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -99,7 +100,7 @@ func slidesOf(d *model.Document) []slide {
 }
 
 // slideColors are a slide's background, text, secondary text and accent.
-type slideColors struct{ bg, text, muted, accent ui.Color }
+type slideColors struct{ bg, text, muted, accent style.Color }
 
 func colorsOf(p model.Present, l look, s slide) slideColors {
 	accent := l.branch(s.branch)
@@ -108,56 +109,56 @@ func colorsOf(p model.Present, l look, s slide) slideColors {
 	}
 	switch p.Theme {
 	case "light":
-		return slideColors{ui.Hex("#FFFFFF"), ui.Hex("#1F2329"), ui.Hex("#6B7280"), accent}
+		return slideColors{style.Hex("#FFFFFF"), style.Hex("#1F2329"), style.Hex("#6B7280"), accent}
 	case "color":
-		bg := accent.Mix(ui.Hex("#000000"), 0.15)
+		bg := accent.Mix(style.Hex("#000000"), 0.15)
 		fg := textOn(bg)
 		return slideColors{bg, fg, fg.Alpha(0.75), fg}
 	}
-	return slideColors{ui.Hex("#111214"), ui.Hex("#F5F5F7"), ui.Hex("#9CA3AF"), accent}
+	return slideColors{style.Hex("#111214"), style.Hex("#F5F5F7"), style.Hex("#9CA3AF"), accent}
 }
 
 // slideView draws a slide in a box w×h DIPs, its text scaled to the box,
 // with the first step items of a list slide shown (all for -1).
-func (a *app) slideView(c *ui.Context, d *model.Document, s slide, index, count int, w, h float32, step int) ui.Element {
+func (a *app) slideView(d *model.Document, s slide, index, count int, w, h float32, step int) ui.Element {
 	p := d.Present
 	col := colorsOf(p, lookOf(d.Style), s)
 	k := h / 720 // a slide is designed 720 DIPs high
 	font := drawnFont(d.Style.Font)
-	box := ui.Column(c).Size(w, h).Background(col.bg).Clip().Font(font).TextColor(col.text)
+	box := ui.Column().Style(style.Width(w), style.Height(h)).Style(style.Background(col.bg), style.Overflow(style.Clip), style.Font(font), style.TextColor(col.text))
 	box.Children(func() {
 		switch s.kind {
 		case slideDiagram:
 			// What it is of over it, and the diagram on a sheet of the app's
 			// own ground, as large as the slide has room for.
-			ui.Column(c).Grow(1).Padding(44*k, 64*k, 8*k).Gap(10 * k).Children(func() {
-				ui.Row(c).Gap(14 * k).AlignItems(ui.Baseline).Children(func() {
-					ui.Text(c, s.node.Title).FontSize(36 * k).Bold().SingleLine().Shrink(1).MinWidth(0)
-					ui.Text(c, diaKinds[s.diaOf]).FontSize(22 * k).TextColor(col.muted).NoWrap()
+			ui.Column().Style(style.Grow(1), style.Gap(10*k)).Style(style.Padding(44*k, 64*k, 8*k)).Children(func() {
+				ui.Row().Style(style.Gap(14*k), style.Align(style.Baseline)).Children(func() {
+					ui.Text(s.node.Title).Style(style.FontSize(36*k), style.FontWeight(style.Bold), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+					ui.Text(diaKinds[s.diaOf]).Style(style.FontSize(22*k), style.TextColor(col.muted), style.NoWrap(true))
 				})
-				ui.Box(c).Size(64*k, 6*k).Radius(3*k).Background(col.accent).Margin(2*k, 0, 10*k)
-				t := c.Theme()
-				ui.Column(c).Grow(1).Basis(0).MinHeight(0).Center().Radius(14 * k).Background(t.Background).Children(func() {
-					a.diaFigure(c, s.dia, s.diaOf, flowAsSuits, w-128*k-48*k, h-(44+8+36+6+12+20+40+48)*k)
+				ui.Box().Style(style.Width(64*k), style.Height(6*k)).Style(style.Radius(3*k), style.Background(col.accent)).Style(style.Margin(2*k, 0, 10*k))
+
+				ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Center), style.Justify(style.Center), style.Radius(14*k), style.Background(style.Palette.Background)).Children(func() {
+					a.diaFigure(s.dia, s.diaOf, flowAsSuits, w-128*k-48*k, h-(44+8+36+6+12+20+40+48)*k)
 				})
 			})
 		case slideTitle:
-			ui.Column(c).Grow(1).Center().Gap(24 * k).Padding(60 * k).Children(func() {
-				ui.Box(c).Size(80*k, 8*k).Radius(4 * k).Background(col.accent)
-				ui.Text(c, s.node.Title).FontSize(76 * k).Bold().TextAlign(ui.Center).MaxWidth(w * 0.85)
+			ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(24*k), style.Padding(60*k)).Children(func() {
+				ui.Box().Style(style.Width(80*k), style.Height(8*k)).Style(style.Radius(4*k), style.Background(col.accent))
+				ui.Text(s.node.Title).Style(style.FontSize(76*k), style.FontWeight(style.Bold), style.TextAlign(style.Center), style.MaxWidth(w*0.85))
 				if n := len(s.node.Children); n > 0 {
-					ui.Textf(c, "%d 个主题", n).FontSize(26 * k).TextColor(col.muted)
+					ui.Textf("%d 个主题", n).Style(style.FontSize(26*k), style.TextColor(col.muted))
 				}
 			})
 		case slideList, slideTopic:
-			ui.Column(c).Grow(1).Padding(64*k, 80*k).Gap(18 * k).Children(func() {
+			ui.Column().Style(style.Grow(1), style.Padding(64*k, 80*k), style.Gap(18*k)).Children(func() {
 				if len(s.path) > 0 {
-					ui.Text(c, strings.Join(s.path, "  ›  ")).FontSize(20 * k).TextColor(col.muted).SingleLine()
+					ui.Text(strings.Join(s.path, "  ›  ")).Style(style.FontSize(20*k), style.TextColor(col.muted), style.SingleLine(true))
 				}
-				ui.Text(c, s.node.Title).FontSize(54 * k).Bold()
-				ui.Box(c).Size(64*k, 6*k).Radius(3*k).Background(col.accent).Margin(4*k, 0, 18*k)
+				ui.Text(s.node.Title).Style(style.FontSize(54*k), style.FontWeight(style.Bold))
+				ui.Box().Style(style.Width(64*k), style.Height(6*k)).Style(style.Radius(3*k), style.Background(col.accent)).Style(style.Margin(4*k, 0, 18*k))
 				if s.kind == slideTopic {
-					a.slideNote(c, s.node.Note, 28*k, col, w-160*k, h*0.42)
+					a.slideNote(s.node.Note, 28*k, col, w-160*k, h*0.42)
 					return
 				}
 				shown := len(s.items)
@@ -165,61 +166,61 @@ func (a *app) slideView(c *ui.Context, d *model.Document, s slide, index, count 
 					shown = step
 				}
 				if p.Layout == "cards" {
-					a.slideCards(c, s, col, k, shown)
+					a.slideCards(s, col, k, shown)
 				} else {
-					a.slideList(c, s, col, k, shown)
+					a.slideList(s, col, k, shown)
 				}
 			})
 		}
-		ui.Row(c).Padding(0, 40*k, 24*k).Children(func() {
-			ui.Spacer(c)
-			ui.Textf(c, "%d / %d", index+1, count).FontSize(16 * k).TextColor(col.muted)
+		ui.Row().Style(style.Padding(0, 40*k, 24*k)).Children(func() {
+			ui.Spacer()
+			ui.Textf("%d / %d", index+1, count).Style(style.FontSize(16*k), style.TextColor(col.muted))
 		})
 	})
 	return box
 }
 
-func (a *app) slideList(c *ui.Context, s slide, col slideColors, k float32, shown int) {
-	ui.Column(c).Gap(22 * k).Children(func() {
+func (a *app) slideList(s slide, col slideColors, k float32, shown int) {
+	ui.Column().Style(style.Gap(22 * k)).Children(func() {
 		for i, it := range s.items {
-			row := ui.Row(c.Key(it.ID)).Gap(18 * k).AlignItems(ui.Center)
+			row := ui.Row().Key(it.ID).Style(style.Gap(18*k), style.Align(style.Center))
 			if i >= shown {
-				row.Invisible() // keeps its room, so the list does not move as it shows
+				row.Style(style.Opacity(float32(0))) // keeps its room, so the list does not move as it shows
 			}
 			row.Children(func() {
-				ui.Box(c).Size(12*k, 12*k).Radius(999).Background(col.accent).Shrink(0)
+				ui.Box().Style(style.Width(12*k), style.Height(12*k)).Style(style.Radius(999), style.Background(col.accent), style.NoShrink(true))
 				for _, m := range it.Markers {
-					markerView(c, m, 30*k)
+					markerView(m, 30*k)
 				}
-				ui.Text(c, it.Title).FontSize(34 * k).Wrap()
+				ui.Text(it.Title).Style(style.FontSize(34 * k))
 				if n := len(it.Children); n > 0 {
-					ui.Textf(c, "%d", n).FontSize(18 * k).TextColor(col.muted)
+					ui.Textf("%d", n).Style(style.FontSize(18*k), style.TextColor(col.muted))
 				}
 			})
 		}
 	})
 }
 
-func (a *app) slideCards(c *ui.Context, s slide, col slideColors, k float32, shown int) {
+func (a *app) slideCards(s slide, col slideColors, k float32, shown int) {
 	cols := 3
 	if len(s.items) <= 4 {
 		cols = 2
 	}
-	ui.Grid(c).Columns(cols).Gap(20 * k).Children(func() {
+	ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.Gap(20*k)).Children(func() {
 		for i, it := range s.items {
-			card := ui.Column(c.Key(it.ID)).Padding(24 * k).Gap(10 * k).Radius(16 * k).Background(col.text.Alpha(0.08))
+			card := ui.Column().Key(it.ID).Style(style.Padding(24*k), style.Gap(10*k), style.Radius(16*k), style.Background(col.text.Alpha(0.08)))
 			if i >= shown {
-				card.Invisible()
+				card.Style(style.Opacity(float32(0)))
 			}
 			card.Children(func() {
-				ui.Box(c).Size(36*k, 5*k).Radius(3 * k).Background(col.accent)
-				ui.Text(c, it.Title).FontSize(30 * k).Bold().Wrap()
+				ui.Box().Style(style.Width(36*k), style.Height(5*k)).Style(style.Radius(3*k), style.Background(col.accent))
+				ui.Text(it.Title).Style(style.FontSize(30*k), style.FontWeight(style.Bold))
 				switch {
 				case it.Note != "":
 					// Its words, not its Markdown: the marks showed as written.
-					ui.Text(c, markdownPlain(notePictureMark.ReplaceAllString(it.Note, ""))).FontSize(18 * k).TextColor(col.muted).MaxLines(3).Ellipsis("…")
+					ui.Text(markdownPlain(notePictureMark.ReplaceAllString(it.Note, ""))).Style(style.FontSize(18*k), style.TextColor(col.muted), style.MaxLines(3), style.Ellipsis("…"))
 				case len(it.Children) > 0:
-					ui.Textf(c, "%d 个子主题", len(it.Children)).FontSize(18 * k).TextColor(col.muted)
+					ui.Textf("%d 个子主题", len(it.Children)).Style(style.FontSize(18*k), style.TextColor(col.muted))
 				}
 			})
 		}
@@ -230,12 +231,12 @@ func (a *app) slideCards(c *ui.Context, s slide, col slideColors, k float32, sho
 // shows it: its Markdown formatted, headings, lists, bold and links, in
 // the slide's colors, and its pictures as pictures, no larger than maxW
 // by maxH. It was shown as it is written, marks and all.
-func (a *app) slideNote(c *ui.Context, note string, size float32, col slideColors, maxW, maxH float32) {
+func (a *app) slideNote(note string, size float32, col slideColors, maxW, maxH float32) {
 	md := mdColors{text: col.text, muted: col.muted, accent: col.accent, code: col.text.Alpha(0.1), line: col.text.Alpha(0.3)}
-	ui.Column(c.Key("note")).Gap(size * 0.5).FillWidth().Children(func() {
+	ui.Column().Key("note").Style(style.Gap(size*0.5), style.Width(style.Fill)).Children(func() {
 		text := func(key any, s string) {
 			if s = strings.TrimSpace(s); s != "" {
-				markdownIn(c.Key(key), s, size, md)
+				markdownIn(s, size, md)
 			}
 		}
 		last := 0
@@ -244,7 +245,7 @@ func (a *app) slideNote(c *ui.Context, note string, size float32, col slideColor
 			if b, _ := a.filePicture(a.imagePath(&model.Image{File: note[m[2]:m[3]]}), false); b != nil {
 				pw, ph := b.Size()
 				k := min(1, maxW/float32(pw), maxH/float32(ph))
-				ui.Image(c.Key(fmt.Sprint("picture", i)), b).Size(float32(pw)*k, float32(ph)*k).Fit(ui.Contain).Radius(8).Label("备注里的图片")
+				ui.Image(b).Fit(ui.Contain).Key(fmt.Sprint("picture", i)).Style(style.Width(float32(pw)*k), style.Height(float32(ph)*k)).Style(style.Radius(8)).Label("备注里的图片")
 			}
 			last = m[1]
 		}
@@ -304,11 +305,12 @@ func (a *app) prevSlide() {
 
 // presentView fills the window with the slide shown: the arrows, Space and
 // a click go through the slides, and Escape ends.
-func (a *app) presentView(c *ui.Context) {
-	w, h := c.Size()
-	stage := ui.Box(c.Key("stage")).Fill().Background(ui.Hex("#000000")).Center().Focusable().FocusRing(false).AutoFocus().
-		Label("演说").Cursor(ui.CursorPointer)
-	stage.HandleInput(func(ev ui.InputEvent) bool {
+func (a *app) presentView() {
+	c := ui.Current()
+	w, h := winSize(c)
+	stage := ui.Box().Key("stage").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Hex("#000000")), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).Focusable().FocusRing(false).AutoFocus().
+		Label("演说")
+	handleInput(stage, func(ev ui.InputEvent) bool {
 		if ev.Kind != ui.InputKeyDown || ev.Mods != 0 {
 			return false
 		}
@@ -330,9 +332,9 @@ func (a *app) presentView(c *ui.Context) {
 		}
 		return true
 	})
-	if stage.Clicked() {
+	stage.OnClick(func() {
 		a.nextSlide()
-	}
+	})
 	sw, sh := w, h
 	switch a.doc.Present.Aspect {
 	case "16:9":
@@ -349,7 +351,7 @@ func (a *app) presentView(c *ui.Context) {
 		if !a.doc.Present.Reveal {
 			step = -1
 		}
-		a.slideView(c.Key(fmt.Sprint("slide", i)), a.doc, a.slides[i], i, len(a.slides), sw, sh, step).PassThrough()
+		a.slideView(a.doc, a.slides[i], i, len(a.slides), sw, sh, step).PassThrough(true)
 	})
 }
 
@@ -363,19 +365,17 @@ func fit(w, h, ratio float32) (float32, float32) {
 
 // presentPanel is the panel's 演说 tab: a preview of the slides and how
 // they look.
-func (a *app) presentPanel(c *ui.Context) {
-	t := c.Theme()
+func (a *app) presentPanel() {
 	d := a.doc
 	p := d.Present
 	// The slides the talk has, a topic's 图解 among them (slidesFor): by
 	// slidesOf alone the count here was not the talk's.
 	slides := a.slidesFor(d)
 	set := func(key string, fn func(p *model.Present)) {
-
 		a.mutate("present:"+key+":"+d.ID, func() { fn(&d.Present) })
 	}
-	ui.Column(c.Key("present")).Padding(16).Gap(12).Children(func() {
-		ui.Text(c, "演说模式预览").FontSize(12).Bold().TextColor(t.TextMuted)
+	ui.Column().Key("present").Style(style.Padding(16), style.Gap(12)).Children(func() {
+		ui.Text("演说模式预览").Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted))
 		// The slide of the selected node, else the first.
 		i := 0
 		for j, s := range slides {
@@ -389,15 +389,15 @@ func (a *app) presentPanel(c *ui.Context) {
 		if p.Aspect == "4:3" {
 			ph = pw * 3 / 4
 		}
-		ui.Box(c).Radius(10).Clip().Children(func() {
-			a.slideView(c.Key("preview"), d, slides[i], i, len(slides), pw, ph, -1)
+		ui.Box().Style(style.Radius(10), style.Overflow(style.Clip)).Children(func() {
+			a.slideView(d, slides[i], i, len(slides), pw, ph, -1)
 		})
-		ui.Textf(c, "共 %d 页", len(slides)).FontSize(12).TextColor(t.TextMuted)
+		ui.Textf("共 %d 页", len(slides)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 
 		theme := map[string]int{"": 0, "light": 1, "color": 2}[p.Theme]
-		ui.Field(c, "风格", func() {
-			ui.Row(c).FillWidth().Children(func() {
-				if i := segmented(c, "present-theme", "风格", []string{"深色", "浅色", "彩色"}, theme); i != theme {
+		ui.Field("风格", func() {
+			ui.Row().Style(style.Width(style.Fill)).Children(func() {
+				if i := segmented("present-theme", "风格", []string{"深色", "浅色", "彩色"}, theme); i != theme {
 					theme = i
 					v := []string{"", "light", "color"}[theme]
 					set("theme", func(p *model.Present) { p.Theme = v })
@@ -405,17 +405,20 @@ func (a *app) presentPanel(c *ui.Context) {
 			})
 		})
 		aspect := map[string]string{"": "自动", "16:9": "16:9", "4:3": "4:3"}[p.Aspect]
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "长宽比").Grow(1)
-			if ui.Select(c, &aspect, []string{"自动", "16:9", "4:3"}).Label("长宽比").Width(110).Changed() {
+		ui.Row().Style(style.Align(style.Center)).Children(func() {
+			ui.Text("长宽比").Style(style.Grow(1))
+			aspectS := ui.NewSignal(aspect)
+			ui.Select(aspectS, []string{"自动", "16:9", "4:3"}).Label("长宽比").Style(style.Width(110)).OnChange(func() {
+				defer touch()
+				aspect = aspectS.Peek()
 				v := map[string]string{"自动": "", "16:9": "16:9", "4:3": "4:3"}[aspect]
 				set("aspect", func(p *model.Present) { p.Aspect = v })
-			}
+			})
 		})
 		layout := map[string]int{"": 0, "cards": 1}[p.Layout]
-		ui.Field(c, "列表幻灯片", func() {
-			ui.Row(c).FillWidth().Children(func() {
-				if i := segmented(c, "present-layout", "列表幻灯片", []string{"列表", "卡片"}, layout); i != layout {
+		ui.Field("列表幻灯片", func() {
+			ui.Row().Style(style.Width(style.Fill)).Children(func() {
+				if i := segmented("present-layout", "列表幻灯片", []string{"列表", "卡片"}, layout); i != layout {
 					layout = i
 					v := []string{"", "cards"}[layout]
 					set("layout", func(p *model.Present) { p.Layout = v })
@@ -423,21 +426,23 @@ func (a *app) presentPanel(c *ui.Context) {
 			})
 		})
 		reveal := p.Reveal
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "逐条出现").Grow(1)
-			if ui.Switch(c, &reveal).Label("逐条出现").Changed() {
-				v := reveal
+		ui.Row().Style(style.Align(style.Center)).Children(func() {
+			ui.Text("逐条出现").Style(style.Grow(1))
+			revealS := ui.NewSignal(reveal)
+			ui.Switch(revealS, "").Label("逐条出现").OnChange(func() {
+				defer touch()
+				v := revealS.Peek()
 				set("reveal", func(p *model.Present) { p.Reveal = v })
-			}
+			})
 		})
-		ui.Divider(c)
-		if inkButton(c, "▶ 从头开始演说", true).FillWidth().Clicked() {
+		ui.Divider()
+		inkButton("▶ 从头开始演说", true).Style(style.Width(style.Fill)).OnClick(func() {
 			a.later(func() { a.startPresenting("") })
-		}
-		if button(c, "从选中的主题开始").FillWidth().Clicked() {
+		})
+		button("从选中的主题开始").Style(style.Width(style.Fill)).OnClick(func() {
 			sel := a.selected
 			a.later(func() { a.startPresenting(sel) })
-		}
-		ui.Text(c, "演说时：← → 或空格翻页，Esc 退出").FontSize(12).TextColor(t.TextMuted)
+		})
+		ui.Text("演说时：← → 或空格翻页，Esc 退出").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 	})
 }

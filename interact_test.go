@@ -136,7 +136,7 @@ func TestWallArrowsGoByPlace(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	tt.SetSize(2000, 1000) // wide: several columns stay beside the details
+	tt.Resize(2000, 1000) // wide: several columns stay beside the details
 	a.openList(kindAll, "")
 	tt.Frame()
 	key := func(k ui.Key) string {
@@ -787,7 +787,7 @@ func TestTodaySideProjects(t *testing.T) {
 	if !ok {
 		t.Fatal("no row")
 	}
-	tt.Move(row.X+row.W/2, row.Y+row.H/2)
+	tt.MoveTo(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2})
 	tt.Frame()
 	tt.Frame()
 	if err := tt.Click("打开导图 项目0"); err != nil {

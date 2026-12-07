@@ -45,3 +45,9 @@ Code: `phone.go`, `phonesettings.go`, `apkupdate.go`, `resume.go`, `internal/apk
   by token; its settings, a list of the parts each
   a page (`phonesettings.go`), 0.108.6, after the user's screenshot of
   the desktop's tabs wrapped over a phone's page.
+- What a phone has that a computer has not (0.115, the user's "移动端能不能
+  有独立的特殊功能"; checked in the code first: the share sheet,
+  `internal/sharein`, and the voice, `internal/voice`, were there): the
+  icon held on the home screen lists 记一条, 说一条 and 今天 (sharein's
+  `Shortcuts`, dynamic shortcuts set as the inbox is made), each a
+  mymind:// address `openURL` takes (`TestPhoneShortcuts`).

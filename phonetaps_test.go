@@ -26,7 +26,7 @@ func TestPhoneTaps(t *testing.T) {
 	a, tt := newTestApp(t)
 	a.noMotion = false
 	const W, H = 390, 844
-	tt.SetSize(W, H)
+	tt.Resize(W, H)
 	tt.SetInsets(47, 0, 34, 0)
 	phoneSeed(t, a)
 	ergora := filepath.Join(a.dir, model.FileName("ergora"))
@@ -115,9 +115,9 @@ func TestPhoneTaps(t *testing.T) {
 			step(30)
 			before := sign()
 			x, y := k.at.X+k.at.W/2, k.at.Y+k.at.H/2
-			tt.FingerDown(x, y)
+			tt.FingerDown(ui.Point{X: x, Y: y})
 			step(4)
-			tt.FingerUp(x, y)
+			tt.FingerUp(ui.Point{X: x, Y: y})
 			step(30)
 			tapped++
 			if sign() == before {

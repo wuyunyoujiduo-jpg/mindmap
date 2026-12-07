@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/formats"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -226,40 +227,44 @@ func (a *app) deleteTemplate(tp template) {
 }
 
 // templatesView is the window of templates to start a map from.
-func (a *app) templatesView(c *ui.Context) {
+func (a *app) templatesView() {
+	c := ui.Current()
 	t := c.Theme()
 	if !a.templatesOpen {
 		a.tplList = nil // read again as it opens: a template added outside the app
 	}
-	modal(c, "templates", &a.templatesOpen, func() {
-		ui.Column(c).Gap(14).Width(modalRoom(c, "templates", 720)).Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Text(c, "从模板新建").FontSize(17).Bold().Grow(1)
-				if a.file != nil && button(c, "把当前导图存为模板").Clicked() {
-					a.saveAsTemplate()
+	modal("templates", &a.templatesOpen, func() {
+		ui.Column().Style(s.Gap(14), s.Width(modalRoom("templates", 720))).Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
+				ui.Text("从模板新建").Style(s.FontSize(17), s.FontWeight(s.Bold), s.Grow(1))
+				if a.file != nil {
+					button("把当前导图存为模板").OnClick(func() {
+						defer touch()
+						a.saveAsTemplate()
+					})
 				}
-				modalClose(c, &a.templatesOpen)
+				modalClose(&a.templatesOpen)
 			})
-			ui.Grid(c).Columns(2).Gap(10).Children(func() {
+			ui.Box().Style(s.Columns(s.Repeat(2, s.Fr(1))), s.Gap(10)).Children(func() {
 				for _, tp := range a.templates() {
-					card := ui.Column(c.Key(tp.name+tp.path)).Padding(14, 16).Gap(6).Radius(radiusCard).
-						Cursor(ui.CursorPointer).Label("模板 " + tp.name)
+					card := ui.Column().Key(tp.name+tp.path).Style(s.Padding(14, 16), s.Gap(6), s.Radius(radiusCard), s.Cursor(s.CursorPointer)).Label("模板 " + tp.name)
 					wallCard(card, t) // white, a hairline round it (0.114)
-					if card.Clicked() {
+					card.OnClick(func() {
 						tp := tp
 						a.templatesOpen = false
 						a.later(func() { a.newFromTemplate(tp) })
-					}
+					})
 					if tp.path != "" {
 						card.ContextMenu(func(m *ui.Menu) {
-							if m.Item("删除模板").Chosen() {
+							m.Item("删除模板").OnClick(func() {
+								defer touch()
 								a.deleteTemplate(tp)
-							}
+							})
 						})
 					}
 					card.Children(func() {
-						ui.Text(c, tp.name).FontSize(14).Bold()
-						ui.Text(c, tp.desc).FontSize(12).TextColor(t.TextMuted).Wrap()
+						ui.Text(tp.name).Style(s.FontSize(14), s.FontWeight(s.Bold))
+						ui.Text(tp.desc).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 						if tp.outline != "" {
 							var heads []string
 							for _, l := range strings.Split(tp.outline, "\n") {
@@ -267,7 +272,7 @@ func (a *app) templatesView(c *ui.Context) {
 									heads = append(heads, strings.TrimPrefix(l, "## "))
 								}
 							}
-							ui.Text(c, strings.Join(heads, " · ")).FontSize(11).TextColor(t.TextMuted).MaxLines(2)
+							ui.Text(strings.Join(heads, " · ")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
 						}
 					})
 				}

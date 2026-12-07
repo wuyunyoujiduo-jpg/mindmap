@@ -116,7 +116,19 @@ func (a *app) drawImage() (img *image.RGBA, scale float32, err error) {
 			err = fmt.Errorf("%v", r)
 		}
 	}()
-	tt := ui.NewTester(func(c *ui.Context) { a.canvasArea(c) }, 200, 200)
+	// The canvas made anew when the camera is set (the bridge's way, but
+	// of this picture alone: the windows are left as they are).
+	ver := ui.NewSignal(0)
+	tt := ui.NewTester(func() {
+		ui.Dynamic(func() {
+			ver.Get()
+			was := building
+			building = true
+			defer func() { building = was }()
+			a.canvasArea()
+		})
+	}, 200, 200)
+	tt.Frame()
 	// The bounds of every box laid out in the first frame, floating topics
 	// too, wherever they are, with a margin.
 	const margin = 40
@@ -134,40 +146,48 @@ func (a *app) drawImage() (img *image.RGBA, scale float32, err error) {
 		return nil, 0, fmt.Errorf("导图是空的")
 	}
 	a.exportCam.X, a.exportCam.Y = margin-minX, margin-minY
+	ver.Set(1)
 	w, h := maxX-minX+2*margin, maxY-minY+2*margin
 	// The scale before the size: each draws a frame, and the size first
 	// drew the whole map once at its own size for nothing.
 	scale = exportFit(w, h)
 	tt.SetScale(scale)
-	tt.SetSize(int(w+0.5), int(h+0.5))
+	tt.Resize(float32(int(w+0.5)), float32(int(h+0.5)))
 	tt.Frame()
 	return tt.Image(), scale, nil
 }
 
 // exportMenu is the menu of the canvas's export button.
 func (a *app) exportMenu(m *ui.Menu) {
-	if m.Item("导出为图片…").Shortcut(ui.Cmd|ui.Shift, ui.KeyE).Chosen() {
+	m.Item("导出为图片…").Shortcut(ui.Cmd|ui.Shift, ui.KeyE).OnClick(func() {
+		defer touch()
 		a.later(a.askExportImage)
-	}
-	if m.Item("导出为 Markdown…").Chosen() {
+	})
+	m.Item("导出为 Markdown…").OnClick(func() {
+		defer touch()
 		a.later(a.askExportMarkdown)
-	}
-	if m.Item("导出为 XMind…").Chosen() {
+	})
+	m.Item("导出为 XMind…").OnClick(func() {
+		defer touch()
 		a.later(a.askExportXMind)
-	}
-	if m.Item("导出为 OPML…").Chosen() {
+	})
+	m.Item("导出为 OPML…").OnClick(func() {
+		defer touch()
 		a.later(a.askExportOPML)
-	}
-	if m.Item("导出任务到日历（.ics）…").Chosen() {
+	})
+	m.Item("导出任务到日历（.ics）…").OnClick(func() {
+		defer touch()
 		a.later(a.askExportICS)
-	}
-	if m.Item("导出演说为 PDF…").Chosen() {
+	})
+	m.Item("导出演说为 PDF…").OnClick(func() {
+		defer touch()
 		a.later(a.askExportSlides)
-	}
+	})
 	m.Separator()
-	if m.Item("复制当前画布为 Markdown").Shortcut(ui.Cmd|ui.Shift, ui.KeyC).Chosen() {
+	m.Item("复制当前画布为 Markdown").Shortcut(ui.Cmd|ui.Shift, ui.KeyC).OnClick(func() {
+		defer touch()
 		a.later(a.copyMarkdown)
-	}
+	})
 }
 
 // exportTo asks where to save the open map as a file of the extension,

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
@@ -164,20 +165,20 @@ func TestClipWide(t *testing.T) {
 
 // A #tag typed is in the accent at once, its words split and the same.
 func TestTagSpans(t *testing.T) {
-	accent := ui.RGBA(1, 2, 3, 1)
-	spans := tagSpans([]ui.Span{{Text: "周会 #周会 好"}, {Text: "#设计", Weight: 700}, {Text: "a#b"}}, accent)
+	accent := style.RGBA(1, 2, 3, 1)
+	spans := tagSpans([]ui.Span{{Text: "周会 #周会 好"}, {Text: "#设计", Style: style.FontWeight(700)}, {Text: "a#b"}}, accent)
 	var words, tags []string
 	for _, s := range spans {
 		words = append(words, s.Text)
-		if s.Color == accent {
+		if style.Resolve(s.Style).TextColor() == accent {
 			tags = append(tags, s.Text)
 		}
 	}
 	if strings.Join(words, "") != "周会 #周会 好#设计a#b" || strings.Join(tags, ",") != "#周会" {
 		t.Fatalf("words %q, tags %q", words, tags)
 	}
-	spans = tagSpans([]ui.Span{{Text: "开会 "}, {Text: "#设计", Weight: 700}}, accent)
-	if len(spans) != 2 || spans[1].Color != accent || spans[1].Weight != 700 {
+	spans = tagSpans([]ui.Span{{Text: "开会 "}, {Text: "#设计", Style: style.FontWeight(700)}}, accent)
+	if len(spans) != 2 || style.Resolve(spans[1].Style).TextColor() != accent || style.Resolve(spans[1].Style).FontWeight() != 700 {
 		t.Fatalf("a tag after a space in the span before: %+v", spans)
 	}
 }

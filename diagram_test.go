@@ -797,7 +797,7 @@ func TestDiagramPictureAndSlides(t *testing.T) {
 	}
 	snapshot(t, tt, "diagram-slide-flow")
 	// A press on the slide goes on, though the diagram is under it.
-	tt.ClickAt(640, 400)
+	tt.ClickAt(ui.Point{X: 640, Y: 400})
 	for range 4 {
 		tt.Frame()
 	}

@@ -1,0 +1,131 @@
+package main
+
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/richtext"
+)
+
+// areaOf is area with what a text area's own type sets (its lines, its
+// words before anything is written), which come before its style in 1.0.
+func areaOf(value *string, set func(t *ui.TextAreaElement)) ui.Element {
+	c := ui.Current()
+	t := c.Theme()
+	el := textAreaBase(value)
+	set(el)
+	in := el.Style(s.Padding(10, 12), s.Radius(radiusRow+2), s.Width(s.Fill), s.LineHeight(1.5), s.FontSize(textBody), s.Background(cardColor(t)), s.BorderWidth(1), s.BorderColor(s.Palette.Text.Alpha(0.13)))
+	hoverLook(in)
+	in.Style(s.Hover(s.BorderColor(s.Palette.Text.Alpha(0.24))), s.Focused(s.Background(cardColor(t)), s.BorderWidth(1.5), s.BorderColor(t.Accent)))
+	return in
+}
+
+// paintText writes str at x, y in size and col, as Painter.Text did before
+// 1.0.
+func paintText(p *ui.Painter, x, y float32, str string, size float32, col s.Color) {
+	l := p.ShapeText(str, s.FontSize(size), 0)
+	p.Text(l, x, y, col)
+}
+
+// spanColor is a span's look, its text in col.
+func spanColor(st s.Attr, col s.Color) s.Attr { return s.Of(st, s.TextColor(col)) }
+
+// focusIn is whether the element followed by each id has the focus
+// (keepFocus).
+var focusIn = map[string]bool{}
+
+// keepFocus follows the focus of el, as the element of id, and gives it
+// back as the view is made anew, as the fields' is (keepField): an editor
+// of rich text, made anew with the view at each key, would lose it. It
+// tells whether it has the focus.
+func keepFocus(el ui.Element, id string) bool {
+	gen := redraw.Peek()
+	onFocus(el, func(in bool) {
+		if redraw.Peek() != gen {
+			return // the element left as it was made anew
+		}
+		if building {
+			// Moved by the making itself: a window made anew over it
+			// takes the focus, and the one it replaced gave it back. Made
+			// anew for that, the views would move it again, frame after
+			// frame (the tour over 今天's field, 0.115).
+			focusIn[id] = in
+			return
+		}
+		if focusIn[id] != in {
+			focusIn[id] = in
+			touch()
+		}
+	})
+	if focusIn[id] {
+		el.AutoFocus(ui.FocusOptions{PreventScroll: true}) // given back
+	}
+	return focusIn[id]
+}
+
+// stableText is a string kept for key while the app runs: a field of
+// words made from what the view computes (a clip's words without the
+// marks of its secrets) is bound to it, not to a variable of the view,
+// whose address is new each time the view is made, which would make the
+// field new too and take its focus (bridge.go keeps a field by the
+// address of its string).
+var stableText = map[string]*string{}
+
+// menuOpen is whether the menu of key, drawn in the window (a phone's,
+// PopoverMenuButton), shows: kept while the app runs, as the button made
+// anew as the press is let go would close it.
+func menuOpen(key string) *ui.Signal[bool] {
+	sig := menusOpen[key]
+	if sig == nil {
+		sig = ui.NewSignal(false)
+		menusOpen[key] = sig
+	}
+	return sig
+}
+
+var menusOpen = map[string]*ui.Signal[bool]{}
+
+// stableStr is key's kept string, set to v.
+func stableStr(key, v string) *string {
+	p := stableText[key]
+	if p == nil {
+		p = new(string)
+		stableText[key] = p
+	}
+	*p = v
+	return p
+}
+
+// selectionOf is the selection in the field of *v, as runes from start
+// to end: the caret where they are equal.
+func selectionOf(v *string) (int, int) {
+	if st := fields[v]; st != nil && st.el != nil && st.el.Valid() {
+		return st.el.TextSelection()
+	}
+	return 0, 0
+}
+
+// typedText is what the field of *v holds as the user types, set in *v
+// too: in a field's OnChange, *v may not have followed it yet.
+func typedText(v *string) string {
+	if st := fields[v]; st != nil {
+		*v = st.sig.Peek()
+	}
+	return *v
+}
+
+// followDoc makes the views anew as a rich text's words or its selection
+// change, which its editor changes itself: what shows by them (the keys
+// of a selection, what is offered at the caret) follows, as each frame
+// made it before 1.0.
+func followDoc(d *richtext.Document) {
+	v := d.Version()
+	from, to := d.Selection()
+	ui.Effect(func() {
+		nv := d.Version()
+		nf, nt := d.Selection()
+		if nv != v || nf != from || nt != to {
+			v, from, to = nv, nf, nt
+			touch()
+		}
+	})
+}

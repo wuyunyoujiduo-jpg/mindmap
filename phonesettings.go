@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -20,10 +21,11 @@ var settingsIcons = map[string]string{"通用": "sliders", "资料整理": "spar
 
 // phoneSettings is the settings as a page of a phone's: the list of the
 // parts while a.settingsHome, else the part a.settingsTab.
-func (a *app) phoneSettings(c *ui.Context, tabs []string) {
+func (a *app) phoneSettings(tabs []string) {
+	c := ui.Current()
 	t := c.Theme()
 	if !a.settingsOpen {
-		ui.Box(c.Key("settings")).Size(0, 0)
+		ui.Box().Key("settings").Style(s.Width(0), s.Height(0))
 		return
 	}
 	home := a.settingsHome
@@ -34,36 +36,37 @@ func (a *app) phoneSettings(c *ui.Context, tabs []string) {
 			a.settingsHome = true
 		}
 	}
-	page := ui.Column(c.Key("settings")).Absolute().Left(0).Top(0).Right(0).Bottom(0).ZIndex(40).Background(cardColor(t)).
-		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{X: 24}})
-	if c.Shortcut(0, ui.KeyEscape) { // a phone's back: a part to the list, the list away
+	page := ui.Column().Key("settings").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.ZIndex(40), s.Background(cardColor(t)))
+	ui.Shortcut(0, ui.KeyEscape, func // a phone's back: a part to the list, the list away
+	() {
 		back()
-	}
+	})
 	page.Children(func() {
 		to := "返回"
 		if !home {
 			to = "设置"
 		}
-		sheetBackTo(c, to, back)
+		sheetBackTo(to, back)
 		name := "设置"
 		if !home {
 			name = tabs[a.settingsTab]
 		}
-		ui.Scroll(c.Key("settings-page:"+name)).Grow(1).Basis(0).MinHeight(0).FillWidth().Gap(22).Padding(14, 16, 30).Label(name).Children(func() {
-			ui.Text(c, name).FontSize(30).FontWeight(700).LetterSpacing(-0.7).Margin(0, 4)
+		scrollView().Key("settings-page:"+name).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill), s.Gap(22)).Style(s.Padding(14, 16, 30)).Label(name).Children(func() {
+			ui.Text(name).Style(s.FontSize(30), s.FontWeight(700), s.LetterSpacing(-0.7), s.Margin(0, 4))
 			if home {
-				a.settingsList(c, tabs)
-				a.updateSettings(c)
+				a.settingsList(tabs)
+				a.updateSettings()
 				return
 			}
-			a.settingsPart(c, tabs[a.settingsTab])
+			a.settingsPart(tabs[a.settingsTab])
 		})
 	})
 }
 
 // settingsList is the list of the parts: what is set once, what keeps
 // the maps, what reaches out; each with how it stands, said short.
-func (a *app) settingsList(c *ui.Context, tabs []string) {
+func (a *app) settingsList(tabs []string) {
+	c := ui.Current()
 	at := func(name string) int {
 		for i, n := range tabs {
 			if n == name {
@@ -112,11 +115,11 @@ func (a *app) settingsList(c *ui.Context, tabs []string) {
 		groups = append(groups, last)
 	}
 	for gi, g := range groups {
-		raise(ui.Column(c.Key(fmt.Sprint("parts", gi))).Radius(radiusCard).FillWidth(), c.Theme()).Children(func() {
+		raise(ui.Column().Key(fmt.Sprint("parts", gi)).Style(s.Radius(radiusCard), s.Width(s.Fill)), c.Theme()).Children(func() {
 			for i, p := range g {
-				if navRow(c, settingsIcons[p.name], p.name, p.says, i == len(g)-1).Clicked() {
+				navRow(settingsIcons[p.name], p.name, p.says, i == len(g)-1).OnClick(func() {
 					p.tap()
-				}
+				})
 			}
 		})
 	}
@@ -124,31 +127,32 @@ func (a *app) settingsList(c *ui.Context, tabs []string) {
 
 // navRow is a row of a phone's list that opens a page: its icon, its
 // name, how it stands, and a chevron; the line under it starts at its name.
-func navRow(c *ui.Context, icon, name, says string, last bool) ui.Element {
+func navRow(icon, name, says string, last bool) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	row := ui.Row(c.Key("nav:" + name)).Gap(12).AlignItems(ui.Center).FillWidth().Cursor(ui.CursorPointer).Label(name)
+	row := ui.Row().Key("nav:"+name).Style(s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer)).Label(name)
 	in := float32(14)
 	if icon == "" { // in a block of rows, which has its own sides (rowsField)
 		in = 0
 	}
-	row.Padding(0, 0, 0, in)
+	row.Style(s.Padding(0, 0, 0, in))
 	press(row, 0.985)
 	row.Children(func() {
 		if icon != "" {
-			ui.Box(c).Size(30, 30).Radius(8).Background(t.Accent.Alpha(0.1)).Center().Shrink(0).PassThrough().Children(func() {
-				kubaiIcon(c, icon, 20, false)
+			ui.Box().Style(s.Width(30), s.Height(30)).Style(s.Radius(8), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).PassThrough(true).Children(func() {
+				kubaiIcon(icon, 20, false)
 			})
 		}
-		line := ui.Row(c).MinHeight(52).Padding(0, in, 0, 0).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).PassThrough()
+		line := ui.Row().Style(s.MinHeight(52), s.Padding(0, in, 0, 0), s.Gap(8), s.Align(s.Center), s.Grow(1), s.MinWidth(0)).PassThrough(true)
 		if !last {
-			line.BorderWidth(0, 0, 1, 0).BorderColor(hairline(t))
+			line.Style(s.BorderWidth(0, 0, 1, 0)).Style(s.BorderColor(hairline(t)))
 		}
 		line.Children(func() {
-			ui.Text(c, name).FontSize(textBody + 1).Grow(1).Shrink(1).MinWidth(0)
+			ui.Text(name).Style(s.FontSize(textBody+1), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 			if says != "" {
-				ui.Text(c, says).FontSize(textBody).TextColor(t.TextMuted).MaxLines(1).Shrink(1).MinWidth(0)
+				ui.Text(says).Style(s.FontSize(textBody), s.TextColor(s.Palette.TextMuted), s.MaxLines(1), s.Shrink(1), s.MinWidth(0))
 			}
-			glyph(c, iconForward, 14, faint(t))
+			glyph(iconForward, 14, faint(t))
 		})
 	})
 	return row

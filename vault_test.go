@@ -408,7 +408,7 @@ func TestMarkedSecret(t *testing.T) {
 }
 
 // clipMenuDo chooses an item of a clip's menu in its details.
-func (a *app) clipMenuDo(t *testing.T, tt *ui.Tester, cl *library.Clip, item string) {
+func (a *app) clipMenuDo(t *testing.T, tt *tester, cl *library.Clip, item string) {
 	t.Helper()
 	a.libSel = cl.ID
 	tt.Frame()

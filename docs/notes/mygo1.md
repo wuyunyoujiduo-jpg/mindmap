@@ -1,0 +1,165 @@
+# MyGo 1.0 (the move from 0.11)
+
+The user chose, on 2026-12-07, to move the app to MyGo 1.0 (v1.0.0-beta.4,
+published that day) at once. 1.0 replaces the immediate-mode `ui` (a view
+of `func(c *ui.Context)` run every frame) with a retained one: a view runs
+once, and what changes is bound to signals. The guide is
+`docs/ui/migration.md` in the module cache; `go tool mygo migrate-ui` did
+what is mechanical (contexts dropped, style chains to `Style(…)`, plain
+`if x.Clicked() {…}` to `OnClick`), and left 2170 TODOs in 120 files.
+
+## The bridge: the app rebuilt as before, but on what happened
+
+The app's state is its plain fields (`app`), read by views written with
+plain `if` and `for`. To bring 80 000 lines over without writing them
+anew, each region of the window is a `ui.Dynamic` that reads one signal,
+`redraw`, and so is made anew when it changes, as the old frame was:
+
+- `touch()` bumps `redraw`. It is called after every input in the window
+  (the root's `ObserveInput`, the bump posted with `c.Post`, so that it
+  follows the handler), after every `later`, `async` result and timer,
+  and by every menu's and dialog's handlers (overlays are outside the
+  root's input).
+- What was asked of the frame is asked of events: `Hovered()` as a look
+  is `s.Hover(…)`, as state an `OnHover` that keeps it and touches;
+  `Dragged()` is `OnPointer`/`Draggable`; `c.After(d)` is
+  `c.After(d, touch)`; a size read is `c.Size().Get()` (tracked: the
+  region is made anew as the window changes size).
+- Made anew, an element loses its focus: the text fields keep their key,
+  and the one focused is focused again after the run (`refocus`).
+
+Then, part by part, what changes often (the fields typed in, the canvas's
+drags, the scrolls) gets signals of its own, and leaves the bridge.
+
+## Learnt on the way
+
+- A region made anew between a press and its release loses the click
+  (the element pressed is gone): the bump that follows input comes after
+  a release or a key, never after a press or a move. A move without a
+  press repaints (`Repaint`) and moves the cursor's signal, and remakes
+  nothing (`internal/screenshot`, whose toolbar's keys took no click).
+
+## How a part is brought over (the bridge's words)
+
+What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
+
+- A poll is a handler: `if x.Clicked() {…}` is `x.OnClick(func() { defer
+  touch(); … })`, as `Submitted` (`OnSubmit`, on the field's own type,
+  before `Style`/`Key`), `Changed` (`OnChange`), `PressedOutside`
+  (`OnPressOutside`), a menu's `Chosen` (`m.Item(…).OnClick`). A key:
+  `ui.Shortcut(mods, key, fn)` for the window's, `el.OnShortcut(mods, key,
+  fn)` for an element's; `el.OnKey(func(ev ui.KeyEvent) bool)` for many.
+  A handler ends with `touch()` (the bridge makes the views anew).
+  `a.later(fn)` runs fn at once from a handler, and after the view is made
+  while it is made.
+- A look under the pointer is a state of the style: `s.Hover(…)`,
+  `s.Pressed(…)`, `s.Focused(…)`, `s.FocusWithin(…)` (a box round a
+  field), `s.GroupHover(…)` (a part shown when its row, `.Group()`, is
+  pointed at). What shows or is laid out only under the pointer is
+  `hovered(el)`, which makes the views anew as the pointer comes and goes.
+  `Pressed()` as state is `OnPointer`/`OnPress`; nothing is made anew
+  while the pointer is held (`held`), so what moves under a drag reads a
+  signal of its own in its style (`s.Left(func() float32 {…})`).
+- A field of the app's string: `textInput(&v)`, `textInputBase`,
+  `textArea`, `textAreaBase`. A flag or a choice a widget sets:
+  `bind(&v)` (`ui.Switch(bind(&on), label)`, `ui.Dialog(bind(&open), …)`).
+- A scroll container keeps where it was: `scrollView()`, and
+  `keptScroll(el)` for a list.
+- A wait: `wake(c, d)`; a size: `winSize(c)`; from a goroutine,
+  `winUpdate(w, fn)` or `c.Post(func() { …; touch() })`.
+- A shadow is `s.Shadow(s.BoxShadow{…})`, an inner line `inLine(col)`
+  with `Inset`; none is `s.Shadow(s.BoxShadow{})`.
+- No element comes in or goes with an animation (`s.Enter`, `s.Exit`):
+  made anew at each change, it would come in again at every click. Colors
+  glide (`easeLook`, `hoverLook`), a key gives (`press`).
+- `el.Focus()` in a view is `el.AutoFocus()`.
+
+## What the tests found once it ran (0.115)
+
+- An element has one handler of each kind but `OnKey` and `OnChange`,
+  which run all given: the last `OnFocus`, `OnPointer`, `OnClick`,
+  `OnHover`, `OnPress`, `ObserveInput` given replaces the ones before. A
+  helper that sets one on an element its caller sets too loses it:
+  `onFocus(el, fn)` and `onPointer(el, fn)` run each (the field's caret
+  kept and the line it is, `focusAs`; a topic's press and a phone's
+  finger carrying it), `handleInput(el, fn, also…)` gives the observers
+  of the element's one `ObserveInput`; a row's own click beside its
+  caller's is a release seen by `onPointer` (`sideRowSub`).
+- `ui.Spans` makes its text with a pointer handler: a topic's title
+  written so took the press, and its drag never began (`ui.Text` unless
+  the title has links).
+- Nothing is made anew in a build (no `touch` in a view); a handler's
+  effect is seen as the views are made after it, not further down the
+  same making: a flag set and read in one making is set in the handler
+  (`taskdetail.go`'s `apply`), and what a popover or a window shut by
+  itself says is read at the top of the next making (`tagOfferAt`,
+  `vaultAsk.shown`, `windowFlag`), not after it is made again.
+  `bind(&v)`'s effect sets `*v` only after the handlers ran: `keepField`
+  sets the app's string first, in its own `OnChange`.
+- A string a field is bound to is the app's, kept between makings
+  (`stableStr(key, v)`): a local one is a new field each time, and the
+  focus goes (the right column's title).
+- The focus given back as the views are made anew does not scroll
+  (`PreventScroll`): only a focus sent somewhere new shows it. A list
+  made anew forgets the line it was keeping for its focus: the outline
+  keeps the line written in, and the one the focus is sent to, with
+  `List.Keep`, which builds it wherever it is; `TrackScroll` sets the
+  place back after layout, over a `ScrollTo` given as the list is made.
+- A `ScrollState` is written as the frame is presented: a wheel turn and
+  a making in one frame lost the turn (`scrollPends`).
+- A redraw is posted to every window living (`windowsLive`): posted to
+  the last made, a hidden capture window kept the main one still.
+- A menu drawn in the window (`PopoverMenuButton`, a phone's) is closed
+  by its button made anew: its `Open` is a signal kept (`menuOpen`).
+- `ui.Field` names the first control in it by its own words when the
+  control's label is its placeholder: give them apart.
+- A `Pose` has its own origin, the middle unless `OriginX`/`OriginY` are
+  set (`style.Frac(0)`); `style.Origin` does not reach it.
+- `richtext.Editor`'s paragraphs take the press: what its element wants
+  of a click is seen by `ObserveInput`. Its `CaretRect`/`ContentHeight`
+  read the editor shown: read them before making the next.
+- The tests: `Tester.Find` is the whole box, clipped by nothing, and
+  where it is shown, scrolled (0.11's was the part in view); `HasText`
+  reads no placeholder; `Menu` reads the system's menu only (`tester.Menu`
+  adds those drawn in the window). The tester's frame makes nothing anew
+  while the pointer is held or an input method composes, as the app's,
+  and runs one frame more after each input, for what it posted
+  (`testkit_test.go`). A second window of one test is `anotherTester`.
+- A focus moved by the making itself asks for no making: a window made
+  anew over a field takes the focus, the one it replaced gave it back,
+  and `keepFocus` made the views anew for each, frame after frame, till
+  the memory ran out (the tour over 今天, `TestPhoneAudit`). In a build
+  (`building`) it records the focus and leaves the views be.
+- A layer over the window (`ui.Dialog`, `ui.Popover`, `mobile.Sheet`) is
+  not inside the window's root, whose `ObserveInput` makes the views anew
+  after a click: each has its own (`observed`), or a click in it that
+  calls no `touch` (the tour's 下一步) is not seen till the next input.
+- A flag a sheet is shown by is read before it is set: `sheet` set it
+  each making, and a sheet put away by back or a finger opened again at
+  once. What it said is read at the top, as `windowFlag`'s.
+- The last `ui.Shortcut` of a key made is the one that takes it, and an
+  overlay's (`OverlayShortcut`, a sheet's Escape) before any: what a
+  window's Escape must do is said where it is made, not by two.
+- `ObserveInput` sees what comes to the element or one inside it: the
+  canvas saw a double click of the keys over its corner as its own, and
+  made a topic under 层级 (`boxOf("canvas-bar")`).
+- `mygo vet` reads what a view calls: a signal read in a view is read
+  once on purpose (`readOnce`, which makes the views anew when it
+  changes; `ui.Untrack`), and what follows a player as it plays is a
+  `Watch` or a text of a function (`video.go`'s `vidState`, its time and
+  slider), not the views made anew at each picture. A signal is set in
+  a handler or a `Watch`'s apply, not in a view nor an `Effect`.
+- A `List` measures a row at the width its content asks (fit-content),
+  places it at its own: a text area asks for no width, and its words
+  were measured a few a line, the outline's lines of tasks standing 20,
+  40, 60 too high. A row a text area grows in is given the list's
+  width, as last laid out (`outlineView`'s `rowW`, `keepBox`); a `Fill`
+  is no width there, nor a grid, nor a column round the area.
+- A virtual list past the side of a page sideways (the board's columns
+  on a phone) builds no row till it is scrolled to: a test scrolls there
+  before it looks (`TestPhonePages`).
+- `ui.Dialog`'s panel is at most 560 wide: what a window holds wider ran
+  past its side over the page, unclipped (the settings). `modal` sets
+  its limit to the window less 40 (`TestWindowHoldsWhatItShows`).
+- A press beside the one bar puts it away, a right click's too (0.11
+  kept it open under a row's menu): `home-kept`'s picture differs so.

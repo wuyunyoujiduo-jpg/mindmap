@@ -76,7 +76,7 @@ func TestMemos(t *testing.T) {
 		t.Fatalf("tags after the edit: %q", m.Tags)
 	}
 	// Quick capture writes 随记 by default.
-	ct := ui.NewTester(a.captureView, 560, 170)
+	ct := anotherTester(a.captureView, 560, 170)
 	a.plat.(*fakePlatform).capture = true
 	ct.Type("随手一记 #想法")
 	ct.Key(0, ui.KeyEnter)

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -157,17 +158,17 @@ func markerName(m string) string {
 // drawMarker paints a marker in the circle of r.
 func drawMarker(p *ui.Painter, r ui.Rect, m string) {
 	group, value := splitMarker(m)
-	white := ui.Hex("#FFFFFF")
+	white := style.Hex("#FFFFFF")
 	glyph := ui.Rect{X: r.X + r.W*0.2, Y: r.Y + r.H*0.2, W: r.W * 0.6, H: r.H * 0.6}
-	disc := func(hex string) { p.Fill(r, ui.Hex(hex), r.W/2) }
+	disc := func(hex string) { p.Fill(r, style.Hex(hex), r.W/2) }
 	text := func(s string, hex string) {
 		disc(hex)
-		span := ui.Span{Text: s, Size: r.H * 0.62, Weight: 800, Color: white}
+		size := r.H * 0.62
 		if len(s) > 1 {
-			span.Size = r.H * 0.42
+			size = r.H * 0.42
 		}
-		w, h := p.MeasureText(0, span)
-		p.RichText(r.X+(r.W-w)/2, r.Y+(r.H-h)/2, 0, span)
+		l := p.ShapeText(s, style.Of(style.FontSize(size), style.FontWeight(800)), 0)
+		p.Text(l, r.X+(r.W-l.Width)/2, r.Y+(r.H-l.Height)/2, white)
 	}
 	switch group {
 	case "dot":
@@ -180,16 +181,16 @@ func drawMarker(p *ui.Painter, r ui.Rect, m string) {
 		i, _ := strconv.Atoi(value)
 		switch {
 		case value == "idea": // an empty circle: not started, not yet planned
-			p.Stroke(r, ui.Hex(green), r.W/2, max(r.W*0.09, 1))
+			p.Border(r, style.Hex(green), max(r.W*0.09, 1), r.W/2)
 		case i == 0:
-			p.Stroke(r, ui.Hex(green), r.W/2, max(r.W*0.09, 1))
-			p.Icon(playSVG, glyph, ui.Hex(green))
+			p.Border(r, style.Hex(green), max(r.W*0.09, 1), r.W/2)
+			p.Icon(playSVG, glyph, style.Hex(green))
 		case i == 6:
 			disc(green)
 			p.Icon(checkSVG, glyph, white)
 		default:
 			// A pie of i sixths, from the top, clockwise.
-			p.Stroke(r, ui.Hex(green), r.W/2, max(r.W*0.09, 1))
+			p.Border(r, style.Hex(green), max(r.W*0.09, 1), r.W/2)
 			cx, cy, rad := r.X+r.W/2, r.Y+r.H/2, r.W/2
 			var pie ui.Path
 			pie.MoveTo(cx, cy)
@@ -200,7 +201,7 @@ func drawMarker(p *ui.Painter, r ui.Rect, m string) {
 			}
 			pie.LineTo(cx+rad*float32(math.Sin(end)), cy-rad*float32(math.Cos(end)))
 			pie.Close()
-			p.FillPath(&pie, ui.Hex(green))
+			p.FillPath(&pie, style.Hex(green))
 		}
 	case "flag", "star", "person":
 		disc(colorHex(value))
@@ -222,8 +223,8 @@ func drawMarker(p *ui.Painter, r ui.Rect, m string) {
 }
 
 // markerView is a marker the size of size, drawn in a box.
-func markerView(c *ui.Context, m string, size float32) ui.Element {
-	return ui.Box(c.Key("marker:"+m)).Size(size, size).Shrink(0).Label(markerName(m)).
+func markerView(m string, size float32) ui.Element {
+	return ui.Box().Key("marker:"+m).Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true)).Label(markerName(m)).
 		Draw(func(p *ui.Painter, r ui.Rect) { drawMarker(p, r, m) })
 }
 
@@ -277,31 +278,33 @@ func nextMarker(m string) string {
 // markerPanel is the panel's 标记 tab: the markers of each group, which a
 // click puts on the selected node or takes off, and the legend of those the
 // canvas uses.
-func (a *app) markerPanel(c *ui.Context) {
-	t := c.Theme()
+func (a *app) markerPanel() {
 	n, _ := a.selectedNode()
-	ui.Column(c.Key("markers")).Padding(16).Gap(12).Children(func() {
+	ui.Column().Key("markers").Style(style.Padding(16), style.Gap(12)).Children(func() {
 		if n == nil {
-			ui.Text(c, "选择一个主题添加标记").TextColor(t.TextMuted)
+			ui.Text("选择一个主题添加标记").Style(style.TextColor(style.Palette.TextMuted))
 		}
-		a.markerLegend(c)
+		a.markerLegend()
 		for _, g := range markerGroups {
-			ui.Text(c, g.name).FontSize(12).Bold().TextColor(t.TextMuted)
-			ui.Row(c.Key(g.id)).Wrap().Gap(6).Children(func() {
+			ui.Text(g.name).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted))
+			ui.Row().Key(g.id).Style(style.Wrap(true), style.Gap(6)).Children(func() {
 				for _, v := range g.values {
 					m := g.id + ":" + v
 					on := n != nil && slices.Contains(n.Markers, m)
-					b := ui.Box(c.Key(m)).Padding(3).Radius(999).Cursor(ui.CursorPointer).
+					b := ui.Box().Key(m).Style(style.Padding(3), style.Radius(999), style.Cursor(style.CursorPointer)).
 						Label(markerName(m)).Tooltip(markerName(m))
 					if on {
-						b.Border(2, t.Accent)
-					} else if b.Hovered() {
-						b.Background(t.SurfaceHover)
+						b.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Accent))
+					} else {
+						b.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 					}
-					if b.Clicked() && n != nil {
-						a.toggleMarker(n, m)
+					if n != nil {
+						b.OnClick(func() {
+							defer touch()
+							a.toggleMarker(n, m)
+						})
 					}
-					b.Children(func() { markerView(c, m, 26).PassThrough() })
+					b.Children(func() { markerView(m, 26).PassThrough(true) })
 				}
 			})
 		}
@@ -310,11 +313,11 @@ func (a *app) markerPanel(c *ui.Context) {
 
 // markerLegend lists the markers the canvas uses, with how many nodes
 // carry each.
-func (a *app) markerLegend(c *ui.Context) {
+func (a *app) markerLegend() {
 	if a.doc == nil {
 		return
 	}
-	t := c.Theme()
+
 	counts := map[string]int{}
 	var used []string
 	a.doc.Walk(func(n, _ *model.Node, _ int) bool {
@@ -330,13 +333,13 @@ func (a *app) markerLegend(c *ui.Context) {
 		return
 	}
 	slices.SortStableFunc(used, func(x, y string) int { return groupIndex(x) - groupIndex(y) })
-	ui.Column(c.Key("legend")).Gap(6).Padding(10).Radius(8).Background(t.Background).Border(1, t.Border).Children(func() {
-		ui.Text(c, "图例").FontSize(12).Bold().TextColor(t.TextMuted)
+	ui.Column().Key("legend").Style(style.Gap(6), style.Padding(10), style.Radius(8), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
+		ui.Text("图例").Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted))
 		for _, m := range used {
-			ui.Row(c.Key(m)).Gap(8).AlignItems(ui.Center).Children(func() {
-				markerView(c, m, 16)
-				ui.Text(c, markerName(m)).FontSize(12).Grow(1)
-				ui.Text(c, fmt.Sprint(counts[m])).FontSize(12).TextColor(t.TextMuted)
+			ui.Row().Key(m).Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				markerView(m, 16)
+				ui.Text(markerName(m)).Style(style.FontSize(12), style.Grow(1))
+				ui.Text(fmt.Sprint(counts[m])).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			})
 		}
 	})

@@ -5,25 +5,27 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
 
 // sheetTabs shows the canvases of the file as tabs: a click shows one, a
 // double click renames it, and its context menu copies, moves or deletes it.
-func (a *app) sheetTabs(c *ui.Context) {
+func (a *app) sheetTabs() {
+	c := ui.Current()
 	if narrowLayout && len(a.file.Sheets) < 2 {
 		return // a phone's: no row for one canvas (a new one is 视图's, and the search's)
 	}
 	t := c.Theme()
-	ui.ScrollHorizontal(c.Key("sheets")).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(hairline(t)).Children(func() {
-		ui.Row(c).Padding(5, 10).Gap(2).AlignItems(ui.Center).Children(func() {
+	scrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Background(s.Palette.Background), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Key("sheets").Children(func() {
+		ui.Row().Style(s.Padding(5, 10), s.Gap(2), s.Align(s.Center)).Children(func() {
 			for _, d := range a.file.Sheets {
-				a.sheetTab(c.Key(d.ID), d)
+				a.sheetTab(d)
 			}
-			if iconButton(c, iconPlus, "新建画布", "新建画布", 26, true).Clicked() {
+			iconButton(iconPlus, "新建画布", "新建画布", 26, true).OnClick(func() {
 				a.addSheet()
-			}
+			})
 		})
 	})
 }
@@ -72,64 +74,80 @@ const (
 	sheetTabRunes = 12
 )
 
-func (a *app) sheetTab(c *ui.Context, d *model.Document) {
+func (a *app) sheetTab(d *model.Document) {
+	c := ui.Current()
 	t := c.Theme()
 	active := d == a.doc
-	tab := ui.Row(c).Padding(5, 14).Radius(radiusPill).Cursor(ui.CursorPointer).Label(d.Name()).
-		Background(t.Text.Alpha(0))
+	tab := ui.Row().Style(s.Padding(5, 14), s.Radius(radiusPill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+		Text.Alpha(0))).Label(d.Name())
+
 	hoverLook(tab)
 	if active {
-		tab.Background(chosen(t))
-	} else if tab.Hovered() {
-		tab.Background(t.Text.Alpha(0.045))
+		tab.Style(s.Background(chosen(t)))
+	} else {
+		tab.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.045))))
 	}
 	if a.renamingSheet == d.ID {
 		tab.Children(func() {
-			in := ui.TextInputBase(c.Key("rename"), &a.sheetTitle).Width(120).AutoFocus()
-			switch {
-			case in.Shortcut(0, ui.KeyEscape):
-				a.renamingSheet = ""
-			case in.Submitted():
-				a.renameSheet(d.ID, a.sheetTitle)
-				a.renamingSheet = ""
-			case in.PressedOutside():
-				a.renameSheet(d.ID, a.sheetTitle)
-				a.renamingSheet = ""
+			id := d.ID
+			done := func() {
+				if a.renamingSheet == id {
+					a.renameSheet(id, a.sheetTitle)
+					a.renamingSheet = ""
+				}
+				touch()
 			}
+			in := textInputBase(&a.sheetTitle).OnSubmit(done).Key("rename").Style(s.Width(120)).AutoFocus()
+			in.OnShortcut(0, ui.KeyEscape, func() {
+				a.renamingSheet = ""
+				touch()
+			})
+			in.OnPressOutside(done)
 		})
 		return
 	}
-	if tab.Pressed() && !active {
-		a.showSheet(d.ID)
-	}
-	if tab.DoubleClicked() {
-		a.renamingSheet, a.sheetTitle = d.ID, d.Name()
-	}
 	_, i := a.file.Sheet(d.ID)
 	id := d.ID
+	onPointer(tab, func(ev ui.PointerEvent) {
+		if ev.Kind != ui.PointerPress || ev.Button != 0 {
+			return
+		}
+		if !active {
+			a.showSheet(id)
+		}
+		if clicksOf("sheet:"+id, ev.Clicks, ev.Window) == 2 {
+			a.renamingSheet, a.sheetTitle = id, a.sheetName(id)
+		}
+		touch()
+	})
 	if !narrowLayout {
 		// A phone's finger held on a tab drags whatever drags before it
 		// opens a menu: there the menu (and its 左移, 右移) is the way.
-		a.sheetTabDrag(tab, t.Accent, id, i)
+		a.sheetTabDrag(tab, s.Palette.Accent, id, i)
 	}
 	tab.ContextMenu(func(m *ui.Menu) {
-		if m.Item("重命名").Chosen() {
+		m.Item("重命名").OnClick(func() {
+			defer touch()
 			a.renamingSheet, a.sheetTitle = id, a.sheetName(id)
-		}
-		if m.Item("复制画布").Chosen() {
+		})
+		m.Item("复制画布").OnClick(func() {
+			defer touch()
 			a.later(func() { a.duplicateSheet(id) })
-		}
+		})
 		m.Separator()
-		if m.Item("左移").Disabled(i == 0).Chosen() {
+		m.Item("左移").Disabled(i == 0).OnClick(func() {
+			defer touch()
 			a.later(func() { a.moveSheet(id, -1) })
-		}
-		if m.Item("右移").Disabled(i == len(a.file.Sheets)-1).Chosen() {
+		})
+		m.Item("右移").Disabled(i == len(a.file.Sheets)-1).OnClick(func() {
+			defer touch()
 			a.later(func() { a.moveSheet(id, 1) })
-		}
+		})
 		m.Separator()
-		if m.Item("删除画布").Disabled(len(a.file.Sheets) == 1).Chosen() {
+		m.Item("删除画布").Disabled(len(a.file.Sheets) == 1).OnClick(func() {
+			defer touch()
 			a.later(func() { a.removeSheet(id) })
-		}
+		})
 
 	})
 	name := d.Name()
@@ -139,9 +157,9 @@ func (a *app) sheetTab(c *ui.Context, d *model.Document) {
 	tab.Children(func() {
 		// A canvas named after a long central topic is cut short, the
 		// row of tabs staying a row of names to tell apart.
-		text := ui.Text(c, name).FontSize(13).SingleLine().MaxWidth(sheetTabWidth).Ellipsis("…")
+		text := ui.Text(name).Style(s.FontSize(13), s.SingleLine(true), s.MaxWidth(sheetTabWidth), s.Ellipsis("…"))
 		if !active {
-			text.TextColor(t.TextMuted)
+			text.Style(s.TextColor(s.Palette.TextMuted))
 		}
 	})
 }
@@ -154,21 +172,34 @@ type sheetDrag struct{ id string }
 // on a tab, it takes that tab's place, the line on the tab's side saying
 // so beforehand; the tab dragged is faint where it was, and the move is
 // said with its 撤销.
-func (a *app) sheetTabDrag(tab ui.Element, accent ui.Color, id string, at int) {
-	tab.Drag(sheetDrag{id})
-	if tab.Dragging() {
-		tab.Opacity(0.4)
-	}
-	if d, over := ui.DragOver[sheetDrag](tab); over && d.id != id {
-		if _, from := a.file.Sheet(d.id); from > at {
-			tab.InsetShadow(2, 0, 0, 0, accent) // goes before it
-		} else {
-			tab.InsetShadow(-2, 0, 0, 0, accent) // goes after it
+func (a *app) sheetTabDrag(tab ui.Element, accent s.Color, id string, at int) {
+	dragged := ui.NewSignal(false)
+	tab.Drag(sheetDrag{id}).OnDragging(dragged.Set)
+	tab.Style(ui.LiveOpacity(func() float32 {
+		if dragged.Get() {
+			return 0.4
 		}
-	}
-	if d, ok := ui.Drop[sheetDrag](tab); ok && d.id != id {
-		a.later(func() { a.dropSheet(d.id, id) })
-	}
+		return 1
+	}))
+	line := ui.NewSignal(s.BoxShadow{})
+	tab.Style(s.Shadow(func() s.BoxShadow { return line.Get() }))
+	tab.OnDragOver(func(d sheetDrag, over bool) {
+		switch _, from := a.file.Sheet(d.id); {
+		case !over || d.id == id:
+			line.Set(s.BoxShadow{})
+		case from > at:
+			line.Set(s.BoxShadow{X: 2, Color: accent, Inset: true}) // goes before it
+		default:
+			line.Set(s.BoxShadow{X: -2, Color: accent, Inset: true}) // goes after it
+		}
+	})
+	tab.OnDrop(func(d sheetDrag, _ ui.Point) {
+		line.Set(s.BoxShadow{})
+		if d.id != id {
+			a.dropSheet(d.id, id)
+			touch()
+		}
+	})
 }
 
 // dropSheet puts the canvas dragged in the place of the one it was let go

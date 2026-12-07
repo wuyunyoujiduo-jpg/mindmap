@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -133,23 +134,22 @@ func (a *app) keepMaterial(f *model.File, given []string) {
 // materialBar ends the filters' row: how much is listed, and the AI's
 // one way here, saying where each belongs on the maps. What else it makes
 // of the list is asked in its panel (collectActions).
-func (a *app) materialBar(c *ui.Context) {
-	t := c.Theme()
+func (a *app) materialBar() {
 	n := len(a.libHits())
 	if n == 0 {
 		return
 	}
 	if a.lib != nil && n != len(a.lib.Clips) { // all of them: the head's figures say it (0.114.1)
-		mono(ui.Text(c, fmt.Sprintf("%02d 条", n)).FontSize(12).TextColor(t.TextMuted).NoWrap())
+		mono(ui.Textf("%02d 条", n).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoWrap(true)))
 	}
 	tip := "让 AI 建议列出的每条该放到哪张导图的哪个主题下，你确认后才放"
 	if providerKey(a.cfg) == "" {
 		tip = "先在「问 AI」的设置里填写 API Key"
 	}
-	if sparkKey(c, "AI 归位", tip).Clicked() {
+	sparkKey("AI 归位", tip).OnClick(func() {
 		clips := a.listedMaterial()
 		a.later(func() { a.suggestClipPlaces(clips) })
-	}
+	})
 }
 
 // aiAction is something the AI does, a row of its panel before a

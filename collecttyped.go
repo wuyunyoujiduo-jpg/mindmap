@@ -50,9 +50,11 @@ func (a *app) clipTyped(clip *library.Clip, field string) {
 }
 
 // typedLeft keeps what was typed in a field of a clip's details once the
-// field is left, for another or for none.
-func (a *app) typedLeft(clip *library.Clip, field string, in ui.Element) {
-	if t := &a.collect.typed; t.ids[clip.ID] && t.field == field && !in.Focused() {
+// field is left, for another or for none: focused is whether it has the
+// focus as the bridge keeps it, a field made anew having it given back
+// only after the view is made.
+func (a *app) typedLeft(clip *library.Clip, field string, focused bool) {
+	if t := &a.collect.typed; t.ids[clip.ID] && t.field == field && !focused {
 		a.later(a.keepTyped)
 	}
 }
@@ -77,7 +79,8 @@ func (a *app) keepTyped() {
 
 // typedDue keeps what was typed once the typing has paused, or the clip
 // it was typed in is no more the one shown; it runs at every frame.
-func (a *app) typedDue(c *ui.Context, now time.Time) {
+func (a *app) typedDue(now time.Time) {
+	c := ui.Current()
 	t := &a.collect.typed
 	if len(t.ids) == 0 {
 		return
@@ -87,5 +90,5 @@ func (a *app) typedDue(c *ui.Context, now time.Time) {
 		a.keepTyped()
 		return
 	}
-	c.After(wait)
+	wake(c, wait)
 }

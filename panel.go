@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -24,39 +25,42 @@ const panelMin = 260
 
 // panel is the right side: the selected node's details, or the shown
 // canvas's style.
-func (a *app) panel(c *ui.Context) {
-	t := c.Theme()
+func (a *app) panel() {
 	// The topic's page. The AI is not here: it floats over the window
 	// (aiFloat), and takes no room from any page.
-	col := ui.Column(c).FillHeight().Background(t.Background).ObserveInput(a.stepEnds)
+	col := ui.Column().Style(style.Height(style.Fill), style.Background(style.Palette.Background)).ObserveInput(a.stepEnds)
 	if narrowLayout {
-		col.Grow(1).Basis(0).MinHeight(0).FillWidth() // the page's, over it (phone.go)
+		col.Style(style.Grow(1)).Style(style.Basis(0)).Style(style.MinHeight(0)).Style(style.Width(style.Fill)) // the page's, over it (phone.go)
 	} else {
-		col.Width(a.panelWidth)
+		col.Style(style.Width(func() float32 { // as the line left of it drags (panelResizer)
+			panelLive.Get()
+			return a.panelWidth
+		}))
 	}
 	col.Children(func() {
 		if a.mode == viewDiagram && a.doc != nil && a.diaOf(a.dia.node) != nil {
 			// A diagram's column: where what is chosen in it comes from.
-			ui.Row(c.Key("panel-head")).Height(20).Shrink(0).DragWindow()
-			ui.Scroll(c.Key("panel-diagram")).Grow(1).Children(func() { a.diaPanel(c) })
+			ui.Row().Key("panel-head").Style(style.Height(20), style.NoShrink(true)).DragWindow()
+			scrollView().Key("panel-diagram").Style(style.Grow(1)).Children(func() { a.diaPanel() })
 			return
 		}
-		a.inspector(c)
+		a.inspector()
 	})
 }
 
 // inspector is the panel's tabs: the node, its style and markers, the
 // canvas, the presentation.
-func (a *app) inspector(c *ui.Context) {
+func (a *app) inspector() {
+	c := ui.Current()
 	t := c.Theme()
 	func() {
 		// The inspector's tabs sit in the title bar's band, which drags the
 		// window, with a hairline under them.
-		head := ui.Row(c.Key("panel-head")).Height(toolbarHeight).Padding(0, 12).AlignItems(ui.Center).Shrink(0).DragWindow()
+		head := ui.Row().Key("panel-head").Style(style.Height(toolbarHeight), style.Padding(0, 12), style.Align(style.Center), style.NoShrink(true)).DragWindow()
 		if a.panelTab == tabNode || a.doc == nil {
-			head.Height(20) // a strip to drag the window by, over the topic's page
+			head.Style(style.Height(20)) // a strip to drag the window by, over the topic's page
 		} else {
-			head.BorderWidth(0, 0, 1, 0).BorderColor(hairline(t))
+			head.Style(style.BorderWidth(0, 0, 1, 0)).Style(style.BorderColor(hairline(t)))
 		}
 		head.Children(func() {
 			// One page, the topic's: its style and markers open from the bar
@@ -65,45 +69,42 @@ func (a *app) inspector(c *ui.Context) {
 			if a.panelTab == tabNode || a.doc == nil {
 				return // the topic's page needs no heading: its title is one
 			}
-			back := ui.Row(c.Key("panel-back")).Height(28).Padding(0, 8, 0, 4).Gap(4).Radius(6).AlignItems(ui.Center).
-				Cursor(ui.CursorPointer).Label("返回主题")
-			if back.Hovered() {
-				back.Background(t.SurfaceHover)
-			}
-			if back.Clicked() {
+			back := ui.Row().Key("panel-back").Style(style.Height(28), style.Padding(0, 8, 0, 4), style.Gap(4), style.Radius(6), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label("返回主题")
+			back.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
+			back.OnClick(func() {
 				a.panelTab = tabNode
-			}
-			back.Children(func() {
-				glyph(c, iconBack, 14, t.TextMuted)
-				ui.Text(c, "主题").FontSize(textSmall).TextColor(t.TextMuted).PassThrough()
 			})
-			ui.Text(c, []string{"主题", "样式", "标记", "画布", "演说"}[a.panelTab]).FontSize(textBody).FontWeight(700).Margin(0, 0, 0, 6)
+			back.Children(func() {
+				glyph(iconBack, 14, style.Palette.TextMuted)
+				ui.Text("主题").Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted)).PassThrough(true)
+			})
+			ui.Text([]string{"主题", "样式", "标记", "画布", "演说"}[a.panelTab]).Style(style.FontSize(textBody), style.FontWeight(700), style.Margin(0, 0, 0, 6))
 		})
-		ui.Scroll(c.Key(fmt.Sprint("panel", a.panelTab))).Grow(1).Children(func() {
+		scrollView().Key(fmt.Sprint("panel", a.panelTab)).Style(style.Grow(1)).Children(func() {
 			switch {
 			case a.doc != nil && a.panelTab == tabNode && len(a.multi) > 0:
-				a.multiPanel(c)
+				a.multiPanel()
 			case a.doc != nil && a.panelTab == tabNode && a.lensOver():
-				a.lensPanel(c) // a lens on and nothing chosen: what the lens shows
+				a.lensPanel() // a lens on and nothing chosen: what the lens shows
 			case a.doc == nil || a.panelTab == tabNode:
-				a.nodePanel(c)
+				a.nodePanel()
 			case a.panelTab == tabStyle:
-				a.nodeStylePanel(c)
+				a.nodeStylePanel()
 			case a.panelTab == tabMarkers:
-				a.markerPanel(c)
+				a.markerPanel()
 			case a.panelTab == tabPresent:
-				a.presentPanel(c)
+				a.presentPanel()
 			default:
-				ui.Column(c).Padding(16, 16, 0).Gap(12).Children(func() {
-					a.mapAnalysisSection(c)
-					a.mapMaterialSection(c)
-					a.mapDiasSection(c)
-					a.tagList(c) // the map's tags, which filter its nodes
+				ui.Column().Style(style.Padding(16, 16, 0)).Style(style.Gap(12)).Children(func() {
+					a.mapAnalysisSection()
+					a.mapMaterialSection()
+					a.mapDiasSection()
+					a.tagList() // the map's tags, which filter its nodes
 				})
-				a.canvasPanel(c)
-				ui.Column(c).Padding(0, 16, 16).Gap(12).Children(func() {
-					ui.Divider(c)
-					a.projectSection(c)
+				a.canvasPanel()
+				ui.Column().Style(style.Padding(0, 16, 16)).Style(style.Gap(12)).Children(func() {
+					ui.Divider()
+					a.projectSection()
 				})
 			}
 		})
@@ -112,30 +113,34 @@ func (a *app) inspector(c *ui.Context) {
 
 // nodePanel shows and edits the selected node: its title, note, tags and
 // task.
-func (a *app) nodePanel(c *ui.Context) {
-	t := c.Theme()
+func (a *app) nodePanel() {
+	c := ui.Current()
 	func() {
 		n, _ := a.selectedNode()
 		if n == nil {
-			ui.Column(c).Padding(20).Children(func() {
-				ui.Text(c, "选择一个主题查看详情").TextColor(t.TextMuted)
+			ui.Column().Style(style.Padding(20)).Children(func() {
+				ui.Text("选择一个主题查看详情").Style(style.TextColor(style.Palette.TextMuted))
 			})
 			return
 		}
-		ui.Column(c.Key(n.ID)).Padding(16).Gap(14).Children(func() {
-			a.breadcrumbs(c, n)
+		ui.Column().Key(n.ID).Style(style.Padding(16), style.Gap(14)).Children(func() {
+			a.breadcrumbs(n)
 
-			title := n.Title
-			in := inlineInput(c, &title, textHeadline, true, "无标题", "标题").Margin(0, -6)
-			if in.Changed() {
-				a.mutate("title:"+n.ID, func() { n.Title = title })
-			}
+			// Kept by the topic, as the field focused is (keepField): a
+			// string of this making alone, it lost the focus as it was made anew.
+			tp := stableStr("panel-title:"+n.ID, n.Title)
+			title := *tp
+			in := inlineInput(tp, textHeadline, true, "无标题", "标题").Style(style.Margin(0, -6))
+			in.OnChange(func() {
+				defer touch()
+				a.mutate("title:"+n.ID, func() { n.Title = *tp })
+			})
 			a.fieldTitleTags(in, "panel:"+n.ID, n, title, true)
 			if fact := a.lensFact(n.ID); fact != "" { // what the lens on the canvas tells of it
-				ui.Text(c.Key("lens-fact"), fact).FontSize(textCaption).TextColor(t.TextMuted).Margin(-8, 0, 0)
+				ui.Text(fact).Key("lens-fact").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted)).Style(style.Margin(-8, 0, 0))
 			}
-			if in.Focused() {
-				a.titleTagOffer(c, in, "panel:"+n.ID, title, func(part, tag string) { a.takeFieldTag(n, part, tag) })
+			if heldFocus(in) {
+				a.titleTagOffer(in, "panel:"+n.ID, title, func(part, tag string) { a.takeFieldTag(n, part, tag) })
 			}
 
 			// Only what the topic has shows: its task's rows, its tags, its
@@ -154,25 +159,25 @@ func (a *app) nodePanel(c *ui.Context) {
 			files := shown("files", len(n.Files) > 0)
 
 			if n.Task != nil || tags {
-				ui.Column(c.Key("props")).Gap(8).FillWidth().Children(func() {
+				ui.Column().Key("props").Style(style.Gap(8), style.Width(style.Fill)).Children(func() {
 					if n.Task != nil {
-						a.taskEditor(c, n)
+						a.taskEditor(n)
 					}
 					if tags {
-						propRow(c, "标签", func() {
+						propRow("标签", func() {
 							if a.panelShow[n.ID+":tags"] {
-								a.tagPicker(c, n) // all the map's tags, and a new one
+								a.tagPicker(n) // all the map's tags, and a new one
 								return
 							}
 							// Its own tags, a click taking one off, and a way to the rest.
 							for _, tag := range n.Tags {
-								if tagChip(c.Key("own:"+tag), tag, tag, true, 12).Label("标签 " + tag).Clicked() {
+								tagChip(tag, tag, true, 12).Label("标签 " + tag).OnClick(func() {
 									a.toggleTag(n, tag)
-								}
+								})
 							}
-							if addButton(c, "＋", "加标签").Label("＋ 标签").Clicked() {
+							addButton("＋", "加标签").Label("＋ 标签").OnClick(func() {
 								show("tags")
-							}
+							})
 						})
 					}
 				})
@@ -180,41 +185,44 @@ func (a *app) nodePanel(c *ui.Context) {
 
 			// The note shows as it is written: Markdown typed formats as it
 			// goes.
-			section(c, iconPencil, "备注", func() { a.notePictureButton(c, "panel", n) }, func() {
-				a.noteEditor(c, "panel", n, textBody, "实现要点、决策、注意事项…（# 标题、- 列表、**粗体** 输入即显示）").
-					FillWidth().MinHeight(72).MaxHeight(420)
+			section(iconPencil, "备注", func() { a.notePictureButton("panel", n) }, func() {
+				a.noteEditor("panel", n, textBody, "实现要点、决策、注意事项…（# 标题、- 列表、**粗体** 输入即显示）").
+					Style(style.Width(style.Fill), style.MinHeight(72), style.MaxHeight(420))
 			})
 
 			clips, nodes := a.relatedOfCached(n)
 			if a.relatedWait > 0 { // looked for again once the writing rests
-				c.After(a.relatedWait)
+				wake(c, a.relatedWait)
 			}
 			rels := slices.ContainsFunc(a.doc.Relations, func(r model.Relation) bool { return r.From == n.ID || r.To == n.ID })
 			if links || image || files || len(clips)+len(nodes) > 0 || n.Summary != nil || n.Boundary != nil || rels {
-				section(c, iconLink, "链接、附件与资料", nil, func() {
+				section(iconLink, "链接、附件与资料", nil, func() {
 					if links {
-						a.linksSection(c, n)
+						a.linksSection(n)
 					}
 					if image {
-						a.imageSection(c, n)
+						a.imageSection(n)
 					}
 					if files {
-						a.filesSection(c, n)
+						a.filesSection(n)
 					}
-					a.nodeRelatedSection(c, n)
-					a.annotationsSection(c, n)
+					a.nodeRelatedSection(n)
+					a.annotationsSection(n)
 				})
 			}
 
 			// What can be added, each a quiet button, gone once it is there.
-			ui.Row(c.Key("panel-add")).Wrap().GapY(2).Margin(0, -8).AlignItems(ui.Center).Children(func() {
+			ui.Row().Key("panel-add").Style(style.Wrap(true), style.GapY(2), style.Margin(0, -8), style.Align(style.Center)).Children(func() {
 				add := func(text, tip, kind string) {
-					if addButton(c, text, tip).Clicked() {
+					addButton(text, tip).OnClick(func() {
 						show(kind)
-					}
+					})
 				}
-				if n.Task == nil && addButton(c, "＋ 任务", "设为任务：安排状态、日期和优先级，出现在看板和任务里").Label("作为任务").Clicked() {
-					a.later(func() { a.toggleTask(n) })
+				if n.Task == nil {
+					addButton("＋ 任务", "设为任务：安排状态、日期和优先级，出现在看板和任务里").Label("作为任务").OnClick(func() {
+						defer touch()
+						a.later(func() { a.toggleTask(n) })
+					})
 				}
 				if !tags {
 					add("＋ 标签", "给这个主题打标签", "tags")
@@ -232,20 +240,25 @@ func (a *app) nodePanel(c *ui.Context) {
 				if !files {
 					add("＋ 附件", filesTip, "files")
 				}
-				if diaWorth(n) && a.diaOf(n.ID) == nil && a.diaBusy != n.ID &&
-					addButton(c, "＋ 图解", "让 AI 把这一支画成流程、状态、判定表和名词，帮你看懂、记住").Clicked() {
-					a.later(func() { a.drawDia(n.ID, "") })
+				if diaWorth(n) && a.diaOf(n.ID) == nil && a.diaBusy != n.ID {
+					addButton("＋ 图解", "让 AI 把这一支画成流程、状态、判定表和名词，帮你看懂、记住").OnClick(func() {
+						defer touch()
+						a.later(func() { a.drawDia(n.ID, "") })
+					})
 				}
 				if n.Task != nil && n.Task.Start == nil && !a.panelShow[n.ID+":plan"] {
 					add("＋ 开始日期", "这个任务从哪天开始：时间线上显示成一段", "plan")
 				}
-				if n.Task != nil && addButton(c, "不再作为任务", "去掉它的状态、日期和优先级，留下主题").Clicked() {
-					a.later(func() { a.toggleTask(n) })
+				if n.Task != nil {
+					addButton("不再作为任务", "去掉它的状态、日期和优先级，留下主题").OnClick(func() {
+						defer touch()
+						a.later(func() { a.toggleTask(n) })
+					})
 				}
 			})
 
-			a.nodeFigures(c, n)
-			a.diaSection(c, n)
+			a.nodeFigures(n)
+			a.diaSection(n)
 		})
 	}()
 }
@@ -264,28 +277,27 @@ func cleanTags(tags []string) []string {
 }
 
 // breadcrumbs shows the titles above the node, each selecting its node.
-func (a *app) breadcrumbs(c *ui.Context, n *model.Node) {
+func (a *app) breadcrumbs(n *model.Node) {
 	path := a.doc.Path(n.ID)
 	if len(path) < 2 {
 		return
 	}
-	t := c.Theme()
-	ui.Row(c).Wrap().Gap(4).Children(func() {
+
+	ui.Row().Style(style.Wrap(true), style.Gap(4)).Children(func() {
 		for i, p := range path[:len(path)-1] {
 			if i > 0 {
-				ui.Text(c, "›").FontSize(12).TextColor(t.TextMuted)
+				ui.Text("›").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			}
-			if ui.Link(c, p.Title, "").FontSize(12).Clicked() {
+			ui.Link(p.Title, "").Style(style.FontSize(12)).OnClick(func() {
 				a.selectNode(p.ID)
-			}
+			})
 		}
 	})
 }
 
 // taskEditor is the node's rows of a task: its state, its dates and its
 // priority; a node not a task has a button to make it one.
-func (a *app) taskEditor(c *ui.Context, n *model.Node) {
-	t := c.Theme()
+func (a *app) taskEditor(n *model.Node) {
 	if n.Task == nil {
 		return
 	}
@@ -300,12 +312,12 @@ func (a *app) taskEditor(c *ui.Context, n *model.Node) {
 	for i, st := range model.Statuses {
 		names[i] = st.Label()
 	}
-	propRow(c, "状态", func() {
-		if st := segmented(c, "task-status", "状态", names, status); st != status {
+	propRow("状态", func() {
+		if st := segmented("task-status", "状态", names, status); st != status {
 			a.setStatus(n, model.Statuses[st])
 		}
 	})
-	propRow(c, "优先级", func() {
+	propRow("优先级", func() {
 		labels := make([]string, len(model.Priorities))
 		prio := 0
 		for i, p := range model.Priorities {
@@ -314,16 +326,16 @@ func (a *app) taskEditor(c *ui.Context, n *model.Node) {
 				prio = i
 			}
 		}
-		if p := segmented(c, "task-prio", "优先级", labels, prio); p != prio {
+		if p := segmented("task-prio", "优先级", labels, prio); p != prio {
 			a.mutate("", func() { task.Priority = model.Priorities[p] })
 		}
 	})
-	a.dateProp(c, "截止", "截止日期", task.Due, a.now(), func(d *time.Time) { a.mutate("", func() { task.Due = d }) })
+	a.dateProp("截止", "截止日期", task.Due, a.now(), func(d *time.Time) { a.mutate("", func() { task.Due = d }) })
 	if task.Start != nil || a.panelShow[n.ID+":plan"] {
-		a.dateProp(c, "开始", "开始日期", task.Start, a.now(), func(d *time.Time) { a.mutate("", func() { task.Start = d }) })
+		a.dateProp("开始", "开始日期", task.Start, a.now(), func(d *time.Time) { a.mutate("", func() { task.Start = d }) })
 	}
 	if task.Overdue(a.now()) {
-		propRow(c, "", func() { ui.Text(c, "已逾期").FontSize(textSmall).TextColor(t.Danger) })
+		propRow("", func() { ui.Text("已逾期").Style(style.FontSize(textSmall), style.TextColor(style.Palette.Danger)) })
 	}
 }
 
@@ -335,7 +347,7 @@ func today(now time.Time) time.Time {
 // nodeFigures tells what is below a node in figures, as a page's head, and
 // in words for what reads the page aloud: counted once (it was walked
 // twice a frame, once for each).
-func (a *app) nodeFigures(c *ui.Context, n *model.Node) {
+func (a *app) nodeFigures(n *model.Node) {
 	var nodes, tasks, done int
 	var walk func(*model.Node)
 	walk = func(n *model.Node) {
@@ -357,5 +369,5 @@ func (a *app) nodeFigures(c *ui.Context, n *model.Node) {
 		fs = append(fs, figure{tasks - done, "件要做"}, figure{done, "件做完"})
 		words += fmt.Sprintf(" · 任务 %d/%d 完成", done, tasks)
 	}
-	figures(c, fs...).Label(words)
+	figures(fs...).Label(words)
 }

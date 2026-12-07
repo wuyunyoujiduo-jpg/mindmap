@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -73,19 +74,46 @@ type measureKey struct {
 	italic     bool
 }
 
-// measureText is c.MeasureText, kept: the layout measures every node of
-// the map at every frame, and their titles seldom change.
-func (a *app) measureText(c *ui.Context, wrap float32, span ui.Span) (float32, float32) {
-	k := measureKey{text: span.Text, font: span.Font, size: span.Size, wrap: wrap, weight: int(span.Weight), italic: span.Italic}
+// textSpec is a text to measure, and its look: what measureSpec keys.
+type textSpec struct {
+	text, font string
+	size       float32
+	weight     int
+	italic     bool
+}
+
+// measureSpec is the size of a text laid out at wrap (0: one line), kept:
+// the layout measures every node of the map each time it is made, and
+// their titles seldom change.
+func (a *app) measureSpec(wrap float32, m textSpec) (float32, float32) {
+	k := measureKey{text: m.text, font: m.font, size: m.size, wrap: wrap, weight: m.weight, italic: m.italic}
 	if v, ok := a.measured[k]; ok {
 		return v[0], v[1]
 	}
-	w, h := c.MeasureText(wrap, span)
+	attrs := []style.Attr{style.FontSize(m.size)}
+	if m.weight != 0 {
+		attrs = append(attrs, style.FontWeight(style.Weight(m.weight)))
+	}
+	if m.italic {
+		attrs = append(attrs, style.Italic(true))
+	}
+	if m.font != "" {
+		attrs = append(attrs, style.Font(m.font))
+	}
+	l := ui.ShapeText(m.text, style.Of(attrs...), wrap)
+	w, h := l.Width, l.Height
 	if a.measured == nil || len(a.measured) > 50000 {
 		a.measured = map[measureKey][2]float32{}
 	}
 	a.measured[k] = [2]float32{w, h}
 	return w, h
+}
+
+// measureText is the size of a span laid out at wrap, not kept: for the
+// few texts measured outside the map.
+func (a *app) measureText(wrap float32, span ui.Span) (float32, float32) {
+	l := ui.ShapeText(span.Text, span.Style, wrap)
+	return l.Width, l.Height
 }
 
 // pictureOnly tells whether a node shows its picture alone: one with a
@@ -103,14 +131,14 @@ func (a *app) pictureOnly(n *model.Node) bool {
 }
 
 // measure sizes a node's box at zoom 1, as nodeView draws it.
-func (a *app) measure(c *ui.Context) layout.Measure {
+func (a *app) measure() layout.Measure {
 	return func(n *model.Node, depth int) (float32, float32) {
 		if a.pictureOnly(n) {
 			iw, ih := thumbSize(n.Image)
 			return iw + 2*nodePadX, ih + 2*nodePadY
 		}
 		p := a.parts(n)
-		tw, th := a.titleBox(c, n, depth)
+		tw, th := a.titleBox(n, depth)
 		w := 2*nodePadX + tw
 		if n.Task != nil {
 			if !n.HasStatusMarker() {
@@ -119,30 +147,30 @@ func (a *app) measure(c *ui.Context) layout.Measure {
 		}
 		w += float32(len(n.Markers)) * (markerSize(depth) + nodeGap)
 		for _, tag := range p.tags {
-			mw, _ := a.measureText(c, 0, ui.Span{Text: tag, Size: markSize})
+			mw, _ := a.measureSpec(0, textSpec{text: tag, size: markSize})
 			w += nodeGap + mw + markSize*1.1
 		}
 		if p.more > 0 {
-			mw, _ := a.measureText(c, 0, ui.Span{Text: fmt.Sprintf("+%d", p.more), Size: markSize})
+			mw, _ := a.measureSpec(0, textSpec{text: fmt.Sprintf("+%d", p.more), size: markSize})
 			w += nodeGap + mw
 		}
 		if p.due != "" {
-			mw, _ := a.measureText(c, 0, ui.Span{Text: p.due, Size: markSize})
+			mw, _ := a.measureSpec(0, textSpec{text: p.due, size: markSize})
 			w += nodeGap + mw
 		}
 		if pg := a.progress[n.ID]; pg[1] > 0 {
-			mw, _ := a.measureText(c, 0, ui.Span{Text: progressText(pg), Size: markSize})
+			mw, _ := a.measureSpec(0, textSpec{text: progressText(pg), size: markSize})
 			w += nodeGap + markSize + 3 + mw
 		}
 		if p.note {
 			w += nodeGap + markSize + 3
 		}
 		if links := nodeLinks(n); len(links) > 0 {
-			mw, _ := a.measureText(c, 0, ui.Span{Text: linksMark(links), Size: markSize + 1})
+			mw, _ := a.measureSpec(0, textSpec{text: linksMark(links), size: markSize + 1})
 			w += nodeGap + mw
 		}
 		if m := filesMark(n); m != "" {
-			mw, _ := a.measureText(c, 0, ui.Span{Text: m, Size: markSize})
+			mw, _ := a.measureSpec(0, textSpec{text: m, size: markSize})
 			w += nodeGap + mw
 		}
 		h := float32(nodeHeight)
@@ -161,29 +189,28 @@ func (a *app) measure(c *ui.Context) layout.Measure {
 // titleBox is the size of a node's title: one line up to titleMax wide,
 // and longer titles wrapped onto more lines at that width. A title being
 // edited wraps the same way, so what is typed first stays in view.
-func (a *app) titleBox(c *ui.Context, n *model.Node, depth int) (w, h float32) {
+func (a *app) titleBox(n *model.Node, depth int) (w, h float32) {
 	st := styleOf(n)
-	span := ui.Span{Text: a.parts(n).title, Size: fontSize(n, depth), Weight: fontWeight(n, depth),
-		Italic: st.Italic, Font: drawnFont(a.doc.Style.Font)}
+	span := textSpec{text: a.parts(n).title, size: fontSize(n, depth), weight: int(fontWeight(n, depth)), italic: st.Italic, font: drawnFont(a.doc.Style.Font)}
 	if a.editing == n.ID {
 		// As wide as what is typed (or the placeholder), with room for the
 		// caret: the node keeps its size as editing starts, and grows as
 		// the title does.
 		if a.editText == "" {
-			span.Text = "新主题"
+			span.text = "新主题"
 		}
 		wrap := float32(titleMax)
 		if st.Width > 0 {
 			wrap = st.Width
 		}
-		w, h = a.measureText(c, 0, span)
+		w, h = a.measureSpec(0, span)
 		if a.editComposing {
 			// An input method's text, not in the title until chosen, has
 			// room too: a few characters more, rather than a new line.
-			w += 6 * span.Size
+			w += 6 * span.size
 		}
 		if w > wrap {
-			_, h = a.measureText(c, wrap, span)
+			_, h = a.measureSpec(wrap, span)
 			w = wrap
 		}
 		// It grows by steps, and never narrows while edited: the map does
@@ -197,13 +224,13 @@ func (a *app) titleBox(c *ui.Context, n *model.Node, depth int) (w, h float32) {
 		}
 		return max(a.editW, titleMin) + 4, h
 	}
-	w, h = a.measureText(c, 0, span)
+	w, h = a.measureSpec(0, span)
 	if st.Width > 0 { // a width of its own, at which the title wraps
-		_, h = a.measureText(c, st.Width, span)
+		_, h = a.measureSpec(st.Width, span)
 		return st.Width, h
 	}
 	if w > titleMax {
-		_, h = a.measureText(c, titleMax, span)
+		_, h = a.measureSpec(titleMax, span)
 		w = titleMax
 	}
 	// A point to spare: laid out at its very width, a title of glyphs of
@@ -213,13 +240,12 @@ func (a *app) titleBox(c *ui.Context, n *model.Node, depth int) (w, h float32) {
 
 // titleOneLine tells whether the node's title fits on one line, as it is
 // not to wrap.
-func (a *app) titleOneLine(c *ui.Context, n *model.Node, depth int) bool {
+func (a *app) titleOneLine(n *model.Node, depth int) bool {
 	st := styleOf(n)
 	if st.Width > 0 {
 		return false
 	}
-	w, _ := a.measureText(c, 0, ui.Span{Text: a.parts(n).title, Size: fontSize(n, depth), Weight: fontWeight(n, depth),
-		Italic: st.Italic, Font: drawnFont(a.doc.Style.Font)})
+	w, _ := a.measureSpec(0, textSpec{text: a.parts(n).title, size: fontSize(n, depth), weight: int(fontWeight(n, depth)), italic: st.Italic, font: drawnFont(a.doc.Style.Font)})
 	return w <= titleMax
 }
 
@@ -228,13 +254,14 @@ func (a *app) titleOneLine(c *ui.Context, n *model.Node, depth int) bool {
 // edge they are on, or under it (0). Among its own siblings, it is mostly
 // moved: only n's middle third takes it under it. The root and floating
 // topics have no siblings.
-func (a *app) dropSide(el ui.Element, n *model.Node, box layout.Rect, id string) int {
+func (a *app) dropSide(el ui.Element, n *model.Node, box layout.Rect, id string, at ui.Point) int {
 	_, p := a.doc.Find(n.ID)
 	if p == nil {
 		return 0
 	}
 	_, from := a.doc.Find(id)
-	x, y, _ := el.PointerPosition()
+	b := el.LayoutBounds()
+	x, y := at.X-b.X, at.Y-b.Y
 	pos, size := y, box.H*a.cam().Zoom
 	if a.siblingsAcross(n) {
 		pos, size = x, box.W*a.cam().Zoom
@@ -333,35 +360,35 @@ func (a *app) taskSummary(task *model.Task) string {
 	return strings.Join(parts, " · ")
 }
 
-func statusColor(s model.Status) ui.Color {
+func statusColor(s model.Status) style.Color {
 	switch s {
 	case model.StatusIdea:
-		return ui.Hex("#a78bfa")
+		return style.Hex("#a78bfa")
 	case model.StatusTodo:
-		return ui.Hex("#3b82f6")
+		return style.Hex("#3b82f6")
 	case model.StatusDoing:
-		return ui.Hex("#f59e0b")
+		return style.Hex("#f59e0b")
 	case model.StatusDone:
-		return ui.Hex("#22c55e")
+		return style.Hex("#22c55e")
 	}
-	return ui.Hex("#9ca3af")
+	return style.Hex("#9ca3af")
 }
 
 // canvasView is the map on an endless canvas: dragging the central node,
 // the wheel or the touchpad move it, and Cmd with the wheel zooms. Below it are
 // the tabs of the file's canvases.
-func (a *app) canvasView(c *ui.Context) {
-	ui.Column(c).Grow(1).ObserveInput(a.stepEnds).Children(func() {
-		ui.Column(c.Key("canvas-room")).Grow(1).Basis(0).MinHeight(0).Children(func() {
-			a.canvasArea(c)
+func (a *app) canvasView() {
+	ui.Column().Style(style.Grow(1)).ObserveInput(a.stepEnds).Children(func() {
+		ui.Column().Key("canvas-room").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
+			a.canvasArea()
 			if narrowLayout {
 				// A phone's keys over the canvas, beside it and not in it:
 				// in it, under its finger's moves, 更多's menu showed a
 				// moment and went on the user's phone (0.108.11).
-				a.phoneCanvasFoot(c)
+				a.phoneCanvasFoot()
 			}
 		})
-		a.sheetTabs(c)
+		a.sheetTabs()
 	})
 }
 
@@ -380,7 +407,8 @@ func (a *app) stepEnds(ev ui.InputEvent) {
 	}
 }
 
-func (a *app) canvasArea(c *ui.Context) {
+func (a *app) canvasArea() {
+	c := ui.Current()
 	t := c.Theme()
 	cam := a.cam()
 	z := cam.Zoom
@@ -394,17 +422,17 @@ func (a *app) canvasArea(c *ui.Context) {
 	a.progress = progressOf(append([]*model.Node{shown.Root}, shown.Floating...)...) // a floating topic's tasks too
 	lens := a.lensLooks()                                                            // nil by the branches, and in a picture
 	a.lensShown, a.lensQuiet = lens, lens != nil && a.lensOver()
-	r := layout.Compute(shown, a.measure(c), layoutOptions(a.drawnStructure()))
+	r := layout.Compute(shown, a.measure(), layoutOptions(a.drawnStructure()))
 	if shown == a.doc {
-		r = a.layoutFloating(r, a.measure(c), layoutOptions(a.drawnStructure()))
+		r = a.layoutFloating(r, a.measure(), layoutOptions(a.drawnStructure()))
 	}
 	a.boxes = r
 	exporting := a.exportCam != nil // drawn into an image, off screen
 	if exporting {
 		a.reveal = false
 	} else {
-		a.vp = a.canvas.Bounds(c) // the canvas's box, as of the last frame
-		a.mods = c.Modifiers()    // held now; the view builds again as they change
+		a.vp = boxOf("canvas") // the canvas's box, as of the last frame
+		a.mods = c.Modifiers() // held now; the view builds again as they change
 	}
 
 	// Put the map at the left middle the first time, and keep the node
@@ -448,11 +476,9 @@ func (a *app) canvasArea(c *ui.Context) {
 			cam.X += keepIn(cam.X+b.X*z, b.W*z, a.vp.W)
 			cam.Y += keepIn(cam.Y+b.Y*z, b.H*z, a.vp.H)
 		}
-	} else {
-		c.Invalidate() // lay out once more, with the canvas's size
-	}
+	} // else the canvas is laid out yet: keepBox makes the view anew once it is
 
-	if !exporting && a.pinchLayer(c, cam) {
+	if !exporting && a.pinchLayer(cam) {
 		cam = a.drawnCam
 		z = cam.Zoom
 		defer func() { a.drawnCam = nil }()
@@ -481,67 +507,42 @@ func (a *app) canvasArea(c *ui.Context) {
 		return true
 	})
 
-	cv := ui.Box(c.Key("canvas")).Grow(1).Clip().Background(t.Background).Label("导图画布")
+	cv := ui.Box().Key("canvas").Style(style.Grow(1), style.Overflow(style.Clip), style.Background(style.Palette.Background)).Label("导图画布")
 	if exporting {
-		cv.Fill()
+		cv.Style(style.Width(style.Fill), style.Height(style.Fill))
 	} else {
-		cv.Focusable().FocusRing(false).Bind(&a.canvas)
+		cv.Focusable().FocusRing(false)
+		keepFocus(cv, "canvas") // the keys stay the canvas's as it is made anew
+		a.canvas = cv
+		keepBox("canvas", cv)
 	}
-	cv.HandleInput(a.canvasInput)
+	a.canvasEvents(cv, shown)
 	if !exporting {
-		a.wheelGlide(c, cam)
+		a.wheelGlide(cam)
 	}
 	if narrowLayout && !exporting { // a finger pans the canvas, and a flick glides on (phone.go)
-		a.panGlide(c, cam)
-		a.fingerPan(c, cv, cam)
+		a.panGlide(cam)
+		a.fingerPan(cv, cam)
 	}
-	if !exporting {
-		a.overCanvas = cv.Hovered()
-	}
-	if a.relFrom != "" && !exporting { // the line being drawn follows the pointer
-		a.relTo = nil
-		if x, y, over := cv.PointerPosition(); over {
-			b := a.vp
-			a.relTo = &[2]float32{b.X + x, b.Y + y}
-		}
-	}
-	if cv.Pressed() && a.editing == "" {
-		a.canvas.Focus()
-	}
-	if cv.Pressed() {
-		a.selImage = "" // its click, inside, selects it again
-	}
-	if cv.Pressed() && !exporting && a.relFrom == "" { // a relation line near the pointer is selected
-		if x, y, over := cv.PointerPosition(); over {
-			a.selRel = a.relationAt(x, y)
-		}
-	}
-	if cv.Clicked() {
+	cv.OnClick(func() {
 		if !a.justFloated { // not the end of the double click that made one
 			a.commitEditIfAny()
 		}
 		a.justFloated = false
 		a.multi = nil
-		if lens != nil && !a.overNode() && !a.overLensRow(c) && a.editing == "" && a.relFrom == "" {
+		if lens != nil && !a.overNode() && !a.overLensRow() && a.editing == "" && a.relFrom == "" {
 			// Under a lens the bare canvas is nothing chosen: the right
 			// column says the lens again.
 			a.selected, a.lensRoot = shown.Root.ID, false
 		}
-	}
-	if cv.DoubleClicked() && !exporting && shown == a.doc && !a.overNode() && !a.overLensRow(c) {
-		x, y := a.pointer[0], a.pointer[1]
-		a.later(func() { // a floating topic where it was double-clicked
-			a.addFloatingAt(x, y)
-			a.justFloated = true
-		})
-	}
+	})
 	if !exporting && shown == a.doc && !narrowLayout {
 		// Not on a phone: there a finger held on the canvas is a topic
 		// being taken up (carryTopic), which a long press's menu would end.
 		cv.ContextMenu(a.canvasMenu)
 	}
 	cv.Draw(func(p *ui.Painter, rect ui.Rect) {
-		color := func(id string) ui.Color {
+		color := func(id string) style.Color {
 			if lens != nil {
 				return hairline(t) // a lens has one hue, and it is the topics'
 			}
@@ -551,7 +552,7 @@ func (a *app) canvasArea(c *ui.Context) {
 			}
 			return col
 		}
-		relations := ui.Hex("#6366f1")
+		relations := style.Hex("#6366f1")
 		if lens != nil {
 			relations = faint(t)
 		}
@@ -559,16 +560,18 @@ func (a *app) canvasArea(c *ui.Context) {
 		if exporting {
 			view = ui.Rect{} // all of it
 		}
+		pan := canvasPan.Peek() // the middle being dragged: where the topics show (livePose)
+		ox, oy := rect.X+cam.X+pan.X, rect.Y+cam.Y+pan.Y
 		lines := func() {
-			a.drawBoundaries(p, r, shown, rect.X+cam.X, rect.Y+cam.Y, z, color)
-			drawEdges(p, r, a.drawnStructure(), rect.X+cam.X, rect.Y+cam.Y, z, lk.line, view, color) // the lines in their branch's color
-			a.drawSummaries(p, r, shown, rect.X+cam.X, rect.Y+cam.Y, z, color)
-			a.drawRelations(p, r, rect.X+cam.X, rect.Y+cam.Y, z, relations)
+			a.drawBoundaries(p, r, shown, ox, oy, z, color)
+			drawEdges(p, r, a.drawnStructure(), ox, oy, z, lk.line, view, color) // the lines in their branch's color
+			a.drawSummaries(p, r, shown, ox, oy, z, color)
+			a.drawRelations(p, r, ox, oy, z, relations)
 		}
 		if s := a.layerS; s != 0 { // a pinch: the lines drawn as they were, scaled with the topics
 			drawn := lines
 			o := a.layerO
-			lines = func() { p.Transform(ui.Scaling(s, s).Then(ui.Translation(o[0], o[1])), rect.X, rect.Y, drawn) }
+			lines = func() { p.Transform(ui.Scaling(s, s).Then(ui.Translation(o[0], o[1])).Around(rect.X, rect.Y), drawn) }
 		}
 		if exporting {
 			lines()
@@ -597,17 +600,17 @@ func (a *app) canvasArea(c *ui.Context) {
 			}
 			col := lk.branch(branch[n.ID])
 			if lens != nil {
-				col = t.TextMuted // what a topic draws in its branch's color: its ring, its key to fold
+				col = style.Palette.TextMuted // what a topic draws in its branch's color: its ring, its key to fold
 			}
-			a.nodeView(c.Key(n.ID), n, depth, box, col)
+			a.nodeView(n, depth, box, col)
 		})
 		if exporting {
 			return
 		}
 		if a.selRel != "" && shown == a.doc {
-			a.relationHandle(c)
+			a.relationHandle()
 		}
-		a.focusBar(c)
+		a.focusBar()
 		if shown == a.doc {
 			// By the depth its topic is drawn at, a floating topic's as a
 			// main topic's: the bar's ⋯ is the menu under the pointer's
@@ -618,49 +621,46 @@ func (a *app) canvasArea(c *ui.Context) {
 				depth++
 			}
 			if !a.lensQuiet { // nothing chosen: no topic's bar
-				a.nodeBar(c, r, depth)
+				a.nodeBar(r, depth)
 			}
 		}
 		if narrowLayout { // a phone's keys are canvasView's, over the canvas (phoneCanvasFoot)
 			return
 		}
 		// Zoom and recenter, over the canvas's corner.
-		lifted(ui.Row(c).Absolute().Right(14).Bottom(14).Gap(0).Padding(3, 5).Radius(radiusPill).AlignItems(ui.Center).
-			Background(cardColor(t)), t).Bind(&a.canvasBar).Children(func() {
-			if iconButton(c, iconMinus, "缩小", "缩小 ⌘-", 28, true).Clicked() {
+		keepBox("canvas-bar", lifted(ui.Row().Style(style.Position(style.Absolute), style.Right(14), style.Bottom(14), style.Gap(0), style.Padding(3, 5), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))), t).Ref(&a.canvasBar)).Children(func() {
+			iconButton(iconMinus, "缩小", "缩小 ⌘-", 28, true).OnClick(func() {
 				a.zoomStep(false)
-			}
-			zoom := ui.Box(c.Key("zoom")).Height(28).MinWidth(48).Padding(0, 8).Radius(6).Center().Cursor(ui.CursorPointer).
-				Label("缩放比例").Tooltip("实际大小 ⌘0")
-			if zoom.Hovered() {
-				zoom.Background(t.SurfaceHover)
-			}
-			if zoom.Clicked() {
-				a.setZoom(1)
-			}
-			zoom.Children(func() {
-				ui.Text(c, fmt.Sprintf("%d%%", int(cam.Zoom*100+0.5))).FontSize(11).TextColor(t.TextMuted).PassThrough()
 			})
-			if iconButton(c, iconPlus, "放大", "放大 ⌘=", 28, true).Clicked() {
+			zoom := ui.Box().Key("zoom").Style(style.Height(28), style.MinWidth(48), style.Padding(0, 8), style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).
+				Label("缩放比例").Tooltip("实际大小 ⌘0")
+			zoom.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
+			zoom.OnClick(func() {
+				a.setZoom(1)
+			})
+			zoom.Children(func() {
+				ui.Textf("%d%%", int(cam.Zoom*100+0.5)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)).PassThrough(true)
+			})
+			iconButton(iconPlus, "放大", "放大 ⌘=", 28, true).OnClick(func() {
 				a.zoomStep(true)
-			}
-			ui.Box(c).Width(1).Height(14).Background(hairline(t)).Margin(0, 2)
-			if iconButton(c, iconTarget, "回到中心", "回到中心 ⌘⇧0", 28, true).Clicked() {
+			})
+			ui.Box().Style(style.Width(1), style.Height(14), style.Background(hairline(t)), style.Margin(0, 2))
+			iconButton(iconTarget, "回到中心", "回到中心 ⌘⇧0", 28, true).OnClick(func() {
 				a.recenter()
-			}
-			iconButton(c, iconLevels, "层级", "折叠 / 展开到第几层", 28, true).Menu(a.levelMenu)
-			a.taskFilterKey(c)
+			})
+			iconButton(iconLevels, "层级", "折叠 / 展开到第几层", 28, true).Menu(a.levelMenu)
+			a.taskFilterKey()
 			// While a picture is being written its key waits, in its place
 			// and of its size (wait.go: one action, on its key).
-			if waitShown(c, "key:导出图片", a.imageBusy) {
-				ui.Box(c.Key("导出中")).Size(28, 28).Center().Shrink(0).Label("正在导出图片").Tooltip("正在导出图片…").Children(func() {
-					ui.Spinner(c).Size(13, 13)
+			if waitShown("key:导出图片", a.imageBusy) {
+				ui.Box().Key("导出中").Style(style.Width(28), style.Height(28)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Label("正在导出图片").Tooltip("正在导出图片…").Children(func() {
+					ui.Spinner().Style(style.Width(13), style.Height(13))
 				})
 			} else {
-				iconButton(c, iconDownload, "导出", "导出图片、Markdown、XMind…", 28, true).Menu(a.exportMenu)
+				iconButton(iconDownload, "导出", "导出图片、Markdown、XMind…", 28, true).Menu(a.exportMenu)
 			}
 		})
-		a.lensBar(c)
+		a.lensBar()
 	})
 }
 
@@ -683,17 +683,48 @@ func keepIn(pos, size, length float32) float32 {
 	return 0
 }
 
-// canvasInput takes the wheel, the touchpad and the keys on the canvas.
-func (a *app) canvasInput(ev ui.InputEvent) bool {
-	cam := a.cam()
-	switch ev.Kind {
-	case ui.InputPointerMove:
+// canvasEvents has the canvas take the pointer, the wheel, the touchpad
+// and the keys: what 0.11 asked of it each frame (Pressed, Hovered,
+// PointerPosition) and its HandleInput.
+func (a *app) canvasEvents(cv ui.Element, shown *model.Document) {
+	if exportingNow(a) {
+		return
+	}
+	cv.OnHover(func(in bool) { a.overCanvas = in })
+	cv.OnPointerMove(func(x, y float32) {
+		a.pointer = [2]float32{x, y}
+		if a.relFrom != "" { // the line being drawn follows the pointer
+			a.relTo = &[2]float32{a.vp.X + x, a.vp.Y + y}
+			cv.Repaint()
+		}
+	})
+	pressed := func(ev ui.InputEvent) {
+		if ev.Kind != ui.InputPointerDown {
+			return
+		}
 		a.pointer = [2]float32{ev.X, ev.Y}
-		return false
-	case ui.InputPointerDown:
 		a.pressAt = [2]float32{ev.X, ev.Y} // where the canvas's menu opens (canvasMenu)
-		return false
-	case ui.InputZoom: // two fingers pinching, on a phone (the Mac's trackpad: watchPinch)
+		if a.editing == "" && a.canvas.Valid() {
+			a.canvas.Focus()
+		}
+		a.selImage = ""      // its click, inside, selects it again
+		if a.relFrom == "" { // a relation line near the pointer is selected
+			a.selRel = a.relationAt(ev.X, ev.Y)
+		}
+		// The keys over its corner are inside it: a double click of 层级
+		// or 放大 is theirs, not a topic's where they are (0.115).
+		cb := cv.Bounds()
+		onBar := boxOf("canvas-bar").Contains(ui.Point{X: cb.X + ev.X, Y: cb.Y + ev.Y})
+		if clicksOf("canvas", ev.Clicks, ui.Point{X: ev.X, Y: ev.Y}) == 2 && shown == a.doc && !onBar && !a.overNode() && !a.overLensRow() {
+			x, y := ev.X, ev.Y
+			a.later(func() { // a floating topic where it was double-clicked
+				a.addFloatingAt(x, y)
+				a.justFloated = true
+			})
+		}
+	}
+	cv.OnPinch(func(ev ui.Pinch) { // two fingers pinching, on a phone (the Mac's trackpad: watchPinch)
+		cam := a.cam()
 		if narrowLayout {
 			if !a.pinching {
 				a.pinchFrom, a.pinching = *cam, true // the pinch begins: its topics drawn as they are, scaled (pinchLayer)
@@ -703,34 +734,43 @@ func (a *app) canvasInput(ev ui.InputEvent) bool {
 		if ev.Scale > 0 {
 			a.zoomBy(ev.Scale, ev.X, ev.Y, true)
 		}
+		touch()
+	})
+	cv.OnScroll(func(ev ui.ScrollEvent) bool {
+		a.canvasScroll(ev)
+		touch()
 		return true
-	case ui.InputScroll:
-		mods := ev.Mods | a.mods
-		if mods&(ui.Cmd|ui.Ctrl) != 0 {
-			f := float32(math.Exp(float64(-ev.DY) * 0.01))
-			if !ev.Precise {
-				f = float32(math.Pow(1.1, float64(-ev.DY)/40))
-			}
-			a.zoomBy(f, a.pointer[0], a.pointer[1], ev.Precise)
-			return true
+	})
+	handleInput(cv, a.canvasKey, pressed)
+}
+
+// canvasScroll takes the wheel and the touchpad on the canvas: a pan, or,
+// with ⌘ or ⌃, a zoom.
+func (a *app) canvasScroll(ev ui.ScrollEvent) {
+	cam := a.cam()
+	mods := ev.Mods | a.mods
+	if mods&(ui.Cmd|ui.Ctrl) != 0 {
+		f := float32(math.Exp(float64(-ev.DY) * 0.01))
+		if !ev.Precise {
+			f = float32(math.Pow(1.1, float64(-ev.DY)/40))
 		}
-		dx, dy := ev.DX, ev.DY
-		if mods&ui.Shift != 0 && dx == 0 {
-			dx, dy = dy, 0
-		}
-		if !ev.Precise && !a.noMotion { // a mouse's notch: glided to (wheelGlide)
-			if a.wheelLeft == [2]float32{} {
-				a.wheelAt = a.now()
-			}
-			a.wheelLeft[0] -= dx
-			a.wheelLeft[1] -= dy
-			return true
-		}
-		cam.X -= dx
-		cam.Y -= dy
-		return true
+		a.zoomBy(f, a.pointer[0], a.pointer[1], ev.Precise)
+		return
 	}
-	return a.canvasKey(ev)
+	dx, dy := ev.DX, ev.DY
+	if mods&ui.Shift != 0 && dx == 0 {
+		dx, dy = dy, 0
+	}
+	if !ev.Precise && !a.noMotion { // a mouse's notch: glided to (wheelGlide)
+		if a.wheelLeft == [2]float32{} {
+			a.wheelAt = a.now()
+		}
+		a.wheelLeft[0] -= dx
+		a.wheelLeft[1] -= dy
+		return
+	}
+	cam.X -= dx
+	cam.Y -= dy
 }
 
 func (a *app) commitEditIfAny() {
@@ -750,7 +790,8 @@ const pinchRest = 150 * time.Millisecond
 // of size, rather than every topic laid out again at each step of the
 // zoom, its text at a size of its own each frame, which the user saw
 // tremble (0.108.9). Laid out again pinchRest after.
-func (a *app) pinchLayer(c *ui.Context, cam *camera) bool {
+func (a *app) pinchLayer(cam *camera) bool {
+	c := ui.Current()
 	a.layerS, a.drawnCam = 0, nil
 	if a.pinchStep {
 		a.pinchAt, a.pinchStep = c.Now(), false
@@ -765,7 +806,7 @@ func (a *app) pinchLayer(c *ui.Context, cam *camera) bool {
 	s := cam.Zoom / from.Zoom
 	a.layerS, a.layerO = s, [2]float32{cam.X - s*from.X, cam.Y - s*from.Y}
 	a.drawnCam = &from
-	c.After(pinchRest)
+	wake(c, pinchRest)
 	return true
 }
 
@@ -885,22 +926,22 @@ func (a *app) canvasKey(ev ui.InputEvent) bool {
 // does: those not done, or those of this week (and the late). On the
 // accent while it narrows, so that a dimmed map is never a riddle. (The
 // map's bar at the top has no room for one more key in a narrow window.)
-func (a *app) taskFilterKey(c *ui.Context) {
-	t := c.Theme()
+func (a *app) taskFilterKey() {
 	names := []string{"全部主题", "没做完的任务", "本周的任务"}
 	tip := "只让一部分任务亮着，其余变淡"
 	if a.taskFilter != taskFilterNone {
 		tip = "现在只亮着" + names[a.taskFilter] + "：点这里换回全部"
 	}
-	b := iconButton(c, iconFilter, "筛选任务", tip, 28, true)
+	b := iconButton(iconFilter, "筛选任务", tip, 28, true)
 	if a.taskFilter != taskFilterNone {
-		b.Background(t.Accent.Alpha(0.18))
+		b.Style(style.Background(style.Palette.Accent.Alpha(0.18)))
 	}
 	b.Menu(func(m *ui.Menu) {
 		for i, name := range names {
-			if m.Item(name).Checked(a.taskFilter == i).Chosen() {
+			m.Item(name).Checked(a.taskFilter == i).OnClick(func() {
+				defer touch()
 				a.taskFilter = i
-			}
+			})
 		}
 	})
 }
@@ -909,7 +950,7 @@ func (a *app) taskFilterKey(c *ui.Context) {
 // of the way in motionQuick, as a page scrolls: moved at once, a notch
 // jumped the map some forty points at a time. A trackpad's scroll is
 // fine already and goes as it comes.
-func (a *app) wheelGlide(c *ui.Context, cam *camera) {
+func (a *app) wheelGlide(cam *camera) {
 	left := a.wheelLeft
 	if left == [2]float32{} {
 		return
@@ -930,6 +971,6 @@ func (a *app) wheelGlide(c *ui.Context, cam *camera) {
 	cam.Y += step[1]
 	a.wheelLeft = [2]float32{left[0] - step[0], left[1] - step[1]}
 	if a.wheelLeft != [2]float32{} {
-		c.Invalidate()
+		wake(ui.Current(), 16*time.Millisecond) // the next frame's step: a touch here made the views anew at once, again and again
 	}
 }

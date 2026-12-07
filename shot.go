@@ -3,6 +3,7 @@ package main
 import (
 	"runtime"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/screenshot"
 )
@@ -64,17 +65,16 @@ func (a *app) showShotAlert(title, msg string, settings bool) {
 }
 
 // shotAlertView is that message.
-func (a *app) shotAlertView(c *ui.Context) {
+func (a *app) shotAlertView() {
 	if !a.shotAlert {
 		return
 	}
 	if !a.shotAlertSettings {
-		ui.AlertDialog(c, &a.shotAlert, a.shotAlertTitle, a.shotAlertMsg, "好")
+		ui.AlertDialog(bind(&a.shotAlert), a.shotAlertTitle, a.shotAlertMsg, ui.AlertButton{Label: "好"})
 		return
 	}
-	if ui.AlertDialog(c, &a.shotAlert, a.shotAlertTitle, a.shotAlertMsg, "以后再说", "打开系统设置") == 1 {
-		a.plat.OpenShotSettings()
-	}
+	ui.AlertDialog(bind(&a.shotAlert), a.shotAlertTitle, a.shotAlertMsg, ui.AlertButton{Label: "以后再说"},
+		ui.AlertButton{Label: "打开系统设置", OnClick: a.plat.OpenShotSettings})
 }
 
 // keepShot does what was chosen with a screenshot: into the library, where
@@ -101,28 +101,27 @@ func (a *app) keepShot(png []byte, act screenshot.Action, fromApp bool) {
 
 // shotSettings says how screenshots are taken, and tries one. Their log
 // is a menu item away (帮助 → revealWord 截图记录), not shown.
-func (a *app) shotSettings(c *ui.Context) {
-	t := c.Theme()
-	rowsField(c, "截图", "屏幕定格后直接框选，可拖动、拉边调整；框选后加框线、箭头、画笔、文字，可选颜色。✓ 或双击复制到剪贴板，书签按钮存到收集。", func() {
-		setRow(c, "截一张", "从这里开始，或者用上面的截图快捷键", func() {
-			if button(c, "试一下").Clicked() {
+func (a *app) shotSettings() {
+	rowsField("截图", "屏幕定格后直接框选，可拖动、拉边调整；框选后加框线、箭头、画笔、文字，可选颜色。✓ 或双击复制到剪贴板，书签按钮存到收集。", func() {
+		setRow("截一张", "从这里开始，或者用上面的截图快捷键", func() {
+			button("试一下").OnClick(func() {
 				a.settingsOpen = false
 				a.later(a.screenshot)
-			}
+			})
 		})
 		if runtime.GOOS != "darwin" { // a Mac's permission: elsewhere the keys come as they are
 			return
 		}
-		setLine(c)
-		setRow(c, "菜单展开时截图", "别的应用的菜单展开时，macOS 不把快捷键交给应用：给 MyMind「输入监控」权限（授权后重启）", func() {
+		setLine()
+		setRow("菜单展开时截图", "别的应用的菜单展开时，macOS 不把快捷键交给应用：给 MyMind「输入监控」权限（授权后重启）", func() {
 			if screenshot.KeysAllowed() {
-				ui.Text(c, "✓ 菜单展开时也能用快捷键截图").FontSize(textSmall).TextColor(t.Success)
+				ui.Text("✓ 菜单展开时也能用快捷键截图").Style(s.FontSize(textSmall), s.TextColor(s.Palette.Success))
 				return
 			}
-			if button(c, "让菜单展开时也能截图…").Tooltip("需要「输入监控」权限：只用来在菜单展开时认出截图快捷键").Clicked() {
+			button("让菜单展开时也能截图…").Tooltip("需要「输入监控」权限：只用来在菜单展开时认出截图快捷键").OnClick(func() {
 				screenshot.RequestKeys()
 				a.later(func() { a.plat.SetShotKey(a.shotKey()) })
-			}
+			})
 		})
 	})
 }

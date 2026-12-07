@@ -39,7 +39,8 @@ func (a *app) coverBack() {
 
 // coverTick, each frame, takes the picture away once the app has drawn
 // for a while since it came back.
-func (a *app) coverTick(c *ui.Context) {
+func (a *app) coverTick() {
+	c := ui.Current()
 	if a.cover == nil || a.coverFrames <= 0 {
 		return
 	}
@@ -49,7 +50,7 @@ func (a *app) coverTick(c *ui.Context) {
 	a.coverFrames--
 	if a.coverFrames > 0 || c.Now().Sub(a.coverSince) < coverLiftAfter {
 		a.coverFrames = max(a.coverFrames, 1)
-		c.After(16 * time.Millisecond)
+		wake(c, 16*time.Millisecond)
 		return
 	}
 	a.coverFrames = 0

@@ -4,14 +4,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 )
 
 // Escapes show the marks as they are; in code they stay.
 func TestMarkdownEscapes(t *testing.T) {
 	text := func(s string) string {
 		var b strings.Builder
-		for _, sp := range inlineSpans(s, 13, ui.Color{}, ui.Color{}, ui.Color{}, mdSpanStyle{}) {
+		for _, sp := range inlineSpans(s, 13, style.Color{}, style.Color{}, style.Color{}, mdSpanStyle{}) {
 			b.WriteString(sp.Text)
 		}
 		return b.String()
@@ -38,7 +38,7 @@ func TestMarkdownEntities(t *testing.T) {
 	var got []string
 	for _, b := range parseMarkdown(src) {
 		var s strings.Builder
-		for _, sp := range inlineSpans(b.text, 13, ui.Color{}, ui.Color{}, ui.Color{}, mdSpanStyle{}) {
+		for _, sp := range inlineSpans(b.text, 13, style.Color{}, style.Color{}, style.Color{}, mdSpanStyle{}) {
 			s.WriteString(sp.Text)
 		}
 		got = append(got, b.kind+":"+s.String())

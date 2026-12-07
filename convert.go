@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -128,29 +129,29 @@ func (a *app) taskClips(n *model.Node) []*library.Clip {
 // read there and opened in 收集 by a click. With none, nothing: to keep the
 // task as one, or to make it one, is in the task's menu (taskMenu), not a
 // section saying there is none with two keys under it (0.114.1).
-func (a *app) taskThoughts(c *ui.Context, it taskItem) {
+func (a *app) taskThoughts(it taskItem) {
+	c := ui.Current()
 	t := c.Theme()
 	clips := a.taskClips(it.node)
 	if len(clips) == 0 {
 		return
 	}
-	section(c, iconPencil, "随记", nil, func() {
+	section(iconPencil, "随记", nil, func() {
 		for _, cl := range clips {
-			card := paper(ui.Column(c.Key("thought:"+cl.ID)).Padding(10, 12).Gap(4).Radius(radiusRow).FillWidth().
-				Cursor(ui.CursorPointer).Label("打开随记 "+refName(cl)).Tooltip("在收集里打开"), t)
-			if card.Clicked() {
+			card := paper(ui.Column().Key("thought:"+cl.ID).Style(s.Padding(10, 12), s.Gap(4), s.Radius(radiusRow), s.Width(s.Fill), s.Cursor(s.CursorPointer)).Label("打开随记 "+refName(cl)).Tooltip("在收集里打开"), t)
+			card.OnClick(func() {
 				a.later(func() {
 					a.saveTaskDrafts()
 					a.openList(kindAll, "")
 					a.libSel = cl.ID
 				})
-			}
+			})
 			card.Children(func() {
 				body := library.Mask(cl.Text) // as on the wall
 				if !isMemo(cl) || strings.TrimSpace(body) == "" {
 					body = cl.Label()
 				}
-				a.noteText(c, body, textSmall+1, 6)
+				a.noteText(body, textSmall+1, 6)
 			})
 		}
 	})

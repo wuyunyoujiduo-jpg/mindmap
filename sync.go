@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/ghsync"
@@ -37,6 +38,12 @@ const (
 
 func (a *app) syncConfig() ghsync.Config {
 	cfg := ghsync.Config{Repo: ghsync.Clean(a.cfg.SyncRepo), Branch: a.cfg.SyncBranch, Token: ghsync.Clean(a.cfg.SyncToken), API: a.cfg.GitHubAPI}
+	if a.onDAV() {
+		// The state is told apart by the address: a sync to another place
+		// starts from what both have, nothing deleted (ghsync's state).
+		url := strings.TrimRight(ghsync.Clean(a.cfg.SyncDAV), "/")
+		cfg = ghsync.Config{Repo: "webdav:" + url, Store: ghsync.WebDAV(url, ghsync.Clean(a.cfg.SyncDAVUser), strings.TrimSpace(a.cfg.SyncDAVPassword), nil)}
+	}
 	// The AI agents' skills, kept in ~/.agents/skills, which the agents
 	// read and so cannot be in the maps folder, go with the maps, at the
 	// path they had when they were in it.
@@ -314,8 +321,37 @@ func writeFile(path string, data []byte) error {
 	return atomicfile.Write(path, data, 0o644)
 }
 
-// syncReady tells whether a repository and a token are set.
-func (a *app) syncReady() bool { return a.cfg.SyncRepo != "" && a.cfg.SyncToken != "" && a.dir != "" }
+// syncReady tells whether where to sync is set: a repository and a
+// token, or a WebDAV folder with its account and password.
+func (a *app) syncReady() bool {
+	if a.dir == "" {
+		return false
+	}
+	if a.onDAV() {
+		return a.cfg.SyncDAV != "" && a.cfg.SyncDAVUser != "" && a.cfg.SyncDAVPassword != ""
+	}
+	return a.cfg.SyncRepo != "" && a.cfg.SyncToken != ""
+}
+
+// syncDAV is SyncKind's WebDAV; davDefault the folder offered, 坚果云's.
+const (
+	syncDAV    = "webdav"
+	davDefault = "https://dav.jianguoyun.com/dav/MyMind"
+)
+
+// onDAV tells whether the sync is to WebDAV: as chosen, or, with nothing
+// chosen, unless a GitHub repository was set before there was a choice.
+func (a *app) onDAV() bool {
+	return a.cfg.SyncKind == syncDAV || a.cfg.SyncKind == "" && a.cfg.SyncRepo == ""
+}
+
+// syncWhere names where the sync keeps the files, for its words.
+func (a *app) syncWhere() string {
+	if a.onDAV() {
+		return a.syncConfig().Store.Name()
+	}
+	return "GitHub"
+}
 
 // syncDue starts a sync when one is due; tick calls it.
 func (a *app) syncDue() {
@@ -456,106 +492,169 @@ func (a *app) openSyncSettings() { a.openSettingsAt("同步") }
 
 // syncFootOrNil is the sync's line as a column's foot, or none while there
 // is no sync.
-func (a *app) syncFootOrNil(c *ui.Context) func() {
+func (a *app) syncFootOrNil() func() {
 	if !a.syncReady() {
 		return nil
 	}
-	return func() { a.syncFoot(c) }
+	return func() { a.syncFoot() }
 }
 
 // syncFoot is the sidebar's line on the sync, which opens its settings.
-func (a *app) syncFoot(c *ui.Context) {
+func (a *app) syncFoot() {
+	c := ui.Current()
 	if !a.syncReady() {
 		return
 	}
 	t := c.Theme()
-	col := t.TextMuted
+	col := s.Palette.TextMuted
 	if a.syncErr != "" {
-		col = t.Danger
+		col = s.Palette.Danger
 	}
 	tip := a.syncErr
 	if tip == "" {
 		tip = "导图和收集的资料同步到 GitHub：" + a.cfg.SyncRepo
+		if a.onDAV() {
+			tip = "导图和收集的资料同步到" + a.syncWhere() + "：" + a.cfg.SyncDAV
+		}
 	}
-	b := ui.Row(c.Key("sync-foot")).Padding(5, 8).Gap(5).Radius(6).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+	b := ui.Row().Key("sync-foot").Style(s.Padding(5, 8), s.Gap(5), s.Radius(6), s.Align(s.Center), s.Cursor(s.CursorPointer)).
 		Label("同步状态").Tooltip(tip)
-	if b.Hovered() {
-		b.Background(t.Text.Alpha(0.06))
-	}
-	if b.Clicked() {
+	b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))))
+	b.OnClick(func() {
 		a.later(a.openSyncSettings)
-	}
+	})
 	b.Children(func() {
 		// A dot that says how it stands, green, red or still gray, and the
 		// words in the monospace (0.114's look).
 		switch {
 		case a.syncBusy:
-			liveDot(c, "busy", t.Accent)
+			liveDot("busy", s.Palette.Accent)
 		default:
-			dot := t.Success
+			dot := s.Palette.Success
 			switch {
 			case a.syncErr != "":
-				dot = t.Danger
+				dot = s.Palette.Danger
 			case a.syncAt.IsZero():
 				dot = faint(t)
 			}
-			ui.Box(c).Size(9, 9).Shrink(0).Center().PassThrough().Children(func() {
-				ui.Box(c).Size(6, 6).Radius(3).Background(dot).PassThrough()
+			ui.Box().Style(s.Width(9), s.Height(9)).Style(s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true).Children(func() {
+				ui.Box().Style(s.Width(6), s.Height(6)).Style(s.Radius(3), s.Background(dot)).PassThrough(true)
 			})
 		}
-		mono(ui.Text(c, a.syncLabel()).FontSize(11).TextColor(col).NoWrap().PassThrough())
+		mono(ui.Text(a.syncLabel()).Style(s.FontSize(11), s.TextColor(col), s.NoWrap(true)).PassThrough(true))
 	})
 }
 
-// syncSettings sets up the sync: the repository, the token, and whether
-// it runs by itself.
-func (a *app) syncSettings(c *ui.Context) {
-	t := c.Theme()
-	ui.Text(c, "把导图和收集的资料同步到你的一个私有 GitHub 仓库：在这台电脑上的修改会自动上传，其他电脑的修改会自动下载。两台电脑改了同一张导图时，会按主题自动合并。超过 50MB 的文件只留在本机。").
-		FontSize(12).TextColor(t.TextMuted).Wrap()
+// syncSettings sets up the sync: where (坚果云's WebDAV or a GitHub
+// repository), how it is reached, and whether it runs by itself.
+func (a *app) syncSettings() {
+	dav := a.onDAV()
+	where := "坚果云（或其他 WebDAV 网盘）的一个文件夹"
+	if !dav {
+		where = "你的一个私有 GitHub 仓库"
+	}
+	ui.Text("把导图和收集的资料同步到"+where+"：在这台设备上的修改会自动上传，其他电脑和手机的修改会自动下载。两边改了同一张导图时，会按主题自动合并。超过 50MB 的文件只留在本机。").
+		Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	saveDrafts := func() {
 		repo := strings.Trim(ghsync.Clean(a.syncDrafts[0]), "/")
 		repo = strings.TrimSuffix(strings.TrimPrefix(repo, "https://github.com/"), ".git")
 		token := ghsync.Clean(a.syncDrafts[1])
-		if repo == a.cfg.SyncRepo && token == a.cfg.SyncToken {
+		url := strings.TrimRight(ghsync.Clean(a.syncDrafts[2]), "/")
+		user, pw := ghsync.Clean(a.syncDrafts[3]), strings.TrimSpace(a.syncDrafts[4])
+		c := &a.cfg
+		if repo == c.SyncRepo && token == c.SyncToken && url == c.SyncDAV && user == c.SyncDAVUser && pw == c.SyncDAVPassword {
 			return
 		}
-		a.cfg.SyncRepo, a.cfg.SyncToken = repo, token
-		a.syncDrafts[0] = repo
-		a.cfg.save()
+		c.SyncRepo, c.SyncToken, c.SyncDAV, c.SyncDAVUser, c.SyncDAVPassword = repo, token, url, user, pw
+		a.syncDrafts[0], a.syncDrafts[2] = repo, url
+		c.save()
 		a.syncErr, a.syncCheck, a.syncTried = "", "", time.Time{}
 	}
-	rowsField(c, "GitHub", "令牌用 Fine-grained 的：只选这个仓库，Contents 权限设为 Read and write。", func() {
-		setRowSays(c, "仓库", "先在 GitHub 新建一个空的私有仓库", syncRepoWrong(a.syncDrafts[0]), func() {
-			if ui.Link(c, "新建仓库", "").FontSize(textSmall).Clicked() {
-				a.plat.OpenURL("https://github.com/new")
+	rowsField("同步到", "", func() {
+		setRowSays("存放在", "换一处时，两边的文件会合在一起，不删任何一边的", "", func() {
+			at := 0
+			if !dav {
+				at = 1
 			}
-			in := ui.TextInput(c.Key("sync-repo"), &a.syncDrafts[0]).Placeholder("用户名/仓库名").Label("同步仓库").Width(240)
-			if in.Submitted() || in.PressedOutside() {
-				saveDrafts()
-			}
-		})
-		setLine(c)
-		setRowSays(c, "授权令牌", "只存在这台电脑上", syncTokenWrong(a.syncDrafts[1]), func() {
-			if ui.Link(c, "创建令牌", "").FontSize(textSmall).Clicked() {
-				a.plat.OpenURL("https://github.com/settings/personal-access-tokens/new")
-			}
-			in := ui.TextInput(c.Key("sync-token"), &a.syncDrafts[1]).Password().Placeholder("github_pat_…").Label("同步令牌").Width(240)
-			if in.Submitted() || in.PressedOutside() {
-				saveDrafts()
-			}
+			ui.Box().Style(s.Width(240)).Children(func() {
+				if i := segmented("sync-kind", "同步存放在", []string{"坚果云", "GitHub"}, at); i != at {
+					saveDrafts()
+					a.cfg.SyncKind = "github"
+					if i == 0 {
+						a.cfg.SyncKind = syncDAV
+					}
+					a.cfg.save()
+					a.syncErr, a.syncCheck, a.syncTried = "", "", time.Time{}
+				}
+			})
 		})
 	})
-	rowsField(c, "同步", "", func() {
-		ui.Column(c).Padding(12, 0, 10).Gap(8).FillWidth().Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	if dav {
+		rowsField("坚果云", "密码要用应用密码：坚果云网页版 → 账户信息 → 安全选项 → 第三方应用管理 → 添加应用。其他 WebDAV 网盘，把地址换成它的。", func() {
+			setRowSays("地址", "文件夹不在会自动建", davURLWrong(a.syncDrafts[2]), func() {
+				textInput(&a.syncDrafts[2]).Placeholder(davDefault).OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav").Label("WebDAV 地址").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+			setLine()
+			setRowSays("账号", "坚果云登录用的邮箱或手机号", "", func() {
+				textInput(&a.syncDrafts[3]).Placeholder("you@example.com").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-user").Label("WebDAV 账号").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+			setLine()
+			setRowSays("应用密码", "只存在这台设备上", "", func() {
+				ui.Link("创建应用密码", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					a.plat.OpenURL("https://www.jianguoyun.com/#/safety")
+				})
+				textInput(&a.syncDrafts[4]).Password(true).Placeholder("不是登录密码").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-password").Label("WebDAV 应用密码").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+		})
+	} else {
+		rowsField("GitHub", "令牌用 Fine-grained 的：只选这个仓库，Contents 权限设为 Read and write。", func() {
+			setRowSays("仓库", "先在 GitHub 新建一个空的私有仓库", syncRepoWrong(a.syncDrafts[0]), func() {
+				ui.Link("新建仓库", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					a.plat.OpenURL("https://github.com/new")
+				})
+				textInput(&a.syncDrafts[0]).Placeholder("用户名/仓库名").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-repo").Label("同步仓库").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+			setLine()
+			setRowSays("授权令牌", "只存在这台设备上", syncTokenWrong(a.syncDrafts[1]), func() {
+				ui.Link("创建令牌", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					a.plat.OpenURL("https://github.com/settings/personal-access-tokens/new")
+				})
+				textInput(&a.syncDrafts[1]).Password(true).Placeholder("github_pat_…").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-token").Label("同步令牌").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+		})
+	}
+	rowsField("同步", "", func() {
+		ui.Column().Style(s.Padding(12, 0, 10)).Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// Each shows its wait on itself, its words and width as they
 				// were; what comes of it stays said under them.
 				can := a.syncDrafts[0] != "" && a.syncDrafts[1] != ""
-				if busyClicked(busyKey(c, "检查连接", "看看仓库和令牌对不对", a.syncChecking, can, false), a.syncChecking, can) {
+				tell := "看看仓库和令牌对不对"
+				if dav {
+					can = a.syncDrafts[2] != "" && a.syncDrafts[3] != "" && a.syncDrafts[4] != ""
+					tell = "看看地址、账号和应用密码对不对"
+				}
+				busyClick(busyKey("检查连接", tell, a.syncChecking, can, false), a.syncChecking, can, func() {
 					saveDrafts()
 					a.syncChecking, a.syncCheck = true, ""
 					cfg, check := a.syncConfig(), a.syncCheckRepo
+					if cfg.Store != nil {
+						st, name := cfg.Store, cfg.Store.Name()
+						a.async(func() (any, error) { return nil, ghsync.CheckStore(context.Background(), st) }, func(_ any, err error) {
+							a.syncChecking = false
+							if err != nil {
+								a.syncCheck = "✕ " + err.Error()
+							} else {
+								a.syncCheck = "✓ 已连接" + name + "，文件夹可以读写"
+							}
+						})
+						return
+					}
 					a.async(func() (any, error) { return check(context.Background(), cfg) }, func(v any, err error) {
 						a.syncChecking = false
 						r, _ := v.(*ghsync.Repo)
@@ -568,41 +667,41 @@ func (a *app) syncSettings(c *ui.Context) {
 							a.syncCheck = "✓ 已连接私有仓库 " + r.FullName
 						}
 					})
-				}
+				})
 				// By the fields as written, as 检查连接: it saves them first.
-				if busyClicked(busyKey(c, "立即同步", "现在就和 GitHub 上的对一遍", a.syncBusy, can && a.dir != "", true), a.syncBusy, can && a.dir != "") {
+				busyClick(busyKey("立即同步", "现在就和"+a.syncWhere()+"上的对一遍", a.syncBusy, can && a.dir != "", true), a.syncBusy, can && a.dir != "", func() {
 					saveDrafts()
 					a.syncByHand = true // its result is said, as it was asked for
 					a.syncNow()
-				}
+				})
 			})
 			if a.syncCheck != "" {
-				col := t.TextMuted
+				col := s.Palette.TextMuted
 				switch {
 				case strings.HasPrefix(a.syncCheck, "✓"):
-					col = t.Success
+					col = s.Palette.Success
 				case strings.HasPrefix(a.syncCheck, "⚠"):
-					col = t.Warning
+					col = s.Palette.Warning
 				case strings.HasPrefix(a.syncCheck, "✕"):
-					col = t.Danger
+					col = s.Palette.Danger
 				}
-				ui.Text(c, a.syncCheck).FontSize(12).TextColor(col).Wrap()
+				ui.Text(a.syncCheck).Style(s.FontSize(12), s.TextColor(col))
 			}
 			auto := !a.cfg.SyncOff
-			switchRow(c, &auto, "自动同步", "每 5 分钟一次：这段时间里的修改一起上传，其他电脑的修改一起下载。想马上同步就点「立即同步」", func() {
+			switchRow(&auto, "自动同步", "每 5 分钟一次：这段时间里的修改一起上传，其他电脑的修改一起下载。想马上同步就点「立即同步」", func() {
 				a.cfg.SyncOff = !auto
 				a.cfg.save()
 			})
 			// How the last sync went.
-			ui.Column(c).Gap(4).Children(func() {
+			ui.Column().Style(s.Gap(4)).Children(func() {
 				switch {
 				case a.syncBusy:
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						ui.Spinner(c)
-						ui.Text(c, a.syncMsg).FontSize(12).TextColor(t.TextMuted)
+					ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.Spinner()
+						ui.Text(a.syncMsg).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 					})
 				case a.syncErr != "":
-					ui.Text(c, "同步失败："+a.syncErr).FontSize(12).TextColor(t.Danger).Wrap()
+					ui.Text("同步失败："+a.syncErr).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
 				case !a.syncAt.IsZero():
 					r := a.syncLast
 					msg := "上次同步 " + a.syncAt.Format("15:04")
@@ -611,15 +710,15 @@ func (a *app) syncSettings(c *ui.Context) {
 					} else {
 						msg += "：已是最新"
 					}
-					ui.Text(c, msg).FontSize(12).TextColor(t.TextMuted)
+					ui.Text(msg).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 				}
 				if n := len(a.syncLast.Skipped); n > 0 {
-					ui.Text(c, fmt.Sprintf("%d 个文件超过 50MB，没有同步：%s", n, strings.Join(a.syncLast.Skipped, "、"))).
-						FontSize(12).TextColor(t.Warning).Wrap()
+					ui.Textf("%d 个文件超过 50MB，没有同步：%s", n, strings.Join(a.syncLast.Skipped, "、")).
+						Style(s.FontSize(12), s.TextColor(s.Palette.Warning))
 				}
 				if n := len(a.syncLast.Unwritten); n > 0 {
-					ui.Text(c, fmt.Sprintf("%d 个文件在这台电脑上写不了（文件名这个系统不接受，或文件夹不让写），先留在 GitHub 上，其余的照常同步：%s", n, strings.Join(a.syncLast.Unwritten, "、"))).
-						FontSize(12).TextColor(t.Warning).Wrap()
+					ui.Textf("%d 个文件在这台电脑上写不了（文件名这个系统不接受，或文件夹不让写），先留在 GitHub 上，其余的照常同步：%s", n, strings.Join(a.syncLast.Unwritten, "、")).
+						Style(s.FontSize(12), s.TextColor(s.Palette.Warning))
 				}
 			})
 		})
@@ -642,6 +741,20 @@ func syncRepoWrong(repo string) string {
 }
 
 var syncRepoForm = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$`)
+
+// davURLWrong says what is wrong with a WebDAV address as it is written.
+func davURLWrong(url string) string {
+	url = strings.TrimSpace(url)
+	switch {
+	case url == "":
+		return ""
+	case !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://"):
+		return "地址以 https:// 开头"
+	case strings.Contains(url, "jianguoyun.com") && !strings.Contains(url, "/dav"):
+		return "坚果云的地址是 https://dav.jianguoyun.com/dav/ 加文件夹名"
+	}
+	return ""
+}
 
 // syncTokenWrong says what is wrong with a token as it is written.
 func syncTokenWrong(token string) string {

@@ -37,7 +37,7 @@ func TestVoiceNote(t *testing.T) {
 	onPhone = true
 	defer func() { onPhone = was }()
 	a, tt := newTestApp(t)
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	posted := make(chan func(), 16)
 	a.post = func(fn func()) { posted <- fn }
 	drain := func() {

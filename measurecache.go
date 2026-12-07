@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 )
@@ -96,14 +97,15 @@ func (a *app) loadMeasured() {
 
 // checkMeasured measures again the few texts kept that loadMeasured
 // chose, and drops what was kept if any is not as it was.
-func (a *app) checkMeasured(c *ui.Context) {
+func (a *app) checkMeasured() {
 	if len(a.measureCheck) == 0 {
 		return
 	}
 	check := a.measureCheck
 	a.measureCheck = nil
 	for _, e := range check {
-		w, h := c.MeasureText(e.Wrap, ui.Span{Text: e.Text, Font: e.Font, Size: e.Size, Weight: e.Weight, Italic: e.Italic})
+		l := ui.ShapeText(e.Text, s.Of(s.Font(e.Font), s.FontSize(e.Size), s.FontWeight(s.Weight(e.Weight)), s.Italic(e.Italic)), e.Wrap)
+		w, h := l.Width, l.Height
 		if abs32(w-e.W) > 0.5 || abs32(h-e.H) > 0.5 {
 			a.measured, a.measuredKept = nil, 0 // measured anew, and kept so
 			a.measureSaved = time.Time{}

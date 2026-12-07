@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -143,9 +144,9 @@ func (a *app) capture(text string, where int) error {
 
 // captureView is the capture window: where it goes on top, a field, and
 // at the bottom the clipboard, the keys and the one button that saves.
-func (a *app) captureView(c *ui.Context) {
-	t := quietTheme(c.Theme())
-	c.SetTheme(t)
+func (a *app) captureView() {
+	c := ui.Current()
+	t := quietThemes(c)
 	save := func() {
 		if strings.TrimSpace(a.captureText) == "" {
 			return
@@ -157,7 +158,7 @@ func (a *app) captureView(c *ui.Context) {
 		a.captureText, a.captureErr = "", ""
 		a.plat.HideCapture()
 	}
-	ui.Column(c).Fill().Padding(16, 18, 14).Gap(12).Background(t.Background).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(12), style.Background(t.Background)).Style(style.Padding(16, 18, 14)).Children(func() {
 		// Nothing to choose: what is written says what it is. A topic
 		// selected in the open map may take it instead.
 		here, hereTitle := false, ""
@@ -168,21 +169,22 @@ func (a *app) captureView(c *ui.Context) {
 			a.captureWhere = captureAuto
 		}
 		placeholder := "写下想法；写「明天 交周报」这样带日期的一句，就是任务"
-		in := ui.TextAreaBase(c.Key("capture"), &a.captureText).Placeholder(placeholder).FontSize(15).LineHeight(1.6).
-			Lines(3, 8).AutoFocus().FillWidth().Grow(1).Label("快速记录")
-		in.HandleInput(func(ev ui.InputEvent) bool {
-			if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEnter && (ev.Mods == 0 || ev.Mods == ui.Cmd) {
+		in := textAreaBase(&a.captureText).Placeholder(placeholder).
+			Lines(3, 8).Key("capture").Style(style.FontSize(15), style.LineHeight(1.6), style.Width(style.Fill), style.Grow(1)).AutoFocus().Label("快速记录")
+		in.OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Key == ui.KeyEnter && (ev.Mods == 0 || ev.Mods == ui.Cmd) {
 				save()
+				touch()
 				return true
 			}
-			if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEscape {
+			if ev.Key == ui.KeyEscape {
 				a.plat.HideCapture()
 				return true
 			}
 			return false
 		})
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if ghostButton(c, "收藏剪贴板", "把剪贴板里的文字、链接、图片或文件存到收集（"+keyLabel(a.clipKey())+"）").Clicked() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ghostButton("收藏剪贴板", "把剪贴板里的文字、链接、图片或文件存到收集（"+keyLabel(a.clipKey())+"）").OnClick(func() {
 				// Files are copied away from the window: what came of them
 				// is said when they are, here while this shows.
 				a.captureErr = ""
@@ -197,46 +199,45 @@ func (a *app) captureView(c *ui.Context) {
 						a.plat.HideCapture()
 					}
 				})
-			}
+			})
 			if here {
 				on := a.captureWhere == captureHere
-				b := ui.Box(c.Key("capture-here")).Padding(4, 8).Radius(6).Cursor(ui.CursorPointer).Label("记到选中的主题下").
+				b := ui.Box().Key("capture-here").Style(style.Padding(4, 8), style.Radius(6), style.Cursor(style.CursorPointer)).Label("记到选中的主题下").
 					Tooltip("记成导图里「" + hereTitle + "」下的子主题")
-				switch {
-				case on:
-					b.Background(t.Accent.Alpha(0.14))
-				case b.Hovered():
-					b.Background(t.Text.Alpha(0.06))
+				if on {
+					b.Style(style.Background(t.Accent.Alpha(0.14)))
+				} else {
+					b.Style(style.Hover(style.Background(t.Text.Alpha(0.06))))
 				}
-				if b.Clicked() {
+				b.OnClick(func() {
 					if on {
 						a.captureWhere = captureAuto
 					} else {
 						a.captureWhere = captureHere
 					}
-				}
+				})
 				b.Children(func() {
 					col := t.TextMuted
 					if on {
 						col = t.Accent
 					}
-					ui.Text(c, "记到「"+hereTitle+"」下").FontSize(textSmall).TextColor(col).SingleLine().MaxWidth(160).Ellipsis("…").PassThrough()
+					ui.Text("记到「"+hereTitle+"」下").Style(style.FontSize(textSmall), style.TextColor(col), style.SingleLine(true), style.MaxWidth(160), style.Ellipsis("…")).PassThrough(true)
 				})
 			}
-			ui.Spacer(c)
+			ui.Spacer()
 			if a.captureErr != "" {
-				ui.Text(c, a.captureErr).FontSize(textSmall).TextColor(t.Danger).Shrink(1).SingleLine()
+				ui.Text(a.captureErr).Style(style.FontSize(textSmall), style.TextColor(t.Danger), style.Shrink(1), style.SingleLine(true))
 			} else if strings.TrimSpace(a.captureText) != "" && a.captureWhere != captureHere {
 				// Where it goes, said as it is written.
 				if taskLike(a.captureText, a.now()) { // captureAuto: the window sets no other but captureHere
-					pill(c, "任务 → 收件箱", t.Text.Alpha(0.06), t.Accent)
+					pill("任务 → 收件箱", t.Text.Alpha(0.06), t.Accent)
 				} else {
-					pill(c, "随记", t.Text.Alpha(0.06), t.TextMuted)
+					pill("随记", t.Text.Alpha(0.06), t.TextMuted)
 				}
 			}
-			if accentButton(c, "记下", "记下并收起这个窗口").Clicked() {
+			accentButton("记下", "记下并收起这个窗口").OnClick(func() {
 				save()
-			}
+			})
 		})
 	})
 }
@@ -765,13 +766,17 @@ func (a *app) openSettings() {
 	a.atLogin = 0    // asked again: it may have been changed in the system's settings
 	a.drawer = false // its page over the place's, the drawer put away under it (the user's, 0.108.7)
 	a.embedDrafts = [3]string{a.cfg.EmbedURL, a.cfg.EmbedKey, a.cfg.EmbedModel}
-	a.syncDrafts = [2]string{a.cfg.SyncRepo, a.cfg.SyncToken}
+	a.syncDrafts = [5]string{a.cfg.SyncRepo, a.cfg.SyncToken, a.cfg.SyncDAV, a.cfg.SyncDAVUser, a.cfg.SyncDAVPassword}
+	if a.syncDrafts[2] == "" {
+		a.syncDrafts[2] = davDefault
+	}
 }
 
 // settingsView is the window of preferences: the capture shortcut, the
 // menu bar icon, reminders and the editor of code links. A phone's is a
 // list of its parts, each a page (phonesettings.go).
-func (a *app) settingsView(c *ui.Context) {
+func (a *app) settingsView() {
+	c := ui.Current()
 	t := c.Theme()
 	tabs := slices.Clone(settingsTabs)
 	if a.file != nil && !onPhone { // a map's code folder and baseline: a computer's
@@ -779,56 +784,55 @@ func (a *app) settingsView(c *ui.Context) {
 	}
 	a.settingsTab = max(min(a.settingsTab, len(tabs)-1), 0)
 	if narrowLayout {
-		a.phoneSettings(c, tabs)
+		a.phoneSettings(tabs)
 		return
 	}
 	// On the ground, as a page: its parts are white cards.
-	modal(c, "settings", &a.settingsOpen, func() {
-		w, h := c.Size()
+	modal("settings", &a.settingsOpen, func() {
+		w, h := winSize(c)
 		// The parts on the left, as a list; the one chosen on the right.
-		ui.Row(c).Gap(22).Width(min(820, w-80)).AlignItems(ui.Start).Children(func() {
-			ui.Column(c.Key("settings-tabs")).Width(160).Shrink(0).Gap(2).Children(func() {
-				ui.Text(c, "设置").FontSize(26).FontWeight(700).LetterSpacing(-0.7).Margin(0, 12, 14)
+		ui.Row().Style(style.Gap(22), style.Width(min(820, w-80)), style.Align(style.Start)).Children(func() {
+			ui.Column().Key("settings-tabs").Style(style.Width(160), style.NoShrink(true), style.Gap(2)).Children(func() {
+				ui.Text("设置").Style(style.FontSize(26), style.FontWeight(700), style.LetterSpacing(-0.7)).Style(style.Margin(0, 12, 14))
 				for i, name := range tabs {
 					on := i == a.settingsTab
-					row := ui.Row(c.Key("settings-tab:"+name)).Height(36).Padding(0, 10).Gap(10).Radius(radiusRow).AlignItems(ui.Center).
-						Cursor(ui.CursorPointer).Label(name).Background(t.Text.Alpha(0)).Transition(easeLook).FillWidth()
-					hot := on || row.Hovered()
-					switch {
-					case on: // as the left column's row: the accent's tint, a bar at its edge
-						row.Background(chosen(t))
-					case hot:
-						row.Background(t.Text.Alpha(0.05))
+					row := ui.Row().Key("settings-tab:"+name).Style(style.Height(36), style.Padding(0, 10), style.Gap(10), style.Radius(radiusRow), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
+						Text.Alpha(0)), style.Width(style.Fill)).Label(name).Style(easeLook)
+					if on { // as the left column's row: the accent's tint, a bar at its edge
+						row.Style(style.Background(chosen(t)))
+					} else {
+						row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
 					}
-					if row.Clicked() {
+					row.Group()
+					row.OnClick(func() {
 						a.settingsTab = i
-					}
+					})
 					press(row, 0.975)
 					row.Children(func() {
 						if on {
-							ui.Box(c.Key("bar")).Absolute().Left(0).Top(10).Size(3, 16).Radius(2).Background(t.Accent).PassThrough()
+							ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(10), style.Radius(2), style.Background(style.Palette.Accent)).Style(style.Width(3), style.Height(16)).PassThrough(true)
 						}
-						mono(ui.Text(c, fmt.Sprintf("%02d", i+1)).FontSize(textCaption).TextColor(faint(t)).PassThrough())
-						txt := ui.Text(c, name).FontSize(textBody + 0.5).PassThrough()
+						mono(ui.Textf("%02d", i+1).Style(style.FontSize(textCaption), style.TextColor(faint(t))).PassThrough(true))
+						txt := ui.Text(name).Style(style.FontSize(textBody + 0.5)).PassThrough(true)
 						if on {
-							txt.FontWeight(700).TextColor(t.Accent)
-						} else if !hot {
-							txt.TextColor(ink2(t))
+							txt.Style(style.FontWeight(700)).Style(style.TextColor(style.Palette.Accent))
+						} else { // the ink's under the pointer
+							txt.Style(style.TextColor(ink2(t)), style.GroupHover(style.TextColor(style.Palette.Text)))
 						}
 					})
 				}
 			})
-			ui.Column(c).Gap(10).Grow(1).Basis(0).MinWidth(0).Children(func() {
-				ui.Row(c).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, tabs[a.settingsTab]).FontSize(textTitle).FontWeight(700).Grow(1)
-					if iconButton(c, iconClose, "关闭", "关闭", 28, true).Clicked() {
+			ui.Column().Style(style.Gap(10), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+				ui.Row().Style(style.Align(style.Center)).Children(func() {
+					ui.Text(tabs[a.settingsTab]).Style(style.FontSize(textTitle), style.FontWeight(700), style.Grow(1))
+					iconButton(iconClose, "关闭", "关闭", 28, true).OnClick(func() {
 						a.settingsOpen = false
-					}
+					})
 				})
 				// The same height for every tab, so that the window does not
 				// jump when switching; a long tab scrolls.
-				ui.Scroll(c.Key(fmt.Sprint("settings", a.settingsTab))).Gap(20).Height(max(min(580, h-190), 200)).Padding(2, 12, 24, 2).Margin(0, -2).Label("设置内容").Children(func() {
-					a.settingsPart(c, tabs[a.settingsTab])
+				scrollView().Key(fmt.Sprint("settings", a.settingsTab)).Style(style.Gap(20), style.Height(max(min(580, h-190), 200)), style.Padding(2, 12, 24, 2), style.Margin(0, -2)).Label("设置内容").Children(func() {
+					a.settingsPart(tabs[a.settingsTab])
 				})
 			})
 		})
@@ -836,80 +840,78 @@ func (a *app) settingsView(c *ui.Context) {
 }
 
 // settingsPart is what a part of the settings holds.
-func (a *app) settingsPart(c *ui.Context, name string) {
+func (a *app) settingsPart(name string) {
 	switch name {
 	case "通用":
-		a.generalSettings(c)
+		a.generalSettings()
 	case "资料整理":
-		rowsField(c, "AI 整理", "用的是 AI 助手的 API Key，按用量计费。", func() {
+		rowsField("AI 整理", "用的是 AI 助手的 API Key，按用量计费。", func() {
 			auto := !a.cfg.LibraryManual
-			switchRow(c, &auto, "自动整理资料", "新收藏的资料由 AI 起标题、写摘要、分类、打标签，并生成同义词", func() {
+			switchRow(&auto, "自动整理资料", "新收藏的资料由 AI 起标题、写摘要、分类、打标签，并生成同义词", func() {
 				a.cfg.LibraryManual = !auto
 				a.cfg.save()
 			})
 		})
-		a.embedSettings(c)
-		a.shareSettings(c)
+		a.embedSettings()
+		a.shareSettings()
 	case "备份":
-		a.backupSettings(c)
+		a.backupSettings()
 	case "同步":
-		a.syncSettings(c)
+		a.syncSettings()
 	case "加密":
-		a.vaultSettings(c)
+		a.vaultSettings()
 	case "连接":
-		rowsField(c, "AI", "", func() {
-			setRow(c, "AI 助手", "服务商、API Key 和模型。当前："+providerModelName(a.cfg), func() {
-				if button(c, "打开 AI 设置").Clicked() {
+		rowsField("AI", "", func() {
+			setRow("AI 助手", "服务商、API Key 和模型。当前："+providerModelName(a.cfg), func() {
+				button("打开 AI 设置").OnClick(func() {
 					a.settingsOpen, a.aiOpen, a.ai.settings = false, true, true
 					a.loadKeyDrafts()
-				}
+				})
 			})
 			if onPhone { // the agents are the computers' (phone.go)
 				return
 			}
-			setLine(c)
-			setRow(c, "AI 编程工具（MCP）", "让 Claude Code、Cursor 等读写导图、检索收集的资料", func() {
-				if button(c, "连接说明…").Clicked() {
+			setLine()
+			setRow("AI 编程工具（MCP）", "让 Claude Code、Cursor 等读写导图、检索收集的资料", func() {
+				button("连接说明…").OnClick(func() {
 					a.settingsOpen, a.mcpOpen = false, true
-				}
+				})
 			})
 		})
 		if !onPhone { // a phone opens no code
-			a.editorField(c)
+			a.editorField()
 		}
 	default:
-		a.projectSection(c)
+		a.projectSection()
 	}
 }
 
 // switchRow is a switch with what it does beside it.
-func switchRow(c *ui.Context, on *bool, label, text string, changed func()) {
-	t := c.Theme()
+func switchRow(on *bool, label, text string, changed func()) {
 	// The whole row sets it: a click anywhere on it.
-	row := ui.Row(c.Key("row:"+label)).MinHeight(52).Padding(10, 0).Gap(16).AlignItems(ui.Center).FillWidth().
-		Cursor(ui.CursorPointer).Label(label)
-	if row.Clicked() {
+	row := ui.Row().Key("row:"+label).Style(style.MinHeight(52), style.Padding(10, 0), style.Gap(16), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer)).Label(label)
+	row.OnClick(func() {
 		*on = !*on
 		changed()
-	}
+	})
 	row.Children(func() {
-		ui.Column(c).Gap(2).Grow(1).Shrink(1).Basis(0).MinWidth(0).PassThrough().Children(func() {
-			ui.Text(c, label).FontSize(textBody)
+		ui.Column().Style(style.Gap(2), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).PassThrough(true).Children(func() {
+			ui.Text(label).Style(style.FontSize(textBody))
 			if text != "" {
-				ui.Text(c, text).FontSize(textSmall).TextColor(t.TextMuted).LineHeight(1.45).Wrap()
+				ui.Text(text).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.45))
 			}
 		})
-		ui.Switch(c, on).Shrink(0).PassThrough()
+		ui.Switch(bind(on), "").Style(style.NoShrink(true)).PassThrough(true)
 	})
 }
 
 // shortcutSettings are the shortcuts that work in any app: none on a
 // phone, which has none.
-func (a *app) shortcutSettings(c *ui.Context) {
+func (a *app) shortcutSettings() {
 	if onPhone {
 		return
 	}
-	rowsField(c, "全局快捷键", "在任何应用里都能用。点一个快捷键，再按下新的组合键。", func() {
+	rowsField("全局快捷键", "在任何应用里都能用。点一个快捷键，再按下新的组合键。", func() {
 		rows := []struct {
 			name, title, what, value, def string
 			save                          func(string)
@@ -925,10 +927,10 @@ func (a *app) shortcutSettings(c *ui.Context) {
 		}
 		for i, r := range rows {
 			if i > 0 {
-				setLine(c)
+				setLine()
 			}
-			setRow(c, r.title, r.what, func() {
-				a.shortcutField(c, r.name, r.value, r.def, func(acc string) error {
+			setRow(r.title, r.what, func() {
+				a.shortcutField(r.name, r.value, r.def, func(acc string) error {
 					r.save(acc)
 					a.cfg.save()
 					return r.reg(r.effective())
@@ -939,27 +941,27 @@ func (a *app) shortcutSettings(c *ui.Context) {
 }
 
 // generalSettings are the shortcuts, the menu bar icon and the reminders.
-func (a *app) generalSettings(c *ui.Context) {
-	a.groundSettings(c) // how it looks, first: it is what is looked for here
-	a.shortcutSettings(c)
-	rowsField(c, "日历", "", func() {
-		setRow(c, "每周从哪天开始", "日程的周视图、月视图和本周回顾", func() {
+func (a *app) generalSettings() {
+	a.groundSettings() // how it looks, first: it is what is looked for here
+	a.shortcutSettings()
+	rowsField("日历", "", func() {
+		setRow("每周从哪天开始", "日程的周视图、月视图和本周回顾", func() {
 			chosen := 0
 			if a.cfg.WeekFromSunday {
 				chosen = 1
 			}
-			if n := tabGroup(c, "week-from", []string{"周一", "周日"}, chosen); n != chosen {
+			if n := tabGroup("week-from", []string{"周一", "周日"}, chosen); n != chosen {
 				a.cfg.WeekFromSunday = n == 1
 				a.cfg.save()
 			}
 		})
-		setLine(c)
+		setLine()
 		on := !a.cfg.NoHolidays
 		says := "日期旁标出放假（休）和调休上班（班）的日子，重复里可选「法定工作日」。按国务院办公厅每年的放假通知，由开源项目 holiday-cn 整理，每天取一次；已有 " + holidayYearsSaid()
 		if narrowLayout {
 			says = "日期旁标出放假（休）和调休上班（班）；已有 " + holidayYearsSaid()
 		}
-		switchRow(c, &on, "节假日和调休", says, func() {
+		switchRow(&on, "节假日和调休", says, func() {
 			a.cfg.NoHolidays = !on
 			a.cfg.save()
 			if on {
@@ -969,13 +971,13 @@ func (a *app) generalSettings(c *ui.Context) {
 				clearHolidays()
 			}
 		})
-		a.calendarSettings(c) // the system's events beside the tasks (calendar.go)
+		a.calendarSettings() // the system's events beside the tasks (calendar.go)
 	})
 	part := "菜单栏和提醒"
 	if onPhone {
 		part = "提醒"
 	}
-	rowsField(c, part, "", func() {
+	rowsField(part, "", func() {
 		if !onPhone { // a phone has no menu bar
 			// What waits in the background (the shortcuts, the menu bar's
 			// icon, the reminders) is there only while the app runs.
@@ -986,64 +988,64 @@ func (a *app) generalSettings(c *ui.Context) {
 				}
 			}
 			login := a.atLogin == 2
-			switchRow(c, &login, "登录时打开", "开机后自动打开，快捷键、菜单栏图标和提醒随时可用", func() {
+			switchRow(&login, "登录时打开", "开机后自动打开，快捷键、菜单栏图标和提醒随时可用", func() {
 				a.atLogin = 0
 				if err := a.plat.SetOpenAtLogin(login); err != nil {
 					a.tell("没能改好：" + err.Error())
 				}
 			})
-			setLine(c)
+			setLine()
 			tray := !a.cfg.NoTray
-			switchRow(c, &tray, "菜单栏图标", "显示今天到期和已逾期的任务数，点开列出任务、快速记录、收藏剪贴板", func() {
+			switchRow(&tray, "菜单栏图标", "显示今天到期和已逾期的任务数，点开列出任务、快速记录、收藏剪贴板", func() {
 				a.cfg.NoTray = !tray
 				a.cfg.save()
 				a.plat.SetTray(tray)
 			})
-			setLine(c)
+			setLine()
 			icon := "程序坞图标上的数字"
 			if runtime.GOOS == "windows" {
 				icon = "任务栏图标上的数字"
 			}
-			switchRow(c, &a.cfg.DockBadge, icon, "今天到期和已逾期的任务数，显示在图标的角上", func() {
+			switchRow(&a.cfg.DockBadge, icon, "今天到期和已逾期的任务数，显示在图标的角上", func() {
 				a.cfg.save()
 				a.plat.UpdateTray()
 			})
-			setLine(c)
+			setLine()
 		}
 		on := !a.cfg.NoReminders
-		switchRow(c, &on, "到期提醒", "今天到期或已逾期的任务，每天通知一次", func() {
+		switchRow(&on, "到期提醒", "今天到期或已逾期的任务，每天通知一次", func() {
 			a.cfg.NoReminders = !on
 			a.cfg.save()
 		})
-		setLine(c)
+		setLine()
 		if narrowLayout { // a row that opens it, as a phone's list has
-			if navRow(c, "", "再看一遍新手引导", "", false).Clicked() {
+			navRow("", "再看一遍新手引导", "", false).OnClick(func() {
 				a.settingsOpen, a.tourStep = false, 1
-			}
-			if navRow(c, "", "导出诊断信息", "", true).Clicked() {
+			})
+			navRow("", "导出诊断信息", "", true).OnClick(func() {
 				a.later(a.askExportDiagnostics)
-			}
+			})
 			return
 		}
-		setRow(c, "新手引导", "再看一遍怎么用", func() {
-			if button(c, "重新查看").Label("重新查看新手引导").Clicked() {
+		setRow("新手引导", "再看一遍怎么用", func() {
+			button("重新查看").Label("重新查看新手引导").OnClick(func() {
 				a.settingsOpen, a.tourStep = false, 1
-			}
+			})
 		})
-		setLine(c)
-		setRow(c, "诊断信息", "出问题时导出发给开发者：版本、系统和日志，不含导图和收集的内容", func() {
-			if button(c, "导出…").Label("导出诊断信息").Clicked() {
+		setLine()
+		setRow("诊断信息", "出问题时导出发给开发者：版本、系统和日志，不含导图和收集的内容", func() {
+			button("导出…").Label("导出诊断信息").OnClick(func() {
 				a.later(a.askExportDiagnostics)
-			}
+			})
 		})
 	})
 	if !onPhone { // the app's screenshot and the Dock's icon are a computer's
-		a.shotSettings(c)
+		a.shotSettings()
 	}
 	if !narrowLayout { // a phone's is at the foot of the list of the parts
-		a.updateSettings(c)
+		a.updateSettings()
 	}
 	if !onPhone {
-		a.iconSettings(c)
+		a.iconSettings()
 	}
 }

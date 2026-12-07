@@ -4,6 +4,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -33,21 +34,23 @@ var hashComments = map[string]bool{"py": true, "python": true, "sh": true, "bash
 
 // highlight colors code as spans of the text size.
 func highlight(code, lang string, size float32, t *ui.Theme) []ui.Span {
-	comment, str, num, kw := ui.Hex("#6a9955"), ui.Hex("#c2410c"), ui.Hex("#0e7490"), ui.Hex("#7c3aed")
+	comment, str, num, kw := style.Hex("#6a9955"), style.Hex("#c2410c"), style.Hex("#0e7490"), style.Hex("#7c3aed")
 	if t.Dark {
-		comment, str, num, kw = ui.Hex("#6a9955"), ui.Hex("#ce9178"), ui.Hex("#b5cea8"), ui.Hex("#c586c0")
+		comment, str, num, kw = style.Hex("#6a9955"), style.Hex("#ce9178"), style.Hex("#b5cea8"), style.Hex("#c586c0")
 	}
 	hash := hashComments[lang]
 	var spans []ui.Span
-	add := func(s string, col ui.Color) {
+	var last style.Color // the color of the last span
+	add := func(s string, col style.Color) {
 		if s == "" {
 			return
 		}
-		if n := len(spans); n > 0 && spans[n-1].Color == col {
+		if n := len(spans); n > 0 && last == col {
 			spans[n-1].Text += s
 			return
 		}
-		spans = append(spans, ui.Span{Text: s, Size: size, Color: col})
+		last = col
+		spans = append(spans, ui.Span{Text: s, Style: style.Of(style.FontSize(size), style.TextColor(col))})
 	}
 	r := []rune(code)
 	for i := 0; i < len(r); {
@@ -104,7 +107,7 @@ func highlight(code, lang string, size float32, t *ui.Theme) []ui.Span {
 		}
 	}
 	if len(spans) == 0 {
-		spans = []ui.Span{{Text: " ", Size: size}}
+		spans = []ui.Span{{Text: " ", Style: style.FontSize(size)}}
 	}
 	return spans
 }

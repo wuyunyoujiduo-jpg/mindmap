@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/anthropics/anthropic-sdk-go"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	_ "golang.org/x/image/webp"
@@ -172,42 +173,43 @@ var errNoImages = errors.New("DeepSeek 看不了图片：请在 AI 设置中换�
 
 // attachRow shows the attachments: pictures small, documents by name. Each
 // is taken off with its ×, when remove is not nil.
-func attachRow(c *ui.Context, files []aiAttach, names []string, remove func(i int)) {
-	t := c.Theme()
+func attachRow(files []aiAttach, names []string, remove func(i int)) {
 	if len(files) == 0 && len(names) == 0 {
 		return
 	}
-	fg := t.Text
+	fg := s.Palette.Text
 	if remove == nil { // in a message sent, on the accent
-		fg = t.AccentText
+		fg = s.Palette.AccentText
 	}
-	ui.Row(c.Key("attach")).Wrap().Gap(6).Children(func() {
+	ui.Row().Key("attach").Style(s.Wrap(true), s.Gap(6)).Children(func() {
 		for i, f := range files {
-			ui.Row(c.Key(i)).Height(44).Padding(0, 6).Gap(6).Radius(8).AlignItems(ui.Center).
-				Background(fg.Alpha(0.1)).Tooltip(f.name).Children(func() {
+			ui.Row().Key(i).Style(s.Height(44), s.Padding(0, 6), s.Gap(6), s.Radius(8), s.Align(s.Center), s.Background(fg.Alpha(0.1))).Tooltip(f.name).Children(func() {
 				if b := f.thumb; b != nil {
 					bw, bh := b.Size()
 					w, h := float32(bw), float32(bh)
 					k := min(36/w, 36/h, 1)
-					ui.Image(c, b).Size(max(w*k, 8), max(h*k, 8)).Radius(4)
+					ui.Image(b).Style(s.Width(max(w*k, 8)), s.Height(max(h*k, 8))).Style(s.Radius(4))
 				} else {
-					ui.Box(c).Size(16, 16).Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 14, iconFile, fg) })
-					ui.Text(c, f.name).FontSize(12).TextColor(fg).NoWrap().MaxWidth(120).Ellipsis("…")
+					ui.Box().Style(s.Width(16), s.Height(16)).Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 14, iconFile, fg) })
+					ui.Text(f.name).Style(s.FontSize(12), s.TextColor(fg), s.NoWrap(true), s.MaxWidth(120), s.Ellipsis("…"))
 				}
-				if remove != nil && iconButton(c, iconClose, "移除附件 "+f.name, "移除", 20, true).Clicked() {
-					remove(i)
+				if remove != nil {
+					iconButton(iconClose, "移除附件 "+f.name, "移除", 20, true).OnClick(func() {
+						defer touch()
+						remove(i)
+					})
 				}
 			})
 		}
 		for i, name := range names { // of a conversation kept: their names
-			ui.Row(c.Key(fmt.Sprint("name", i))).Padding(3, 8).Gap(4).Radius(6).AlignItems(ui.Center).
-				Background(t.AccentText.Alpha(0.18)).Children(func() {
+			ui.Row().Key(fmt.Sprint("name", i)).Style(s.Padding(3, 8), s.Gap(4), s.Radius(6), s.Align(s.Center), s.Background(s.Palette.
+				AccentText.Alpha(0.18))).Children(func() {
 				ic := iconFile
 				if isImageFile(name) {
 					ic = iconImage
 				}
-				ui.Box(c).Size(12, 12).Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 11, ic, t.AccentText) })
-				ui.Text(c, name).FontSize(11).TextColor(t.AccentText).NoWrap().MaxWidth(140).Ellipsis("…")
+				ui.Box().Style(s.Width(12), s.Height(12)).Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 11, ic, s.Palette.AccentText) })
+				ui.Text(name).Style(s.FontSize(11), s.TextColor(s.Palette.AccentText), s.NoWrap(true), s.MaxWidth(140), s.Ellipsis("…"))
 			})
 		}
 	})

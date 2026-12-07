@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 )
@@ -16,54 +17,57 @@ import (
 // is already shows under the bar), or, begun with a ?, asked of the AI. It
 // is one line until written in, then the card to write in, with its
 // tools (writeCard), floating forward of the page.
-func (a *app) oneBar(c *ui.Context) {
+func (a *app) oneBar() {
+	c := ui.Current()
 	t := c.Theme()
 	text := strings.TrimSpace(a.homeDraft)
 	// Its room is one line's in the top row, whatever it shows: open, the
 	// card lies over the page under it, so that nothing moves.
-	ui.Row(c.Key("one-bar")).Grow(1).Basis(0).MinWidth(120).Height(36).Justify(ui.Center).Children(func() {
-		ui.Column(c.Key("bar")).Grow(1).MaxWidth(640).Height(36).Children(func() {
+	ui.Row().Key("one-bar").Style(s.Grow(1), s.Basis(0), s.MinWidth(120), s.Height(36), s.Justify(s.Center)).Children(func() {
+		ui.Column().Key("bar").Style(s.Grow(1), s.MaxWidth(640), s.Height(36)).Children(func() {
 			if !a.barOpen && text == "" {
 				// One line: a click opens the card, and writes in it.
 				// A hairline round it, a plus in the accent, and the keys
 				// that reach it and the commands written at its end (0.114).
-				field := ui.Row(c.Key("closed")).Height(36).Padding(0, 10, 0, 12).Gap(10).Radius(radiusPill).AlignItems(ui.Center).FillWidth().
-					Background(cardColor(t)).Border(1, t.Text.Alpha(0.13)).Cursor(ui.CursorText).Label("记一条随记或任务").Transition(easeLook)
+				field := ui.Row().Key("closed").Style(s.Height(36), s.Padding(0, 10, 0, 12), s.Gap(10), s.Radius(radiusPill), s.Align(s.Center), s.Width(s.Fill), s.Background(cardColor(t)), s.BorderWidth(1), s.BorderColor(s.Palette.
+					Text.Alpha(0.13)), s.Cursor(s.CursorText)).Label("记一条随记或任务").Style(easeLook)
 				hoverLook(field)
-				if field.Hovered() {
-					field.BorderColor(t.Text.Alpha(0.24))
-				}
-				if field.Clicked() {
+				field.Style(s.Hover(s.BorderColor(s.Palette.Text.Alpha(0.24))))
+				field.OnClick(func() {
 					a.barOpen, a.writeRefocus = true, "home-line"
-				}
-				w, _ := c.Size()
+				})
+				w, _ := winSize(c)
 				field.Children(func() {
-					glyph(c, iconPlus, 12, t.Accent)
-					ui.Text(c, "写随记、加任务，或者问 AI…").FontSize(textBody).TextColor(t.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
+					glyph(iconPlus, 12, s.Palette.Accent)
+					ui.Text("写随记、加任务，或者问 AI…").Style(s.FontSize(textBody), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
 					if w >= 1000 && !narrowLayout {
-						kbd(c, keyLabel("CmdOrCtrl+J"))
-						kbd(c, keyLabel("CmdOrCtrl+K"))
+						kbd(keyLabel("CmdOrCtrl+J"))
+						kbd(keyLabel("CmdOrCtrl+K"))
 					}
 				})
 				return
 			}
-			open := ui.Column(c.Key("open")).Absolute().Top(-6).Left(0).Right(0).Gap(8).ZIndex(20)
-			if open.PressedOutside() && text == "" {
-				a.barOpen = false
-			}
-			open.Children(func() { a.barCard(c, text) })
+			open := ui.Column().Key("open").Style(s.Position(s.Absolute), s.Top(-6), s.Left(0), s.Right(0), s.Gap(8), s.ZIndex(20))
+			open.OnPressOutside(func() {
+				if text == "" {
+					a.barOpen = false
+					touch()
+				}
+			})
+			open.Children(func() { a.barCard(text) })
 		})
 	})
 }
 
 // barCard is the bar, open: the card to write in, and under it what
 // there is already of what is written.
-func (a *app) barCard(c *ui.Context, text string) {
+func (a *app) barCard(text string) {
+	c := ui.Current()
 	t := c.Theme()
 	func() {
 		func() {
 			ask, asking := barQuestion(text)
-			a.writeCard(c, writeCard{
+			a.writeCard(writeCard{
 				key: "home-line", label: "记一条随记或任务", draft: &a.homeDraft, enterSaves: true,
 				placeholder: "写随记、加任务，或者问 AI…",
 				sendLabel:   "记下", fileLabel: "加图片", save: a.saveHomeLine, lines: 1, over: !narrowLayout, // on a phone, in its sheet (phoneBar)
@@ -95,7 +99,7 @@ func (a *app) barCard(c *ui.Context, text string) {
 					switch {
 					case asking:
 						if ask != "" {
-							softTag(c, "问 AI")
+							softTag("问 AI")
 						}
 						return
 					case a.barTask(text):
@@ -116,39 +120,36 @@ func (a *app) barCard(c *ui.Context, text string) {
 					case linkInTitle.MatchString(text):
 						label = "收藏链接"
 					}
-					chip := softTag(c, label).Cursor(ui.CursorPointer).Label("记为什么").Tooltip(tip)
-					if chip.Clicked() {
+					chip := softTag(label).Style(s.Cursor(s.CursorPointer)).Label("记为什么").Tooltip(tip)
+					chip.OnClick(func() {
 						if a.barTask(text) {
 							a.barKind = barThought
 						} else {
 							a.barKind = barATask
 						}
 						a.writeRefocus = "home-line"
-					}
+					})
 				},
 			})
 			// What there is already, as it is written: a click goes to it.
 			if hits := a.barHits(text, 4); len(hits) > 0 && !asking {
-				lifted(ui.Column(c.Key("found")).Padding(6).Gap(1).Radius(radiusCard).Background(cardColor(t)).FillWidth(), t).
-					Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: -8}}).Children(func() {
-					ui.Text(c, "已经有的").FontSize(textCaption).TextColor(t.TextMuted).Margin(6, 12, 2)
+				lifted(ui.Column().Key("found").Style(s.Padding(6), s.Gap(1), s.Radius(radiusCard), s.Background(cardColor(t)), s.Width(s.Fill)), t).Children(func() {
+					ui.Text("已经有的").Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted)).Style(s.Margin(6, 12, 2))
 					for i, it := range hits {
-						row := ui.Row(c.Key(i)).MinHeight(40).Padding(6, 12).Gap(10).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
-							Cursor(ui.CursorPointer).Label("已有 " + it.title).Background(t.Text.Alpha(0))
+						row := ui.Row().Key(i).Style(s.MinHeight(40), s.Padding(6, 12), s.Gap(10), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+							Text.Alpha(0))).Label("已有 " + it.title)
 						hoverLook(row)
-						if row.Hovered() {
-							row.Background(t.Text.Alpha(0.05))
-						}
-						if row.Clicked() {
+						row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
+						row.OnClick(func() {
 							run := it.run
 							a.homeDraft, a.barOpen = "", false
 							a.later(run)
-						}
+						})
 						row.Children(func() {
-							ui.Text(c, it.kind).FontSize(textCaption).TextColor(t.TextMuted).Width(32).Shrink(0).PassThrough()
-							ui.Text(c, it.title).FontSize(textBody).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
+							ui.Text(it.kind).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.Width(32), s.NoShrink(true)).PassThrough(true)
+							ui.Text(it.title).Style(s.FontSize(textBody), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
 							if it.detail != "" {
-								ui.Text(c, it.detail).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Shrink(2).MinWidth(0).MaxWidth(220).PassThrough()
+								ui.Text(it.detail).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Shrink(2), s.MinWidth(0), s.MaxWidth(220)).PassThrough(true)
 							}
 						})
 					}

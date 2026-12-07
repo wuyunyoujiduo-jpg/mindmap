@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/skills"
 )
@@ -104,47 +105,44 @@ func (a *app) skillPlace(e *skills.Entry) {
 
 // skillUses is the part of a skill's details that says which topics and
 // thoughts name it, each going there, and the way to name it in one more.
-func (a *app) skillUses(c *ui.Context, e *skills.Entry) {
+func (a *app) skillUses(e *skills.Entry) {
+	c := ui.Current()
 	t := c.Theme()
 	back := a.skillBacklinks(e.Name)
-	ui.Column(c.Key("uses")).Gap(8).FillWidth().Margin(14, 0, 0).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
+	ui.Column().Key("uses").Style(s.Gap(8), s.Width(s.Fill)).Style(s.Margin(14, 0, 0)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 			head := "导图里的引用"
 			if len(back) > 0 {
 				head = fmt.Sprintf("被 %d 处引用", len(back))
 			}
-			ui.Text(c, head).FontSize(textSmall).FontWeight(700).Grow(1)
-			if textLink(c, "引用到导图…", "引用到导图…").Tooltip("让某张导图的某个主题引用这个技能").Clicked() {
+			ui.Text(head).Style(s.FontSize(textSmall), s.FontWeight(700), s.Grow(1))
+			textLink("引用到导图…", "引用到导图…").Tooltip("让某张导图的某个主题引用这个技能").OnClick(func() {
 				a.later(func() { a.skillPlace(e) })
-			}
+			})
 		})
 		if len(back) == 0 {
-			ui.Text(c, "还没有主题引用它。任务引用了技能，你和读导图的 AI 工具都知道这件事该用它来做。").
-				FontSize(textCaption).TextColor(t.TextMuted).LineHeight(1.5).Wrap()
+			ui.Text("还没有主题引用它。任务引用了技能，你和读导图的 AI 工具都知道这件事该用它来做。").
+				Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5))
 			return
 		}
-		raise(ui.Column(c.Key("rows")).Padding(4, 12).Radius(radiusCard).FillWidth(), t).Children(func() {
+		raise(ui.Column().Key("rows").Style(s.Padding(4, 12), s.Radius(radiusCard), s.Width(s.Fill)), t).Children(func() {
 			for i, b := range back {
 				if i > 0 {
-					setLine(c)
+					setLine()
 				}
 				where := "收集"
 				if b.clip == "" {
 					where = mapName(b.path)
 				}
 				title := strings.TrimSpace(refToken.ReplaceAllString(b.title, "")) // a thought's words, without its links
-				row := ui.Row(c.Key(fmt.Sprint("use", i))).MinHeight(36).Padding(6, 0).Gap(8).AlignItems(ui.Center).FillWidth().
-					Cursor(ui.CursorPointer).Label("前往 " + title).Tooltip("去引用它的这一处")
-				if row.Clicked() {
+				row := ui.Row().Key(fmt.Sprint("use", i)).Style(s.MinHeight(36), s.Padding(6, 0), s.Gap(8), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer)).Label("前往 " + title).Tooltip("去引用它的这一处")
+				row.OnClick(func() {
 					a.later(func() { a.goToBacklink(b) })
-				}
+				})
+				row.Group()
 				row.Children(func() {
-					ink := t.Text
-					if row.Hovered() {
-						ink = t.Accent
-					}
-					ui.Text(c, title).FontSize(textSmall).TextColor(ink).SingleLine().Grow(1).Shrink(1).Basis(0).MinWidth(0).PassThrough()
-					ui.Text(c, where).FontSize(textCaption).TextColor(t.TextMuted).SingleLine().MaxWidth(130).Shrink(0).PassThrough()
+					ui.Text(title).Style(s.FontSize(textSmall), s.TextColor(s.Palette.Text), s.GroupHover(s.TextColor(s.Palette.Accent)), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).PassThrough(true)
+					ui.Text(where).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.MaxWidth(130), s.NoShrink(true)).PassThrough(true)
 				})
 			}
 		})

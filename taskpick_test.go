@@ -25,7 +25,7 @@ func TestPickSeveralTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.ClickWith(ui.Cmd, "任务 买菜"); err != nil {
+	if err := clickWith(tt, ui.Cmd, "任务 买菜"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -35,7 +35,7 @@ func TestPickSeveralTasks(t *testing.T) {
 	// ⇧ chooses the rows between the last chosen and this one.
 	rows := a.tasks.rowsWas
 	from, to := slices.Index(rows, taskNamed(t, a, "买菜").key()), slices.Index(rows, taskNamed(t, a, "回邮件").key())
-	if err := tt.ClickWith(ui.Shift, "任务 回邮件"); err != nil {
+	if err := clickWith(tt, ui.Shift, "任务 回邮件"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -68,7 +68,7 @@ func TestPickSeveralTasks(t *testing.T) {
 	// ⌘ again on one chosen takes it out; one left is the task shown.
 	a.tasks.picked = map[string]bool{taskNamed(t, a, "写周报").key(): true, taskNamed(t, a, "买菜").key(): true}
 	tt.Frame()
-	if err := tt.ClickWith(ui.Cmd, "任务 买菜"); err != nil {
+	if err := clickWith(tt, ui.Cmd, "任务 买菜"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

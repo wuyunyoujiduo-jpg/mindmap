@@ -19,7 +19,7 @@ import (
 func TestPhoneLayout(t *testing.T) {
 	a, _ := newTestApp(t)
 	const w, h = 390, 844
-	tt := ui.NewTester(a.view, w, h)
+	tt := newTester(a.view, w, h)
 	tt.SetInsets(24, 0, 16, 0) // the system's bars
 	inside := func(label string) {
 		t.Helper()
@@ -46,7 +46,7 @@ func TestPhoneLayout(t *testing.T) {
 		t.Helper()
 		for i, p := range phonePlaces {
 			if p.name == name {
-				tt.ClickAt(foot.X+foot.W*(float32(i)+0.5)/float32(len(phonePlaces)), foot.Y+foot.H/2)
+				tt.ClickAt(ui.Point{X: foot.X + foot.W*(float32(i)+0.5)/float32(len(phonePlaces)), Y: foot.Y + foot.H/2})
 				return
 			}
 		}
@@ -115,7 +115,7 @@ func TestPhoneLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.panelShown(nil) {
+	if a.panelShown() {
 		t.Fatal("the panel over the canvas from the start")
 	}
 	// The chosen topic's keys at the canvas's foot; its details from there.
@@ -152,7 +152,7 @@ func TestPhoneLayout(t *testing.T) {
 	a.aiOpen = false
 
 	// A desktop's window again: as it was.
-	tt.SetSize(1280, 800)
+	tt.Resize(1280, 800)
 	tt.Frame()
 	if narrowLayout || a.drawer {
 		t.Fatal("still a phone's")
@@ -174,7 +174,7 @@ func slicesIndexPlace(p int) int {
 // TestPhoneShot snapshots the phone's pages, for a look beside the draft.
 func TestPhoneShot(t *testing.T) {
 	a, _ := newTestApp(t)
-	tt := ui.NewTester(a.view, 390, 844)
+	tt := newTester(a.view, 390, 844)
 	tt.SetInsets(47, 0, 34, 0)
 	for _, text := range []string{"导图的工具条只在选中主题时出现", "周会改到周四下午三点", "#方法 先写结论再写过程，读的人先知道要什么"} {
 		if _, err := a.addClipText(text, "手动"); err != nil {
@@ -255,21 +255,21 @@ func TestPhoneShot(t *testing.T) {
 // across a topic, and two fingers zoom it.
 func TestPhoneMapFingers(t *testing.T) {
 	a, tt := newTestApp(t)
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	if err := a.open(a.files[0].Path); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	tt.Frame()
 	swipe := func(x, y, dx, dy float32) {
-		tt.FingerDown(x, y)
+		tt.FingerDown(ui.Point{X: x, Y: y})
 		tt.Frame()
 		for i := 1; i <= 4; i++ {
-			tt.FingerMove(x+dx*float32(i)/4, y+dy*float32(i)/4)
+			tt.FingerMove(ui.Point{X: x + dx*float32(i)/4, Y: y + dy*float32(i)/4})
 			tt.Advance(16 * time.Millisecond)
 			tt.Frame()
 		}
-		tt.FingerUp(x+dx, y+dy)
+		tt.FingerUp(ui.Point{X: x + dx, Y: y + dy})
 		tt.Frame()
 		tt.Frame()
 	}
@@ -302,7 +302,7 @@ func TestPhoneMapFingers(t *testing.T) {
 	}
 	x, y = at(from)
 	tx, ty := at(to)
-	tt.FingerDown(x, y)
+	tt.FingerDown(ui.Point{X: x, Y: y})
 	tt.Frame()
 	tt.Advance(900 * time.Millisecond)
 	tt.Frame()
@@ -311,14 +311,14 @@ func TestPhoneMapFingers(t *testing.T) {
 		t.Fatalf("not taken up: %q", a.carry)
 	}
 	for i := 1; i <= 6; i++ {
-		tt.FingerMove(x+(tx-x)*float32(i)/6, y+(ty-y)*float32(i)/6)
+		tt.FingerMove(ui.Point{X: x + (tx-x)*float32(i)/6, Y: y + (ty-y)*float32(i)/6})
 		tt.Advance(16 * time.Millisecond)
 		tt.Frame()
 	}
 	if a.carryOver != to.ID {
 		t.Fatalf("over %q, not %q", a.carryOver, to.ID)
 	}
-	tt.FingerUp(tx, ty)
+	tt.FingerUp(ui.Point{X: tx, Y: ty})
 	tt.Frame()
 	tt.Frame()
 	if _, p := a.doc.Find(from.ID); p == nil || p.ID != to.ID {
@@ -329,7 +329,7 @@ func TestPhoneMapFingers(t *testing.T) {
 	}
 	// Two fingers.
 	z := a.cam().Zoom
-	tt.Pinch(200, 400, 1.5)
+	tt.Pinch(ui.Point{X: 200, Y: 400}, 1.5)
 	tt.Frame()
 	if a.cam().Zoom <= z {
 		t.Fatalf("pinched: zoom %v to %v", z, a.cam().Zoom)
@@ -344,7 +344,7 @@ func TestPhoneSweep(t *testing.T) {
 	onPhone = true
 	defer func() { onPhone = was }()
 	a, tt := newTestApp(t)
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	shot := func(name string) {
 		t.Helper()
 		tt.Frame()
@@ -408,7 +408,7 @@ func TestPhoneSweep(t *testing.T) {
 // a topic's 更多 is a sheet of choices.
 func TestPhoneBack(t *testing.T) {
 	a, tt := newTestApp(t)
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	a.goToday()
 	tt.Frame()
 	if err := a.open(a.files[0].Path); err != nil {
@@ -450,7 +450,7 @@ func TestPhonePinchSteady(t *testing.T) {
 	onPhone = true
 	defer func() { onPhone = was }()
 	a, tt := newTestApp(t)
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	phoneSeed(t, a)
 	_ = a.open(filepath.Join(a.dir, model.FileName("ergora")))
 	for range 3 {
@@ -463,7 +463,7 @@ func TestPhonePinchSteady(t *testing.T) {
 		t.Fatal("no topic 页面")
 	}
 	z0 := a.cam().Zoom
-	tt.Pinch(100, 400, 1.3)
+	tt.Pinch(ui.Point{X: 100, Y: 400}, 1.3)
 	tt.Frame()
 	if a.layerS == 0 {
 		t.Fatal("a pinch laid the topics out again rather than scaling them")
@@ -489,7 +489,7 @@ func TestPhoneMoreByFinger(t *testing.T) {
 	onPhone = true
 	defer func() { onPhone = was }()
 	a, tt := newTestApp(t)
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	phoneSeed(t, a)
 	_ = a.open(filepath.Join(a.dir, model.FileName("ergora")))
 	tt.Frame()
@@ -502,9 +502,9 @@ func TestPhoneMoreByFinger(t *testing.T) {
 		t.Fatal("no 更多")
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.FingerDown(x, y)
+	tt.FingerDown(ui.Point{X: x, Y: y})
 	tt.Frame()
-	tt.FingerUp(x, y)
+	tt.FingerUp(ui.Point{X: x, Y: y})
 	for range 4 {
 		tt.Frame()
 	}
@@ -519,7 +519,7 @@ func TestPhoneMoreByFinger(t *testing.T) {
 // puts the drawer away as another row does.
 func TestPhoneDrawerSameRow(t *testing.T) {
 	a, tt := newTestApp(t)
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	a.goToday()
 	tt.Frame()
 	a.drawer = true
@@ -535,7 +535,7 @@ func TestPhoneDrawerSameRow(t *testing.T) {
 	if !ok {
 		t.Fatal("no 今天 in the drawer")
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	tt.Frame()
 	if a.drawer {

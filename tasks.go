@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -79,20 +80,21 @@ func sortTasks(tasks []model.TaskNode) {
 
 // boardView shows the tasks in a column per status; dragging a card to
 // another column changes its status.
-func (a *app) boardView(c *ui.Context) {
+func (a *app) boardView() {
 	tasks := a.visibleTasks()
 	sortTasks(tasks)
-	ui.Column(c).Grow(1).Children(func() {
-		a.boardColumns(c, tasks)
+	ui.Column().Style(style.Grow(1)).Children(func() {
+		a.boardColumns(tasks)
 	})
 }
 
-func (a *app) boardColumns(c *ui.Context, tasks []model.TaskNode) {
+func (a *app) boardColumns(tasks []model.TaskNode) {
+	c := ui.Current()
 	t := c.Theme()
 	// Columns on the page itself, not in gray boxes: a heading over a
 	// hairline, then the cards; a column a task is dragged over tints.
 	cols := func() {
-		a.keyIssueColumn(c)
+		a.keyIssueColumn()
 		for _, s := range model.Statuses {
 			var col []model.TaskNode
 			for _, tn := range tasks {
@@ -101,35 +103,28 @@ func (a *app) boardColumns(c *ui.Context, tasks []model.TaskNode) {
 				}
 			}
 			// A hollow in the page, faintly of its state's color.
-			column := boardColumn(ui.Column(c.Key(string(s)))).Radius(radiusCard).Padding(0, 6).Background(blockFill(t))
-			if _, over := ui.DragOver[nodeDrag](column); over {
-				column.Background(statusColor(s).Alpha(0.08))
-			}
-			if d, ok := ui.Drop[nodeDrag](column); ok {
+			column := boardColumn(ui.Column().Key(string(s))).Style(style.Radius(radiusCard), style.Padding(0, 6), style.Background(blockFill(t)))
+			overLook[nodeDrag](column, nil, style.Background(statusColor(s).Alpha(0.08)))
+			onDrop(column, func(d nodeDrag, _ ui.Point) {
 				if sheet := a.file.SheetOf(d.ID); sheet != nil {
 					if n, _ := sheet.Find(d.ID); n != nil && (n.Task == nil || n.Task.Status != s) { // a 重点问题 not a task becomes one
 						a.setStatus(n, s)
 					}
 				}
-			}
+			})
 			column.Children(func() {
-				boardHead(c, func() { statusIcon(c, s, 14) }, s.Label(), len(col))
+				boardHead(func() { statusIcon(s, 14) }, s.Label(), len(col))
 				if len(col) == 0 {
-					ui.Text(c, "拖动卡片到这里").FontSize(12).TextColor(t.TextMuted).Margin(8, 4)
-					ui.Spacer(c)
+					ui.Text("拖动卡片到这里").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Margin(8, 4))
+					ui.Spacer()
 					return
 				}
 				// A virtual list: only the cards in view are built.
-				st := a.boardList(s)
+				list := a.boardList(col, false)
 				if i := slices.IndexFunc(col, func(tn model.TaskNode) bool { return tn.Node.ID == a.boardReveal }); i >= 0 {
-					st.ScrollIntoView(i)
+					list.ScrollTo(i, style.Center)
 					a.boardReveal = ""
 				}
-				ui.List(c, st, len(col)).Grow(1).ItemKey(func(i int) any { return col[i].Node.ID }).Rows(func(r ui.ListRow) {
-					ui.Box(r.Context).Padding(0, 0, 8).Children(func() {
-						a.taskCard(r.Context, col[r.Index], false)
-					})
-				})
 			})
 		}
 	}
@@ -137,22 +132,24 @@ func (a *app) boardColumns(c *ui.Context, tasks []model.TaskNode) {
 	// width (boardColumn): side by side in its width they were a few
 	// characters wide, a word a line.
 	if narrowLayout {
-		ui.ScrollHorizontal(c.Key("board-scroll")).Grow(1).Children(func() {
-			ui.Row(c).FillHeight().Padding(12, 16).Gap(12).AlignItems(ui.Stretch).Children(cols)
+		scrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1)).Key("board-scroll").Children(func() {
+			ui.Row().Style(style.Height(style.Fill), style.Padding(12, 16), style.Gap(12), style.Align(style.Stretch)).Children(cols)
 		})
 		return
 	}
-	ui.Row(c).Grow(1).Padding(14, 16).Gap(16).AlignItems(ui.Stretch).Children(cols)
+	ui.Row().Style(style.Grow(1), style.Padding(14, 16), style.Gap(16), style.Align(style.Stretch)).Children(cols)
 }
 
-func (a *app) boardList(s model.Status) *ui.ListState {
-	if a.boardLists == nil {
-		a.boardLists = map[model.Status]*ui.ListState{}
-	}
-	if a.boardLists[s] == nil {
-		a.boardLists[s] = &ui.ListState{}
-	}
-	return a.boardLists[s]
+// boardList is a column's cards, a virtual list: only those in view are
+// built. Where it was scrolled is kept as the view is made anew.
+func (a *app) boardList(col []model.TaskNode, keyIssues bool) *ui.ListElement[model.TaskNode, string] {
+	list := ui.List(col, func(tn model.TaskNode) string { return tn.Node.ID }, func(tn model.TaskNode, r ui.ListRow) {
+		ui.Box().Style(style.Padding(0, 0, 8)).Children(func() {
+			a.taskCard(tn, keyIssues && tn.Node.Task != nil)
+		})
+	}).Style(style.Grow(1))
+	keptScroll(list.Element)
+	return list
 }
 
 // showOnBoard shows the task with the ID on the board, selected and in
@@ -169,87 +166,80 @@ func (a *app) showOnBoard(id string) {
 
 // boardHead is a column's heading over a hairline: its mark, its name,
 // how many.
-func boardHead(c *ui.Context, mark func(), name string, n int) {
+func boardHead(mark func(), name string, n int) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Row(c).Padding(12, 6, 10).Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Row().Style(style.Padding(12, 6, 10)).Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		mark()
-		ui.Text(c, name).FontSize(textBody).FontWeight(700)
-		ui.Text(c, fmt.Sprint(n)).FontSize(textCaption).TextColor(faint(t)).FontFeatures("tnum")
+		ui.Text(name).Style(style.FontSize(textBody), style.FontWeight(700))
+		ui.Text(fmt.Sprint(n)).Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.FontFeatures("tnum"))
 	})
 }
 
 // keyIssueColumn is the board's column of 重点问题: the nodes marked with
 // the red flag, which stay in their status's column too. A card dropped
 // on it is marked.
-func (a *app) keyIssueColumn(c *ui.Context) {
-	t := c.Theme()
+func (a *app) keyIssueColumn() {
 	col := a.keyIssues()
-	red := ui.Hex("#D9605B")
-	column := boardColumn(ui.Column(c.Key("key-issues"))).Radius(radiusCard).Background(t.Text.Alpha(0.04)).Padding(0, 6)
-	if _, over := ui.DragOver[nodeDrag](column); over {
-		column.Background(red.Alpha(0.08))
-	}
-	if d, ok := ui.Drop[nodeDrag](column); ok {
+	red := style.Hex("#D9605B")
+	column := boardColumn(ui.Column().Key("key-issues")).Style(style.Radius(radiusCard), style.Background(style.Palette.Text.Alpha(0.04)), style.Padding(0, 6))
+	overLook[nodeDrag](column, nil, style.Background(red.Alpha(0.08)))
+	onDrop(column, func(d nodeDrag, _ ui.Point) {
 		if sheet := a.file.SheetOf(d.ID); sheet != nil {
 			if n, _ := sheet.Find(d.ID); n != nil {
 				a.setKeyIssue(n, true)
 			}
 		}
-	}
+	})
 	column.Children(func() {
-		boardHead(c, func() {
-			ui.Box(c).Size(14, 14).Draw(func(p *ui.Painter, r ui.Rect) { drawMarker(p, r, keyMarker) })
+		boardHead(func() {
+			ui.Box().Style(style.Width(14), style.Height(14)).Draw(func(p *ui.Painter, r ui.Rect) { drawMarker(p, r, keyMarker) })
 		}, "重点问题", len(col))
 		if len(col) == 0 {
-			ui.Text(c, "主题打上红旗，或把卡片拖到这里").FontSize(12).TextColor(t.TextMuted).Margin(8, 4).Wrap()
-			ui.Spacer(c)
+			ui.Text("主题打上红旗，或把卡片拖到这里").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Margin(8, 4))
+			ui.Spacer()
 			return
 		}
-		ui.List(c, a.boardList("key"), len(col)).Grow(1).ItemKey(func(i int) any { return col[i].Node.ID }).Rows(func(r ui.ListRow) {
-			ui.Box(r.Context).Padding(0, 0, 8).Children(func() {
-				a.taskCard(r.Context, col[r.Index], col[r.Index].Node.Task != nil)
-			})
-		})
+		a.boardList(col, true)
 	})
 }
 
 // taskCard shows a task: its title, where it is in the map, its tags and
 // dates. A click selects it; a double click shows it in the map.
-func (a *app) taskCard(c *ui.Context, tn model.TaskNode, showStatus bool) {
+func (a *app) taskCard(tn model.TaskNode, showStatus bool) {
+	c := ui.Current()
 	t := c.Theme()
 	n := tn.Node
 	task := n.Task
 	if task == nil { // a 重点问题 that is not a task
 		task = &model.Task{}
 	}
-	card := paper(ui.Column(c).Padding(11, 13).Gap(6).Radius(radiusRow+2), t).
-		Drag(nodeDrag{n.ID}).Cursor(ui.CursorPointer).Label(n.Title)
+	card := paper(ui.Column().Style(style.Padding(11, 13), style.Gap(6), style.Radius(radiusRow+2)), t).
+		Drag(nodeDrag{n.ID}).Style(style.Cursor(style.CursorPointer)).Label(n.Title)
 	if n.ID == a.selected {
 		chosenCard(card, t)
 	}
-	if card.Pressed() {
-		a.selectTask(tn)
-	}
-	if card.DoubleClicked() {
+	onPressed(card, func() { a.selectTask(tn) })
+	onDouble(card, func() {
 		a.showView(viewMap)
 		a.selectTask(tn)
 		a.selectNode(n.ID)
 		a.canvas.Focus()
-	}
-	if card.Dragging() {
-		card.Opacity(0.4)
-	}
+	})
+	faded(card, 0.4)
 	card.ContextMenu(func(m *ui.Menu) {
 		a.selectTask(tn)
-		if m.Item("在导图中显示").Chosen() {
+		m.Item("在导图中显示").OnClick(func() {
+			defer touch()
 			a.showView(viewMap)
 			a.selectNode(n.ID)
-		}
+		})
 		m.Submenu("任务状态", func(m *ui.Menu) {
 			for _, s := range model.Statuses {
-				if m.Item(s.Label()).Checked(n.Task != nil && task.Status == s).Chosen() {
+				m.Item(s.Label()).Checked(n.Task != nil && task.Status == s).OnClick(func() {
+					defer touch()
 					a.setStatus(n, s)
-				}
+				})
 			}
 		})
 		key := slices.Contains(n.Markers, keyMarker)
@@ -257,23 +247,24 @@ func (a *app) taskCard(c *ui.Context, tn model.TaskNode, showStatus bool) {
 		if key {
 			label = "移出重点问题"
 		}
-		if m.Item(label).Chosen() {
+		m.Item(label).OnClick(func() {
+			defer touch()
 			a.setKeyIssue(n, !key)
-		}
+		})
 	})
 	card.Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Start).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Start)).Children(func() {
 			if showStatus {
-				statusIcon(c, task.Status, 13).Margin(3, 0, 0, 0)
+				statusIcon(task.Status, 13).Style(style.Margin(3, 0, 0, 0))
 			}
-			title := ui.Text(c, n.Title).FontSize(textBody).FontWeight(700).LineHeight(1.4).Grow(1).Wrap()
+			title := ui.Text(n.Title).Style(style.FontSize(textBody), style.FontWeight(700), style.LineHeight(1.4), style.Grow(1))
 			if task.Status == model.StatusDone {
-				title.Strikethrough().TextColor(t.TextMuted)
+				title.Style(style.Strikethrough(true)).Style(style.TextColor(style.Palette.TextMuted))
 			}
 			if task.Priority != model.PriorityNone { // on a wash of its color
-				pc := priorityColor(c, task.Priority)
-				ui.Box(c).Padding(1, 7).Radius(radiusPill).Background(pc.Alpha(0.13)).Shrink(0).Children(func() {
-					ui.Text(c, task.Priority.Label()).FontSize(11).FontWeight(700).TextColor(pc.MixOklab(t.Text, 0.25)).NoWrap()
+				pc := priorityColor(task.Priority)
+				ui.Box().Style(style.Padding(1, 7), style.Radius(radiusPill), style.Background(pc.Alpha(0.13)), style.NoShrink(true)).Children(func() {
+					ui.Text(task.Priority.Label()).Style(style.FontSize(11), style.FontWeight(700), style.TextColor(pc.MixOklab(t.Text, 0.25)), style.NoWrap(true))
 				})
 			}
 		})
@@ -285,19 +276,19 @@ func (a *app) taskCard(c *ui.Context, tn model.TaskNode, showStatus bool) {
 			where = append([]string{tn.Sheet.Name()}, where...)
 		}
 		if len(where) > 0 {
-			ui.Text(c, strings.Join(where, " › ")).FontSize(11).TextColor(t.TextMuted).SingleLine()
+			ui.Text(strings.Join(where, " › ")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 		}
 		if len(n.Tags) > 0 || task.Start != nil || task.Due != nil {
-			ui.Row(c).Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Row().Style(style.Wrap(true), style.Gap(6), style.Align(style.Center)).Children(func() {
 				for _, tag := range n.Tags {
-					tagChip(c.Key("tag:"+tag), tag, tag, false, 11).PassThrough()
+					tagChip(tag, tag, false, 11).PassThrough(true)
 				}
 				if d := dateRange(task); d != "" {
-					col := t.TextMuted
+					col := style.Palette.TextMuted
 					if task.Overdue(a.now()) {
-						col = t.Danger
+						col = style.Palette.Danger
 					}
-					ui.Text(c, d).FontSize(11).TextColor(col).NoWrap()
+					ui.Text(d).Style(style.FontSize(11), style.TextColor(col), style.NoWrap(true))
 				}
 			})
 		}
@@ -305,7 +296,8 @@ func (a *app) taskCard(c *ui.Context, tn model.TaskNode, showStatus bool) {
 }
 
 // priorityColor is a priority's color, one palette on every page.
-func priorityColor(c *ui.Context, p model.Priority) ui.Color {
+func priorityColor(p model.Priority) style.Color {
+	c := ui.Current()
 	return taskPriorityColor(c.Theme(), p)
 }
 
@@ -325,7 +317,7 @@ func dateRange(task *model.Task) string {
 // or on a phone a card's width, the columns swiped through.
 func boardColumn(col ui.Element) ui.Element {
 	if narrowLayout {
-		return col.Width(264).Shrink(0)
+		return col.Style(style.Width(264)).Style(style.NoShrink(true))
 	}
-	return col.Grow(1).Basis(0)
+	return col.Style(style.Grow(1)).Style(style.Basis(0))
 }

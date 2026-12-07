@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/diagram"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
@@ -15,7 +16,8 @@ import (
 // diaPanel is the right column of the page: where what is chosen comes
 // from in the map; told or walked, the step or the case; nothing chosen,
 // the set itself.
-func (a *app) diaPanel(c *ui.Context) {
+func (a *app) diaPanel() {
+	c := ui.Current()
 	f := a.diaOf(a.dia.node)
 	if f == nil {
 		return
@@ -24,23 +26,23 @@ func (a *app) diaPanel(c *ui.Context) {
 	changed := a.diaChanges(f).changed
 	head := func(over, title string) {
 		if over != "" {
-			ui.Text(c, over).FontSize(textCaption).TextColor(t.TextMuted).Margin(0, 0, -8)
+			ui.Text(over).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted)).Style(style.Margin(0, 0, -8))
 		}
-		ui.Text(c, title).FontSize(textHeadline + 2).FontWeight(700).LetterSpacing(-0.5).Wrap().LineHeight(1.25)
+		ui.Text(title).Style(style.FontSize(textHeadline+2), style.FontWeight(700), style.LetterSpacing(-0.5), style.LineHeight(1.25))
 	}
 	say := func(text string) {
 		if text != "" {
-			ui.Text(c, text).FontSize(textSmall+0.5).TextColor(ink2(t)).Wrap().LineHeight(1.55).Margin(-6, 0, 0)
+			ui.Text(text).Style(style.FontSize(textSmall+0.5), style.TextColor(ink2(t)), style.LineHeight(1.55)).Style(style.Margin(-6, 0, 0))
 		}
 	}
 	sources := func(title string, ids []string) {
 		if len(ids) == 0 {
 			return
 		}
-		ui.Column(c.Key("sources")).FillWidth().Children(func() {
-			trayHead(c, "sources-head", title, fmt.Sprintf("%d 个主题", len(ids)), nil)
+		ui.Column().Key("sources").Style(style.Width(style.Fill)).Children(func() {
+			trayHead("sources-head", title, fmt.Sprintf("%d 个主题", len(ids)), nil)
 			for _, id := range ids {
-				a.diaSourceRow(c, id, changed[id])
+				a.diaSourceRow(id, changed[id])
 			}
 		})
 	}
@@ -49,17 +51,17 @@ func (a *app) diaPanel(c *ui.Context) {
 		if len(ids) > 0 && a.file.Node(ids[0]) != nil {
 			to = ids[0]
 		}
-		ui.Row(c.Key("mend")).Children(func() { // a key its own width, not the column's
-			if accentButton(c, "去导图补上", "回到导图里这条规则的地方").Clicked() {
+		ui.Row().Key("mend").Children(func() { // a key its own width, not the column's
+			accentButton("去导图补上", "回到导图里这条规则的地方").OnClick(func() {
 				a.later(func() { a.diaSource(to) })
-			}
+			})
 		})
 	}
 	num := func(prefix string) int {
 		n, _ := strconv.Atoi(strings.TrimPrefix(a.dia.pick, prefix))
 		return n
 	}
-	ui.Column(c.Key(fmt.Sprint("dia-panel", a.dia.kind, a.dia.pick, a.dia.way, a.dia.step, a.dia.cas))).Padding(4, 16, 20).Gap(14).Children(func() {
+	ui.Column().Key(fmt.Sprint("dia-panel", a.dia.kind, a.dia.pick, a.dia.way, a.dia.step, a.dia.cas)).Style(style.Padding(4, 16, 20)).Style(style.Gap(14)).Children(func() {
 		switch {
 		case a.diaBusy == f.Node:
 			head("", cmpOr(f.Title, "图解"))
@@ -82,28 +84,28 @@ func (a *app) diaPanel(c *ui.Context) {
 		case a.dia.kind == "compare" && f.Compare != nil && a.dia.way == diaQuiz && a.dia.cover >= 1 && a.dia.cover <= len(f.Compare.Options):
 			head("考我", f.Compare.Options[a.dia.cover-1])
 			say("这一列盖住了。先自己说，再点开一格，看导图里是怎么写的。")
-			ui.Text(c, fmt.Sprintf("每个方案都一样的行不考：旁边就是答案。有没想起来的，%d 天后「今天」会提醒你再考。", quizAgainMissed)).
-				FontSize(textCaption).TextColor(t.TextMuted).Wrap().LineHeight(1.5)
+			ui.Textf("每个方案都一样的行不考：旁边就是答案。有没想起来的，%d 天后「今天」会提醒你再考。", quizAgainMissed).
+				Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.5))
 		case a.dia.kind == "compare" && f.Compare != nil && strings.HasPrefix(a.dia.pick, "cell:"):
 			row, col, ok := compareCell(f.Compare, a.dia.pick)
 			if !ok {
-				a.diaSetPanel(c, f, head)
+				a.diaSetPanel(f, head)
 				break
 			}
 			cell := f.Compare.Rows[row].Cells[col]
 			head(f.Compare.Options[col], f.Compare.Rows[row].Dim)
 			if cell.Gap {
-				ui.Box(c.Key("unsaid")).FillWidth().Padding(8, 10).Radius(radiusSmall).Border(1, faint(t)).BorderStyle(ui.BorderDashed).Children(func() {
-					ui.Text(c, "导图里没有说到这一格。AI 不替你填：去导图里补上，再重画。").FontSize(textSmall).TextColor(ink2(t)).Wrap().LineHeight(1.5)
+				ui.Box().Key("unsaid").Style(style.Width(style.Fill), style.Padding(8, 10), style.Radius(radiusSmall), style.BorderWidth(1), style.BorderColor(faint(t)), style.BorderStyle(style.Dashed)).Children(func() {
+					ui.Text("导图里没有说到这一格。AI 不替你填：去导图里补上，再重画。").Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.5))
 				})
 				mend(nil)
 			} else {
 				say(cell.Text)
 				if len(cell.Src) > 0 {
 					sources("来自这些主题", cell.Src)
-					ui.Text(c, "点一个主题，回到导图里看它。").FontSize(textCaption).TextColor(t.TextMuted)
+					ui.Text("点一个主题，回到导图里看它。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 				} else {
-					ui.Text(c, "AI 没说它出自哪个主题：对一对导图。").FontSize(textCaption).TextColor(t.TextMuted).Wrap().LineHeight(1.5)
+					ui.Text("AI 没说它出自哪个主题：对一对导图。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.5))
 				}
 			}
 		case a.dia.way == diaTell && f.Flow != nil && len(f.Flow.Tell) > 0:
@@ -132,23 +134,23 @@ func (a *app) diaPanel(c *ui.Context) {
 			cs := f.Cases[a.dia.cas]
 			head("拿例子走一遍", cs.Title)
 			if len(cs.Facts) > 0 {
-				ui.Column(c.Key("facts")).FillWidth().Children(func() {
-					trayHead(c, "facts-head", "这个例子", "", nil)
+				ui.Column().Key("facts").Style(style.Width(style.Fill)).Children(func() {
+					trayHead("facts-head", "这个例子", "", nil)
 					for i, fact := range cs.Facts {
-						ui.Row(c.Key(i)).FillWidth().Padding(9, 4).BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Children(func() {
-							ui.Text(c, fact).FontSize(textBody).Wrap()
+						ui.Row().Key(i).Style(style.Width(style.Fill), style.Padding(9, 4), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+							ui.Text(fact).Style(style.FontSize(textBody))
 						})
 					}
 				})
 			}
-			ui.Column(c.Key("result")).FillWidth().Gap(4).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(0, 4).Children(func() {
+			ui.Column().Key("result").Style(style.Width(style.Fill), style.Gap(4)).Children(func() {
+				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(0, 4)).Children(func() {
 					if cs.Gap {
-						ui.Box(c).Size(8, 8).Radius(4).Background(t.Warning)
+						ui.Box().Style(style.Width(8), style.Height(8)).Style(style.Radius(4), style.Background(style.Palette.Warning))
 					}
-					ui.Text(c, "结果").FontSize(textSmall).FontWeight(700).TextColor(t.Text.MixOklab(t.TextMuted, 0.45))
+					ui.Text("结果").Style(style.FontSize(textSmall), style.FontWeight(700), style.TextColor(t.Text.MixOklab(t.TextMuted, 0.45)))
 				})
-				ui.Text(c, cs.Result).FontSize(textSmall+0.5).TextColor(ink2(t)).Wrap().LineHeight(1.55).Padding(0, 4)
+				ui.Text(cs.Result).Style(style.FontSize(textSmall+0.5), style.TextColor(ink2(t)), style.LineHeight(1.55), style.Padding(0, 4))
 			})
 			if cs.Gap {
 				var ids []string
@@ -157,12 +159,12 @@ func (a *app) diaPanel(c *ui.Context) {
 				}
 				mend(ids)
 			}
-			ui.Text(c, "例子是 AI 照规则挑的。每张图上走的是同一个例子。").FontSize(textCaption).TextColor(t.TextMuted).Wrap().LineHeight(1.5)
+			ui.Text("例子是 AI 照规则挑的。每张图上走的是同一个例子。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.5))
 		case a.dia.way == diaQuiz:
 			head("考我", "判定表")
 			say("结果盖住了。先自己想，再点开一行对一对。")
-			ui.Text(c, fmt.Sprintf("自己回想一遍，比再看一遍记得久。有没想起来的，%d 天后「今天」会提醒你再考。", quizAgainMissed)).
-				FontSize(textCaption).TextColor(t.TextMuted).Wrap().LineHeight(1.5)
+			ui.Textf("自己回想一遍，比再看一遍记得久。有没想起来的，%d 天后「今天」会提醒你再考。", quizAgainMissed).
+				Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.5))
 		case strings.HasPrefix(a.dia.pick, "row:") && f.Table != nil && num("row:") >= 1 && num("row:") <= len(f.Table.Rows):
 			no := num("row:")
 			r := f.Table.Rows[no-1]
@@ -172,11 +174,11 @@ func (a *app) diaPanel(c *ui.Context) {
 			} else {
 				head("表里的这一条", fmt.Sprintf("第 %d 条", no))
 			}
-			ui.Column(c.Key("cells")).FillWidth().Children(func() {
+			ui.Column().Key("cells").Style(style.Width(style.Fill)).Children(func() {
 				line := func(k any, name, v string) {
-					ui.Row(c.Key(k)).FillWidth().Padding(8, 4).Gap(10).BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Children(func() {
-						ui.Text(c, name).FontSize(textSmall).TextColor(t.TextMuted).Width(84).Shrink(0).SingleLine()
-						ui.Text(c, cmpOr(v, "—")).FontSize(textBody).Grow(1).Shrink(1).MinWidth(0).Wrap()
+					ui.Row().Key(k).Style(style.Width(style.Fill), style.Padding(8, 4), style.Gap(10), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+						ui.Text(name).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.Width(84), style.NoShrink(true), style.SingleLine(true))
+						ui.Text(cmpOr(v, "—")).Style(style.FontSize(textBody), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 					})
 				}
 				for i, name := range f.Table.Conds {
@@ -206,7 +208,7 @@ func (a *app) diaPanel(c *ui.Context) {
 			sources("和它有关的主题", g.Src)
 			mend(g.Src)
 		case strings.HasPrefix(a.dia.pick, "obj:") && num("obj:") >= 1 && num("obj:") <= len(f.Objects):
-			a.diaObjectPanel(c, f.Objects[num("obj:")-1], head, say)
+			a.diaObjectPanel(f.Objects[num("obj:")-1], head, say)
 		case a.dia.pick != "" && a.diaGraphOf(f) != nil && a.diaGraphOf(f).Node(a.dia.pick) != nil:
 			n := a.diaGraphOf(f).Node(a.dia.pick)
 			over := "图上的这一步"
@@ -217,12 +219,12 @@ func (a *app) diaPanel(c *ui.Context) {
 			say(n.Sub)
 			if len(n.Src) > 0 {
 				sources("出自导图", n.Src)
-				ui.Text(c, "点一个主题，回到导图里看它。").FontSize(textCaption).TextColor(t.TextMuted)
+				ui.Text("点一个主题，回到导图里看它。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 			} else {
-				ui.Text(c, "AI 没说它出自哪个主题：这一步可能是它补上的，对一对导图。").FontSize(textCaption).TextColor(t.TextMuted).Wrap().LineHeight(1.5)
+				ui.Text("AI 没说它出自哪个主题：这一步可能是它补上的，对一对导图。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.5))
 			}
 		default:
-			a.diaSetPanel(c, f, head)
+			a.diaSetPanel(f, head)
 		}
 	})
 }
@@ -241,7 +243,8 @@ func (a *app) diaGraphOf(f *diaFile) *diagram.Graph {
 // diaSetPanel says of the set itself: what it was drawn from and when,
 // its kinds, what the AI found unsaid, and the line to have it drawn
 // otherwise.
-func (a *app) diaSetPanel(c *ui.Context, f *diaFile, head func(over, title string)) {
+func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
+	c := ui.Current()
 	t := c.Theme()
 	title := f.Title
 	n := a.file.Node(f.Node)
@@ -257,54 +260,53 @@ func (a *app) diaSetPanel(c *ui.Context, f *diaFile, head func(over, title strin
 	if under > 0 {
 		from = fmt.Sprintf("照这个主题和下面 %d 个主题画的", under)
 	}
-	ui.Text(c, from+" · "+whenLabel(f.Drawn, a.now())).FontSize(textCaption).TextColor(t.TextMuted).Wrap().Margin(-8, 0, 0)
+	ui.Text(from+" · "+whenLabel(f.Drawn, a.now())).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted)).Style(style.Margin(-8, 0, 0))
 
 	if f.Partial {
-		ui.Row(c.Key("partial")).FillWidth().Padding(8, 10).Gap(8).Radius(radiusPill).Background(blockFill(t)).Children(func() {
-			ui.Box(c).Size(8, 8).Radius(4).Background(t.Warning).Shrink(0).Margin(5, 0, 0)
-			ui.Text(c, "这一支太长，AI 只读了前面一部分。选它下面小一些的分支来画，会更全、更准。").FontSize(textSmall).TextColor(ink2(t)).Wrap().LineHeight(1.5).Grow(1).Shrink(1).MinWidth(0)
+		ui.Row().Key("partial").Style(style.Width(style.Fill), style.Padding(8, 10), style.Gap(8), style.Radius(radiusPill), style.Background(blockFill(t))).Children(func() {
+			ui.Box().Style(style.Width(8), style.Height(8)).Style(style.Radius(4), style.Background(style.Palette.Warning), style.NoShrink(true)).Style(style.Margin(5, 0, 0))
+			ui.Text("这一支太长，AI 只读了前面一部分。选它下面小一些的分支来画，会更全、更准。").Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.5), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		})
 	}
 	compare := a.dia.kind == "compare" && f.Compare != nil
 	if compare {
-		a.compareNext(c, f)
+		a.compareNext(f)
 	}
 	if len(f.Gaps) > 0 {
-		ui.Column(c.Key("gaps")).FillWidth().Children(func() {
-			trayHead(c, "gaps-head", "AI 看出来的", fmt.Sprintf("%d 处没说清", len(f.Gaps)), nil)
+		ui.Column().Key("gaps").Style(style.Width(style.Fill)).Children(func() {
+			trayHead("gaps-head", "AI 看出来的", fmt.Sprintf("%d 处没说清", len(f.Gaps)), nil)
 			for i, g := range f.Gaps {
-				row := ui.Row(c.Key(i)).FillWidth().Padding(9, 4).Gap(10).Cursor(ui.CursorPointer).Label(g.Say).
-					BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Background(t.Text.Alpha(0)).Transition(rowMotion)
-				if row.Hovered() {
-					row.Background(t.Text.Alpha(0.035))
-				}
-				if row.Clicked() {
+				row := ui.Row().Key(i).Style(style.Width(style.Fill), style.Padding(9, 4), style.Gap(10), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
+					Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label(g.Say).
+					Style(rowMotion)
+				row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
+				row.OnClick(func() {
 					if g.Row > 0 && f.Table != nil {
 						a.dia.kind, a.dia.pick, a.dia.way = "table", "row:"+strconv.Itoa(g.Row), diaRead
 					} else {
 						a.dia.pick = "gap:" + strconv.Itoa(i+1)
 					}
-				}
+				})
 				row.Children(func() {
-					ui.Box(c).Size(8, 8).Radius(4).Background(t.Warning).Shrink(0).Margin(6, 0, 0).PassThrough()
-					ui.Text(c, g.Say).FontSize(textSmall + 0.5).Grow(1).Shrink(1).MinWidth(0).Wrap().LineHeight(1.5).PassThrough()
+					ui.Box().Style(style.Width(8), style.Height(8)).Style(style.Radius(4), style.Background(style.Palette.Warning), style.NoShrink(true)).Style(style.Margin(6, 0, 0)).PassThrough(true)
+					ui.Text(g.Say).Style(style.FontSize(textSmall+0.5), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.LineHeight(1.5)).PassThrough(true)
 				})
 			}
 		})
 	}
 	if len(f.Cases) > 0 && !compare { // a case walks the flow, the states and the table
-		ui.Column(c.Key("cases")).FillWidth().Children(func() {
-			trayHead(c, "cases-head", "拿例子走一遍", "", nil)
+		ui.Column().Key("cases").Style(style.Width(style.Fill)).Children(func() {
+			trayHead("cases-head", "拿例子走一遍", "", nil)
 			for i, cs := range f.Cases {
 				sub := ""
 				if cs.Gap {
 					sub = "走不通"
 				}
-				if diaRow(c, fmt.Sprint("case:", i), cs.Title, sub, false).Label("例子 " + cs.Title).Clicked() {
+				diaRow(fmt.Sprint("case:", i), cs.Title, sub, false).Label("例子 " + cs.Title).OnClick(func() {
 					a.setDiaWay(diaCase)
 					a.dia.cas = i
 					a.revealCase(f)
-				}
+				})
 			}
 		})
 	}
@@ -316,7 +318,7 @@ func (a *app) diaSetPanel(c *ui.Context, f *diaFile, head func(over, title strin
 		} else {
 			text += " · " + dayLabel(q.Next, a.now()) + "再考"
 		}
-		ui.Text(c, text).FontSize(textCaption).TextColor(t.TextMuted).Wrap()
+		ui.Text(text).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 	}
 	if q := f.Quiz; q != nil && f.Table != nil && !compare {
 		rows := len(quizRows(f.Table))
@@ -326,59 +328,63 @@ func (a *app) diaSetPanel(c *ui.Context, f *diaFile, head func(over, title strin
 		} else {
 			text += " · " + dayLabel(q.Next, a.now()) + "再考"
 		}
-		ui.Text(c, text).FontSize(textCaption).TextColor(t.TextMuted).Wrap()
+		ui.Text(text).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 	}
-	ui.Column(c.Key("tell-ai")).FillWidth().Gap(8).Children(func() {
-		trayHead(c, "tell-head", "让 AI 改图", "", nil)
-		box := captureBox(c, "dia-told").MinHeight(38).Padding(2, 8, 2, 10)
+	ui.Column().Key("tell-ai").Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
+		trayHead("tell-head", "让 AI 改图", "", nil)
+		box := captureBox("dia-told").Style(style.MinHeight(38), style.Padding(2, 8, 2, 10))
 		var in ui.Element
 		box.Children(func() {
-			in = ui.TextInputBase(c.Key("told"), &a.dia.told).FontSize(textSmall + 0.5).Placeholder("比如：把验收拆成两步").Label("告诉 AI 怎么改这张图").
-				Grow(1).Basis(0).MinWidth(0)
-			if in.Submitted() && strings.TrimSpace(a.dia.told) != "" {
+			in = textInputBase(&a.dia.told).Placeholder("比如：把验收拆成两步").OnSubmit(func() {
+				if strings.TrimSpace(a.dia.told) == "" {
+					return
+				}
 				told := a.dia.told
 				if a.diaBusy == "" { // kept while another is being drawn, which is said
 					a.dia.told = ""
 				}
-				a.later(func() { a.drawDia(f.Node, told) })
-			}
+				a.drawDia(f.Node, told)
+				touch()
+			}).Key("told").Style(style.FontSize(textSmall+0.5), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label("告诉 AI 怎么改这张图")
+
 		})
-		captureFocus(c, box, in)
-		ui.Text(c, "写一句，记下后 AI 照着重画。图是照导图画的：规则变了就改导图，再重画。").FontSize(textCaption).TextColor(t.TextMuted).Wrap().LineHeight(1.5)
+		captureFocus(box, in)
+		ui.Text("写一句，记下后 AI 照着重画。图是照导图画的：规则变了就改导图，再重画。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.5))
 	})
 }
 
 // diaRow is a row of a short list in the right column: a name, a word on
 // it, and that it goes somewhere.
-func diaRow(c *ui.Context, k, name, sub string, on bool) ui.Element {
+func diaRow(k, name, sub string, on bool) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	row := ui.Row(c.Key(k)).MinHeight(42).FillWidth().Padding(0, 4).Gap(10).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(name).
-		BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Background(t.Text.Alpha(0)).Transition(rowMotion)
-	if row.Hovered() {
-		row.Background(t.Text.Alpha(0.035))
-	}
+	row := ui.Row().Key(k).Style(style.MinHeight(42), style.Width(style.Fill), style.Padding(0, 4), style.Gap(10), style.Align(style.Center), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
+		Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label(name).
+		Style(rowMotion)
+	row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
 	row.Children(func() {
-		txt := ui.Text(c, name).FontSize(textBody).NoWrap().PassThrough()
+		txt := ui.Text(name).Style(style.FontSize(textBody), style.NoWrap(true)).PassThrough(true)
 		if on {
-			txt.FontWeight(700)
+			txt.Style(style.FontWeight(700))
 		}
-		ui.Spacer(c)
+		ui.Spacer()
 		if sub != "" {
-			ui.Text(c, sub).FontSize(textCaption).TextColor(t.TextMuted).NoWrap().PassThrough()
+			ui.Text(sub).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true)).PassThrough(true)
 		}
-		glyph(c, iconForward, 10, faint(t))
+		glyph(iconForward, 10, faint(t))
 	})
 	return row
 }
 
 // diaSourceRow is a topic something was drawn from: where it is, what it
 // says, its note; a click goes to it in the map.
-func (a *app) diaSourceRow(c *ui.Context, id string, changed bool) {
+func (a *app) diaSourceRow(id string, changed bool) {
+	c := ui.Current()
 	t := c.Theme()
 	n := a.file.Node(id)
 	if n == nil {
-		ui.Row(c.Key("src:"+id)).FillWidth().Padding(10, 4).BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Children(func() {
-			ui.Text(c, "这个主题已经不在导图里了").FontSize(textSmall).TextColor(t.Warning)
+		ui.Row().Key("src:"+id).Style(style.Width(style.Fill), style.Padding(10, 4), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text("这个主题已经不在导图里了").Style(style.FontSize(textSmall), style.TextColor(style.Palette.Warning))
 		})
 		return
 	}
@@ -389,28 +395,27 @@ func (a *app) diaSourceRow(c *ui.Context, id string, changed bool) {
 			trail = append(trail, p.Title)
 		}
 	}
-	row := ui.Column(c.Key("src:"+id)).FillWidth().Padding(10, 4).Gap(3).Cursor(ui.CursorPointer).Label("主题 "+n.Title).
-		Tooltip("回到导图里看这个主题").BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Background(t.Text.Alpha(0)).Transition(rowMotion)
-	if row.Hovered() {
-		row.Background(t.Text.Alpha(0.035))
-	}
-	if row.Clicked() {
+	row := ui.Column().Key("src:"+id).Style(style.Width(style.Fill), style.Padding(10, 4), style.Gap(3), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
+		Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label("主题 " + n.Title).
+		Tooltip("回到导图里看这个主题").Style(rowMotion)
+	row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
+	row.OnClick(func() {
 		a.later(func() { a.diaSource(id) })
-	}
+	})
 	row.Children(func() {
 		if len(trail) > 0 {
-			ui.Text(c, strings.Join(trail, " › ")).FontSize(textCaption).TextColor(t.TextMuted).SingleLine().PassThrough()
+			ui.Text(strings.Join(trail, " › ")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).PassThrough(true)
 		}
-		ui.Text(c, n.Title).FontSize(textBody).Wrap().PassThrough()
+		ui.Text(n.Title).Style(style.FontSize(textBody)).PassThrough(true)
 		if changed {
-			ui.Text(c, "画完之后改过，图上还是旧的").FontSize(textCaption).TextColor(t.Warning).PassThrough()
+			ui.Text("画完之后改过，图上还是旧的").Style(style.FontSize(textCaption), style.TextColor(style.Palette.Warning)).PassThrough(true)
 		}
 		if note := strings.Join(strings.Fields(linkToken.ReplaceAllString(n.Note, "")), " "); note != "" {
 			if r := []rune(note); len(r) > 90 {
 				note = string(r[:90]) + "…"
 			}
-			ui.Box(c).FillWidth().Padding(6, 9).Margin(4, 0, 0).Radius(radiusSmall).Background(blockFill(t)).PassThrough().Children(func() {
-				ui.Text(c, "备注："+library.Mask(note)).FontSize(textCaption + 0.5).TextColor(ink2(t)).Wrap().LineHeight(1.5).PassThrough()
+			ui.Box().Style(style.Width(style.Fill), style.Padding(6, 9), style.Radius(radiusSmall), style.Background(blockFill(t))).Style(style.Margin(4, 0, 0)).PassThrough(true).Children(func() {
+				ui.Text("备注："+library.Mask(note)).Style(style.FontSize(textCaption+0.5), style.TextColor(ink2(t)), style.LineHeight(1.5)).PassThrough(true)
 			})
 		}
 	})
@@ -418,12 +423,13 @@ func (a *app) diaSourceRow(c *ui.Context, id string, changed bool) {
 
 // diaObjectPanel says of a noun: what it is, its other names, and every
 // place the map speaks of it, by canvas.
-func (a *app) diaObjectPanel(c *ui.Context, o diagram.Object, head func(over, title string), say func(string)) {
+func (a *app) diaObjectPanel(o diagram.Object, head func(over, title string), say func(string)) {
+	c := ui.Current()
 	t := c.Theme()
 	head(cmpOr(o.Kind, "名词"), o.Name)
 	say(o.What)
 	if len(o.Aliases) > 0 {
-		ui.Text(c, "也叫："+strings.Join(o.Aliases, "、")).FontSize(textCaption).TextColor(t.TextMuted).Wrap()
+		ui.Text("也叫："+strings.Join(o.Aliases, "、")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 	}
 	if f := a.diaOf(a.dia.node); f != nil {
 		idx := slices.IndexFunc(f.Objects, func(p diagram.Object) bool { return p.Name == o.Name }) + 1
@@ -438,8 +444,8 @@ func (a *app) diaObjectPanel(c *ui.Context, o diagram.Object, head func(over, ti
 			}
 		}
 		if len(places) > 0 && idx > 0 {
-			ui.Column(c.Key("on-diagrams")).FillWidth().Children(func() {
-				trayHead(c, "on-diagrams-head", "在图上", "", nil)
+			ui.Column().Key("on-diagrams").Style(style.Width(style.Fill)).Children(func() {
+				trayHead("on-diagrams-head", "在图上", "", nil)
 				for _, p := range places {
 					unit := "处"
 					switch p.kind {
@@ -448,44 +454,43 @@ func (a *app) diaObjectPanel(c *ui.Context, o diagram.Object, head func(over, ti
 					case "compare":
 						unit = "格"
 					}
-					if diaRow(c, "on:"+p.kind, "在"+diaKinds[p.kind]+"里看", fmt.Sprintf("%d %s", p.n, unit), false).Clicked() {
+					diaRow("on:"+p.kind, "在"+diaKinds[p.kind]+"里看", fmt.Sprintf("%d %s", p.n, unit), false).OnClick(func() {
 						a.dia.kind, a.dia.pick, a.dia.noun = p.kind, "", idx
-					}
+					})
 				}
 			})
 		}
 	}
 	ms := a.mentions(o)
 	if len(ms) == 0 {
-		ui.Text(c, "导图里没有找到写着这个词的主题。").FontSize(textCaption).TextColor(t.TextMuted).Wrap()
+		ui.Text("导图里没有找到写着这个词的主题。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 		return
 	}
-	ui.Column(c.Key("mentions")).FillWidth().Children(func() {
-		trayHead(c, "mentions-head", "导图里提到它的地方", fmt.Sprintf("%d 处", len(ms)), nil)
+	ui.Column().Key("mentions").Style(style.Width(style.Fill)).Children(func() {
+		trayHead("mentions-head", "导图里提到它的地方", fmt.Sprintf("%d 处", len(ms)), nil)
 		var sheet *model.Document
 		for i, m := range ms {
 			if i == 40 {
-				ui.Text(c, fmt.Sprintf("还有 %d 处", len(ms)-i)).FontSize(textCaption).TextColor(t.TextMuted).Padding(8, 4)
+				ui.Textf("还有 %d 处", len(ms)-i).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.Padding(8, 4))
 				break
 			}
 			if m.sheet != sheet && len(a.file.Sheets) > 1 { // by canvas, where the map has several
 				sheet = m.sheet
-				ui.Text(c, "画布 · "+sheet.Name()).FontSize(textCaption).FontWeight(700).TextColor(t.TextMuted).Padding(10, 4, 2)
+				ui.Text("画布 · "+sheet.Name()).Style(style.FontSize(textCaption), style.FontWeight(700), style.TextColor(style.Palette.TextMuted)).Style(style.Padding(10, 4, 2))
 			}
-			row := ui.Column(c.Key(m.node.ID)).FillWidth().Padding(9, 4).Gap(2).Cursor(ui.CursorPointer).Label("提到 "+m.node.Title).
-				BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Background(t.Text.Alpha(0)).Transition(rowMotion)
-			if row.Hovered() {
-				row.Background(t.Text.Alpha(0.035))
-			}
-			if row.Clicked() {
+			row := ui.Column().Key(m.node.ID).Style(style.Width(style.Fill), style.Padding(9, 4), style.Gap(2), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
+				Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label("提到 " + m.node.Title).
+				Style(rowMotion)
+			row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
+			row.OnClick(func() {
 				id := m.node.ID
 				a.later(func() { a.diaSource(id) })
-			}
+			})
 			row.Children(func() {
 				if m.path != "" {
-					ui.Text(c, m.path).FontSize(textCaption).TextColor(t.TextMuted).SingleLine().PassThrough()
+					ui.Text(m.path).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).PassThrough(true)
 				}
-				ui.Text(c, m.node.Title).FontSize(textBody).Wrap().PassThrough()
+				ui.Text(m.node.Title).Style(style.FontSize(textBody)).PassThrough(true)
 			})
 		}
 	})
@@ -494,7 +499,8 @@ func (a *app) diaObjectPanel(c *ui.Context, o diagram.Object, head func(over, ti
 // diaSection is, on a topic's page, what was drawn of it: its kinds, each
 // opened by a click; that the map changed since; that its table is to be
 // asked back.
-func (a *app) diaSection(c *ui.Context, n *model.Node) {
+func (a *app) diaSection(n *model.Node) {
+	c := ui.Current()
 	f := a.diaOf(n.ID)
 	busy := a.diaBusy == n.ID
 	if f == nil && !busy && (a.diaErr == "" || a.diaErrFor != n.ID) {
@@ -505,33 +511,33 @@ func (a *app) diaSection(c *ui.Context, n *model.Node) {
 	if f != nil {
 		sub = whenLabel(f.Drawn, a.now()) + " 画的"
 	}
-	ui.Column(c.Key("dia-section")).FillWidth().Children(func() {
-		trayHead(c, "dia-section-head", "图解", sub, nil)
+	ui.Column().Key("dia-section").Style(style.Width(style.Fill)).Children(func() {
+		trayHead("dia-section-head", "图解", sub, nil)
 		switch {
 		case busy:
-			a.diaStages(c, n.ID)
+			a.diaStages(n.ID)
 			return
 		case f == nil:
-			ui.Row(c.Key("dia-failed")).Gap(8).AlignItems(ui.Center).FillWidth().Padding(0, 4).Children(func() {
-				ui.Text(c, a.diaErr).FontSize(textSmall).TextColor(t.Danger).Grow(1).Shrink(1).MinWidth(0).Wrap()
-				if textKey(c, "再试一次", "再画一次图解", "").Clicked() {
+			ui.Row().Key("dia-failed").Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill), style.Padding(0, 4)).Children(func() {
+				ui.Text(a.diaErr).Style(style.FontSize(textSmall), style.TextColor(style.Palette.Danger), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+				textKey("再试一次", "再画一次图解", "").OnClick(func() {
 					a.later(func() { a.drawDia(n.ID, "") })
-				}
+				})
 			})
 			return
 		}
 		for _, k := range f.Kinds() {
-			if diaRow(c, "open:"+k, diaKinds[k], "", false).Label("图解 " + diaKinds[k]).Clicked() {
+			diaRow("open:"+k, diaKinds[k], "", false).Label("图解 " + diaKinds[k]).OnClick(func() {
 				a.later(func() { a.openDia(n.ID, k) })
-			}
+			})
 		}
 		note := func(k, text, act string, do func()) {
-			ui.Row(c.Key(k)).FillWidth().Margin(8, 0, 0).Padding(6, 6, 6, 10).Gap(8).Radius(radiusPill).AlignItems(ui.Center).Background(blockFill(t)).Children(func() {
-				ui.Box(c).Size(8, 8).Radius(4).Background(t.Warning).Shrink(0)
-				ui.Text(c, text).FontSize(textSmall).TextColor(ink2(t)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
-				if textKey(c, act, k+act, "").Clicked() {
+			ui.Row().Key(k).Style(style.Width(style.Fill), style.Padding(6, 6, 6, 10), style.Gap(8), style.Radius(radiusPill), style.Align(style.Center), style.Background(blockFill(t))).Style(style.Margin(8, 0, 0)).Children(func() {
+				ui.Box().Style(style.Width(8), style.Height(8)).Style(style.Radius(4), style.Background(style.Palette.Warning), style.NoShrink(true))
+				ui.Text(text).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true))
+				textKey(act, k+act, "").OnClick(func() {
 					a.later(do)
-				}
+				})
 			})
 		}
 		if a.diaChanges(f).n > 0 {
@@ -545,23 +551,23 @@ func (a *app) diaSection(c *ui.Context, n *model.Node) {
 
 // mapDiasSection lists, on the canvas's page, what was drawn of the map's
 // topics, on every canvas: a set is found again from here.
-func (a *app) mapDiasSection(c *ui.Context) {
+func (a *app) mapDiasSection() {
 	sets := a.mapDias()
 	if len(sets) == 0 {
 		return
 	}
-	ui.Column(c.Key("map-dias")).FillWidth().Children(func() {
-		trayHead(c, "map-dias-head", "图解", strconv.Itoa(len(sets)), nil)
+	ui.Column().Key("map-dias").Style(style.Width(style.Fill)).Children(func() {
+		trayHead("map-dias-head", "图解", strconv.Itoa(len(sets)), nil)
 		for _, f := range sets {
 			n := a.file.Node(f.Node)
 			sub := ""
 			if d := a.file.SheetOf(f.Node); d != nil && len(a.file.Sheets) > 1 {
 				sub = d.Name()
 			}
-			if diaRow(c, "set:"+f.Node, n.Title, sub, false).Label("图解 " + n.Title).Clicked() {
+			diaRow("set:"+f.Node, n.Title, sub, false).Label("图解 " + n.Title).OnClick(func() {
 				id := f.Node
 				a.later(func() { a.openDia(id, "") })
-			}
+			})
 		}
 	})
 }

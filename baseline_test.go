@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // proposeReply is a reply of Claude's proposing edits.
@@ -70,7 +72,7 @@ func TestSyncWithCode(t *testing.T) {
 	a.panelTab = tabCanvas
 	tt.Frame()
 	for i := 0; i < 30; i++ {
-		tt.Scroll(1100, 500, 0, 300)
+		tt.Scroll(ui.Point{X: 1100, Y: 500}, 0, 300)
 		tt.Frame()
 	}
 	if !tt.HasText("之后有 1 个提交、2 个文件改动还没同步到导图") {

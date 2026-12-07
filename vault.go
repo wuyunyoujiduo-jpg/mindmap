@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
@@ -59,6 +60,7 @@ type vaultAsk struct {
 	sealed int    // how many clips were sealed as it was
 	then   func() // what was asked for, done once unlocked
 	back   bool   // the settings were open, and show again after
+	shown  bool   // the window was built: open false then is its putting away
 }
 
 // A draft is a part of a clip as it was typed, while what is kept of it
@@ -191,10 +193,11 @@ func (a *app) closeVaultAsk() {
 
 // vaultTick locks the secrets when their time is up, clears the
 // clipboard of one copied, and hides those shown of a clip left.
-func (a *app) vaultTick(c *ui.Context, now time.Time) {
+func (a *app) vaultTick(now time.Time) {
 	// What was typed in a clip's details is kept when due (collecttyped.go):
 	// from here, which runs at every frame whatever page shows.
-	a.typedDue(c, now)
+	c := ui.Current()
+	a.typedDue(now)
 	if a.vault == nil {
 		return
 	}
@@ -202,7 +205,7 @@ func (a *app) vaultTick(c *ui.Context, now time.Time) {
 		if wait := a.vaultUntil.Sub(now); wait <= 0 {
 			a.lockVault()
 		} else {
-			c.After(wait)
+			wake(c, wait)
 		}
 	}
 	if a.copied != "" {
@@ -212,7 +215,7 @@ func (a *app) vaultTick(c *ui.Context, now time.Time) {
 			}
 			a.copied = ""
 		} else {
-			c.After(wait)
+			wake(c, wait)
 		}
 	}
 	if a.secretShown != "" && a.secretShown != a.libSel {
@@ -283,18 +286,19 @@ var fieldParts = map[string]library.Part{"title": library.PartTitle, "desc": lib
 func (a *app) lineField(t *ui.Theme, clip *library.Clip, field, stored string, input func(text *string) ui.Element, keep func(full string)) ui.Element {
 	text, write := a.fieldText(clip, field, stored)
 	f := a.secretField(text)
-	text = f.shown
-	in := input(&text)
+	shown := stableStr("line\x00"+clip.ID+"\x00"+field, f.shown) // the field's, kept as the view is made anew
+	in := input(shown)
 	if !write {
 		return in
 	}
-	if in.Changed() {
-		_, caret := in.TextSelection()
-		full := f.typed(text, caret)
+	in.OnChange(func() {
+		defer touch()
+		_, caret := selectionOf(shown)
+		full := f.typed(typedText(shown), caret)
 		keep(full)
 		f = a.secretField(full)
-	}
-	a.typedLeft(clip, field, in)
+	})
+	a.typedLeft(clip, field, heldFocus(in))
 	a.styleSecrets(in, field, f, t)
 	return in
 }
@@ -593,45 +597,60 @@ func (a *app) vaultSubmit() {
 
 // vaultView is the vault's window: the password asked, set, changed, the
 // recovery code shown once.
-func (a *app) vaultView(c *ui.Context) {
+func (a *app) vaultView() {
+	c := ui.Current()
 	k := &a.vaultAsk
+	if !k.open && k.shown {
+		// Put away by a click beside it or Escape. The code is shown once:
+		// it stays till it is said to be written down; and a password
+		// being set is not left half set, its code never shown.
+		if k.busy || k.mode == askCode && !k.saved {
+			k.open = true
+		} else {
+			a.closeVaultAsk()
+		}
+	}
 	if !k.open {
 		return
 	}
+	k.shown = true
 	t := c.Theme()
-	modal(c, "vault", &k.open, func() {
-		ui.Column(c).Gap(12).Width(modalRoom(c, "vault", 400)).Children(func() {
-			title := func(s string) { ui.Text(c, s).FontSize(17).FontWeight(700) }
+	modal("vault", &k.open, func() {
+		ui.Column().Style(style.Gap(12), style.Width(modalRoom("vault", 400))).Children(func() {
+			title := func(s string) { ui.Text(s).Style(style.FontSize(17), style.FontWeight(700)) }
 			says := func(s string) {
-				ui.Text(c, s).FontSize(textSmall).TextColor(ink2(t)).LineHeight(1.5).Wrap()
+				ui.Text(s).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.5))
 			}
 			pass := func(key string, v *string, hint string, focus bool) ui.Element {
-				in := ui.TextInput(c.Key(key), v).Password().Placeholder(hint).Label(hint).FillWidth()
+				in := textInput(v).Password(true).Placeholder(hint).OnSubmit(func() {
+					a.later(a.vaultSubmit)
+				}).Key(key).Label(hint).Style(style.Width(style.Fill))
 				if focus {
 					in.AutoFocus()
-				}
-				if in.Submitted() {
-					a.later(a.vaultSubmit)
 				}
 				return in
 			}
 			wrong := func() {
 				if k.wrong != "" {
-					ui.Text(c.Key("wrong"), k.wrong).FontSize(textSmall).TextColor(t.Danger).Wrap()
+					ui.Text(k.wrong).Key("wrong").Style(style.FontSize(textSmall), style.TextColor(style.Palette.Danger))
 				}
 			}
 			foot := func(act string, enabled bool, left func()) {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(4, 0, 0).Children(func() {
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Style(style.Margin(4, 0, 0)).Children(func() {
 					if left != nil {
 						left()
 					}
-					ui.Spacer(c)
-					if softButton(c, "取消", "").Clicked() && !k.busy {
-						a.later(a.closeVaultAsk)
-					}
-					if busyKey(c, act, "", k.busy, enabled, true).Clicked() && enabled {
-						a.later(a.vaultSubmit)
-					}
+					ui.Spacer()
+					softButton("取消", "").OnClick(func() {
+						if !k.busy {
+							a.later(a.closeVaultAsk)
+						}
+					})
+					busyKey(act, "", k.busy, enabled, true).OnClick(func() {
+						if enabled {
+							a.later(a.vaultSubmit)
+						}
+					})
 				})
 			}
 			switch k.mode {
@@ -640,13 +659,13 @@ func (a *app) vaultView(c *ui.Context) {
 				pass("vault-old", &k.old, "二次密码", true)
 				wrong()
 				foot("解锁", k.old != "", func() {
-					if ghostButton(c, "忘了密码？用恢复码", "用恢复码设一个新密码").Margin(0, 0, 0, -10).Clicked() {
+					ghostButton("忘了密码？用恢复码", "用恢复码设一个新密码").Style(style.Margin(0, 0, 0, -10)).OnClick(func() {
 						then := k.then
 						a.later(func() {
 							a.askVault(askChange, then)
 							a.vaultAsk.byCode = true
 						})
-					}
+					})
 				})
 			case askSetup:
 				title("设置二次密码")
@@ -655,18 +674,17 @@ func (a *app) vaultView(c *ui.Context) {
 				pass("vault-again", &k.again, "再输一遍", false)
 				wrong()
 				if a.cfg.SyncRepo != "" && a.secretCount() > 0 {
-					ui.Row(c.Key("history")).Padding(8, 10).Radius(8).Background(t.Warning.Alpha(0.12)).Children(func() {
-						ui.Text(c, "以前同步到 GitHub 的历史记录里还留着原文。重要的密钥建议换成新的。").FontSize(textSmall).LineHeight(1.5).Wrap().Grow(1).Basis(0)
+					ui.Row().Key("history").Style(style.Padding(8, 10), style.Radius(8), style.Background(style.Palette.Warning.Alpha(0.12))).Children(func() {
+						ui.Text("以前同步到 GitHub 的历史记录里还留着原文。重要的密钥建议换成新的。").Style(style.FontSize(textSmall), style.LineHeight(1.5), style.Grow(1), style.Basis(0))
 					})
 				}
 				foot("下一步", k.pass != "" && k.again != "", nil)
 			case askChange:
 				title("修改二次密码")
 				if k.byCode {
-					in := ui.TextInput(c.Key("vault-code"), &k.old).Placeholder("恢复码").Label("恢复码").Font("monospace").FillWidth().AutoFocus()
-					if in.Submitted() {
+					textInput(&k.old).Placeholder("恢复码").OnSubmit(func() {
 						a.later(a.vaultSubmit)
-					}
+					}).Key("vault-code").Label("恢复码").Style(style.Font("monospace"), style.Width(style.Fill)).AutoFocus()
 				} else {
 					pass("vault-old", &k.old, "现在的密码", true)
 				}
@@ -674,9 +692,9 @@ func (a *app) vaultView(c *ui.Context) {
 				if k.byCode {
 					swap = "改用现在的密码"
 				}
-				if ghostButton(c, swap, "").Margin(-6, 0, 0, -10).AlignSelf(ui.Start).Clicked() {
+				ghostButton(swap, "").Style(style.Margin(-6, 0, 0, -10), style.AlignSelf(style.Start)).OnClick(func() {
 					k.byCode, k.old, k.wrong = !k.byCode, "", ""
-				}
+				})
 				pass("vault-pass", &k.pass, "新密码，至少 8 位", false)
 				pass("vault-again", &k.again, "再输一遍", false)
 				wrong()
@@ -685,20 +703,20 @@ func (a *app) vaultView(c *ui.Context) {
 			case askCode:
 				title("记下恢复码")
 				says("忘了密码时用它重设。它只显示这一次：抄在纸上，或存到别的地方，不要存进收集。")
-				raise(ui.Column(c.Key("code")).Padding(14).Radius(radiusCard).FillWidth().AlignItems(ui.Center), t).Children(func() {
-					ui.Text(c, k.code).Font("monospace").FontSize(17).FontWeight(700).LetterSpacing(0.5).Wrap().Selectable()
+				raise(ui.Column().Key("code").Style(style.Padding(14), style.Radius(radiusCard), style.Width(style.Fill), style.Align(style.Center)), t).Children(func() {
+					ui.Text(k.code).Style(style.Font("monospace"), style.FontSize(17), style.FontWeight(700), style.LetterSpacing(0.5)).Selectable()
 				})
-				ui.Checkbox(c, &k.saved, "我已经存好了")
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(4, 0, 0).Children(func() {
-					if softButton(c, "复制", "复制恢复码").Clicked() {
+				ui.Checkbox(bind(&k.saved), "我已经存好了")
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Style(style.Margin(4, 0, 0)).Children(func() {
+					softButton("复制", "复制恢复码").OnClick(func() {
 						a.plat.CopyText(k.code)
 						a.copied, a.copiedUntil = k.code, a.now().Add(clipboardClear)
 						a.tell("已复制，60 秒后从剪贴板清掉")
-					}
-					ui.Spacer(c)
-					if inkButton(c, "完成", k.saved).Clicked() {
+					})
+					ui.Spacer()
+					inkButton("完成", k.saved).OnClick(func() {
 						a.later(a.vaultSubmit)
-					}
+					})
 				})
 			case askOff:
 				title("关闭加密？")
@@ -707,20 +725,10 @@ func (a *app) vaultView(c *ui.Context) {
 			}
 		})
 	})
-	if !k.open {
-		// Put away by a click beside it or Escape. The code is shown once:
-		// it stays till it is said to be written down; and a password
-		// being set is not left half set, its code never shown.
-		if k.busy || k.mode == askCode && !k.saved {
-			k.open = true
-			return
-		}
-		a.closeVaultAsk()
-	}
 }
 
 // vaultSettings is the settings' page of the vault.
-func (a *app) vaultSettings(c *ui.Context) {
+func (a *app) vaultSettings() {
 	v := a.vault
 	if !v.On() {
 		note := "只加密密钥本身，其余文字照常搜索、让 AI 整理。存的时候不问密码。规则认不出的密码，在详情里选中它点「把选中的设为密码」。"
@@ -733,19 +741,19 @@ func (a *app) vaultSettings(c *ui.Context) {
 		if n > 0 {
 			note = fmt.Sprintf("现在有 %d 条含密钥的记录是原样保存的。", n) + note
 		}
-		rowsField(c, "给密钥加密", note, func() {
-			setRow(c, "二次密码", "收集里看起来像密钥或密码的内容，用它加密后再保存和同步。看和复制时才要输。", func() {
-				if inkButton(c, "设置密码…", true).Clicked() {
+		rowsField("给密钥加密", note, func() {
+			setRow("二次密码", "收集里看起来像密钥或密码的内容，用它加密后再保存和同步。看和复制时才要输。", func() {
+				inkButton("设置密码…", true).OnClick(func() {
 					a.later(func() { a.askVault(askSetup, nil) })
-				}
+				})
 			})
 			// Sealed before it was turned off, on a computer that had not heard.
 			if n := a.sealedCount(); n > 0 {
-				setLine(c)
-				setRow(c, fmt.Sprintf("还有 %d 条是之前加密的", n), "用当时的二次密码解开，照原样保存", func() {
-					if button(c, "解开…").Clicked() {
+				setLine()
+				setRow(fmt.Sprintf("还有 %d 条是之前加密的", n), "用当时的二次密码解开，照原样保存", func() {
+					button("解开…").OnClick(func() {
 						a.later(func() { a.withVault(func() { a.tell("已解开") }) })
-					}
+					})
 				})
 			}
 		})
@@ -758,24 +766,27 @@ func (a *app) vaultSettings(c *ui.Context) {
 			state += "，" + a.vaultUntil.Format("15:04") + " 锁上"
 		}
 	}
-	rowsField(c, "给密钥加密", "只加密密钥本身，其余文字照常搜索、让 AI 整理。规则认不出的，在详情里选中它点「把选中的设为密码」，或在那一条的菜单里选「整条加密」。图片、文件本身和链接地址不加密。", func() {
-		setRow(c, "已开启", fmt.Sprintf("%d 条里的密钥已加密 · %s", a.sealedCount(), state), func() {
+	rowsField("给密钥加密", "只加密密钥本身，其余文字照常搜索、让 AI 整理。规则认不出的，在详情里选中它点「把选中的设为密码」，或在那一条的菜单里选「整条加密」。图片、文件本身和链接地址不加密。", func() {
+		setRow("已开启", fmt.Sprintf("%d 条里的密钥已加密 · %s", a.sealedCount(), state), func() {
 			if v.Unlocked() {
-				if button(c, "现在锁上").Clicked() {
+				button("现在锁上").OnClick(func() {
 					a.lockVault()
-				}
-			} else if button(c, "解锁…").Clicked() {
-				a.later(func() { a.withVault(func() {}) })
+				})
+			} else {
+				button("解锁…").OnClick(func() {
+					defer touch()
+					a.later(func() { a.withVault(func() {}) })
+				})
 			}
 		})
-		setLine(c)
-		setRow(c, "修改密码", "用现在的密码或恢复码。改了以后恢复码也换新的，旧的作废", func() {
-			if button(c, "修改…").Clicked() {
+		setLine()
+		setRow("修改密码", "用现在的密码或恢复码。改了以后恢复码也换新的，旧的作废", func() {
+			button("修改…").OnClick(func() {
 				a.later(func() { a.askVault(askChange, nil) })
-			}
+			})
 		})
-		setLine(c)
-		setRow(c, "自动锁上", "解锁后过这么久就锁上，退出应用时也会", func() {
+		setLine()
+		setRow("自动锁上", "解锁后过这么久就锁上，退出应用时也会", func() {
 			at := 0
 			names := make([]string, len(vaultLocks))
 			for i, l := range vaultLocks {
@@ -784,8 +795,8 @@ func (a *app) vaultSettings(c *ui.Context) {
 					at = i
 				}
 			}
-			ui.Row(c).Width(250).Children(func() {
-				if i := segmented(c, "vault-lock", "自动锁上", names, at); i != at {
+			ui.Row().Style(style.Width(250)).Children(func() {
+				if i := segmented("vault-lock", "自动锁上", names, at); i != at {
 					a.cfg.VaultLock = vaultLocks[i].min
 					a.cfg.save()
 					if v.Unlocked() {
@@ -794,17 +805,17 @@ func (a *app) vaultSettings(c *ui.Context) {
 				}
 			})
 		})
-		setLine(c)
+		setLine()
 		clear := !a.cfg.VaultKeepClipboard
-		switchRow(c, &clear, "复制后清空剪贴板", "复制的密钥 60 秒后从剪贴板清掉", func() {
+		switchRow(&clear, "复制后清空剪贴板", "复制的密钥 60 秒后从剪贴板清掉", func() {
 			a.cfg.VaultKeepClipboard = !clear
 			a.cfg.save()
 		})
-		setLine(c)
-		setRow(c, "关闭加密", "把加密的内容解开，照原样保存。要先解锁", func() {
-			if button(c, "关闭…").Clicked() {
+		setLine()
+		setRow("关闭加密", "把加密的内容解开，照原样保存。要先解锁", func() {
+			button("关闭…").OnClick(func() {
 				a.later(func() { a.withVault(func() { a.askVault(askOff, nil) }) })
-			}
+			})
 		})
 	})
 }
@@ -813,37 +824,37 @@ func (a *app) vaultSettings(c *ui.Context) {
 // show it, or put it in dots again, and to copy it unseen when it is the
 // only one. With no password set, the way to set one is said here, where
 // the secret is looked at.
-func (a *app) secretKeys(c *ui.Context, clip *library.Clip) {
+func (a *app) secretKeys(clip *library.Clip) {
 	if !clip.Secret() {
 		return
 	}
-	t := c.Theme()
-	ui.Row(c.Key("secret-keys")).Gap(2).AlignItems(ui.Center).Wrap().Margin(0, 0, 0, -8).Children(func() {
+
+	ui.Row().Key("secret-keys").Style(style.Gap(2), style.Align(style.Center), style.Wrap(true), style.Margin(0, 0, 0, -8)).Children(func() {
 		if a.secretShown == clip.ID || a.typing(clip) {
-			if ghostButton(c, "遮住", "把密钥遮起来").Clicked() {
+			ghostButton("遮住", "把密钥遮起来").OnClick(func() {
 				a.later(a.hideSecrets)
-			}
+			})
 		} else {
 			tip := "这条里有看起来像密钥或密码的内容，已遮住；点一下显示并可以编辑"
 			if clip.Sealed() {
 				tip = "密钥已加密，输入二次密码后显示并可以编辑"
 			}
-			if ghostButton(c, "显示密钥", tip).Clicked() {
+			ghostButton("显示密钥", tip).OnClick(func() {
 				a.later(func() { a.showSecrets(clip) })
-			}
+			})
 		}
 		if _, ok := theSecret(clip); ok {
-			if ghostButton(c, "复制密钥", "不显示，直接复制").Clicked() {
+			ghostButton("复制密钥", "不显示，直接复制").OnClick(func() {
 				a.later(func() { a.copySecret(clip) })
-			}
+			})
 		}
 	})
 	if !a.vault.On() && clip.Unsealed() {
-		ui.Row(c.Key("secret-plain")).Gap(2).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Text(c, "这条里的密钥是原样保存和同步的。").FontSize(textCaption).TextColor(t.TextMuted)
-			if textLink(c, "设置二次密码加密", "设置二次密码").Clicked() {
+		ui.Row().Key("secret-plain").Style(style.Gap(2), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			ui.Text("这条里的密钥是原样保存和同步的。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
+			textLink("设置二次密码加密", "设置二次密码").OnClick(func() {
 				a.later(a.openVaultSettings)
-			}
+			})
 		})
 	}
 }
@@ -875,11 +886,15 @@ func (a *app) secretField(full string) secretField {
 // for a text as it stands and not at every frame it shows (same).
 func (a *app) styleSecrets(in ui.Element, field string, f secretField, t *ui.Theme) {
 	found, _ := a.same("found:"+field, f.shown, func() any { return library.Found(f.shown) }).([][2]int)
+	var rs []ui.TextRange
 	for _, p := range found {
-		in.TextRanges(ui.TextRange{Start: p[0], End: p[1], Color: t.Accent, Weight: 700})
+		rs = append(rs, ui.TextRange{Start: p[0], End: p[1], Color: t.Accent, Weight: 700})
 	}
 	for _, p := range f.parts {
-		in.TextRanges(ui.TextRange{Start: p[0], End: p[1], Color: t.Accent, Weight: 700})
+		rs = append(rs, ui.TextRange{Start: p[0], End: p[1], Color: t.Accent, Weight: 700})
+	}
+	if len(rs) > 0 {
+		setTextRanges(in, rs)
 	}
 }
 
@@ -948,8 +963,8 @@ func moveParts(parts [][2]int, was, now []rune, caret int) [][2]int {
 // the app alone writes and no field shows, and sealed when a second
 // password is set; the field shows it in dots at once, which is what was
 // asked for.
-func (a *app) markKey(c *ui.Context, clip *library.Clip, field string, in ui.Element, f secretField, set func(full string)) {
-	from, to := in.TextSelection()
+func (a *app) markKey(clip *library.Clip, field string, in ui.Element, f secretField, set func(full string)) {
+	from, to := fieldSelection(in)
 	from, to = min(from, to), max(from, to)
 	chosen := mark{id: clip.ID, field: field, from: from, to: to}
 	for _, p := range f.parts { // in a part marked, or over one: the way back
@@ -959,7 +974,7 @@ func (a *app) markKey(c *ui.Context, clip *library.Clip, field string, in ui.Ele
 	}
 	// The part chosen stays the one to mark when the field is left for
 	// the key: a click on the key takes the field's focus first.
-	if in.Focused() {
+	if st := fieldOf(in); st != nil && st.focused {
 		a.marking = mark{}
 		if from != to || chosen.un {
 			a.marking = chosen
@@ -972,21 +987,28 @@ func (a *app) markKey(c *ui.Context, clip *library.Clip, field string, in ui.Ele
 		m.EditItems()
 		m.Separator()
 		if chosen.un {
-			if m.Item("不再当作密码").Chosen() {
+			m.Item("不再当作密码").OnClick(func() {
+				defer touch()
 				do(chosen)
-			}
-		} else if m.Item("设为密码").Disabled(from == to).Chosen() {
-			do(chosen)
+			})
+		} else {
+			m.Item("设为密码").Disabled(from == to).OnClick(func() {
+				defer touch()
+				do(chosen)
+			})
 		}
 	})
 	if m := a.marking; m.id == clip.ID && m.field == field {
-		ui.Row(c.Key("mark-"+field)).Margin(0, 0, 0, -8).Children(func() {
+		ui.Row().Key("mark-" + field).Style(style.Margin(0, 0, 0, -8)).Children(func() {
 			if m.un {
-				if ghostButton(c, "不再当作密码", "这一段照原样显示和保存").Clicked() {
+				ghostButton("不再当作密码", "这一段照原样显示和保存").OnClick(func() {
 					do(m)
-				}
-			} else if ghostButton(c, "把选中的设为密码", "选中的这一段会遮住；设了二次密码的话会加密保存").Clicked() {
-				do(m)
+				})
+			} else {
+				ghostButton("把选中的设为密码", "选中的这一段会遮住；设了二次密码的话会加密保存").OnClick(func() {
+					defer touch()
+					do(m)
+				})
 			}
 		})
 	}
@@ -1040,23 +1062,23 @@ func (a *app) openSettingsAt(name string) {
 
 // vaultState says, on 含密钥's page, whether the secrets are unlocked,
 // with the key to lock them now.
-func (a *app) vaultState(c *ui.Context) {
+func (a *app) vaultState() {
 	if a.libCat != secretCat || !a.vault.On() {
 		return
 	}
-	t := c.Theme()
+
 	if !a.vault.Unlocked() {
-		ui.Text(c, "锁着").FontSize(textCaption).TextColor(t.TextMuted).Margin(0, 0, 0, 4)
+		ui.Text("锁着").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.Margin(0, 0, 0, 4))
 		return
 	}
 	state := "已解锁"
 	if !a.vaultUntil.IsZero() {
 		state += "，" + a.vaultUntil.Format("15:04") + " 锁上"
 	}
-	ui.Text(c, state).FontSize(textCaption).TextColor(t.TextMuted).Margin(0, 0, 0, 4)
-	if textLink(c, "现在锁上", "现在锁上").Clicked() {
+	ui.Text(state).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.Margin(0, 0, 0, 4))
+	textLink("现在锁上", "现在锁上").OnClick(func() {
 		a.later(a.lockVault)
-	}
+	})
 }
 
 // settingsTabs are the settings' pages, in their order.

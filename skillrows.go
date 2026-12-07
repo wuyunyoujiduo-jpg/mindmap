@@ -6,15 +6,17 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/skills"
 )
 
 // toolMark is a tool's two letters on a small tile in the ink.
-func toolMark(c *ui.Context, tl skills.Tool, size float32) {
+func toolMark(tl skills.Tool, size float32) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Box(c.Key("mark:"+tl.ID)).Size(size, size).Radius(5).Center().Shrink(0).Background(t.Text).Children(func() {
-		ui.Text(c, tl.Mark()).FontSize(size * 0.46).FontWeight(700).TextColor(cardColor(t)).NoWrap()
+	ui.Box().Key("mark:"+tl.ID).Style(style.Width(size), style.Height(size)).Style(style.Radius(5), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(style.Palette.Text)).Children(func() {
+		ui.Text(tl.Mark()).Style(style.FontSize(size*0.46), style.FontWeight(700), style.TextColor(cardColor(t)), style.NoWrap(true))
 	})
 }
 
@@ -25,7 +27,8 @@ type skillsGroup struct {
 }
 
 // skillsTable is the list of the skills shown, by where they are.
-func (a *app) skillsTable(c *ui.Context, shown []*skills.Entry) {
+func (a *app) skillsTable(shown []*skills.Entry) {
+	c := ui.Current()
 	t := c.Theme()
 	r := a.skills.report
 	var groups []skillsGroup
@@ -47,7 +50,7 @@ func (a *app) skillsTable(c *ui.Context, shown []*skills.Entry) {
 	add("别的电脑上的", "随导图同步过来，这台还没链接", elsewhere)
 	marksW := float32(len(r.Tools))*28 + 4
 	// In a narrow room the count of uses goes, before the names do.
-	w, _ := c.Size()
+	w, _ := winSize(c)
 	room := w
 	if a.sideShown() {
 		room -= sideWidthOf
@@ -58,9 +61,9 @@ func (a *app) skillsTable(c *ui.Context, shown []*skills.Entry) {
 		room -= 340
 	}
 	wide := room-56 >= marksW+64+118+340
-	ui.Column(c.Key("skills-list")).FillWidth().Children(func() {
+	ui.Column().Key("skills-list").Style(style.Width(style.Fill)).Children(func() {
 		// The columns, named once.
-		ui.Row(c.Key("head")).Height(30).Padding(0, 6).Gap(12).AlignItems(ui.Center).FillWidth().BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Children(func() {
+		ui.Row().Key("head").Style(style.Height(30), style.Padding(0, 6), style.Gap(12), style.Align(style.Center), style.Width(style.Fill), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			for _, col := range []struct {
 				name string
 				w    float32
@@ -68,24 +71,24 @@ func (a *app) skillsTable(c *ui.Context, shown []*skills.Entry) {
 				if col.name == "30 天用过" && !wide {
 					continue
 				}
-				txt := ui.Text(c, col.name).FontSize(textCaption).TextColor(t.TextMuted).NoWrap()
+				txt := ui.Text(col.name).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 				if col.w == 0 {
-					txt.Grow(1)
+					txt.Style(style.Grow(1))
 				} else {
-					txt.Width(col.w).Shrink(0)
+					txt.Style(style.Width(col.w)).Style(style.NoShrink(true))
 				}
 				if col.name == "30 天用过" {
-					txt.TextAlign(ui.End).Tooltip("按 Claude Code 的会话记录数")
+					txt.Style(style.TextAlign(style.End)).Tooltip("按 Claude Code 的会话记录数")
 				}
 			}
 		})
 		for _, g := range groups {
-			ui.Row(c.Key("group:"+g.name)).Height(38).Padding(10, 6, 0).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-				ui.Text(c, g.name).FontSize(textCaption).FontWeight(700).LetterSpacing(0.3).TextColor(t.TextMuted).NoWrap()
-				ui.Text(c, fmt.Sprintf("%d · %s", len(g.items), g.word)).FontSize(textCaption).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0)
+			ui.Row().Key("group:"+g.name).Style(style.Height(38), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Style(style.Padding(10, 6, 0)).Children(func() {
+				ui.Text(g.name).Style(style.FontSize(textCaption), style.FontWeight(700), style.LetterSpacing(0.3), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
+				ui.Textf("%d · %s", len(g.items), g.word).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
 			for _, e := range g.items {
-				a.skillRow(c, e, marksW, wide)
+				a.skillRow(e, marksW, wide)
 			}
 		}
 	})
@@ -93,42 +96,43 @@ func (a *app) skillsTable(c *ui.Context, shown []*skills.Entry) {
 
 // skillRow is a skill's row: its name and what it says, the tools it is
 // in, how often it was used, how it stands.
-func (a *app) skillRow(c *ui.Context, e *skills.Entry, marksW float32, wide bool) {
+func (a *app) skillRow(e *skills.Entry, marksW float32, wide bool) {
+	c := ui.Current()
 	t := c.Theme()
 	r := a.skills.report
 	on := a.skills.sel == e.Key
-	row := listCardRow(c, "skill:"+e.Key).Cursor(ui.CursorPointer).Label(e.Name)
+	row := listCardRow("skill:" + e.Key).Style(style.Cursor(style.CursorPointer)).Label(e.Name)
 	if on {
-		row.Background(t.Text.Alpha(0.06))
+		row.Style(style.Background(style.Palette.Text.Alpha(0.06)))
 	}
-	if row.Clicked() {
+	row.OnClick(func() {
 		if on {
 			a.skills.sel = ""
 		} else {
 			a.skills.sel = e.Key
 		}
-	}
+	})
 	row.ContextMenu(func(m *ui.Menu) { a.skillMenu(m, e) })
 	row.Children(func() {
-		ui.Column(c).Gap(2).Grow(1).Shrink(1).Basis(0).MinWidth(0).PassThrough().Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				name := ui.Text(c, e.Name).Font("monospace").FontSize(textSmall + 0.5).SingleLine().Shrink(1).MinWidth(0)
+		ui.Column().Style(style.Gap(2), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).PassThrough(true).Children(func() {
+			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+				name := ui.Text(e.Name).Style(style.Font("monospace"), style.FontSize(textSmall+0.5), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				if on {
-					name.FontWeight(700)
+					name.Style(style.FontWeight(700))
 				}
 				if e.Script {
-					pill(c, "含脚本", t.Text.Alpha(0.05), t.TextMuted)
+					pill("含脚本", style.Palette.Text.Alpha(0.05), style.Palette.TextMuted)
 				}
 				if e.Secret {
-					pill(c, "含密钥", t.Danger.Alpha(0.1), t.Danger)
+					pill("含密钥", style.Palette.Danger.Alpha(0.1), style.Palette.Danger)
 				}
 			})
 			desc := cmpOr(e.About, "没有说明") // masked by the scan
-			ui.Text(c, desc).FontSize(textCaption).TextColor(t.TextMuted).SingleLine()
+			ui.Text(desc).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 		})
-		ui.Row(c).Width(marksW).Gap(4).Shrink(0).PassThrough().Children(func() {
+		ui.Row().Style(style.Width(marksW), style.Gap(4), style.NoShrink(true)).PassThrough(true).Children(func() {
 			for _, tl := range r.Tools {
-				a.skillMark(c, e, tl)
+				a.skillMark(e, tl)
 			}
 		})
 		used := "—"
@@ -140,28 +144,30 @@ func (a *app) skillRow(c *ui.Context, e *skills.Entry, marksW float32, wide bool
 			used = ""
 		}
 		if wide {
-			ui.Text(c, used).Width(64).Shrink(0).TextAlign(ui.End).FontSize(textSmall).FontFeatures("tnum").TextColor(ink).PassThrough()
+			ui.Text(used).Style(style.Width(64), style.NoShrink(true), style.TextAlign(style.End), style.FontSize(textSmall), style.FontFeatures("tnum"), style.TextColor(ink)).PassThrough(true)
 		}
-		ui.Row(c).Width(118).Shrink(0).PassThrough().Children(func() {
+		ui.Row().Style(style.Width(118), style.NoShrink(true)).PassThrough(true).Children(func() {
 			s, col := skillState(t, e)
-			statePill(c, s, col)
+			statePill(s, col)
 		})
 	})
 }
 
 // statePill is a state: a pale pill, a dot of its color.
-func statePill(c *ui.Context, text string, col ui.Color) {
+func statePill(text string, col style.Color) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Row(c.Key("state")).Height(22).Padding(0, 7).Gap(6).Radius(4).AlignItems(ui.Center).Shrink(1).MinWidth(0).Border(1, col.Alpha(0.35)).Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(col).Shrink(0)
-		ui.Text(c, text).FontSize(textCaption).TextColor(ink2(t)).SingleLine()
+	ui.Row().Key("state").Style(style.Height(22), style.Padding(0, 7), style.Gap(6), style.Radius(4), style.Align(style.Center), style.Shrink(1), style.MinWidth(0), style.BorderWidth(1), style.BorderColor(col.Alpha(0.35))).Children(func() {
+		ui.Box().Style(style.Width(6), style.Height(6)).Style(style.Radius(3), style.Background(col), style.NoShrink(true))
+		ui.Text(text).Style(style.FontSize(textCaption), style.TextColor(ink2(t)), style.SingleLine(true))
 	})
 }
 
 // skillMark is a tool's mark on a skill's row: full where it has the
 // skill, a dashed outline where it has not, a dot where it holds a copy
 // of its own where a link was.
-func (a *app) skillMark(c *ui.Context, e *skills.Entry, tl skills.Tool) {
+func (a *app) skillMark(e *skills.Entry, tl skills.Tool) {
+	c := ui.Current()
 	t := c.Theme()
 	cp := e.Copies[tl.ID]
 	tip := tl.Name + "：没有"
@@ -185,74 +191,88 @@ func (a *app) skillMark(c *ui.Context, e *skills.Entry, tl skills.Tool) {
 		tip = tl.Name + "：链接指向的文件夹没了"
 	}
 	has := cp != nil && cp.State != skills.Dangling
-	ui.Box(c.Key("mk:"+tl.ID)).Size(24, 22).Shrink(0).Tooltip(tip).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Key("mk:"+tl.ID).Style(style.Width(24), style.Height(22)).Style(style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Tooltip(tip).Draw(func(p *ui.Painter, r ui.Rect) {
 		path := roundedRect(r.X+0.5, r.Y+0.5, r.W-1, r.H-1, 6)
 		if has {
-			p.FillPath(path, t.Text.Alpha(0.075))
+			p.FillPath(path, style.Palette.Text.Alpha(0.075))
 		} else {
 			p.StrokePath(path.Dash(3, 2), 1, hairline(t))
 		}
 		if cp != nil && (cp.State == skills.Diverged || cp.State == skills.Same) {
-			p.FillPath(new(ui.Path).Circle(r.X+r.W-2, r.Y+2, 3.5), t.Accent)
+			p.FillPath(new(ui.Path).Circle(r.X+r.W-2, r.Y+2, 3.5), style.Palette.Accent)
 		}
 		if cp != nil && cp.State == skills.Dangling {
-			p.FillPath(new(ui.Path).Circle(r.X+r.W-2, r.Y+2, 3.5), t.Danger)
+			p.FillPath(new(ui.Path).Circle(r.X+r.W-2, r.Y+2, 3.5), style.Palette.Danger)
 		}
 	}).Children(func() {
 		ink := faint(t)
 		if has {
-			ink = t.Text
+			ink = style.Palette.Text
 		}
-		ui.Text(c, tl.Mark()).FontSize(9.5).FontWeight(700).TextColor(ink).NoWrap().PassThrough()
-	}).Center()
+		ui.Text(tl.Mark()).Style(style.FontSize(9.5), style.FontWeight(700), style.TextColor(ink), style.NoWrap(true)).PassThrough(true)
+	})
 }
 
 // skillMenu is what can be done with a skill, under the pointer's other
 // key and the ⋯ of its details.
 func (a *app) skillMenu(m *ui.Menu, e *skills.Entry) {
-	if m.Item("看详情").Chosen() {
+	m.Item("看详情").OnClick(func() {
+		defer touch()
 		a.skills.sel = e.Key
-	}
+	})
 	if e.Dir != "" {
-		if m.Item("在编辑器中打开").Chosen() {
+		m.Item("在编辑器中打开").OnClick(func() {
+			defer touch()
 			dir := e.Dir
 			a.later(func() { a.plat.OpenPath(filepath.Join(dir, "SKILL.md")) })
-		}
-		if m.Item(revealWord()).Chosen() {
+		})
+		m.Item(revealWord()).OnClick(func() {
+			defer touch()
 			dir := e.Dir
 			a.later(func() { a.plat.ShowInFolder(dir) })
-		}
+		})
 	}
-	if m.Item("引用到导图…").Chosen() {
+	m.Item("引用到导图…").OnClick(func() {
+		defer touch()
 		a.later(func() { a.skillPlace(e) })
-	}
+	})
 	if mark, ok := skillMarkOffer(e); ok {
 		m.Separator()
-		if m.Item(mark).Chosen() {
+		m.Item(mark).OnClick(func() {
+			defer touch()
 			a.later(func() { a.skillMarkOwn(e, e.Scope != skills.Bundled) })
-		}
+		})
 	}
 	if e.ReadOnly() {
 		return
 	}
 	m.Separator()
 	if skillGivable(e) {
-		if m.Item("其实是工具自带的").Chosen() {
+		m.Item("其实是工具自带的").OnClick(func() {
+			defer touch()
 			a.later(func() { a.skillGiveBack(e, true) })
-		}
-		if m.Item("不收了，放回原处").Chosen() {
+		})
+		m.Item("不收了，放回原处").OnClick(func() {
+			defer touch()
 			a.later(func() { a.skillGiveBack(e, false) })
-		}
+		})
 	}
-	if e.Disabled && m.Item("启用").Chosen() {
-		a.later(func() { a.skillEnable(e) })
+	if e.Disabled {
+		m.Item("启用").OnClick(func() {
+			defer touch()
+			a.later(func() { a.skillEnable(e) })
+		})
 	}
-	if e.Stored && !e.Disabled && m.Item("停用").Chosen() {
-		a.later(func() { a.skillDisable(e) })
+	if e.Stored && !e.Disabled {
+		m.Item("停用").OnClick(func() {
+			defer touch()
+			a.later(func() { a.skillDisable(e) })
+		})
 	}
-	if m.Item("删除").Chosen() {
+	m.Item("删除").OnClick(func() {
+		defer touch()
 		a.later(func() { a.skillDelete(e) })
-	}
+	})
 }
 
 // skillDo does what changes the folders, scans again, and says it with

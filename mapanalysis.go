@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
@@ -244,50 +245,52 @@ func (a *app) analyzeMap(path string) {
 
 // mapAnalysisSection shows the open map's analysis in the canvas panel,
 // and analyzes it.
-func (a *app) mapAnalysisSection(c *ui.Context) {
-	t := c.Theme()
+func (a *app) mapAnalysisSection() {
 	an := a.adoptMapMeta(a.path, a.file)
 	// Another map being analyzed is a wait as any: its sign comes by
 	// waitShown, not before it has lasted, nor gone at once (it was a
 	// bare spinner, there from the first frame).
 	other := a.mapWorking != "" && a.mapWorking != a.path
-	spin := waitShown(c, "map-analysis-other", other)
-	section(c.Key("map-analysis"), iconSparkle, "AI 分析", func() {
+	spin := waitShown("map-analysis-other", other)
+	section(iconSparkle, "AI 分析", func() {
 		switch {
 		case a.mapWorking == a.path: // said in the card, by its steps
 		case other:
 			if spin {
-				ui.Spinner(c).Size(13, 13)
+				ui.Spinner().Style(style.Width(13), style.Height(13))
 			}
-			ui.Text(c, "正在分析「"+mapName(a.mapWorking)+"」").FontSize(12).TextColor(t.TextMuted).SingleLine().MaxWidth(150)
+			ui.Text("正在分析「"+mapName(a.mapWorking)+"」").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.MaxWidth(150))
 
 		case providerKey(a.cfg) != "":
 			label := "分析导图"
 			if an != nil {
 				label = "重新分析"
 			}
-			if button(c, label).FontSize(12).Padding(2, 10).Disabled(a.mapWorking != "").
-				Tooltip("让 AI 读这张导图，写一句话说明、摘要、分类、标签和检索用的关键词、同义词，方便以后搜索").Clicked() {
+			button(label).Style(style.FontSize(12), style.Padding(2, 10)).Disabled(a.mapWorking != "").
+				Tooltip("让 AI 读这张导图，写一句话说明、摘要、分类、标签和检索用的关键词、同义词，方便以后搜索").OnClick(func() {
 				a.analyzeMap(a.path)
-			}
+			})
 		}
 	}, func() {
 		if a.mapWorking == a.path {
-			stageLines(c, "map-analysis", []string{"读了这张导图的主题和备注"}, "AI 正在写说明、摘要和关键词…")
+			stageLines("map-analysis", []string{"读了这张导图的主题和备注"}, "AI 正在写说明、摘要和关键词…")
 		} else {
 			stageOver("map-analysis")
 		}
 		if a.mapErr != "" {
-			ui.Row(c.Key("failed")).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-				ui.Text(c, a.mapErr).FontSize(12).TextColor(t.Danger).Grow(1).Shrink(1).MinWidth(0).Wrap()
-				if a.mapWorking == "" && providerKey(a.cfg) != "" && sparkKey(c, "重试", "再分析一次").Clicked() {
-					a.later(func() { a.analyzeMap(a.path) })
+			ui.Row().Key("failed").Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+				ui.Text(a.mapErr).Style(style.FontSize(12), style.TextColor(style.Palette.Danger), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+				if a.mapWorking == "" && providerKey(a.cfg) != "" {
+					sparkKey("重试", "再分析一次").OnClick(func() {
+						defer touch()
+						a.later(func() { a.analyzeMap(a.path) })
+					})
 				}
 			})
 		}
 		if providerKey(a.cfg) != "" {
 			auto := !a.cfg.MapAutoOff
-			switchRow(c, &auto, "自动分析导图", "导图停止编辑 2 分钟后，AI 自动分析或更新；其他改过的导图也会依次分析", func() {
+			switchRow(&auto, "自动分析导图", "导图停止编辑 2 分钟后，AI 自动分析或更新；其他改过的导图也会依次分析", func() {
 				a.cfg.MapAutoOff = !auto
 				a.mapAutoFailed, a.mapErr = "", ""
 				a.cfg.save()
@@ -298,35 +301,35 @@ func (a *app) mapAnalysisSection(c *ui.Context) {
 			if providerKey(a.cfg) == "" {
 				msg += "先在 AI 助手的设置里填写 API Key。"
 			}
-			ui.Text(c, msg).FontSize(12).TextColor(t.TextMuted).Wrap()
+			ui.Text(msg).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			return
 		}
 		if an.Hash != a.file.ContentHash() {
-			ui.Text(c, "导图改过了，分析是 "+an.Updated.Format("01-02 15:04")+" 的").FontSize(11).TextColor(t.Warning)
+			ui.Text("导图改过了，分析是 "+an.Updated.Format("01-02 15:04")+" 的").Style(style.FontSize(11), style.TextColor(style.Palette.Warning))
 		}
 		if an.Desc != "" {
-			ui.Text(c, an.Desc).FontSize(13).Wrap().Selectable()
+			ui.Text(an.Desc).Style(style.FontSize(13)).Selectable()
 		}
 		if an.Summary != "" {
-			ui.Text(c, an.Summary).FontSize(12).TextColor(t.TextMuted).Wrap().Selectable()
+			ui.Text(an.Summary).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted)).Selectable()
 		}
 		if an.Category != "" || len(an.Tags) > 0 {
-			ui.Row(c).Wrap().Gap(4).GapY(4).Children(func() {
+			ui.Row().Style(style.Wrap(true), style.Gap(4), style.GapY(4)).Children(func() {
 				if an.Category != "" {
-					ui.Box(c).Padding(1, 8).Radius(999).Background(t.Accent.Alpha(0.14)).Children(func() {
-						ui.Text(c, an.Category).FontSize(11).TextColor(t.Accent)
+					ui.Box().Style(style.Padding(1, 8), style.Radius(999), style.Background(style.Palette.Accent.Alpha(0.14))).Children(func() {
+						ui.Text(an.Category).Style(style.FontSize(11), style.TextColor(style.Palette.Accent))
 					})
 				}
 				for _, tag := range an.Tags {
-					ui.Text(c, "#"+tag).FontSize(11).TextColor(t.TextMuted)
+					ui.Text("#"+tag).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 				}
 			})
 		}
 		if words := slices.Concat(an.Keywords, an.Synonyms); len(words) > 0 {
-			ui.Text(c, "检索词："+strings.Join(words, "、")).FontSize(11).TextColor(t.TextMuted).Wrap()
+			ui.Text("检索词："+strings.Join(words, "、")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 		}
 		if an.Analysis != "" {
-			markdownView(c.Key("map-analysis-md"), an.Analysis, 12)
+			markdownView(an.Analysis, 12)
 		}
 	})
 }
@@ -483,35 +486,32 @@ func (a *app) searchOtherMaps(query string) []library.Hit {
 func mapPathOf(c *library.Clip) string { return strings.TrimPrefix(c.ID, "map:") }
 
 // mapRow is a map in the library's list: a click opens it.
-func (a *app) mapRow(c *ui.Context, clip *library.Clip) {
-	t := c.Theme()
+func (a *app) mapRow(clip *library.Clip) {
 	path := mapPathOf(clip)
-	row := ui.Row(c).Padding(8, 10).Gap(10).Radius(8).Cursor(ui.CursorPointer).Label("导图 " + clip.Title).
+	row := ui.Row().Style(style.Padding(8, 10), style.Gap(10), style.Radius(8), style.Cursor(style.CursorPointer)).Label("导图 " + clip.Title).
 		Tooltip("打开导图")
-	if row.Hovered() {
-		row.Background(t.SurfaceHover)
-	}
-	if row.Clicked() {
+	row.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
+	row.OnClick(func() {
 		a.later(func() {
 			a.libOpen = false
 			a.openMap(path)
 		})
-	}
+	})
 	row.Children(func() {
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				tile(c, iconMap, tileBlue, 20)
-				ui.Text(c, clip.Title).FontSize(13).Bold().SingleLine().Shrink(1).MinWidth(0)
-				ui.Text(c, "导图").FontSize(11).TextColor(t.TextMuted).NoWrap()
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+				tile(iconMap, tileBlue, 20)
+				ui.Text(clip.Title).Style(style.FontSize(13), style.FontWeight(style.Bold), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				ui.Text("导图").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 			})
 			sub := cmpOr(clip.Desc, clip.Summary)
 			if sub == "" {
 				sub = "还没有 AI 分析 · " + a.relDir(path)
 			}
-			ui.Text(c, sub).FontSize(12).TextColor(t.TextMuted).SingleLine()
+			ui.Text(sub).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 		})
 		if clip.Category != "" {
-			ui.Text(c, clip.Category).FontSize(11).TextColor(t.TextMuted).NoWrap().Shrink(0)
+			ui.Text(clip.Category).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoWrap(true), style.NoShrink(true))
 		}
 	})
 }

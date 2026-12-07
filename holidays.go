@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -238,17 +239,17 @@ func clearHolidays() {
 // 休 for a day off, 班 for a weekend day worked; its name under the
 // pointer. A mark is for what is not as the week has it: a weekend of no
 // notice has none, its ground saying it (restFill).
-func holidayMark(c *ui.Context, d time.Time) {
+func holidayMark(d time.Time) {
 	h, ok := holidayOn(d)
 	if !ok {
 		return
 	}
-	t := c.Theme()
-	word, col, says := "休", t.Success, h.Name+"假期"
+
+	word, col, says := "休", style.Palette.Success, h.Name+"假期"
 	if !h.Off {
-		word, col, says = "班", t.Danger, h.Name+"调休，上班"
+		word, col, says = "班", style.Palette.Danger, h.Name+"调休，上班"
 	}
-	ui.Box(c.Key("holiday-mark")).Padding(0, 3).Radius(4).Background(col.Alpha(0.12)).Shrink(0).Tooltip(says).Label(word + " " + says).Children(func() {
-		ui.Text(c, word).FontSize(textCaption - 1).FontWeight(700).TextColor(col).NoWrap()
+	ui.Box().Key("holiday-mark").Style(style.Padding(0, 3), style.Radius(4), style.Background(col.Alpha(0.12)), style.NoShrink(true)).Tooltip(says).Label(word + " " + says).Children(func() {
+		ui.Text(word).Style(style.FontSize(textCaption-1), style.FontWeight(700), style.TextColor(col), style.NoWrap(true))
 	})
 }

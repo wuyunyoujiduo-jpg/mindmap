@@ -11,8 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // fakeInstaller is the system's installer of a test.
@@ -86,7 +84,7 @@ func TestApkUpdate(t *testing.T) {
 	pkg := []byte("the package of 99.0.0")
 	a.installer = in
 	a.apkGet, _ = apkServer(t, "99.0.0", pkg, "")
-	tt := ui.NewTester(a.view, 390, 844)
+	tt := newTester(a.view, 390, 844)
 
 	a.apkCheck(true)
 	tt.Frame()

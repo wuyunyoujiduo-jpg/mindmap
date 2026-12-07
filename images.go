@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -106,11 +107,15 @@ func (a *app) copyImage(img *model.Image) {
 
 // imageMenu is the menu of a picture: copy it, show its file.
 func (a *app) imageMenu(m *ui.Menu, img *model.Image) {
-	if m.Item("复制图片").Chosen() {
+	m.Item("复制图片").OnClick(func() {
+		defer touch()
 		a.copyImage(img)
-	}
-	if !onPhone && m.Item(revealWord()).Chosen() {
-		a.plat.ShowInFolder(a.imagePath(img))
+	})
+	if !onPhone {
+		m.Item(revealWord()).OnClick(func() {
+			defer touch()
+			a.plat.ShowInFolder(a.imagePath(img))
+		})
 	}
 }
 
@@ -160,41 +165,43 @@ func (a *app) removeImage(n *model.Node) {
 }
 
 // thumbnail shows a node's picture at w×h; a click shows it large.
-func (a *app) thumbnail(c *ui.Context, n *model.Node, w, h float32) ui.Element {
-	t := c.Theme()
+func (a *app) thumbnail(n *model.Node, w, h float32) ui.Element {
 	// Read away from the window's work, small (filePicture): a map of
 	// many pictures, each decoded whole as it was first drawn, held the
 	// window still when it was opened. Its room is known from the node.
 	b, loading := a.filePicture(a.imagePath(n.Image), true)
 	if b == nil && loading {
-		return ui.Box(c.Key("image")).Size(w, h).Radius(6).Background(t.Text.Alpha(0.06))
+		return ui.Box().Key("image").Style(s.Width(w), s.Height(h)).Style(s.Radius(6), s.Background(s.Palette.Text.Alpha(0.06)))
 	}
 	if b == nil {
-		return ui.Box(c.Key("image")).Size(w, h).Radius(6).Background(t.Border).Center().Children(func() {
-			ui.Text(c, "图片缺失").FontSize(min(12, h/3)).TextColor(t.TextMuted)
+		return ui.Box().Key("image").Style(s.Width(w), s.Height(h)).Style(s.Radius(6), s.Background(s.Palette.Border), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Text("图片缺失").Style(s.FontSize(min(12, h/3)), s.TextColor(s.Palette.TextMuted))
 		})
 	}
-	img := ui.Image(c.Key("image"), b).Size(w, h).Fit(ui.Contain).Radius(6).Cursor(ui.CursorPointer).
+	img := ui.Image(b).Fit(ui.Contain).Key("image").Style(s.Width(w), s.Height(h)).Style(s.Radius(6), s.Cursor(s.CursorPointer)).
 		Label("图片：" + n.Title).Tooltip("看大图")
 	// A click selects the picture, which Delete then takes off the node;
 	// a double click shows it large.
-	if img.Clicked() {
+	img.OnClick(func() {
 		a.selected, a.multi, a.selImage = n.ID, nil, n.ID
 		a.canvas.Focus()
-	}
-	if img.DoubleClicked() {
-		a.lightbox = n.ID
-	}
+	})
+	onPointer(img, func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Button == 0 && clicksOf("image:"+n.ID, ev.Clicks, ev.Window) == 2 {
+			a.lightbox = n.ID
+		}
+	})
 	if a.selImage == n.ID && a.selected == n.ID {
-		img.Border(2.5, t.Accent)
+		img.Style(s.BorderWidth(2.5), s.BorderColor(s.Palette.Accent))
 	}
 	return img
 }
 
 // lightboxView shows the picture of the node a.lightbox names over the
 // window, as large as fits; a click or Escape closes it.
-func (a *app) lightboxView(c *ui.Context) {
+func (a *app) lightboxView() {
 	// "note:<id>" shows a picture of the node's note, a.notePic.
+	c := ui.Current()
 	id, inNote := strings.CutPrefix(a.lightbox, "note:")
 	n, _ := a.doc.Find(id)
 	shown := (*model.Image)(nil)
@@ -208,15 +215,16 @@ func (a *app) lightboxView(c *ui.Context) {
 		a.lightbox = ""
 		return
 	}
-	w, h := c.Size()
+	w, h := winSize(c)
 	iw, ih := float32(shown.W), float32(shown.H)
 	k := min(w*0.9/iw, (h*0.9-40)/ih, 2)
-	overlay := ui.Box(c.Key("lightbox")).Absolute().Top(0).Left(0).Right(0).Bottom(0).
-		Background(ui.RGBA(0, 0, 0, 0.85)).Center().Gap(12).Focusable().FocusRing(false).AutoFocus().
+	overlay := ui.Box().Key("lightbox").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Background(s.RGBA(0, 0, 0, 0.85)), s.Align(s.Center), s.Justify(s.Center), s.Gap(12)).Focusable().FocusRing(false).AutoFocus().
 		Label("大图")
-	if overlay.Clicked() || overlay.Shortcut(0, ui.KeyEscape) || overlay.OverlayShortcut(0, ui.KeyEscape) {
+	shut := func() {
 		a.lightbox = ""
+		touch()
 	}
+	overlay.OnClick(shut).OnShortcut(0, ui.KeyEscape, shut).OverlayShortcut(0, ui.KeyEscape, shut)
 	overlay.Children(func() {
 		// Whole, once read; the small one of its node meanwhile.
 		b, _ := a.filePicture(a.imagePath(shown), false)
@@ -225,50 +233,46 @@ func (a *app) lightboxView(c *ui.Context) {
 		}
 		if b != nil {
 			img := shown
-			pic := ui.Image(c.Key("large"), b).Size(iw*k, ih*k).Fit(ui.Contain).Radius(8).Label("大图：" + n.Title)
+			pic := ui.Image(b).Fit(ui.Contain).Key("large").Style(s.Width(iw*k), s.Height(ih*k)).Style(s.Radius(8)).Label("大图：" + n.Title)
 			pic.ContextMenu(func(m *ui.Menu) { a.imageMenu(m, img) })
 		}
-		if overlay.Shortcut(ui.Cmd, ui.KeyC) {
+		overlay.OnShortcut(ui.Cmd, ui.KeyC, func() {
+			defer touch()
 			a.copyImage(shown)
-		}
+		})
 		// What it is, and the key that copies it: the picture's menu and
 		// ⌘C do too, which a phone has not, and which were said here in
 		// the words of a pointer and a keyboard.
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Textf(c, "%s · %d×%d", n.Title, shown.W, shown.H).FontSize(12).
-				TextColor(ui.RGBA(255, 255, 255, 0.8)).PassThrough()
-			key := ui.Box(c.Key("copy-large")).Padding(4, 10).Radius(radiusSmall).Cursor(ui.CursorPointer).
-				Label("复制图片").Tooltip("把这张图片复制到剪贴板").Background(ui.RGBA(255, 255, 255, 0.14))
+		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+			ui.Textf("%s · %d×%d", n.Title, shown.W, shown.H).Style(s.FontSize(12), s.TextColor(s.RGBA(255, 255, 255, 0.8))).PassThrough(true)
+			key := ui.Box().Key("copy-large").Style(s.Padding(4, 10), s.Radius(radiusSmall), s.Cursor(s.CursorPointer), s.Background(s.RGBA(255, 255, 255, 0.14))).Label("复制图片").Tooltip("把这张图片复制到剪贴板")
 			hoverLook(key)
-			if key.Hovered() {
-				key.Background(ui.RGBA(255, 255, 255, 0.24))
-			}
+			key.Style(s.Hover(s.Background(s.RGBA(255, 255, 255, 0.24))))
 			key.Children(func() {
-				ui.Text(c, "复制").FontSize(12).TextColor(ui.RGBA(255, 255, 255, 0.92)).PassThrough()
+				ui.Text("复制").Style(s.FontSize(12), s.TextColor(s.RGBA(255, 255, 255, 0.92))).PassThrough(true)
 			})
-			if key.Clicked() {
+			key.OnClick(func() {
 				a.copyImage(shown)
-			}
+			})
 		})
 	})
 }
 
 // imageSection is the picture part of the node panel.
-func (a *app) imageSection(c *ui.Context, n *model.Node) {
-	t := c.Theme()
-	ui.Field(c, "图片", func() {
-		ui.Column(c).Gap(8).Children(func() {
+func (a *app) imageSection(n *model.Node) {
+	ui.Field("图片", func() {
+		ui.Column().Style(s.Gap(8)).Children(func() {
 			if n.Image != nil {
 				w, h := thumbSize(n.Image)
 				k := min(1, (a.panelWidth-32)/w)
-				a.thumbnail(c.Key("panel"), n, w*k, h*k)
+				a.thumbnail(n, w*k, h*k)
 			}
-			ui.Row(c).Margin(0, 0, 0, -8).Gap(2).Children(func() {
+			ui.Row().Style(s.Margin(0, 0, 0, -8), s.Gap(2)).Children(func() {
 				label := "添加图片…"
 				if n.Image != nil {
 					label = "替换…"
 				}
-				if ghostButton(c, label, "选择图片文件").Clicked() {
+				ghostButton(label, "选择图片文件").OnClick(func() {
 					id := n.ID
 					a.plat.PickImage(func(path string) {
 						if path == "" {
@@ -280,13 +284,16 @@ func (a *app) imageSection(c *ui.Context, n *model.Node) {
 							}
 						}
 					})
-				}
-				if n.Image != nil && button(c, "删除图片").TextColor(t.Danger).Clicked() {
-					a.removeImage(n)
+				})
+				if n.Image != nil {
+					button("删除图片").Style(s.TextColor(s.Palette.Danger)).OnClick(func() {
+						defer touch()
+						a.removeImage(n)
+					})
 				}
 			})
 			if n.Image == nil {
-				ui.Text(c, "也可以选中主题后粘贴图片，或把图片文件拖到主题上。").FontSize(12).TextColor(t.TextMuted).Wrap()
+				ui.Text("也可以选中主题后粘贴图片，或把图片文件拖到主题上。").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			}
 		})
 	})

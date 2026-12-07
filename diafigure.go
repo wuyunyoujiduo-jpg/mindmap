@@ -8,23 +8,24 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // diaRoom is the room a kind is drawn in: one that fills the page and,
 // where scroll is set, scrolls; or, drawn bare as a figure (diaFigure), a
 // plain column as tall as what is in it.
-func (a *app) diaRoom(c *ui.Context, key string, scroll bool) ui.Element {
+func (a *app) diaRoom(key string, scroll bool) ui.Element {
 	if a.diaBare {
-		return ui.Column(c.Key(key)).FillWidth()
+		return ui.Column().Key(key).Style(style.Width(style.Fill))
 	}
 	if !scroll {
-		return ui.Column(c.Key(key)).Grow(1).Basis(0).MinHeight(0)
+		return ui.Column().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
 	}
 	if strings.HasPrefix(key, "dia-graph:") {
-		return ui.ScrollBoth(c.Key(key)).Grow(1).Basis(0).MinHeight(0).Bind(&a.diaBody)
+		return keepBox("dia-body", scrollView().Style(style.Overflow(style.ScrollBoth), style.Grow(1), style.Basis(0), style.MinHeight(0)).Key(key).Ref(&a.diaBody))
 	}
-	return ui.Scroll(c.Key(key)).Grow(1).Basis(0).MinHeight(0).Bind(&a.diaBody)
+	return keepBox("dia-body", scrollView().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Ref(&a.diaBody))
 }
 
 // figWidth is how wide a kind is as a figure, at its own size: a drawing
@@ -44,7 +45,7 @@ func (a *app) figWidth(f *diaFile, kind string, as int) float32 {
 // its own size while that fits in maxW by maxH, else scaled down to (and
 // on a large slide, a little up). What it measures is known a frame after
 // it is first drawn, which it then is, unseen.
-func (a *app) diaFigure(c *ui.Context, f *diaFile, kind string, as int, maxW, maxH float32) {
+func (a *app) diaFigure(f *diaFile, kind string, as int, maxW, maxH float32) {
 	was, bare := a.dia, a.diaBare
 	a.dia, a.diaBare = diaState{node: f.Node, kind: kind, as: as}, true
 	defer func() { a.dia, a.diaBare = was, bare }()
@@ -55,7 +56,7 @@ func (a *app) diaFigure(c *ui.Context, f *diaFile, kind string, as int, maxW, ma
 	}
 	natH := a.figNat[key]
 	if natH == 0 && a.figLast == key { // drawn in the frame before: as tall as it came out
-		if b := a.figHandle.Bounds(c); b.H > 0 {
+		if b := boxOf("fig:" + key); b.H > 0 {
 			natH = b.H
 			a.figNat[key] = natH
 		}
@@ -65,33 +66,33 @@ func (a *app) diaFigure(c *ui.Context, f *diaFile, kind string, as int, maxW, ma
 	if natH > 0 {
 		s = min(maxW/natW, maxH/natH, 1.6)
 	}
-	box := ui.Box(c.Key("figure:"+key)).Size(natW*s, max(natH, 1)*s).Shrink(0)
+	box := ui.Box().Key("figure:"+key).Style(style.Width(natW*s), style.Height(max(natH, 1)*s)).Style(style.NoShrink(true))
 	box.Children(func() {
-		in := ui.Column(c.Key("own")).Absolute().Left(0).Top(0).Width(natW).Bind(&a.figHandle).TransformOrigin(0, 0).Scale(s, s)
-		if natH == 0 {
-			in.Opacity(0)
-			c.Invalidate()
+		in := ui.Column().Key("own").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(natW)).Ref(&a.figHandle).Style(style.Origin(0, 0), style.Scale(s))
+		keepBox("fig:"+key, in)
+		if natH == 0 { // unseen till laid out: keepBox makes the view anew then
+			in.Style(style.Opacity(float32(0)))
 		}
 		in.Children(func() {
 			switch {
 			case a.flowSteps(f):
-				a.diaSteps(c, f)
+				a.diaSteps(f)
 			case kind == "flow" && f.Flow != nil:
-				a.diaGraph(c, f, f.Flow, true)
+				a.diaGraph(f, f.Flow, true)
 			case kind == "state" && f.State != nil:
-				a.diaGraph(c, f, f.State, false)
+				a.diaGraph(f, f.State, false)
 			case kind == "table" && f.Table != nil:
-				a.diaTable(c, f)
+				a.diaTable(f)
 			case kind == "compare" && f.Compare != nil:
-				a.diaCompare(c, f)
+				a.diaCompare(f)
 			case kind == "objects":
-				a.diaObjects(c, f)
+				a.diaObjects(f)
 			}
 		})
 		// Over it, so that nothing of it is pressed: a press on a slide's
 		// figure goes on to the next slide, as one beside it does.
-		if still := ui.Box(c.Key("still")).Absolute().Left(0).Top(0).Size(natW*s, max(natH, 1)*s).Label("图"); still.Clicked() && a.presenting {
-			a.later(a.nextSlide)
+		if still := ui.Box().Key("still").Style(style.Position(style.Absolute), style.Left(0), style.Top(0)).Style(style.Width(natW*s), style.Height(max(natH, 1)*s)).Label("图"); a.presenting {
+			still.OnClick(func() { a.later(a.nextSlide) })
 		}
 	})
 }
@@ -147,25 +148,38 @@ func (a *app) diaImage(f *diaFile, kind string, as int) (data []byte, err error)
 	last, handle := a.figLast, a.figHandle // the window's own figure is not this one's
 	defer func() { a.figLast, a.figHandle = last, handle }()
 	a.figLast = ""
-	tt := ui.NewTester(func(c *ui.Context) {
+	// Made anew by again, not by the app's redraw: the window is no
+	// window of the app's (bridge.go), and its figure is drawn as its
+	// size measured asks (keepBox), once it is.
+	again := ui.NewSignal(0)
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		t := quietTheme(c.Theme())
 		c.SetTheme(t)
-		ui.Column(c).Fill().Background(t.Background).Padding(margin).Gap(14).Children(func() {
-			ui.Row(c).Height(head - 14).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, cmpOr(f.Title, "图解")).FontSize(textTitle + 2).FontWeight(700).NoWrap()
-				ui.Text(c, diaKinds[kind]).FontSize(textBody).TextColor(t.TextMuted).NoWrap()
+		ui.Dynamic(func() {
+			again.Get()
+			ui.Untrack(func() struct{} {
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(t.Background), style.Padding(margin), style.Gap(14)).Children(func() {
+					ui.Row().Style(style.Height(head-14), style.Gap(8), style.Align(style.Center)).Children(func() {
+						ui.Text(cmpOr(f.Title, "图解")).Style(style.FontSize(textTitle+2), style.FontWeight(700), style.NoWrap(true))
+						ui.Text(diaKinds[kind]).Style(style.FontSize(textBody), style.TextColor(t.TextMuted), style.NoWrap(true))
+					})
+					a.diaFigure(f, kind, as, w, 100000)
+				})
+				return struct{}{}
 			})
-			a.diaFigure(c, f, kind, as, w, 100000)
 		})
-	}, int(w)+2*margin, 600)
+	}, w+2*margin, 600)
 	tt.Frame() // drawn unseen, to be measured
 	tt.Frame() // measured
+	again.Set(1)
+	tt.Frame() // made as measured
 	key := fmt.Sprint(f.Node, kind, as, f.Updated.UnixNano(), f.Lean)
 	h := a.figNat[key]
 	if h <= 0 {
 		return nil, fmt.Errorf("没有可导出的图")
 	}
-	tt.SetSize(int(w)+2*margin, int(h+0.5)+2*margin+head)
+	tt.Resize(w+2*margin, float32(int(h+0.5))+2*margin+head)
 	tt.SetScale(exportScale)
 	tt.Frame()
 	tt.Frame()

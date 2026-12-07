@@ -77,3 +77,25 @@ func TestReceive(t *testing.T) {
 		t.Fatal("taken twice")
 	}
 }
+
+// A phone's icon held offers 记一条, 说一条 and 今天, each an address of the
+// app's (sharein's shortcuts): each opens 今天, 记一条 with its bar open.
+func TestPhoneShortcuts(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.openURL("mymind://note")
+	tt.Frame()
+	if a.place() != placeToday || !a.barOpen {
+		t.Fatalf("记一条: place %d, bar open %v", a.place(), a.barOpen)
+	}
+	a.barOpen = false
+	a.showProjects()
+	a.openURL("mymind://today")
+	tt.Frame()
+	if a.place() != placeToday || a.barOpen {
+		t.Fatalf("今天: place %d, bar open %v", a.place(), a.barOpen)
+	}
+	a.openURL("mymind://voice") // no microphone here: 今天 all the same
+	if a.place() != placeToday {
+		t.Fatal("说一条 did not open 今天")
+	}
+}

@@ -180,7 +180,7 @@ func (a *app) restoreChat(key string, chat savedChat) {
 				Content: []anthropic.BetaContentBlockParamUnion{anthropic.NewBetaTextBlock(t.text)}})
 		}
 	}
-	ai.scroll.Y = 1e9
+	ai.toEnd()
 	a.ai = ai
 }
 
@@ -198,9 +198,10 @@ func (a *app) chatsMenu(m *ui.Menu) {
 			if chat.ID == a.ai.chatID {
 				label = "✓ " + label
 			}
-			if m.Item(label).Chosen() {
+			m.Item(label).OnClick(func() {
+				defer touch()
 				a.restoreChat(key, chat)
-			}
+			})
 		}
 	}).Disabled(a.ai.busy)
 }

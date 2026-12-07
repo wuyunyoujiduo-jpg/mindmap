@@ -326,42 +326,42 @@ func (a *app) afterPutBack() {
 
 // restoreRows lists the backups of the folder of backups, each put back
 // by its key, asked first.
-func (a *app) restoreRows(c *ui.Context) {
+func (a *app) restoreRows() {
 	dir := a.backupDir()
 	if dir == "" {
 		dir = defaultBackupDir()
 	}
 	list := a.backupList(dir)
-	rowsField(c, "恢复", "把导图文件夹（含收集）换回某一天备份时的样子；恢复前会先备份一份现在的，恢复后可以撤销。AI 工具的技能不会动。", func() {
+	rowsField("恢复", "把导图文件夹（含收集）换回某一天备份时的样子；恢复前会先备份一份现在的，恢复后可以撤销。AI 工具的技能不会动。", func() {
 		if len(list) == 0 {
-			setRow(c, "还没有备份", "每天第一次打开时会自动备份一份", nil)
+			setRow("还没有备份", "每天第一次打开时会自动备份一份", nil)
 			return
 		}
 		for i, b := range list {
 			if i > 0 {
-				setLine(c)
+				setLine()
 			}
 			name := b.day.Format("2006-01-02")
 			if b.before {
 				name = b.day.Format("2006-01-02 15:04") + " · 恢复前"
 			}
-			k := c.Key(b.path)
-			setRow(k, name, sizeWord(b.size), func() {
-				if button(k, "恢复…").Tooltip("把导图文件夹换回这份备份的样子").Clicked() {
+			setRow(name, sizeWord(b.size), func() {
+				button("恢复…").Tooltip("把导图文件夹换回这份备份的样子").OnClick(func() {
 					a.restoreAsk = b.path
-				}
+					touch()
+				})
 			})
 		}
 	})
 	if !onPhone {
-		ui.Row(c).Children(func() {
-			if textKey(c, "从其他备份文件恢复…", "从其他备份文件恢复", "选一个 MyMind 备份的 zip 文件").Clicked() {
+		ui.Row().Children(func() {
+			textKey("从其他备份文件恢复…", "从其他备份文件恢复", "选一个 MyMind 备份的 zip 文件").OnClick(func() {
 				a.plat.OpenFile("选择备份文件", []string{"zip"}, func(p string) {
 					if p != "" {
 						a.restoreAsk = p
 					}
 				})
-			}
+			})
 		})
 	}
 }
@@ -380,19 +380,24 @@ func (a *app) backupList(dir string) []backupFile {
 }
 
 // restoreConfirm asks before a backup is put back.
-func (a *app) restoreConfirm(c *ui.Context) {
+func (a *app) restoreConfirm() {
 	open := a.restoreAsk != ""
 	if !open {
 		return
 	}
 	day := backupDay(a.restoreAsk)
 	says := "导图文件夹（含收集）会换回这份备份的样子，之后新建和改过的内容会先存进一份「恢复前」的备份，恢复后也可以撤销。"
-	if ui.AlertDialog(c, &open, "恢复到 "+day+" 的备份？", says, "取消", "恢复") == 1 {
-		a.restoreBackup(a.restoreAsk, false)
-	}
-	if !open {
-		a.restoreAsk = ""
-	}
+	asking := ui.NewSignal(open)
+	ui.Effect(func() {
+		if !asking.Get() { // answered, or put away
+			a.restoreAsk = ""
+			touch()
+		}
+	})
+	ask := a.restoreAsk
+	ui.AlertDialog(asking, "恢复到 "+day+" 的备份？", says, ui.AlertButton{Label: "取消"}, ui.AlertButton{Label: "恢复", OnClick: func() {
+		a.restoreBackup(ask, false)
+	}})
 }
 
 // sizeWord says a size in bytes as 3.2 MB.

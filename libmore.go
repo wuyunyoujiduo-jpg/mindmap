@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/embed"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
@@ -183,7 +184,8 @@ func (a *app) embedLibrary() {
 
 // searchQueryVector asks for the vector of the library's search once the
 // typing has paused.
-func (a *app) searchQueryVector(c *ui.Context) {
+func (a *app) searchQueryVector() {
+	c := ui.Current()
 	q := strings.TrimSpace(a.libQuery)
 	if q == "" || !a.embedder().On() || a.qPending[q] {
 		return
@@ -192,7 +194,7 @@ func (a *app) searchQueryVector(c *ui.Context) {
 		return
 	}
 	if wait := 400*time.Millisecond - a.now().Sub(a.libQueryAt); wait > 0 {
-		c.After(wait)
+		wake(c, wait)
 		return
 	}
 	a.qPending[q] = true
@@ -200,7 +202,7 @@ func (a *app) searchQueryVector(c *ui.Context) {
 }
 
 // relatedSection lists the clips like the one shown.
-func (a *app) relatedSection(c *ui.Context, clip *library.Clip) {
+func (a *app) relatedSection(clip *library.Clip) {
 	model := a.embedder().Name()
 	key := fmt.Sprint(clip.ID, a.lib.Version, model)
 	if a.relatedFor != key {
@@ -210,28 +212,27 @@ func (a *app) relatedSection(c *ui.Context, clip *library.Clip) {
 	if len(hits) == 0 {
 		return
 	}
-	section(c, iconLibrary, "相关资料", nil, func() {
-		ui.Column(c).Gap(4).Children(func() {
+	section(iconLibrary, "相关资料", nil, func() {
+		ui.Column().Style(s.Gap(4)).Children(func() {
 			for _, h := range hits {
-				a.clipLink(c.Key("rel"+h.Clip.ID), h.Clip)
+				a.clipLink(h.Clip)
 			}
 		})
 	})
 }
 
 // clipLink is a clip's line that shows it in the library when clicked.
-func (a *app) clipLink(c *ui.Context, clip *library.Clip) {
-	t := c.Theme()
-	row := ui.Row(c).Gap(6).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label("打开资料 " + clip.Label())
-	if row.Clicked() {
+func (a *app) clipLink(clip *library.Clip) {
+	row := ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label("打开资料 " + clip.Label())
+	row.OnClick(func() {
 		id := clip.ID
 		a.later(func() { a.showClip(id) })
-	}
+	})
 	row.Children(func() {
-		glyph(c, kindIcon(clip.Kind), 13, t.Accent)
-		ui.Text(c, clip.Label()).FontSize(12).TextColor(t.Accent).SingleLine().Shrink(1).MinWidth(0)
+		glyph(kindIcon(clip.Kind), 13, s.Palette.Accent)
+		ui.Text(clip.Label()).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		if clip.Desc != "" {
-			ui.Text(c, library.Mask(clip.Desc)).FontSize(11).TextColor(t.TextMuted).SingleLine().Shrink(2).MinWidth(0)
+			ui.Text(library.Mask(clip.Desc)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Shrink(2), s.MinWidth(0))
 		}
 	})
 }
@@ -248,12 +249,12 @@ func (a *app) showClip(id string) {
 
 // nodeRelatedSection is the material a node may be about, not linked to
 // it yet: clips, and nodes of other maps, a click linking each.
-func (a *app) nodeRelatedSection(c *ui.Context, n *model.Node) {
+func (a *app) nodeRelatedSection(n *model.Node) {
 	clips, nodes := a.relatedOfCached(n)
 	if len(clips)+len(nodes) == 0 {
 		return
 	}
-	t := c.Theme()
+
 	id := n.ID
 	attach := func(link string) {
 		a.later(func() {
@@ -262,34 +263,34 @@ func (a *app) nodeRelatedSection(c *ui.Context, n *model.Node) {
 			}
 		})
 	}
-	field(c, "可能相关", func() {
-		ui.Column(c).Gap(4).Children(func() {
+	field("可能相关", func() {
+		ui.Column().Style(s.Gap(4)).Children(func() {
 			for _, h := range clips {
 				clip := h.Clip
-				ui.Row(c.Key("nc" + clip.ID)).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Grow(1).Shrink(1).MinWidth(0).Children(func() { a.clipLink(c, clip) })
-					if ui.Link(c, "挂上", "").FontSize(11).Padding(fingerPad(), fingerPad()*0.6).Label("挂上 " + clip.Label()).Tooltip("把这条资料挂到主题上").Clicked() {
+				ui.Row().Key("nc"+clip.ID).Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Box().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0)).Children(func() { a.clipLink(clip) })
+					ui.Link("挂上", "").Style(s.FontSize(11), s.Padding(fingerPad(), fingerPad()*0.6)).Label("挂上 " + clip.Label()).Tooltip("把这条资料挂到主题上").OnClick(func() {
 						attach(clipScheme + clip.ID)
-					}
+					})
 				})
 			}
 			for _, p := range nodes {
 				p := p
-				ui.Row(c.Key("nn" + p.id)).Gap(6).AlignItems(ui.Center).Children(func() {
-					row := ui.Row(c).Gap(6).Grow(1).Shrink(1).MinWidth(0).Cursor(ui.CursorPointer).Label("前往 " + p.title).MinHeight(fingerRow()).AlignItems(ui.Center)
-					if row.Clicked() {
+				ui.Row().Key("nn"+p.id).Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					row := ui.Row().Style(s.Gap(6), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer), s.MinHeight(fingerRow()), s.Align(s.Center)).Label("前往 " + p.title)
+					row.OnClick(func() {
 						a.later(func() { a.goToNode(p.path, p.sheet, p.id) })
-					}
-					row.Children(func() {
-						ui.Text(c, "🔗").FontSize(12).Shrink(0)
-						ui.Text(c, p.title).FontSize(12).TextColor(t.Accent).MaxLines(1)
 					})
-					if ui.Link(c, "挂上", "").FontSize(11).Padding(fingerPad(), fingerPad()*0.6).Label("挂上 " + p.title).Tooltip("链接到另一张导图的这个主题").Clicked() {
+					row.Children(func() {
+						ui.Text("🔗").Style(s.FontSize(12), s.NoShrink(true))
+						ui.Text(p.title).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
+					})
+					ui.Link("挂上", "").Style(s.FontSize(11), s.Padding(fingerPad(), fingerPad()*0.6)).Label("挂上 " + p.title).Tooltip("链接到另一张导图的这个主题").OnClick(func() {
 						attach(a.nodeLinkTo(p.path, p.id))
-					}
+					})
 				})
 			}
-			ui.Text(c, "按标题、标签和意思在收集和其他导图里找到的").FontSize(11).TextColor(t.TextMuted)
+			ui.Text("按标题、标签和意思在收集和其他导图里找到的").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		})
 	})
 }
@@ -336,8 +337,7 @@ func (a *app) clipBacklinks(id string) []backlink {
 
 // clipPlacesSection tells where a clip is used: the nodes linking to it,
 // or, when none does, where it may go, a click linking it there.
-func (a *app) clipPlacesSection(c *ui.Context, clip *library.Clip) {
-	t := c.Theme()
+func (a *app) clipPlacesSection(clip *library.Clip) {
 	back := a.clipBacklinks(clip.ID)
 	title := "还没放进导图"
 	if len(back) > 0 {
@@ -348,31 +348,31 @@ func (a *app) clipPlacesSection(c *ui.Context, clip *library.Clip) {
 		a.attachRef = ref
 		a.openPalette(paletteAttach)
 	}
-	section(c, iconMap, title, func() {
+	section(iconMap, title, func() {
 		// Later, for one not placed yet: it waits on 今天 till it is.
 		switch {
 		case len(back) > 0:
 		case clip.ToPlace:
-			ui.Text(c, "待归位").FontSize(textCaption).TextColor(t.TextMuted)
+			ui.Text("待归位").Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted))
 		default:
-			if ghostButton(c, "稍后归位", "先放进「等着归位」，之后再决定挂到哪").Clicked() {
+			ghostButton("稍后归位", "先放进「等着归位」，之后再决定挂到哪").OnClick(func() {
 				a.later(func() { a.markToPlace(clip) })
-			}
+			})
 		}
-		if softButton(c, "放到导图…", "挂到某张导图的某个主题上").Height(28).Clicked() {
+		softButton("放到导图…", "挂到某张导图的某个主题上").Style(s.Height(28)).OnClick(func() {
 			a.later(place)
-		}
+		})
 	}, func() {
-		ui.Column(c).Gap(4).Children(func() {
+		ui.Column().Style(s.Gap(4)).Children(func() {
 			for i, b := range back {
-				row := ui.Row(c.Key(fmt.Sprint("cb", i))).Gap(6).Cursor(ui.CursorPointer).Label("前往 " + b.title).MinHeight(fingerRow()).AlignItems(ui.Center)
-				if row.Clicked() {
+				row := ui.Row().Key(fmt.Sprint("cb", i)).Style(s.Gap(6), s.Cursor(s.CursorPointer), s.MinHeight(fingerRow()), s.Align(s.Center)).Label("前往 " + b.title)
+				row.OnClick(func() {
 					b := b
 					a.later(func() { a.goToNode(b.path, b.sheet, b.id) })
-				}
+				})
 				row.Children(func() {
-					ui.Text(c, "↩").FontSize(12).TextColor(t.TextMuted)
-					ui.Text(c, mapName(b.path)+" › "+b.title).FontSize(12).TextColor(t.Accent).MaxLines(1)
+					ui.Text("↩").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+					ui.Text(mapName(b.path)+" › "+b.title).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
 				})
 			}
 			if len(back) > 0 {
@@ -380,20 +380,20 @@ func (a *app) clipPlacesSection(c *ui.Context, clip *library.Clip) {
 			}
 			places := a.placesOf(clip)
 			if len(places) == 0 {
-				ui.Text(c, "挂到导图的主题上，资料就和项目串起来了").FontSize(12).TextColor(t.TextMuted).Wrap()
+				ui.Text("挂到导图的主题上，资料就和项目串起来了").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 				return
 			}
 			for i, p := range places {
-				ui.Row(c.Key(fmt.Sprint("place", i))).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "建议："+p.title).FontSize(12).Grow(1).Shrink(1).MinWidth(0).MaxLines(2)
-					if button(c.Key("attach"), "挂上").FontSize(11).Tooltip("把这条资料挂到「" + p.title + "」").Clicked() {
+				ui.Row().Key(fmt.Sprint("place", i)).Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text("建议："+p.title).Style(s.FontSize(12), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.MaxLines(2))
+					button("挂上").Style(s.FontSize(11)).Tooltip("把这条资料挂到「" + p.title + "」").OnClick(func() {
 						p := p
 						a.later(func() {
 							if err := a.attachTo(p.path, p.id, ref, "资料"); err != nil {
 								a.libFail(err.Error())
 							}
 						})
-					}
+					})
 				})
 			}
 		})
@@ -455,12 +455,11 @@ var embedPresets = []struct{ name, url, model, note string }{
 
 // embedSettings is the settings' part on the embedding model of the
 // library's semantic search.
-func (a *app) embedSettings(c *ui.Context) {
-	t := c.Theme()
+func (a *app) embedSettings() {
 	d := &a.embedDrafts
-	rowsField(c, "检索", "", func() {
+	rowsField("检索", "", func() {
 		on := !a.cfg.NoEmbed
-		switchRow(c, &on, "语义检索", "按意思检索资料（如搜「数据库变慢」能找到「SQL 优化」），并推荐相关资料", func() {
+		switchRow(&on, "语义检索", "按意思检索资料（如搜「数据库变慢」能找到「SQL 优化」），并推荐相关资料", func() {
 			a.cfg.NoEmbed = !on
 			a.cfg.save()
 			a.embedErr, a.qvecs = "", map[string][]float32{}
@@ -470,50 +469,50 @@ func (a *app) embedSettings(c *ui.Context) {
 	if a.cfg.NoEmbed {
 		return
 	}
-	field(c, "离线插件", func() {
-		ui.Column(c).Gap(10).FillWidth().Children(func() {
+	field("离线插件", func() {
+		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
 			switch {
 			case a.cfg.EmbedURL == "":
-				a.pluginSettings(c)
+				a.pluginSettings()
 			case a.cfg.EmbedURL != "":
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "正在使用外部向量模型 "+a.cfg.EmbedModel).FontSize(12).TextColor(t.TextMuted).Grow(1)
-					if button(c, "改用离线插件").FontSize(12).Clicked() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Text("正在使用外部向量模型 "+a.cfg.EmbedModel).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+					button("改用离线插件").Style(s.FontSize(12)).OnClick(func() {
 						a.cfg.EmbedURL, a.cfg.EmbedKey, a.cfg.EmbedModel = "", "", ""
 						a.embedDrafts = [3]string{}
 						a.cfg.save()
 						a.embedErr, a.embedTest, a.qvecs = "", "", map[string][]float32{}
 						a.embedLibrary()
-					}
+					})
 				})
 			}
 		})
 	})
-	rowsField(c, "外部向量模型", "更准；支持任何 OpenAI 兼容的 /embeddings 接口。填了就用它，不用离线插件。", func() {
-		setRow(c, "常用的", "点一个填上地址和模型", func() {
+	rowsField("外部向量模型", "更准；支持任何 OpenAI 兼容的 /embeddings 接口。填了就用它，不用离线插件。", func() {
+		setRow("常用的", "点一个填上地址和模型", func() {
 			for _, p := range embedPresets {
-				if button(c.Key(p.name), p.name).FontSize(12).Tooltip(p.note).Clicked() {
+				button(p.name).Style(s.FontSize(12)).Tooltip(p.note).OnClick(func() {
 					d[0], d[2] = p.url, p.model
-				}
+				})
 			}
 		})
-		setLine(c)
-		setRow(c, "接口地址", "", func() {
-			ui.TextInput(c.Key("embed-url"), &d[0]).Placeholder("如 http://localhost:11434/v1").Label("向量接口地址").Width(280)
+		setLine()
+		setRow("接口地址", "", func() {
+			textInput(&d[0]).Placeholder("如 http://localhost:11434/v1").Key("embed-url").Label("向量接口地址").Style(s.Width(280))
 		})
-		setLine(c)
-		setRow(c, "API Key", "Ollama 不需要", func() {
-			ui.TextInput(c.Key("embed-key"), &d[1]).Password().Placeholder("sk-…").Label("向量 API Key").Width(280)
+		setLine()
+		setRow("API Key", "Ollama 不需要", func() {
+			textInput(&d[1]).Password(true).Placeholder("sk-…").Key("embed-key").Label("向量 API Key").Style(s.Width(280))
 		})
-		setLine(c)
-		setRow(c, "模型", "", func() {
-			ui.TextInput(c.Key("embed-model"), &d[2]).Placeholder("如 bge-m3").Label("向量模型").Width(280)
+		setLine()
+		setRow("模型", "", func() {
+			textInput(&d[2]).Placeholder("如 bge-m3").Key("embed-model").Label("向量模型").Style(s.Width(280))
 		})
-		setLine(c)
-		ui.Column(c).Padding(12, 0).FillWidth().Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		setLine()
+		ui.Column().Style(s.Padding(12, 0), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				changed := d[0] != a.cfg.EmbedURL || d[1] != a.cfg.EmbedKey || d[2] != a.cfg.EmbedModel
-				if inkButton(c, "保存并测试", changed || a.embedErr != "").Clicked() {
+				inkButton("保存并测试", changed || a.embedErr != "").OnClick(func() {
 					a.cfg.EmbedURL = strings.TrimRight(strings.TrimSpace(d[0]), "/")
 					a.cfg.EmbedKey = strings.TrimSpace(d[1])
 					a.cfg.EmbedModel = strings.TrimSpace(d[2])
@@ -532,13 +531,13 @@ func (a *app) embedSettings(c *ui.Context) {
 							a.embedLibrary()
 						})
 					}
-				}
+				})
 				if a.embedTest != "" {
-					col := t.TextMuted
+					col := s.Palette.TextMuted
 					if strings.HasPrefix(a.embedTest, "✕") {
-						col = t.Danger
+						col = s.Palette.Danger
 					}
-					ui.Text(c, a.embedTest).FontSize(12).TextColor(col).Wrap().Grow(1)
+					ui.Text(a.embedTest).Style(s.FontSize(12), s.TextColor(col), s.Grow(1))
 				}
 			})
 		})
@@ -546,15 +545,14 @@ func (a *app) embedSettings(c *ui.Context) {
 }
 
 // backupSettings is the settings' part on backups.
-func (a *app) backupSettings(c *ui.Context) {
-	t := c.Theme()
+func (a *app) backupSettings() {
 	// By hand, then by itself: a row a thing, the folder and the last time
 	// each on its own, not run together in a word under a name.
-	rowsField(c, "手动", "", func() {
-		setRow(c, "立即备份", "把导图文件夹（含收集的资料、图片和附件）打包成一个 zip", func() {
-			if busyClicked(busyKey(c, "立即备份…", "选一个地方，存下一份 zip", a.backupBusy, true, false), a.backupBusy, true) {
+	rowsField("手动", "", func() {
+		setRow("立即备份", "把导图文件夹（含收集的资料、图片和附件）打包成一个 zip", func() {
+			busyClick(busyKey("立即备份…", "选一个地方，存下一份 zip", a.backupBusy, true, false), a.backupBusy, true, func() {
 				a.backupNow()
-			}
+			})
 		})
 	})
 	pick := func() {
@@ -566,11 +564,11 @@ func (a *app) backupSettings(c *ui.Context) {
 			}
 		})
 	}
-	rowsField(c, "自动", "两台电脑之间同步，用「同步」页的 GitHub，或把导图文件夹放进 iCloud 云盘，两种选一种：共用一个云盘文件夹的两台电脑，最多一台再开 GitHub 同步，否则两边会互相覆盖。另外定期备份到别的地方。", func() {
+	rowsField("自动", "两台电脑之间同步，用「同步」页的 GitHub，或把导图文件夹放进 iCloud 云盘，两种选一种：共用一个云盘文件夹的两台电脑，最多一台再开 GitHub 同步，否则两边会互相覆盖。另外定期备份到别的地方。", func() {
 		dir := a.backupDir()
 		on := dir != ""
 		was := on
-		switchRow(c, &on, "每天自动备份", "每天第一次打开时备份一份，写完读一遍确认完好，保留最近 14 份", func() {
+		switchRow(&on, "每天自动备份", "每天第一次打开时备份一份，写完读一遍确认完好，保留最近 14 份", func() {
 			switch {
 			case was: // off: the folder is forgotten
 				a.cfg.BackupDir, a.cfg.BackupOff = "", true
@@ -586,23 +584,26 @@ func (a *app) backupSettings(c *ui.Context) {
 		if dir == "" {
 			return
 		}
-		setLine(c)
+		setLine()
 		where := dir
 		if a.cfg.BackupDir == "" {
 			where = "本机 · " + dir
 		}
-		setRow(c, "备份到", where, func() {
-			ui.Row(c).Gap(6).Children(func() {
-				if !onPhone && button(c, revealWord()).Tooltip("打开备份所在的文件夹").Clicked() {
-					_ = os.MkdirAll(dir, 0o755)
-					a.plat.ShowInFolder(dir)
+		setRow("备份到", where, func() {
+			ui.Row().Style(s.Gap(6)).Children(func() {
+				if !onPhone {
+					button(revealWord()).Tooltip("打开备份所在的文件夹").OnClick(func() {
+						defer touch()
+						_ = os.MkdirAll(dir, 0o755)
+						a.plat.ShowInFolder(dir)
+					})
 				}
-				if button(c, "更换…").Tooltip("更换自动备份的文件夹").Clicked() {
+				button("更换…").Tooltip("更换自动备份的文件夹").OnClick(func() {
 					pick()
-				}
+				})
 			})
 		})
-		setLine(c)
+		setLine()
 		last := "还没有备份过"
 		if !a.cfg.BackupLast.IsZero() {
 			last = relTime(a.now(), a.cfg.BackupLast) + " · " + a.cfg.BackupLast.Format("2006-01-02 15:04")
@@ -610,13 +611,13 @@ func (a *app) backupSettings(c *ui.Context) {
 				last += fmt.Sprintf(" · 已校验 %d 个文件", a.cfg.BackupFiles)
 			}
 		}
-		setRow(c, "上次备份", last, nil)
+		setRow("上次备份", last, nil)
 		if a.backupErr != "" {
-			setLine(c)
-			ui.Text(c, "自动备份失败："+a.backupErr).FontSize(textSmall).TextColor(t.Danger).Wrap().Margin(10, 0)
+			setLine()
+			ui.Text("自动备份失败："+a.backupErr).Style(s.FontSize(textSmall), s.TextColor(s.Palette.Danger), s.Margin(10, 0))
 		}
 	})
-	a.restoreRows(c)
+	a.restoreRows()
 }
 
 // The embedding model of the library's semantic search is a plugin: not
@@ -689,8 +690,7 @@ type mentions struct {
 // clipMentions tells which thoughts name a clip (<clip:id> in their words)
 // and which it names: the links among what is collected, both ways, each a
 // click from the other. Nothing shows for a clip with neither.
-func (a *app) clipMentions(c *ui.Context, clip *library.Clip) {
-	t := c.Theme()
+func (a *app) clipMentions(clip *library.Clip) {
 	// Looked for once for the clip and the library as they are: every
 	// clip's text was read for its name at each frame its details showed.
 	m := &a.collect.mentions
@@ -718,21 +718,21 @@ func (a *app) clipMentions(c *ui.Context, clip *library.Clip) {
 		if len(list) == 0 {
 			return
 		}
-		ui.Text(c, head).FontSize(textCaption).TextColor(t.TextMuted)
+		ui.Text(head).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted))
 		for _, cl := range list {
 			id := cl.ID
-			row := ui.Row(c.Key(key + id)).Gap(6).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label("前往 " + cl.Label()).MinHeight(fingerRow())
-			if row.Clicked() {
+			row := ui.Row().Key(key+id).Style(s.Gap(6), s.Align(s.Center), s.Cursor(s.CursorPointer), s.MinHeight(fingerRow())).Label("前往 " + cl.Label())
+			row.OnClick(func() {
 				a.later(func() { a.libSel, a.libTagText = id, "" })
-			}
+			})
 			row.Children(func() {
-				ui.Box(c).Size(6, 6).Radius(3).Background(clipColor(cl.Kind)).Shrink(0)
-				ui.Text(c, cl.Label()).FontSize(12).TextColor(t.Accent).MaxLines(1)
+				ui.Box().Style(s.Width(6), s.Height(6)).Style(s.Radius(3), s.Background(clipColor(cl.Kind)), s.NoShrink(true))
+				ui.Text(cl.Label()).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
 			})
 		}
 	}
-	section(c, iconLink, fmt.Sprintf("和 %d 条相连", len(by)+len(of)), nil, func() {
-		ui.Column(c).Gap(5).Children(func() {
+	section(iconLink, fmt.Sprintf("和 %d 条相连", len(by)+len(of)), nil, func() {
+		ui.Column().Style(s.Gap(5)).Children(func() {
 			rows("by:", "提到它的", by)
 			rows("of:", "它提到的", of)
 		})

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/anthropics/anthropic-sdk-go"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -361,42 +362,42 @@ func (a *app) moveNodeAcross(fromPath, id, toPath, toID string) error {
 
 // placeBar is the inbox's line of the AI: a button that asks it where
 // the tasks belong, and, once it answered, one that takes all it said.
-func (a *app) placeBar(c *ui.Context, open int) {
+func (a *app) placeBar(open int) {
 	if open == 0 {
 		return
 	}
-	t := c.Theme()
+
 	if !a.tasks.placing {
 		stageOver("place-tasks")
 	}
-	ui.Row(c.Key("place-bar")).Padding(6, 4, 2).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
+	ui.Row().Key("place-bar").Style(style.Padding(6, 4, 2)).Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 		switch {
 		case a.tasks.placing:
 			// What it is doing, by its steps: a wait that cannot be counted.
-			stageLines(c, "place-tasks", []string{"读了收件箱的任务和各导图的主题"}, "AI 正在给每个任务找去处…")
+			stageLines("place-tasks", []string{"读了收件箱的任务和各导图的主题"}, "AI 正在给每个任务找去处…")
 		case len(a.tasks.places) > 0:
-			ui.Text(c, fmt.Sprintf("AI 建议了 %d 个任务的去处，逐个确认，或", len(a.tasks.places))).FontSize(textSmall).TextColor(t.TextMuted)
-			if ghostButton(c, "全部放过去", "按建议把这些任务移到对应的主题下").Clicked() {
+			ui.Textf("AI 建议了 %d 个任务的去处，逐个确认，或", len(a.tasks.places)).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))
+			ghostButton("全部放过去", "按建议把这些任务移到对应的主题下").OnClick(func() {
 				a.later(func() { a.takePlaces(true, false) })
-			}
-			if addButton(c, "不用了", "不采纳这些建议").Clicked() {
+			})
+			addButton("不用了", "不采纳这些建议").OnClick(func() {
 				a.tasks.places = nil
-			}
+			})
 		default:
 			again := "AI 归位"
 			if a.tasks.placeErr != "" {
-				col := t.TextMuted
+				col := style.Palette.TextMuted
 				if placeFailed(a.tasks.placeErr) { // it failed: said here, with the way to try again
-					col, again = t.Danger, "重试"
+					col, again = style.Palette.Danger, "重试"
 				}
-				ui.Text(c, a.tasks.placeErr).FontSize(textSmall).TextColor(col).Shrink(1).MinWidth(0).Wrap()
+				ui.Text(a.tasks.placeErr).Style(style.FontSize(textSmall), style.TextColor(col), style.Shrink(1), style.MinWidth(0))
 			} else {
-				ui.Text(c, "记下的任务先在这里，再放进导图。").FontSize(textSmall).TextColor(t.TextMuted)
+				ui.Text("记下的任务先在这里，再放进导图。").Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))
 			}
-			ui.Spacer(c)
-			if sparkKey(c, again, "让 AI 建议每个任务该放到哪张导图的哪个主题下，你确认后才移动").Clicked() {
+			ui.Spacer()
+			sparkKey(again, "让 AI 建议每个任务该放到哪张导图的哪个主题下，你确认后才移动").OnClick(func() {
 				a.later(a.suggestPlaces)
-			}
+			})
 		}
 	})
 }
@@ -563,60 +564,62 @@ func (a *app) placeClip(cl *library.Clip) (func(), error) {
 
 // clipPlaceBar is the line of the AI's suggestions over a list of clips:
 // while it is asked, what it said, and the way to take all of it.
-func (a *app) clipPlaceBar(c *ui.Context) {
-	t := c.Theme()
+func (a *app) clipPlaceBar() {
 	if !a.clipPlacing && len(a.clipPlaces) == 0 && a.clipPlaceErr == "" {
 		return
 	}
 	if !a.clipPlacing {
 		stageOver("place-clips")
 	}
-	ui.Row(c.Key("clip-place-bar")).Padding(4, 4).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
+	ui.Row().Key("clip-place-bar").Style(style.Padding(4, 4), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 		switch {
 		case a.clipPlacing:
-			stageLines(c, "place-clips", []string{"读了这些资料和各导图的主题"}, "AI 正在给每条找去处…")
+			stageLines("place-clips", []string{"读了这些资料和各导图的主题"}, "AI 正在给每条找去处…")
 		case len(a.clipPlaces) > 0:
-			ui.Text(c, fmt.Sprintf("AI 建议了 %d 条的去处，逐条确认，或", len(a.clipPlaces))).FontSize(textSmall).TextColor(t.TextMuted)
-			if ghostButton(c, "全部放过去", "按建议在对应的主题下各加一个主题，链接到它").Clicked() {
+			ui.Textf("AI 建议了 %d 条的去处，逐条确认，或", len(a.clipPlaces)).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))
+			ghostButton("全部放过去", "按建议在对应的主题下各加一个主题，链接到它").OnClick(func() {
 				a.later(func() {
 					a.takePlaces(false, true)
 				})
-			}
-			if addButton(c, "不用了", "不采纳这些建议").Clicked() {
+			})
+			addButton("不用了", "不采纳这些建议").OnClick(func() {
 				a.clipPlaces = nil
-			}
+			})
 		default:
-			col := t.TextMuted
+			col := style.Palette.TextMuted
 			if placeFailed(a.clipPlaceErr) {
-				col = t.Danger
+				col = style.Palette.Danger
 			}
-			ui.Text(c, a.clipPlaceErr).FontSize(textSmall).TextColor(col).Shrink(1).MinWidth(0).Wrap()
-			if placeFailed(a.clipPlaceErr) && sparkKey(c, "重试", "再让 AI 看一遍").Clicked() {
-				a.later(a.askAllPlaces)
+			ui.Text(a.clipPlaceErr).Style(style.FontSize(textSmall), style.TextColor(col), style.Shrink(1), style.MinWidth(0))
+			if placeFailed(a.clipPlaceErr) {
+				sparkKey("重试", "再让 AI 看一遍").OnClick(func() {
+					defer touch()
+					a.later(a.askAllPlaces)
+				})
 			}
-			if addButton(c, "知道了", "").Clicked() {
+			addButton("知道了", "").OnClick(func() {
 				a.clipPlaceErr = ""
-			}
+			})
 		}
 	})
 }
 
 // clipPlaceLine is the AI's suggestion on a clip: where, and the buttons
 // to take it or leave it.
-func (a *app) clipPlaceLine(c *ui.Context, cl *library.Clip) {
+func (a *app) clipPlaceLine(cl *library.Clip) {
 	p, ok := a.clipPlaces[cl.ID]
 	if !ok {
 		return
 	}
-	t := c.Theme()
-	ui.Row(c.Key("clip-place:" + cl.ID)).Gap(6).AlignItems(ui.Center).FillWidth().Children(func() {
-		ui.Text(c, "→ "+p.label).FontSize(textSmall).TextColor(t.Accent).SingleLine().Shrink(1).MinWidth(0)
-		if ghostButton(c.Key("take-clip:"+cl.ID), "放过去", "在「"+p.label+"」下加一个主题，链接到它").Label("放过去 " + cl.Label()).Clicked() {
+
+	ui.Row().Key("clip-place:"+cl.ID).Style(style.Gap(6), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+		ui.Text("→ "+p.label).Style(style.FontSize(textSmall), style.TextColor(style.Palette.Accent), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+		ghostButton("放过去", "在「"+p.label+"」下加一个主题，链接到它").Label("放过去 " + cl.Label()).OnClick(func() {
 			a.later(func() { a.takeClipPlace(cl) })
-		}
-		if iconButton(c.Key("skip-clip:"+cl.ID), iconClose, "不放 "+cl.Label(), "不采纳这个建议", 22, true).Clicked() {
+		})
+		iconButton(iconClose, "不放 "+cl.Label(), "不采纳这个建议", 22, true).OnClick(func() {
 			delete(a.clipPlaces, cl.ID)
-		}
+		})
 	})
 }
 

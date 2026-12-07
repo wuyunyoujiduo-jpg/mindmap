@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/skills"
 )
@@ -301,7 +302,7 @@ func (a *app) skillSeen(id string) {
 
 // skillState is what a skill's row says of it, and in what color: a
 // fault in the danger's, what waits for the user in the accent's.
-func skillState(t *ui.Theme, e *skills.Entry) (string, ui.Color) {
+func skillState(t *ui.Theme, e *skills.Entry) (string, style.Color) {
 	differs, alike, gone := false, false, false
 	for _, c := range e.Copies {
 		switch {
@@ -452,11 +453,12 @@ func (a *app) skillsToolCount(id string) int {
 // time, a part or a tool: 全局 and Claude Code chosen together read to
 // the user as one kind of condition said twice (0.100.8); a tool's skills
 // are told by where they are loaded in the list's own groups.
-func (a *app) skillsSide(c *ui.Context) {
-	a.sidePane(c, "skills-side", func() {
+func (a *app) skillsSide() {
+	c := ui.Current()
+	a.sidePane("skills-side", func() {
 		r := a.skills.report
 		if r == nil {
-			skeleton(c, "skills-side", 0.8, 0.6, 0.7)
+			skeleton("skills-side", 0.8, 0.6, 0.7)
 			return
 		}
 		part := func(id, name, icon string, count int, danger bool) {
@@ -465,14 +467,14 @@ func (a *app) skillsSide(c *ui.Context) {
 			if count > 0 {
 				n = fmt.Sprint(count)
 			}
-			row := sideRowTrail(c, "part:"+id, name, n, on, sideIcon(c, icon), func(bool) {
+			row := sideRowTrail("part:"+id, name, n, on, sideIcon(icon), func(bool) {
 				if n != "" {
-					sideCount(c, n, on, danger && !on)
+					sideCount(n, on, danger && !on)
 				}
 			})
-			if row.Clicked() {
+			row.OnClick(func() {
 				a.skills.side, a.skills.tool, a.skills.sel = id, "", ""
-			}
+			})
 		}
 		count := func(id string) int {
 			n := 0
@@ -486,7 +488,7 @@ func (a *app) skillsSide(c *ui.Context) {
 		part("", "全部", "puzzle", count(""), false)
 		part("needs", "要处理", "alarm-clock", count("needs"), true)
 		part("unused", "30 天没用过", "history", count("unused"), false)
-		sideHead(c, "范围")
+		sideHead("范围")
 		part("global", "全局", "layers", count("global"), false)
 		if n := count("plugin"); n > 0 {
 			part("plugin", "插件带的", "plug", n, false)
@@ -497,7 +499,7 @@ func (a *app) skillsSide(c *ui.Context) {
 		if n := count("others"); n > 0 {
 			part("others", "别的电脑上的", "sync", n, false)
 		}
-		sideHead(c, "工具")
+		sideHead("工具")
 		tools := slices.Clone(r.Tools)
 		counts := map[string]int{}
 		for _, tl := range tools {
@@ -511,17 +513,17 @@ func (a *app) skillsSide(c *ui.Context) {
 			if in, takes := a.skills.hooks[tl.ID]; takes {
 				tip += map[bool]string{true: " · 已连接 MyMind", false: " · 还没连接 MyMind"}[in]
 			}
-			row := sideRow(c, "tool:"+tl.ID, tl.Name, fmt.Sprint(counts[tl.ID]), on, func(bool) {
-				ui.Box(c).Size(sideIconSize, 22).Center().Shrink(0).PassThrough().Children(func() { toolMark(c, tl, 18) })
+			row := sideRow("tool:"+tl.ID, tl.Name, fmt.Sprint(counts[tl.ID]), on, func(bool) {
+				ui.Box().Style(style.Width(sideIconSize), style.Height(22)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).PassThrough(true).Children(func() { toolMark(tl, 18) })
 			}).Tooltip(tip)
-			if row.Clicked() {
+			row.OnClick(func() {
 				a.skills.sel = ""
 				if on {
 					a.skills.tool = ""
 				} else {
 					a.skills.tool, a.skills.side = tl.ID, ""
 				}
-			}
+			})
 		}
 		for _, tl := range tools {
 			if counts[tl.ID] == 0 && a.skills.tool != tl.ID {
@@ -539,12 +541,12 @@ func (a *app) skillsSide(c *ui.Context) {
 			for i, tl := range empty {
 				names[i] = tl.Name
 			}
-			more := sideRow(c, "tools-more", name, "", false, func(bool) {
-				ui.Box(c).Size(sideIconSize, 22).Center().Shrink(0).PassThrough().Children(func() { chevron(c, faint(c.Theme())) })
+			more := sideRow("tools-more", name, "", false, func(bool) {
+				ui.Box().Style(style.Width(sideIconSize), style.Height(22)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).PassThrough(true).Children(func() { chevron(faint(c.Theme())) })
 			}).Tooltip(strings.Join(names, "、"))
-			if more.Clicked() {
+			more.OnClick(func() {
 				a.skills.moreTools = !a.skills.moreTools
-			}
+			})
 			if a.skills.moreTools {
 				for _, tl := range empty {
 					toolRow(tl)
@@ -556,11 +558,11 @@ func (a *app) skillsSide(c *ui.Context) {
 
 // skillsPage is 技能: its head, the page and, at the right, what is
 // chosen.
-func (a *app) skillsPage(c *ui.Context) {
-	ui.Row(c.Key("skills-page")).Grow(1).Basis(0).MinWidth(0).AlignItems(ui.Stretch).Label("技能").Children(func() {
-		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
-			ui.Scroll(c.Key("skills-scroll")).Grow(1).Basis(0).MinHeight(0).Children(func() {
-				pageColumn(c, "skills-column", false).MaxWidth(1036).Padding(0, pagePad(), 40).Gap(6).Children(func() {
+func (a *app) skillsPage() {
+	ui.Row().Key("skills-page").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Align(style.Stretch)).Label("技能").Children(func() {
+		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+			scrollView().Key("skills-scroll").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
+				pageColumn("skills-column", false).Style(style.MaxWidth(1036), style.Gap(6)).Style(style.Padding(0, pagePad(), 40)).Children(func() {
 					sub := ""
 					var fs []figure
 					if r := a.skills.report; r != nil {
@@ -576,81 +578,78 @@ func (a *app) skillsPage(c *ui.Context) {
 							fs = append(fs, figure{r.Load(tl.ID), "字 · " + tl.Name + " 每次会话先读"})
 						}
 					}
-					pageHead(c, "skills-head", "AI 技能", sub, fs, func() {
-						if busyClicked(busyKey(c, "重新扫描", "再看一遍各个工具的技能目录", a.skills.busy, true, false), a.skills.busy, true) {
+					pageHead("skills-head", "AI 技能", sub, fs, func() {
+						busyClick(busyKey("重新扫描", "再看一遍各个工具的技能目录", a.skills.busy, true, false), a.skills.busy, true, func() {
 							a.later(func() {
 								a.skills.say = true // said when the scan is in (skillsRescan)
 								a.skillsRescan()
 							})
-						}
+						})
 					})
-					a.skillsView(c)
+					a.skillsView()
 				})
 			})
 		})
-		a.skillsSheet(c)
+		a.skillsSheet()
 	})
 }
 
 // skillsView is the page under its head.
-func (a *app) skillsView(c *ui.Context) {
-	t := c.Theme()
+func (a *app) skillsView() {
 	r := a.skills.report
 	if r == nil {
 		if !a.skills.busy {
 			a.later(a.skillsRescan)
 		}
-		skeleton(c, "skills", 0.7, 0.5, 0.9, 0.6, 0.8, 0.4)
+		skeleton("skills", 0.7, 0.5, 0.9, 0.6, 0.8, 0.4)
 		return
 	}
 	// Where the one copy is, a line.
-	ui.Row(c.Key("skills-store")).Gap(4).AlignItems(ui.Center).FillWidth().Children(func() {
-		ui.Text(c, "技能只存一份，在 "+tildePath(a.skills.env.Store, a.skills.env.Home)+"：Codex 直接读，其他工具用链接。").
-			FontSize(textCaption).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0)
-		if textLink(c, revealWord(), revealWord()+"技能的目录").Clicked() {
+	ui.Row().Key("skills-store").Style(style.Gap(4), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+		ui.Text("技能只存一份，在 "+tildePath(a.skills.env.Store, a.skills.env.Home)+"：Codex 直接读，其他工具用链接。").
+			Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+		textLink(revealWord(), revealWord()+"技能的目录").OnClick(func() {
 			if isDir(a.skills.env.Store) {
 				a.plat.ShowInFolder(a.skills.env.Store)
 			} else {
 				a.tell("还没有收进来的技能")
 			}
-		}
+		})
 	})
-	a.skillsSuggest(c)
+	a.skillsSuggest()
 	// What narrows the page, with its ✕, and the words looked for.
-	ui.Row(c.Key("skills-filters")).Gap(6).GapY(6).Wrap().AlignItems(ui.Center).FillWidth().Margin(10, 0, 2).Children(func() {
+	ui.Row().Key("skills-filters").Style(style.Gap(6), style.GapY(6), style.Wrap(true), style.Align(style.Center), style.Width(style.Fill)).Style(style.Margin(10, 0, 2)).Children(func() {
 		if a.skills.side != "" {
 			name := map[string]string{"needs": "要处理", "unused": "30 天没用过", "global": "全局", "plugin": "插件带的", "bundled": "工具自带的", "others": "别的电脑上的"}[a.skills.side]
-			if filterChip(c, name) {
-				a.skills.side = ""
-			}
+			filterChip(name, func() { a.skills.side = "" })
 		}
-		if tl, ok := r.Tool(a.skills.tool); ok && filterChip(c, tl.Name) {
-			a.skills.tool = ""
+		if tl, ok := r.Tool(a.skills.tool); ok {
+			filterChip(tl.Name, func() { a.skills.tool = "" })
 		}
-		ui.Spacer(c)
-		searchBox(c, "skills-find", &a.skills.find, "找技能", "找技能", "按名字和说明找", 180)
+		ui.Spacer()
+		searchBox("skills-find", &a.skills.find, "找技能", "找技能", "按名字和说明找", 180)
 	})
 	shown := a.skillsShown()
 	if len(shown) == 0 {
 		switch {
 		case strings.TrimSpace(a.skills.find) != "":
-			emptyState(c, "skills-found", "search", "没有找到", "没有名字或说明里含「"+strings.TrimSpace(a.skills.find)+"」的技能。", func() {
-				if textKey(c, "清除搜索", "清除搜索", "").Clicked() {
+			emptyState("skills-found", "search", "没有找到", "没有名字或说明里含「"+strings.TrimSpace(a.skills.find)+"」的技能。", func() {
+				textKey("清除搜索", "清除搜索", "").OnClick(func() {
 					a.skills.find = ""
-				}
+				})
 			})
 		case len(r.Tools) == 0:
-			emptyState(c, "skills-none", "puzzle", "没有找到 AI 编程工具", "装上 Claude Code、Codex、Grok Build 这类工具后，它们的技能会出现在这里。", nil)
+			emptyState("skills-none", "puzzle", "没有找到 AI 编程工具", "装上 Claude Code、Codex、Grok Build 这类工具后，它们的技能会出现在这里。", nil)
 		case a.skills.side == "" && a.skills.tool == "":
-			emptyState(c, "skills-none", "puzzle", "还没有技能", "技能是一个带 SKILL.md 的文件夹，放在工具的 skills 目录里，比如 ~/.claude/skills。", nil)
+			emptyState("skills-none", "puzzle", "还没有技能", "技能是一个带 SKILL.md 的文件夹，放在工具的 skills 目录里，比如 ~/.claude/skills。", nil)
 		case a.skills.side == "needs":
-			emptyState(c, "skills-none", "circle-check", "都好好的", "没有要处理的技能。", nil)
+			emptyState("skills-none", "circle-check", "都好好的", "没有要处理的技能。", nil)
 		default:
-			emptyState(c, "skills-none", "puzzle", "这里没有技能", "换一个工具或范围看看。", nil)
+			emptyState("skills-none", "puzzle", "这里没有技能", "换一个工具或范围看看。", nil)
 		}
 		return
 	}
-	a.skillsTable(c, shown)
+	a.skillsTable(shown)
 }
 
 // tildePath is p with the home as ~.

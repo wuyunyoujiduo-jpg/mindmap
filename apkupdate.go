@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/apkinstall"
 )
@@ -291,49 +292,50 @@ func (a *app) apkJob(now time.Time) (jobCard, bool) {
 
 // apkUpdateView is the window that says a newer version is out, and what
 // is new in it; or that the app is to be let install it.
-func (a *app) apkUpdateView(c *ui.Context) {
+func (a *app) apkUpdateView() {
+	c := ui.Current()
 	r := a.apk.offer
 	if !a.apk.open || r == nil {
 		return
 	}
 	t := c.Theme()
-	_, h := c.Size()
-	modal(c, "apk-update", &a.apk.open, func() {
-		ui.Column(c).Width(modalRoom(c, "apk-update", 420)).Gap(14).Children(func() {
+	_, h := winSize(c)
+	modal("apk-update", &a.apk.open, func() {
+		ui.Column().Style(s.Width(modalRoom("apk-update", 420)), s.Gap(14)).Children(func() {
 			if a.apk.allow {
-				ui.Text(c, "允许 MyMind 安装更新").FontSize(textTitle).FontWeight(700)
-				ui.Text(c, "安卓要先允许 MyMind「安装未知应用」，只用允许这一次。在打开的设置里打开开关，再回到 MyMind，就会接着安装 "+r.Version+"。").
-					FontSize(textBody).TextColor(ink2(t)).LineHeight(1.5).Wrap()
-				ui.Row(c).Gap(10).Justify(ui.End).FillWidth().Children(func() {
-					if button(c, "以后再说").Clicked() {
+				ui.Text("允许 MyMind 安装更新").Style(s.FontSize(textTitle), s.FontWeight(700))
+				ui.Text("安卓要先允许 MyMind「安装未知应用」，只用允许这一次。在打开的设置里打开开关，再回到 MyMind，就会接着安装 "+r.Version+"。").
+					Style(s.FontSize(textBody), s.TextColor(ink2(t)), s.LineHeight(1.5))
+				ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
+					button("以后再说").OnClick(func() {
 						a.apk.open = false
-					}
-					if accentButton(c, "去允许", "打开系统设置，允许 MyMind 安装应用").Clicked() {
+					})
+					accentButton("去允许", "打开系统设置，允许 MyMind 安装应用").OnClick(func() {
 						if err := a.installer.AllowInstall(); err != nil {
 							a.tell("没能打开系统设置：" + err.Error())
 						}
-					}
+					})
 				})
 				return
 			}
-			ui.Text(c, "MyMind "+r.Version+" 可以更新了").FontSize(textTitle).FontWeight(700)
-			ui.Text(c, "现在是 "+version).FontSize(textSmall).TextColor(t.TextMuted)
+			ui.Text("MyMind "+r.Version+" 可以更新了").Style(s.FontSize(textTitle), s.FontWeight(700))
+			ui.Text("现在是 "+version).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted))
 			if notes := strings.TrimSpace(strings.ReplaceAll(r.Notes, "**", "")); notes != "" { // CHANGELOG.md's, its bold dropped
-				ui.Scroll(c.Key("apk-notes")).MaxHeight(max(h*0.45, 160)).FillWidth().Children(func() {
-					ui.Text(c, notes).FontSize(textBody).LineHeight(1.55).Wrap()
+				scrollView().Key("apk-notes").Style(s.MaxHeight(max(h*0.45, 160)), s.Width(s.Fill)).Children(func() {
+					ui.Text(notes).Style(s.FontSize(textBody), s.LineHeight(1.55))
 				})
 			}
-			ui.Row(c).Gap(10).Justify(ui.End).FillWidth().Children(func() {
-				if button(c, "以后再说").Clicked() {
+			ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
+				button("以后再说").OnClick(func() {
 					a.apk.open = false
-				}
+				})
 				label := "更新"
 				if r.Size > 0 {
 					label = fmt.Sprintf("更新（%.0f MB）", float64(r.Size)/1e6)
 				}
-				if accentButton(c, label, "下载新版本的安装包").Clicked() {
+				accentButton(label, "下载新版本的安装包").OnClick(func() {
 					a.later(a.apkDownload)
-				}
+				})
 			})
 		})
 	})
@@ -341,16 +343,16 @@ func (a *app) apkUpdateView(c *ui.Context) {
 
 // apkSettings is the version's part of the settings on a phone: a look
 // for a newer version now, and whether to look by itself.
-func (a *app) apkSettings(c *ui.Context) {
-	rowsField(c, "版本", "有新版本时下载安装包，在系统的窗口里点「安装」就更新好了，导图和收集都还在。", func() {
-		setRow(c, appName+" "+version, "", func() {
-			if busyClicked(busyKey(c, "检查更新…", "看看有没有新版本", a.apk.checking, !a.apk.busy, false), a.apk.checking, !a.apk.busy) {
+func (a *app) apkSettings() {
+	rowsField("版本", "有新版本时下载安装包，在系统的窗口里点「安装」就更新好了，导图和收集都还在。", func() {
+		setRow(appName+" "+version, "", func() {
+			busyClick(busyKey("检查更新…", "看看有没有新版本", a.apk.checking, !a.apk.busy, false), a.apk.checking, !a.apk.busy, func() {
 				a.apkCheck(true)
-			}
+			})
 		})
-		setLine(c)
+		setLine()
 		auto := !a.cfg.NoApkCheck
-		switchRow(c, &auto, "自动检查更新", "每天看一次；有新版本时说更新了什么，点「更新」才下载", func() {
+		switchRow(&auto, "自动检查更新", "每天看一次；有新版本时说更新了什么，点「更新」才下载", func() {
 			a.cfg.NoApkCheck = !auto
 			a.cfg.save()
 		})

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -126,30 +127,30 @@ func (a *app) openAttachment(f model.Attachment) {
 }
 
 // filesSection is the attachments part of the node panel.
-func (a *app) filesSection(c *ui.Context, n *model.Node) {
-	t := c.Theme()
-	ui.Field(c, "附件", func() {
-		ui.Column(c).Gap(6).Children(func() {
+func (a *app) filesSection(n *model.Node) {
+	ui.Field("附件", func() {
+		ui.Column().Style(s.Gap(6)).Children(func() {
 			for _, f := range n.Files {
-				ui.Row(c.Key("file:"+f.File)).Gap(6).AlignItems(ui.Center).Padding(3, 6).Radius(6).
-					Background(t.Surface).Border(1, t.Border).Children(func() {
-					open := ui.Row(c).Gap(6).Grow(1).Basis(0).MinWidth(0).Cursor(ui.CursorPointer).Label("打开 " + f.Name).Tooltip("用默认程序打开")
-					if open.Clicked() {
+				ui.Row().Key("file:"+f.File).Style(s.Gap(6), s.Align(s.Center), s.Padding(3, 6), s.Radius(6), s.Background(s.Palette.
+					Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
+					Border)).Children(func() {
+					open := ui.Row().Style(s.Gap(6), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Cursor(s.CursorPointer)).Label("打开 " + f.Name).Tooltip("用默认程序打开")
+					open.OnClick(func() {
 						f := f
 						a.later(func() { a.openAttachment(f) })
-					}
-					open.Children(func() {
-						ui.Text(c, "📎").FontSize(12)
-						ui.Text(c, f.Name).FontSize(12).TextColor(t.Accent).MaxLines(1)
 					})
-					if iconButton(c, iconClose, "删除附件", "删除附件", 22, true).Clicked() {
+					open.Children(func() {
+						ui.Text("📎").Style(s.FontSize(12))
+						ui.Text(f.Name).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
+					})
+					iconButton(iconClose, "删除附件", "删除附件", 22, true).OnClick(func() {
 						file := f.File
 						a.later(func() { a.removeFile(n, file) })
-					}
+					})
 				})
 			}
-			ui.Row(c).Margin(0, 0, 0, -8).Gap(2).AlignItems(ui.Center).Children(func() {
-				if ghostButton(c, "添加附件…", "选择要附加到主题的文件").Clicked() {
+			ui.Row().Style(s.Margin(0, 0, 0, -8), s.Gap(2), s.Align(s.Center)).Children(func() {
+				ghostButton("添加附件…", "选择要附加到主题的文件").OnClick(func() {
 					id := n.ID
 					a.plat.OpenFile("选择要附加的文件", nil, func(path string) {
 						if node, _ := a.doc.Find(id); node != nil && path != "" {
@@ -158,9 +159,9 @@ func (a *app) filesSection(c *ui.Context, n *model.Node) {
 							}
 						}
 					})
-				}
+				})
 				if len(n.Files) == 0 {
-					ui.Text(c, "或把文件拖到主题上").FontSize(11).TextColor(t.TextMuted)
+					ui.Text("或把文件拖到主题上").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 				}
 			})
 		})

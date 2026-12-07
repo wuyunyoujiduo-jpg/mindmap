@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -29,7 +30,8 @@ var waits = map[string]*waitState{}
 // waitShown tells whether the wait named key shows: not before it has
 // lasted waitDelay, and then for waitHold at least, though it be over.
 // The one helper every spinner, skeleton and card goes through.
-func waitShown(c *ui.Context, key string, busy bool) bool {
+func waitShown(key string, busy bool) bool {
+	c := ui.Current()
 	if motionOff {
 		return busy // the tests look at where things end
 	}
@@ -42,7 +44,7 @@ func waitShown(c *ui.Context, key string, busy bool) bool {
 		}
 		if s.shown.IsZero() {
 			if wait := waitDelay - now.Sub(s.since); wait > 0 {
-				c.After(wait)
+				wake(c, wait)
 				return false
 			}
 			s.shown = now
@@ -54,7 +56,7 @@ func waitShown(c *ui.Context, key string, busy bool) bool {
 	}
 	if !s.shown.IsZero() {
 		if left := waitHold - now.Sub(s.shown); left > 0 {
-			c.After(left)
+			wake(c, left)
 			return true
 		}
 	}
@@ -73,54 +75,60 @@ func waitSince(key string) (time.Time, bool) {
 // busyKey is a key that starts something to wait for: while it waits its
 // words stay, fainter, with a spinner over them, its width as it was, and
 // a second press does nothing. primary is the key that acts, in the accent.
-func busyKey(c *ui.Context, text, tip string, busy, enabled, primary bool) ui.Element {
+func busyKey(text, tip string, busy, enabled, primary bool) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	shown := waitShown(c, "key:"+text, busy)
-	b := ui.Box(c.Key("busy:"+text)).Height(30).Padding(0, 14).Radius(radiusPill).Center().Shrink(0).
+	shown := waitShown("key:"+text, busy)
+	b := ui.Box().Key("busy:"+text).Style(style.Height(30), style.Padding(0, 14), style.Radius(radiusPill), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).
 		Label(text).Tooltip(tip)
 	hoverLook(b)
-	ink := t.Text
+	ink := style.Palette.Text
 	switch {
 	case primary && (enabled || busy):
-		b.Background(t.Accent)
-		ink = t.AccentText
-		if b.Hovered() && !busy {
-			b.Background(t.AccentHover)
+		b.Style(style.Background(style.Palette.Accent))
+		ink = style.Palette.AccentText
+		if !busy {
+			b.Style(style.Hover(style.Background(style.Palette.AccentHover)))
 		}
 	case primary:
-		b.Background(t.Accent.Alpha(0.32))
-		ink = t.AccentText
+		b.Style(style.Background(style.Palette.Accent.Alpha(0.32)))
+		ink = style.Palette.AccentText
 	default:
-		b.Background(t.Text.Alpha(0.06))
-		if b.Hovered() && enabled && !busy {
-			b.Background(t.Text.Alpha(0.1))
+		b.Style(style.Background(style.Palette.Text.Alpha(0.06)))
+		if enabled && !busy {
+			b.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.1))))
 		}
 		if !enabled && !busy {
 			ink = faint(t)
 		}
 	}
 	if enabled && !busy {
-		b.Cursor(ui.CursorPointer)
+		b.Style(style.Cursor(style.CursorPointer))
 		press(b, 0.97)
 	}
 	b.Children(func() {
-		txt := ui.Text(c, text).FontSize(textSmall).TextColor(ink).NoWrap().PassThrough()
+		txt := ui.Text(text).Style(style.FontSize(textSmall), style.TextColor(ink), style.NoWrap(true)).PassThrough(true)
 		if primary {
-			txt.FontWeight(700)
+			txt.Style(style.FontWeight(700))
 		}
 		if shown {
-			txt.TextColor(ink.Alpha(0.25))
-			ui.Box(c.Key("spin")).Absolute().Top(0).Right(0).Bottom(0).Left(0).Center().PassThrough().Children(func() {
-				ui.Spinner(c).Size(13, 13)
+			txt.Style(style.TextColor(ink.Alpha(0.25)))
+			ui.Box().Key("spin").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
+				ui.Spinner().Style(style.Width(13), style.Height(13))
 			})
 		}
 	})
 	return b
 }
 
-// busyClicked tells whether a busyKey was pressed and may act.
-func busyClicked(b ui.Element, busy, enabled bool) bool {
-	return enabled && !busy && b.Clicked()
+// busyClick runs fn as a busyKey is clicked, when it may act.
+func busyClick(b ui.Element, busy, enabled bool, fn func()) ui.Element {
+	return b.OnClick(func() {
+		if enabled && !busy {
+			fn()
+			touch()
+		}
+	})
 }
 
 // A jobCard is long work shown at the window's foot on the right: what it is, how
@@ -157,11 +165,12 @@ func timeLeft(now, since time.Time, frac float32) string {
 // jobsView shows the long work going on, and what was just done, as cards
 // at the window's foot on the right, over whatever page shows and taking
 // no room from it (under the top row they lay over a page's keys).
-func (a *app) jobsView(c *ui.Context) {
+func (a *app) jobsView() {
+	c := ui.Current()
 	t := c.Theme()
 	var cards []jobCard
 	for _, j := range a.jobs() {
-		if j.done || waitShown(c, "job:"+j.key, true) {
+		if j.done || waitShown("job:"+j.key, true) {
 			cards = append(cards, j)
 		} else {
 			_ = j
@@ -175,7 +184,7 @@ func (a *app) jobsView(c *ui.Context) {
 	if len(cards) == 0 {
 		return
 	}
-	w, _ := c.Size()
+	w, _ := winSize(c)
 	// At the window's foot on the right, where nothing of a page is
 	// pressed: under the top row they lay over a page's own keys. Beside
 	// the AI's window when that is open there.
@@ -187,43 +196,40 @@ func (a *app) jobsView(c *ui.Context) {
 	if !a.libOpen { // a map shows: over its canvas's bar and its sheets' row, not on them
 		foot = 104
 	}
-	ui.Column(c.Key("jobs")).Absolute().Bottom(foot).Right(right).Width(min(332, w-28)).Gap(8).ZIndex(24).Children(func() {
+	ui.Column().Key("jobs").Style(style.Position(style.Absolute), style.Bottom(foot), style.Right(right), style.Width(min(332, w-28)), style.Gap(8), style.ZIndex(24)).Children(func() {
 		for _, j := range cards {
-			card := lifted(ui.Row(c.Key("job:"+j.key)).Padding(12, 14, 12, 12).Gap(12).Radius(16).AlignItems(ui.Center).FillWidth().
-				Background(cardColor(t)).Label(j.title), t).
-				Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 24, Scale: 0.96},
-					Exit: &ui.Motion{Scale: 0.96}, ExitDuration: motionQuick})
-			hover := card.Hovered()
+			card := lifted(ui.Row().Key("job:"+j.key).Style(style.Padding(12, 14, 12, 12), style.Gap(12), style.Radius(16), style.Align(style.Center), style.Width(style.Fill), style.Background(cardColor(t))).Label(j.title), t)
+			hover := hovered(card)
 			if j.open != nil {
-				card.Cursor(ui.CursorPointer)
-				if card.Clicked() {
+				card.Style(style.Cursor(style.CursorPointer))
+				card.OnClick(func() {
 					a.later(j.open)
-				}
+					touch()
+				})
 			}
 			card.Children(func() {
 				// Its tile: the work's icon, or, done, a check on green.
-				tile := ui.Box(c).Size(34, 34).Radius(10).Center().Shrink(0).Background(t.Accent.Alpha(0.1)).Transition(easeLook)
+				tile := ui.Box().Style(style.Width(34), style.Height(34)).Style(style.Radius(10), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(style.Palette.Accent.Alpha(0.1))).Style(easeLook)
 				switch {
 				case j.failed:
-					tile.Background(t.Danger.Alpha(0.12)).Children(func() { glyph(c, iconClose, 15, t.Danger) })
+					tile.Style(style.Background(style.Palette.Danger.Alpha(0.12))).Children(func() { glyph(iconClose, 15, style.Palette.Danger) })
 				case j.done:
-					tile.Background(t.Success).Children(func() { glyph(c, iconCheck, 17, ui.Hex("#FFFFFF")) })
+					tile.Style(style.Background(style.Palette.Success)).Children(func() { glyph(iconCheck, 17, style.Hex("#FFFFFF")) })
 				default:
-					tile.Children(func() { kubaiIcon(c, j.icon, 24, true) })
+					tile.Children(func() { kubaiIcon(j.icon, 24, true) })
 				}
-				ui.Column(c).Gap(3).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(func() {
-					ui.Text(c, j.title).FontSize(textSmall).FontWeight(700).SingleLine()
+				ui.Column().Style(style.Gap(3), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+					ui.Text(j.title).Style(style.FontSize(textSmall), style.FontWeight(700), style.SingleLine(true))
 					if j.line != "" {
-						col := t.TextMuted
+						col := style.Palette.TextMuted
 						if j.failed {
-							col = t.Danger
+							col = style.Palette.Danger
 						}
-						ui.Text(c, j.line).FontSize(textCaption).TextColor(col).FontFeatures("tnum").MaxLines(2)
+						ui.Text(j.line).Style(style.FontSize(textCaption), style.TextColor(col), style.FontFeatures("tnum"), style.MaxLines(2))
 					}
 					if !j.done && j.frac >= 0 {
-						ui.Box(c).Height(4).FillWidth().Radius(2).Margin(4, 0, 0).Background(t.Accent.Alpha(0.12)).Children(func() {
-							ui.Box(c).Height(4).WidthPercent(max(min(j.frac, 1), 0.02) * 100).Radius(2).Background(t.Accent).
-								Transition(ui.ElementTransition{Duration: motionSlow, Ease: easeDetent, Width: true})
+						ui.Box().Style(style.Height(4), style.Width(style.Fill), style.Radius(2), style.Background(style.Palette.Accent.Alpha(0.12))).Style(style.Margin(4, 0, 0)).Children(func() {
+							ui.Box().Style(style.Height(4), style.Width(style.Percent(max(min(j.frac, 1), 0.02)*100)), style.Radius(2), style.Background(style.Palette.Accent), ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: motionSlow, Ease: easeDetent}, Width: true}))
 						})
 					}
 				})
@@ -233,9 +239,10 @@ func (a *app) jobsView(c *ui.Context) {
 					end, tip = j.close, "关闭"
 				}
 				if end != nil && (hover || j.done) {
-					if iconButton(c, iconClose, tip+" "+j.title, tip, 24, true).Clicked() {
+					iconButton(iconClose, tip+" "+j.title, tip, 24, true).OnClick(func() {
 						a.later(end)
-					}
+						touch()
+					})
 				}
 			})
 		}
@@ -254,22 +261,23 @@ func hasJob(js []jobCard, key string) bool {
 // stageLines says what a wait that cannot be counted is doing: the steps
 // done, each with a check, the one going on with a spinner; and, once it
 // has lasted long, that it takes longer than usual.
-func stageLines(c *ui.Context, key string, done []string, doing string) {
+func stageLines(key string, done []string, doing string) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Column(c.Key("stages:"+key)).Gap(6).Padding(6, 4).FillWidth().Label("进行中").Children(func() {
+	ui.Column().Key("stages:"+key).Style(style.Gap(6), style.Padding(6, 4), style.Width(style.Fill)).Label("进行中").Children(func() {
 		for i, s := range done {
-			ui.Row(c.Key(i)).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Size(14, 14).Center().Shrink(0).Children(func() { glyph(c, iconCheck, 12, t.Success) })
-				ui.Text(c, s).FontSize(textSmall).TextColor(t.TextMuted)
+			ui.Row().Key(i).Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Box().Style(style.Width(14), style.Height(14)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() { glyph(iconCheck, 12, style.Palette.Success) })
+				ui.Text(s).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))
 			})
 		}
-		ui.Row(c.Key("doing")).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(14, 14).Center().Shrink(0).Children(func() { ui.Spinner(c).Size(12, 12) })
-			ui.Text(c, doing).FontSize(textSmall)
+		ui.Row().Key("doing").Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(14), style.Height(14)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() { ui.Spinner().Style(style.Width(12), style.Height(12)) })
+			ui.Text(doing).Style(style.FontSize(textSmall))
 		})
-		waitShown(c, "stage:"+key, true)
+		waitShown("stage:"+key, true)
 		if since, ok := waitSince("stage:" + key); ok && time.Since(since) > waitLong {
-			ui.Text(c, "比平时久一些。可以先做别的，好了会在这里显示。").FontSize(textCaption).TextColor(faint(t)).Margin(0, 0, 0, 22)
+			ui.Text("比平时久一些。可以先做别的，好了会在这里显示。").Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.Margin(0, 0, 0, 22))
 		}
 	})
 }
@@ -357,32 +365,28 @@ func (a *app) copying(name string) (done func()) {
 // its middle, told by its flat edge as all that floats; a check on a green
 // tile before its words (a cross on red for what failed), and after them
 // the key of what is next with it, as 撤销.
-func toastLook(c *ui.Context) {
+func toastLook() {
+	c := ui.Current()
 	t := c.Theme()
-	ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
-		viewport.Padding(0, 16, 22).AlignItems(ui.Center).Gap(8)
-		for _, one := range toasts {
-			toast := ui.ToastBase(c, one)
-			lifted(toast.Root.Row().Gap(10).Padding(7, 14, 7, 8).Radius(14).AlignItems(ui.Center).Background(cardColor(t)), t)
-			toast.Root.Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 10, Scale: 0.97},
-				Exit: &ui.Motion{Scale: 0.97}, ExitDuration: motionMedium})
-			toast.Root.Children(func() {
-				tile := ui.Box(c).Size(24, 24).Radius(8).Center().Shrink(0)
-				if one.Type == "error" {
-					tile.Background(t.Danger.Alpha(0.14)).Children(func() { glyph(c, iconClose, 12, t.Danger) })
-				} else {
-					tile.Background(t.Success.Alpha(0.16)).Children(func() { glyph(c, iconCheck, 13, t.Success) })
-				}
-				ui.Text(c, one.Title).FontSize(textSmall).MaxWidth(420).MaxLines(2)
-				if one.Action != "" {
-					act := toast.ActionButton().Height(26).Padding(0, 10).Radius(radiusSmall).Center().Cursor(ui.CursorPointer).
-						Background(t.Accent.Alpha(0.1))
-					hoverLook(act)
-					if act.Hovered() {
-						act.Background(t.Accent.Alpha(0.18))
-					}
-					act.Children(func() { ui.Text(c, one.Action).FontSize(textSmall).FontWeight(700).TextColor(t.Accent).NoWrap() })
-				}
+	ui.ToastViewportBase(func(viewport ui.Element) {
+		viewport.Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, 16, 22), style.Align(style.Center), style.Gap(8)).PassThrough(true) // the toasts take the pointer, not the band they stand in
+	}, func(toast ui.ToastParts) {
+		one := toast.Toast
+		lifted(toast.Root.Style(style.Direction(style.Horizontal), style.Gap(10), style.Padding(7, 14, 7, 8), style.Radius(14), style.Align(style.Center), style.Background(cardColor(t))), t)
+		tile := ui.Box().Style(style.Width(24), style.Height(24)).Style(style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true))
+		if one.Type == "error" {
+			tile.Style(style.Background(style.Palette.Danger.Alpha(0.14))).Children(func() { glyph(iconClose, 12, style.Palette.Danger) })
+		} else {
+			tile.Style(style.Background(style.Palette.Success.Alpha(0.16))).Children(func() { glyph(iconCheck, 13, style.Palette.Success) })
+		}
+		ui.Text(one.Title).Style(style.FontSize(textSmall), style.MaxWidth(420), style.MaxLines(2))
+		if one.Action != "" {
+			act := toast.ActionButton().Style(style.Height(26)).Style(style.Padding(0, 10)).Style(style.Radius(radiusSmall)).Style(style.Align(style.Center), style.Justify(style.Center)).Style(style.Cursor(style.CursorPointer)).
+				Style(style.Background(style.Palette.Accent.Alpha(0.1)))
+			hoverLook(act)
+			act.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.18))))
+			act.Children(func() {
+				ui.Text(one.Action).Style(style.FontSize(textSmall), style.FontWeight(700), style.TextColor(style.Palette.Accent), style.NoWrap(true))
 			})
 		}
 	})

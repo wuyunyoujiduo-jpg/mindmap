@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -279,49 +280,51 @@ func (a *app) backlinks(id string) []backlink {
 }
 
 // linksSection is the links part of the node panel.
-func (a *app) linksSection(c *ui.Context, n *model.Node) {
-	t := c.Theme()
-	ui.Field(c, "链接", func() {
-		ui.Column(c).Gap(6).Children(func() {
+func (a *app) linksSection(n *model.Node) {
+	ui.Field("链接", func() {
+		ui.Column().Style(s.Gap(6)).Children(func() {
 			for i, l := range n.Links {
 				icon, label := a.linkLabel(l)
 				gone := strings.HasPrefix(label, "（")
-				row := ui.Row(c.Key(fmt.Sprint("link", i))).Gap(6).AlignItems(ui.Center).Padding(3, 6).Radius(6).
-					Background(t.Surface).Border(1, t.Border)
+				row := ui.Row().Key(fmt.Sprint("link", i)).Style(s.Gap(6), s.Align(s.Center), s.Padding(3, 6), s.Radius(6), s.Background(s.Palette.
+					Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
+					Border))
 				if gone {
-					row.Border(1, t.Danger.Alpha(0.5)).Tooltip("链接的资料、主题或技能已不存在，可以删掉这个链接")
+					row.Style(s.BorderWidth(1), s.BorderColor(s.Palette.Danger.Alpha(0.5))).Tooltip("链接的资料、主题或技能已不存在，可以删掉这个链接")
 				}
 				row.Children(func() {
-					open := ui.Row(c).Gap(6).Grow(1).Basis(0).MinWidth(0).Cursor(ui.CursorPointer).Tooltip(l).Label("打开 " + label)
-					if open.Clicked() {
+					open := ui.Row().Style(s.Gap(6), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Cursor(s.CursorPointer)).Tooltip(l).Label("打开 " + label)
+					open.OnClick(func() {
 						link := l
 						a.later(func() { a.openLink(link) })
-					}
+					})
 					open.Children(func() {
 						if icon != "" {
-							ui.Text(c, icon).FontSize(12).Shrink(0)
+							ui.Text(icon).Style(s.FontSize(12), s.NoShrink(true))
 						} else {
-							ui.Text(c, "GH").FontSize(10).Bold().TextColor(t.TextMuted).Shrink(0)
+							ui.Text("GH").Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
 						}
-						col := t.Accent
+						col := s.Palette.Accent
 						if gone {
-							col = t.Danger
+							col = s.Palette.Danger
 						}
-						ui.Text(c, label).FontSize(12).TextColor(col).MaxLines(1)
+						ui.Text(label).Style(s.FontSize(12), s.TextColor(col), s.MaxLines(1))
 					})
-					if iconButton(c, iconClose, "删除链接", "删除链接", 22, true).Clicked() {
+					iconButton(iconClose, "删除链接", "删除链接", 22, true).OnClick(func() {
 						link := l
 						a.later(func() { a.removeLink(n, link) })
-					}
+					})
 				})
 			}
-			in := ui.TextInput(c.Key("new-link"), &a.linkDraft).Placeholder("粘贴网址或文件路径").Tooltip("网址、文件或文件夹的路径（可带 :行号），回车添加").FontSize(12).Label("添加链接")
-			if in.Submitted() && strings.TrimSpace(a.linkDraft) != "" {
-				a.addLink(n, a.linkDraft)
-				a.linkDraft = ""
-			}
-			ui.Row(c).Margin(0, 0, 0, -8).Gap(2).Wrap().Children(func() {
-				if ghostButton(c, "选择文件…", "链接到一个文件").Clicked() {
+			textInput(&a.linkDraft).Placeholder("粘贴网址或文件路径").OnSubmit(func() {
+				defer touch()
+				if draft := typedText(&a.linkDraft); strings.TrimSpace(draft) != "" {
+					a.addLink(n, draft)
+					a.linkDraft = ""
+				}
+			}).Key("new-link").Tooltip("网址、文件或文件夹的路径（可带 :行号），回车添加").Style(s.FontSize(12)).Label("添加链接")
+			ui.Row().Style(s.Margin(0, 0, 0, -8), s.Gap(2), s.Wrap(true)).Children(func() {
+				ghostButton("选择文件…", "链接到一个文件").OnClick(func() {
 					id := n.ID
 					a.plat.OpenFile("选择要链接的文件", nil, func(path string) {
 						if node, _ := a.doc.Find(id); node != nil && path != "" {
@@ -331,37 +334,43 @@ func (a *app) linksSection(c *ui.Context, n *model.Node) {
 							a.addLink(node, path)
 						}
 					})
-				}
-				if ghostButton(c, "链接到主题…", "链接到这张导图里的主题").Clicked() {
+				})
+				ghostButton("链接到主题…", "链接到这张导图里的主题").OnClick(func() {
 					a.linkFrom = n.ID
 					a.openPalette(paletteLink)
+				})
+				if len(a.lib.Clips) > 0 {
+					ghostButton("链接到资料…", "链接到收集里的一条").OnClick(func() {
+						defer touch()
+						a.linkFrom = n.ID
+						a.openPalette(paletteClip)
+					})
 				}
-				if len(a.lib.Clips) > 0 && ghostButton(c, "链接到资料…", "链接到收集里的一条").Clicked() {
-					a.linkFrom = n.ID
-					a.openPalette(paletteClip)
-				}
-				if a.skillsToLink() && ghostButton(c, "链接到技能…", "引用一个 AI 技能：做这件事时用它").Clicked() {
-					a.linkFrom = n.ID
-					a.openPalette(paletteSkill)
+				if a.skillsToLink() {
+					ghostButton("链接到技能…", "引用一个 AI 技能：做这件事时用它").OnClick(func() {
+						defer touch()
+						a.linkFrom = n.ID
+						a.openPalette(paletteSkill)
+					})
 				}
 			})
 			if back := a.backlinks(n.ID); len(back) > 0 {
-				ui.Text(c, fmt.Sprintf("被 %d 处链接", len(back))).FontSize(11).TextColor(t.TextMuted).Margin(4, 0, 0)
+				ui.Textf("被 %d 处链接", len(back)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted)).Style(s.Margin(4, 0, 0))
 				for i, b := range back {
-					row := ui.Row(c.Key(fmt.Sprint("back", i))).Gap(6).Cursor(ui.CursorPointer).Label("前往 " + b.title).MinHeight(fingerRow()).AlignItems(ui.Center)
-					if row.Clicked() {
+					row := ui.Row().Key(fmt.Sprint("back", i)).Style(s.Gap(6), s.Cursor(s.CursorPointer), s.MinHeight(fingerRow()), s.Align(s.Center)).Label("前往 " + b.title)
+					row.OnClick(func() {
 						b := b
 						a.later(func() { a.goToBacklink(b) })
-					}
+					})
 					row.Children(func() {
-						ui.Text(c, "↩").FontSize(12).TextColor(t.TextMuted)
+						ui.Text("↩").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 						title := b.title
 						if b.clip != "" {
 							title = "收集 › " + title
 						} else if b.path != a.path {
 							title = mapName(b.path) + " › " + title
 						}
-						ui.Text(c, title).FontSize(12).TextColor(t.Accent).MaxLines(1)
+						ui.Text(title).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
 					})
 				}
 			}
@@ -371,46 +380,48 @@ func (a *app) linksSection(c *ui.Context, n *model.Node) {
 
 // projectSection sets the folder of the project's code and the editor
 // that opens its files.
-func (a *app) projectSection(c *ui.Context) {
-	t := c.Theme()
+func (a *app) projectSection() {
 	// Which map these are of: its dot and its name.
 	col := a.mapColor(a.path)
-	ui.Row(c.Key("which-map")).Gap(8).AlignItems(ui.Center).Padding(0, 6).Children(func() {
-		mapDot(c, col, 9)
-		ui.Text(c, mapName(a.path)).FontSize(textBody).FontWeight(700).SingleLine()
-		ui.Text(c, "这里的设置只属于这张导图").FontSize(textSmall).TextColor(t.TextMuted).NoWrap()
+	ui.Row().Key("which-map").Style(s.Gap(8), s.Align(s.Center), s.Padding(0, 6)).Children(func() {
+		mapDot(col, 9)
+		ui.Text(mapName(a.path)).Style(s.FontSize(textBody), s.FontWeight(700), s.SingleLine(true))
+		ui.Text("这里的设置只属于这张导图").Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
 	})
-	rowsField(c, "代码", "", func() {
+	rowsField("代码", "", func() {
 		here := a.projectOf(a.path, a.file) // this computer's (config.go)
 		dir := here
 		if dir == "" {
 			dir = "未设置（相对路径从导图所在文件夹算起）"
 		}
-		setRow(c, "项目代码目录", dir, func() {
-			if here != "" && button(c, "清除").Clicked() {
-				a.later(func() { a.setProject("") })
+		setRow("项目代码目录", dir, func() {
+			if here != "" {
+				button("清除").OnClick(func() {
+					defer touch()
+					a.later(func() { a.setProject("") })
+				})
 			}
-			if button(c, "选择…").Clicked() {
+			button("选择…").OnClick(func() {
 				a.plat.PickFolder(func(dir string) {
 					if dir != "" && a.file != nil {
 						a.setProject(dir)
 					}
 				})
-			}
+			})
 		})
 	})
-	a.codeSyncField(c)
+	a.codeSyncField()
 }
 
 // editorField chooses the program a code link opens in: the app's, of
 // every map (it stood on 当前导图's page, whose settings are one map's).
-func (a *app) editorField(c *ui.Context) {
-	rowsField(c, "代码", "", func() {
+func (a *app) editorField() {
+	rowsField("代码", "", func() {
 		cur := a.cfg.Editor
 		if cur == "" {
 			cur = "vscode"
 		}
-		setRow(c, "打开代码文件", "点代码链接时用哪个程序", func() {
+		setRow("打开代码文件", "点代码链接时用哪个程序", func() {
 			// A choice among a few, as a task's state is chosen.
 			names := make([]string, len(editors))
 			at := 0
@@ -423,8 +434,8 @@ func (a *app) editorField(c *ui.Context) {
 					at = i
 				}
 			}
-			ui.Row(c).Width(400).Children(func() {
-				if i := segmented(c, "editor", "打开代码文件用", names, at); i != at {
+			ui.Row().Style(s.Width(400)).Children(func() {
+				if i := segmented("editor", "打开代码文件用", names, at); i != at {
 					a.cfg.Editor = editors[i].id
 					a.cfg.save()
 				}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/video"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
@@ -52,6 +54,47 @@ type vidPlayer struct {
 	used   int  // the frame it was last shown in
 	posed  bool // its first picture shows, held: what a card shows at rest
 	played bool // played by the user: no more held at its first picture
+	seen   vidState
+}
+
+// vidState is what the views show of a player: read once as they are
+// made (now), and followed while they show it (follow), the player's
+// signals changing as it plays, which a view made once does not see.
+type vidState struct {
+	ready, buffering, playing bool
+	err                       string
+	w, h                      int
+	length                    time.Duration
+}
+
+func (v *vidPlayer) read() vidState {
+	st := vidState{ready: v.p.Ready(), buffering: v.p.Buffering(), playing: v.p.Playing(), length: v.p.Duration()}
+	if err := v.p.Err(); err != nil {
+		st.err = err.Error()
+	}
+	st.w, st.h = v.p.Size()
+	return st
+}
+
+// now is the player's state, for the view being made, which follow has
+// made anew as it changes.
+func (v *vidPlayer) now() vidState {
+	v.seen = ui.Untrack(v.read)
+	v.follow()
+	return v.seen
+}
+
+// follow has the views made anew when what they show of the player
+// changes: ready, playing, buffering, its size and length. Where it is
+// follows of itself (videoPlayer's time and slider), not making the
+// views anew at each picture.
+func (v *vidPlayer) follow() {
+	ui.Watch(v.read, func(st, _ vidState) {
+		if st != v.seen {
+			v.seen = st
+			touch()
+		}
+	})
 }
 
 // broken tells what keeps it from showing, or nothing.
@@ -59,7 +102,10 @@ func (v *vidPlayer) broken() error {
 	if v.err != nil {
 		return v.err
 	}
-	return v.p.Err()
+	if st := v.now(); st.err != "" {
+		return errors.New(st.err)
+	}
+	return nil
 }
 
 // videoOf is the player of key, opened on the file at path when there is
@@ -143,37 +189,39 @@ func videoTime(d time.Duration) string {
 // corner; under the pointer, a player of it, without sound. A player on
 // each card of the wall was heavy, the review found: the wall builds all
 // its cards, scrolled past or not.
-func (a *app) videoCard(c *ui.Context, clip *library.Clip, hovered bool) {
+func (a *app) videoCard(clip *library.Clip, hovered bool) {
 	poster := posterPath(clip)
 	a.lookPoster(clip)
 	var pic *ui.Bitmap
 	if a.vidPosterHas[clip.ID] {
 		pic, _ = a.cardPicture(poster)
 	}
-	ui.Box(c.Key("video-face")).Height(110).FillWidth().Radius(8).Clip().Background(ui.Hex("#1d1d1f")).PassThrough().Children(func() {
+	ui.Box().Key("video-face").Style(style.Height(110), style.Width(style.Fill), style.Radius(8), style.Overflow(style.Clip), style.Background(style.Hex("#1d1d1f"))).PassThrough(true).Children(func() {
 		if pic != nil {
-			ui.Image(c, pic).Fill().Fit(ui.Cover).PassThrough()
+			ui.Image(pic).Fit(ui.Cover).Style(style.Width(style.Fill), style.Height(style.Fill)).PassThrough(true)
 		}
 		playing := false
 		if hovered {
 			if v := a.videoOf("card:"+clip.ID, a.lib.FilePath(clip)); v.broken() == nil {
-				ui.Video(c, v.p).Absolute().Left(0).Top(0).Right(0).Bottom(0).Fit(ui.Cover).PassThrough()
-				if v.p.Ready() && !v.p.Playing() {
-					v.p.SetLoop(true).Play()
-				}
-				playing = v.p.Ready()
+				ui.Video(v.p).Fit(ui.Cover).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0)).PassThrough(true)
+				ui.Effect(func() { // under the pointer it plays, once it can
+					if v.p.Ready() && !v.p.Playing() {
+						v.p.SetLoop(true).Play()
+					}
+				})
+				playing = v.now().ready
 			}
 		}
 		if !playing {
-			ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Center().PassThrough().Children(func() {
-				ui.Box(c).Size(34, 34).Radius(17).Background(ui.Hex("#000000").Alpha(0.45)).Center().PassThrough().Children(func() {
-					glyph(c, iconPlay, 13, ui.Hex("#ffffff"))
+			ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
+				ui.Box().Style(style.Width(34), style.Height(34)).Style(style.Radius(17), style.Background(style.Hex("#000000").Alpha(0.45)), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
+					glyph(iconPlay, 13, style.Hex("#ffffff"))
 				})
 			})
 		}
 		if d := a.videoLen(clip); d > 0 {
-			ui.Box(c).Absolute().Right(6).Bottom(6).Padding(1, 6).Radius(5).Background(ui.Hex("#000000").Alpha(0.55)).PassThrough().Children(func() {
-				ui.Text(c, videoTime(d)).FontSize(textCaption).TextColor(ui.Hex("#ffffff")).NoWrap()
+			ui.Box().Style(style.Position(style.Absolute), style.Right(6), style.Bottom(6), style.Padding(1, 6), style.Radius(5), style.Background(style.Hex("#000000").Alpha(0.55))).PassThrough(true).Children(func() {
+				ui.Text(videoTime(d)).Style(style.FontSize(textCaption), style.TextColor(style.Hex("#ffffff")), style.NoWrap(true))
 			})
 		}
 	})
@@ -182,43 +230,48 @@ func (a *app) videoCard(c *ui.Context, clip *library.Clip, hovered bool) {
 // videoDetail is a video in its details: a player, a click on its picture
 // playing or pausing it, and under it its keys: play, the time and where
 // it is, which a drag moves, its sound, and larger.
-func (a *app) videoDetail(c *ui.Context, clip *library.Clip) {
+func (a *app) videoDetail(clip *library.Clip) {
+	c := ui.Current()
 	if a.videoBig == clip.ID {
 		// Shown larger over the window: one picture of it at a time.
 		t := c.Theme()
-		ui.Box(c.Key("video-away")).Height(56).FillWidth().Radius(10).Background(blockFill(t)).Center().Children(func() {
-			ui.Text(c, "正在放大播放").FontSize(textSmall).TextColor(t.TextMuted)
+		ui.Box().Key("video-away").Style(style.Height(56), style.Width(style.Fill), style.Radius(10), style.Background(blockFill(t)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Text("正在放大播放").Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))
 		})
 		return
 	}
-	a.videoPlayer(c, clip, 600, 340, false) // narrowed to the column
+	a.videoPlayer(clip, 600, 340, false) // narrowed to the column
 }
 
 // videoPlayer draws the player of a clip's video in a room w by h at
 // most: its picture as large as its shape allows, and its keys under it.
-func (a *app) videoPlayer(c *ui.Context, clip *library.Clip, w, h float32, big bool) {
+func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
+	c := ui.Current()
 	t := c.Theme()
 	v := a.videoOf("play:"+clip.ID, a.lib.FilePath(clip))
 	if err := v.broken(); err != nil {
-		ui.Column(c.Key("video-broken")).Gap(4).FillWidth().Padding(14).Radius(10).Background(blockFill(t)).Children(func() {
-			ui.Text(c, "这个视频在这里放不了").FontSize(textSmall).FontWeight(700)
-			ui.Text(c, "可能是系统不支持它的编码。可以点下面的文件名，用默认应用打开。").FontSize(textCaption).TextColor(t.TextMuted).Wrap()
+		ui.Column().Key("video-broken").Style(style.Gap(4), style.Width(style.Fill), style.Padding(14), style.Radius(10), style.Background(blockFill(t))).Children(func() {
+			ui.Text("这个视频在这里放不了").Style(style.FontSize(textSmall), style.FontWeight(700))
+			ui.Text("可能是系统不支持它的编码。可以点下面的文件名，用默认应用打开。").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 		})
 		return
 	}
-	if !v.played {
-		holdFirst(v)
-	}
+	ui.Effect(func() {
+		if !v.played {
+			holdFirst(v)
+		}
+	})
+	st := v.now()
 	// As wide as the room, or as its height allows its shape: in the
 	// details, as wide as the column, whatever its width.
-	vw, vh := v.p.Size()
+	vw, vh := st.w, st.h
 	shape := float32(16) / 9
 	if vw > 0 && vh > 0 {
 		shape = float32(vw) / float32(vh)
 	}
 	pw := min(w, h*shape)
 	toggle := func() {
-		if v.p.Playing() && v.played {
+		if ui.Untrack(v.p.Playing) && v.played {
 			v.p.Pause()
 			return
 		}
@@ -226,70 +279,71 @@ func (a *app) videoPlayer(c *ui.Context, clip *library.Clip, w, h float32, big b
 		v.p.SetMuted(a.videoMuted).SetLoop(false)
 		v.p.Play()
 	}
-	ui.Column(c.Key("video-player")).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-		pic := ui.Box(c.Key("video-picture")).Width(pw).MaxWidthPercent(100).AspectRatio(shape).Radius(10).Clip().Background(ui.Hex("#000000")).Cursor(ui.CursorPointer).
+	ui.Column().Key("video-player").Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+		pic := ui.Box().Key("video-picture").Style(style.Width(pw), style.MaxWidth(style.Percent(100)), style.AspectRatio(shape), style.Radius(10), style.Overflow(style.Clip), style.Background(style.Hex("#000000")), style.Cursor(style.CursorPointer)).
 			Label("视频画面").Tooltip("点一下播放或暂停")
-		if pic.Clicked() {
+		pic.OnClick(func() {
 			toggle()
-		}
+		})
 		pic.Children(func() {
-			ui.Video(c, v.p).Fill().Fit(ui.Contain).Label("视频 " + clip.Label()).PassThrough()
-			if !v.played || !v.p.Playing() {
-				ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Center().PassThrough().Children(func() {
-					ui.Box(c).Size(48, 48).Radius(24).Background(ui.Hex("#000000").Alpha(0.45)).Center().PassThrough().Children(func() {
-						glyph(c, iconPlay, 18, ui.Hex("#ffffff"))
+			ui.Video(v.p).Fit(ui.Contain).Style(style.Width(style.Fill), style.Height(style.Fill)).Label("视频 " + clip.Label()).PassThrough(true)
+			if !v.played || !st.playing {
+				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
+					ui.Box().Style(style.Width(48), style.Height(48)).Style(style.Radius(24), style.Background(style.Hex("#000000").Alpha(0.45)), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
+						glyph(iconPlay, 18, style.Hex("#ffffff"))
 					})
 				})
 			}
-			if v.p.Buffering() || !v.p.Ready() {
-				ui.Spinner(c).Size(18, 18).Absolute().Right(10).Top(10)
+			if st.buffering || !st.ready {
+				ui.Spinner().Style(style.Width(18), style.Height(18)).Style(style.Position(style.Absolute), style.Right(10), style.Top(10))
 			}
 		})
-		ui.Row(c.Key("video-keys")).Gap(8).AlignItems(ui.Center).Width(pw).MaxWidthPercent(100).Children(func() {
-			playing := v.played && v.p.Playing()
+		ui.Row().Key("video-keys").Style(style.Gap(8), style.Align(style.Center), style.Width(pw), style.MaxWidth(style.Percent(100))).Children(func() {
+			playing := v.played && st.playing
 			name, tip := "播放", "播放"
 			if playing {
 				name, tip = "暂停", "暂停"
 			}
-			key := ui.Box(c.Key("video-play")).Size(28, 28).Radius(radiusSmall).Center().Cursor(ui.CursorPointer).Label(name).Tooltip(tip)
-			if key.Hovered() {
-				key.Background(t.Text.Alpha(0.06))
-			}
-			if key.Clicked() {
+			key := ui.Box().Key("video-play").Style(style.Width(28), style.Height(28)).Style(style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).Label(name).Tooltip(tip)
+			key.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.06))))
+			key.OnClick(func() {
 				toggle()
-			}
+			})
 			key.Children(func() {
 				if playing {
-					ui.Row(c).Gap(3).PassThrough().Children(func() {
-						ui.Box(c).Size(3, 11).Radius(1).Background(t.Text)
-						ui.Box(c).Size(3, 11).Radius(1).Background(t.Text)
+					ui.Row().Style(style.Gap(3)).PassThrough(true).Children(func() {
+						ui.Box().Style(style.Width(3), style.Height(11)).Style(style.Radius(1), style.Background(style.Palette.Text))
+						ui.Box().Style(style.Width(3), style.Height(11)).Style(style.Radius(1), style.Background(style.Palette.Text))
 					})
 				} else {
-					glyph(c, iconPlay, 11, t.Text)
+					glyph(iconPlay, 11, style.Palette.Text)
 				}
 			})
-			pos, all := v.p.Position(), v.p.Duration()
-			ui.Text(c, videoTime(pos)).FontSize(textCaption).TextColor(t.TextMuted).NoWrap().Shrink(0)
-			at := pos.Seconds()
-			if ui.Slider(c.Key("video-seek"), &at, 0, max(all.Seconds(), 0.001)).Label("播放位置").Grow(1).Shrink(1).MinWidth(40).Changed() {
+			all := st.length
+			// Where it is follows the player of itself, as it plays.
+			ui.Text(func() string { return videoTime(v.p.Position()) }).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true), style.NoShrink(true))
+			at := ui.NewSignal(0.0)
+			ui.Watch(func() float64 { return v.p.Position().Seconds() }, func(x, _ float64) { at.Set(x) })
+			ui.Slider(at, 0, max(all.Seconds(), 0.001)).Key("video-seek").Label("播放位置").Style(style.Grow(1), style.Shrink(1), style.MinWidth(40)).OnChange(func() {
+				defer touch()
 				v.played = true // a drag is the user's: the picture is no more held
-				v.p.Seek(time.Duration(at * float64(time.Second)))
-			}
-			ui.Text(c, videoTime(all)).FontSize(textCaption).TextColor(t.TextMuted).NoWrap().Shrink(0)
+				v.p.Seek(time.Duration(at.Peek() * float64(time.Second)))
+			})
+			ui.Text(videoTime(all)).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true), style.NoShrink(true))
 			word, tip := "静音", "关掉声音"
 			if a.videoMuted {
 				word, tip = "开声音", "打开声音"
 			}
-			if textKey(c, word, "声音", tip).Clicked() {
+			textKey(word, "声音", tip).OnClick(func() {
 				a.videoMuted = !a.videoMuted
 				if v.played {
 					v.p.SetMuted(a.videoMuted)
 				}
-			}
+			})
 			if !big {
-				if textKey(c, "放大", "放大播放", "放大播放").Clicked() {
+				textKey("放大", "放大播放", "放大播放").OnClick(func() {
 					a.videoBig = clip.ID
-				}
+				})
 			}
 		})
 	})
@@ -297,21 +351,24 @@ func (a *app) videoPlayer(c *ui.Context, clip *library.Clip, w, h float32, big b
 
 // videoBigView is a video larger, over the window: Escape or a click
 // beside it closes it, and it plays on in the details.
-func (a *app) videoBigView(c *ui.Context) {
+func (a *app) videoBigView() {
+	c := ui.Current()
 	clip := a.lib.Find(a.videoBig)
 	if clip == nil || !isVideo(clip) {
 		a.videoBig = ""
 		return
 	}
-	w, h := c.Size()
-	shade := ui.Box(c.Key("video-big")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Background(ui.RGBA(0, 0, 0, 0.82)).Center().
+	w, h := winSize(c)
+	shade := ui.Box().Key("video-big").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(style.RGBA(0, 0, 0, 0.82)), style.Align(style.Center), style.Justify(style.Center)).
 		Focusable().FocusRing(false).AutoFocus().Label("放大播放")
-	if shade.Clicked() || shade.Shortcut(0, ui.KeyEscape) || shade.OverlayShortcut(0, ui.KeyEscape) {
+	shut := func() {
 		a.videoBig = ""
+		touch()
 	}
+	shade.OnClick(shut).OnShortcut(0, ui.KeyEscape, shut).OverlayShortcut(0, ui.KeyEscape, shut)
 	shade.Children(func() {
-		ui.Column(c.Key("video-big-room")).Padding(16).Radius(14).Background(c.Theme().Background).Children(func() {
-			a.videoPlayer(c, clip, min(w-120, 1280), min(h-160, 760), true)
+		ui.Column().Key("video-big-room").Style(style.Padding(16), style.Radius(14), style.Background(style.Palette.Background)).Children(func() {
+			a.videoPlayer(clip, min(w-120, 1280), min(h-160, 760), true)
 		})
 	})
 }
@@ -423,8 +480,9 @@ func (a *app) grabbingForAI() bool {
 
 // stepGrab takes a step of the pictures being taken: at each of the
 // window's frames while it shows.
-func (a *app) stepGrab(c *ui.Context) {
-	if len(a.grabs) == 0 || c.WindowHidden() {
+func (a *app) stepGrab() {
+	c := ui.Current()
+	if len(a.grabs) == 0 || c.WindowHidden().Peek() {
 		return
 	}
 	g := a.grabs[0]
@@ -466,7 +524,7 @@ func (a *app) stepGrab(c *ui.Context) {
 			return
 		}
 		g.p = p.SetMuted(true)
-		g.tt = ui.NewTester(func(c *ui.Context) { ui.Video(c, p).Fill().Fit(ui.Contain) }, 512, 288)
+		g.tt = ui.NewTester(func() { ui.Video(p).Fit(ui.Contain).Style(style.Width(style.Fill), style.Height(style.Fill)) }, 512, 288)
 	}
 	if g.spent > 20*time.Second || g.p.Err() != nil {
 		done()
@@ -482,7 +540,7 @@ func (a *app) stepGrab(c *ui.Context) {
 		g.shots.dur = g.p.Duration()
 		if vw, vh := g.p.Size(); vw > 0 && vh > 0 {
 			k := min(1, 512/float64(max(vw, vh)))
-			g.tt.SetSize(max(int(float64(vw)*k), 16), max(int(float64(vh)*k), 16))
+			g.tt.Resize(float32(max(int(float64(vw)*k), 16)), float32(max(int(float64(vh)*k), 16)))
 		}
 		if g.forAI {
 			for k := range grabShots {

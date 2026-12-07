@@ -7,16 +7,17 @@ import (
 	"math"
 	"strconv"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 var (
-	markColor = ui.RGB(0xF5, 0x3B, 0x3B)
+	markColor = style.RGB(0xF5, 0x3B, 0x3B)
 	// markColors are the colors to mark in: red, yellow, green, blue.
-	markColors  = []ui.Color{markColor, ui.RGB(0xFF, 0xC1, 0x07), ui.RGB(0x22, 0xC5, 0x5E), ui.RGB(0x1E, 0x6F, 0xFF)}
-	selColor    = ui.RGB(0x2E, 0xC4, 0x6A)
-	maskColor   = ui.RGBA(0, 0, 0, 0.4)
-	labelBg     = ui.RGBA(0, 0, 0, 0.75)
+	markColors  = []style.Color{markColor, style.RGB(0xFF, 0xC1, 0x07), style.RGB(0x22, 0xC5, 0x5E), style.RGB(0x1E, 0x6F, 0xFF)}
+	selColor    = style.RGB(0x2E, 0xC4, 0x6A)
+	maskColor   = style.RGBA(0, 0, 0, 0.4)
+	labelBg     = style.RGBA(0, 0, 0, 0.75)
 	markWidth   = float32(3)
 	textSize    = float32(18)
 	textWeight  = 700
@@ -33,8 +34,8 @@ func drawShot(p *ui.Painter, bmp *ui.Bitmap, size pt, marks []mark, off pt) {
 }
 
 // colorOf is a mark's color.
-func colorOf(c ui.Color) ui.Color {
-	if c == (ui.Color{}) {
+func colorOf(c style.Color) style.Color {
+	if c == (style.Color{}) {
 		return markColor
 	}
 	return c
@@ -46,7 +47,7 @@ func drawMark(p *ui.Painter, m mark, off pt) {
 	switch m.tool {
 	case toolRect:
 		r := rectFrom(at(m.first()), at(m.last()))
-		p.Stroke(r, col, 0, markWidth)
+		p.Border(r, col, markWidth, 0)
 	case toolArrow:
 		drawArrow(p, at(m.first()), at(m.last()), col)
 	case toolPen:
@@ -66,11 +67,11 @@ func drawMark(p *ui.Painter, m mark, off pt) {
 	}
 }
 
-func textSpan(s string, col ui.Color) ui.Span {
-	return ui.Span{Text: s, Size: textSize, Weight: textWeight, Color: col}
+func textSpan(s string, col style.Color) ui.Span {
+	return ui.Span{Text: s, Style: style.Of(style.FontSize(textSize), style.FontWeight(style.Weight(textWeight)), style.TextColor(col))}
 }
 
-func drawArrow(p *ui.Painter, a, b pt, col ui.Color) {
+func drawArrow(p *ui.Painter, a, b pt, col style.Color) {
 	angle := math.Atan2(float64(b.Y-a.Y), float64(b.X-a.X))
 	back := func(length float32, da float64) pt {
 		return pt{b.X - length*float32(math.Cos(angle+da)), b.Y - length*float32(math.Sin(angle+da))}
@@ -97,7 +98,7 @@ func drawChrome(p *ui.Painter, e *editor, scale float32) {
 	p.Fill(ui.Rect{X: b.X, Y: s.Y + s.H, W: b.W, H: b.Y + b.H - s.Y - s.H}, maskColor, 0)
 	p.Fill(ui.Rect{X: b.X, Y: s.Y, W: s.X - b.X, H: s.H}, maskColor, 0)
 	p.Fill(ui.Rect{X: s.X + s.W, Y: s.Y, W: b.X + b.W - s.X - s.W, H: s.H}, maskColor, 0)
-	p.Stroke(ui.Rect{X: s.X - 1, Y: s.Y - 1, W: s.W + 2, H: s.H + 2}, selColor, 0, 1)
+	p.Border(ui.Rect{X: s.X - 1, Y: s.Y - 1, W: s.W + 2, H: s.H + 2}, selColor, 1, 0)
 	if e.tool == toolNone && e.drag != dragCreate {
 		for _, h := range handles {
 			c := handlePoint(s, h)
@@ -108,8 +109,9 @@ func drawChrome(p *ui.Painter, e *editor, scale float32) {
 }
 
 func drawSizeLabel(p *ui.Painter, s ui.Rect, scale float32, b ui.Rect) {
-	label := ui.Span{Text: sizeText(s, scale), Size: 12, Weight: 500, Color: ui.RGB(255, 255, 255)}
-	w, h := p.MeasureText(0, label)
+	label := ui.Span{Text: sizeText(s, scale), Style: style.Of(style.FontSize(12), style.FontWeight(500), style.TextColor(style.RGB(255, 255, 255)))}
+	l := p.ShapeText(label.Text, label.Style, 0)
+	w, h := l.Width, l.Height
 	box := ui.Rect{X: s.X, Y: s.Y - h - 10, W: w + 12, H: h + 6}
 	if box.Y < b.Y {
 		box.X, box.Y = s.X+4, s.Y+4
@@ -127,8 +129,8 @@ func sizeText(s ui.Rect, scale float32) string {
 
 // renderSelection 把选区连同标注按屏幕原始像素渲染成图片，所见即所得。
 func renderSelection(bmp *ui.Bitmap, size pt, sel ui.Rect, marks []mark, scale float32) *image.RGBA {
-	view := func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+	view := func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 			drawShot(p, bmp, size, marks, pt{-sel.X, -sel.Y})
 		})
 	}

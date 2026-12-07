@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -119,39 +120,40 @@ func (a *app) menuNewSheet() {
 
 // focusBar shows where the branch focused on is in the map, each step a
 // link back to it, over the canvas.
-func (a *app) focusBar(c *ui.Context) {
+func (a *app) focusBar() {
 	f := a.focusNode()
 	if f == nil {
 		return
 	}
-	t := c.Theme()
+
 	path := a.doc.Path(f.ID)
-	ui.Row(c.Key("focus-bar")).Absolute().Top(54).Left(12).MaxWidth(a.vp.W-24).
-		Padding(4, 6, 4, 12).Gap(4).AlignItems(ui.Center).Radius(8).Background(t.Surface).Border(1, t.Border).
+	ui.Row().Key("focus-bar").Style(style.Position(style.Absolute), style.Top(54), style.Left(12), style.MaxWidth(a.vp.W-24), style.Padding(4, 6, 4, 12), style.Gap(4), style.Align(style.Center), style.Radius(8), style.Background(style.Palette.
+		Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+		Border)).
 		Children(func() {
-			ui.Text(c, "聚焦").FontSize(12).Bold().TextColor(t.Accent)
+			ui.Text("聚焦").Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.Accent))
 			for i, n := range path {
 				title := n.Title
 				if title == "" {
 					title = "（无标题）"
 				}
 				if i == len(path)-1 {
-					ui.Text(c, title).FontSize(12).Bold().NoWrap().MaxWidth(200).Ellipsis("…")
+					ui.Text(title).Style(style.FontSize(12), style.FontWeight(style.Bold), style.NoWrap(true), style.MaxWidth(200), style.Ellipsis("…"))
 					break
 				}
 				id := n.ID
-				crumb := ui.Box(c.Key("crumb:" + id)).Cursor(ui.CursorPointer).Label(title)
+				crumb := ui.Box().Key("crumb:" + id).Style(style.Cursor(style.CursorPointer)).Label(title)
 				crumb.Children(func() {
-					ui.Text(c, title).FontSize(12).TextColor(t.Accent).NoWrap().MaxWidth(140).Ellipsis("…")
+					ui.Text(title).Style(style.FontSize(12), style.TextColor(style.Palette.Accent), style.NoWrap(true), style.MaxWidth(140), style.Ellipsis("…"))
 				})
-				if crumb.Clicked() {
+				crumb.OnClick(func() {
 					a.later(func() { a.focusOn(id) })
-				}
-				ui.Text(c, "›").FontSize(12).TextColor(t.TextMuted)
+				})
+				ui.Text("›").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			}
-			if button(c, "退出").Tooltip("显示整张导图 Esc").FontSize(12).Clicked() {
+			button("退出").Tooltip("显示整张导图 Esc").Style(style.FontSize(12)).OnClick(func() {
 				a.later(func() { a.focusOn("") })
-			}
+			})
 		})
 }
 
@@ -284,44 +286,43 @@ func (a *app) toggleTagAll(tag string) {
 
 // multiPanel is the panel while several nodes are selected: what applies
 // to them all.
-func (a *app) multiPanel(c *ui.Context) {
-	t := c.Theme()
+func (a *app) multiPanel() {
 	sel := a.selection()
-	ui.Column(c).Padding(12, 16).Gap(14).Children(func() {
-		ui.Textf(c, "已选 %d 个主题", len(sel)).FontSize(15).Bold()
-		ui.Text(c, "按住 ⇧ 或 ⌘ 点击主题加入或移出选择；Esc 取消多选。").FontSize(12).TextColor(t.TextMuted).Wrap()
-		ui.Field(c, "任务状态", func() {
-			ui.Row(c).Wrap().Gap(6).Children(func() {
+	ui.Column().Style(style.Padding(12, 16), style.Gap(14)).Children(func() {
+		ui.Textf("已选 %d 个主题", len(sel)).Style(style.FontSize(15), style.FontWeight(style.Bold))
+		ui.Text("按住 ⇧ 或 ⌘ 点击主题加入或移出选择；Esc 取消多选。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+		ui.Field("任务状态", func() {
+			ui.Row().Style(style.Wrap(true), style.Gap(6)).Children(func() {
 				for _, s := range model.Statuses {
-					if button(c.Key("status:"+string(s)), s.Label()).Clicked() {
+					button(s.Label()).OnClick(func() {
 						a.setStatusAll(s)
-					}
+					})
 				}
 			})
 		})
-		ui.Field(c, "标签（全部有则取消）", func() {
-			ui.Row(c).Wrap().Gap(6).Children(func() {
+		ui.Field("标签（全部有则取消）", func() {
+			ui.Row().Style(style.Wrap(true), style.Gap(6)).Children(func() {
 				for _, tag := range a.allTags() {
 					all := true
 					for _, n := range sel {
 						all = all && n.HasTag(tag)
 					}
-					if tagChip(c.Key("tag:"+tag), tag, tag, all, 12).Label("标签 " + tag).Clicked() {
+					tagChip(tag, tag, all, 12).Label("标签 " + tag).OnClick(func() {
 						a.toggleTagAll(tag)
-					}
+					})
 				}
 			})
 		})
-		ui.Row(c).Gap(8).Wrap().Children(func() {
-			if button(c, "复制 ⌘C").Clicked() {
+		ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
+			button("复制 ⌘C").OnClick(func() {
 				a.copyNodes(false)
-			}
-			if button(c, "剪切 ⌘X").Clicked() {
+			})
+			button("剪切 ⌘X").OnClick(func() {
 				a.copyNodes(true)
-			}
-			if button(c, "删除").TextColor(t.Danger).Clicked() {
+			})
+			button("删除").Style(style.TextColor(style.Palette.Danger)).OnClick(func() {
 				a.later(a.deleteSelection)
-			}
+			})
 		})
 	})
 }
@@ -520,17 +521,20 @@ func (a *app) expandTo(depth int) {
 
 // levelMenu folds the map to a level, or opens it all (⌥1–9, ⌥0).
 func (a *app) levelMenu(m *ui.Menu) {
-	if m.Item("全部折叠（只看中心主题）").Chosen() {
+	m.Item("全部折叠（只看中心主题）").OnClick(func() {
+		defer touch()
 		a.later(a.foldAll)
-	}
+	})
 	for i := 1; i <= 4; i++ {
-		if m.Item(fmt.Sprintf("展开到第 %d 层", i)).Shortcut(ui.Alt, ui.Key0+ui.Key(i)).Chosen() {
+		m.Item(fmt.Sprintf("展开到第 %d 层", i)).Shortcut(ui.Alt, ui.Key0+ui.Key(i)).OnClick(func() {
+			defer touch()
 			a.later(func() { a.expandTo(i) })
-		}
+		})
 	}
-	if m.Item("全部展开").Shortcut(ui.Alt, ui.Key0).Chosen() {
+	m.Item("全部展开").Shortcut(ui.Alt, ui.Key0).OnClick(func() {
+		defer touch()
 		a.later(func() { a.expandTo(0) })
-	}
+	})
 }
 
 // foldAll folds the map to its center topic.

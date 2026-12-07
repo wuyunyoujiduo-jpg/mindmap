@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -83,92 +84,87 @@ func (a *app) iconBitmap(key string) *ui.Bitmap {
 }
 
 // iconSettings lets the app's icon be chosen.
-func (a *app) iconSettings(c *ui.Context) {
-	t := c.Theme()
-	field(c, "应用图标", func() {
-		ui.Column(c).Gap(6).Children(func() {
-			ui.Row(c).Gap(10).Wrap().GapY(8).Children(func() {
+func (a *app) iconSettings() {
+	field("应用图标", func() {
+		ui.Column().Style(s.Gap(6)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Wrap(true), s.GapY(8)).Children(func() {
 				for _, ic := range appIcons {
 					on := a.cfg.Icon == ic.key
-					box := ui.Column(c.Key("icon:"+ic.name)).Padding(8, 10).Gap(6).Radius(12).AlignItems(ui.Center).
-						Cursor(ui.CursorPointer).Label("图标 " + ic.name)
-					switch {
-					case on:
-						box.Background(t.Accent.Alpha(0.1)).Border(2, t.Accent)
-					case box.Hovered():
-						box.Background(t.Text.Alpha(0.05)).Border(2, ui.RGBA(0, 0, 0, 0))
-					default:
-						box.Border(2, ui.RGBA(0, 0, 0, 0))
+					box := ui.Column().Key("icon:"+ic.name).Style(s.Padding(8, 10), s.Gap(6), s.Radius(12), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label("图标 " + ic.name)
+					if on {
+						box.Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.BorderWidth(2), s.BorderColor(s.Palette.Accent))
+					} else {
+						box.Style(s.BorderWidth(2), s.BorderColor(s.RGBA(0, 0, 0, 0)), s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 					}
-					if box.Clicked() {
+					box.OnClick(func() {
 						key := ic.key
 						a.later(func() { a.setIcon(key) })
-					}
+					})
 					box.Children(func() {
 						if b := a.iconBitmap(ic.key); b != nil {
-							ui.Image(c, b).Size(64, 64).PassThrough()
+							ui.Image(b).Style(s.Width(64), s.Height(64)).PassThrough(true)
 						}
-						col := t.TextMuted
+						col := s.Palette.TextMuted
 						if on {
-							col = t.Accent
+							col = s.Palette.Accent
 						}
-						ui.Text(c, ic.name).FontSize(textSmall).TextColor(col).PassThrough()
+						ui.Text(ic.name).Style(s.FontSize(textSmall), s.TextColor(col)).PassThrough(true)
 					})
 				}
 			})
-			ui.Text(c, "换上的图标在程序坞（Windows 是任务栏）和菜单栏里显示；访达和启动台里仍是默认的「工作台」。").
-				FontSize(12).TextColor(t.TextMuted).Wrap()
+			ui.Text("换上的图标在程序坞（Windows 是任务栏）和菜单栏里显示；访达和启动台里仍是默认的「工作台」。").
+				Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		})
 	})
 }
 
 // groundSettings lets the color of the window's ground be chosen, and
 // with it the shade of the trays.
-func (a *app) groundSettings(c *ui.Context) {
+func (a *app) groundSettings() {
+	c := ui.Current()
 	t := c.Theme()
-	rowsField(c, "外观", "", func() {
+	rowsField("外观", "", func() {
 		// Light, dark, or as the system is; said where it is looked for.
 		looks := []string{"", "light", "dark"}
 		at := max(slices.Index(looks, a.cfg.Appearance), 0)
 		pick := func() {
-			if i := segmented(c, "appearance", "深浅", []string{"跟随系统", "浅色", "深色"}, at); i != at {
+			if i := segmented("appearance", "深浅", []string{"跟随系统", "浅色", "深色"}, at); i != at {
 				a.cfg.Appearance = looks[i]
 				a.cfg.save()
 				a.plat.SetAppearance(looks[i])
 			}
 		}
 		if narrowLayout { // its name over it, the three across the screen
-			ui.Column(c).Padding(12, 0).Gap(10).FillWidth().Children(func() {
-				ui.Text(c, "深浅").FontSize(textBody)
-				ui.Row(c).FillWidth().Children(pick)
+			ui.Column().Style(s.Padding(12, 0), s.Gap(10), s.Width(s.Fill)).Children(func() {
+				ui.Text("深浅").Style(s.FontSize(textBody))
+				ui.Row().Style(s.Width(s.Fill)).Children(pick)
 			})
 		} else {
-			setRow(c, "深浅", "跟随系统时，随系统的外观一起变", func() {
-				ui.Row(c).Width(260).Shrink(0).Children(pick)
+			setRow("深浅", "跟随系统时，随系统的外观一起变", func() {
+				ui.Row().Style(s.Width(260), s.NoShrink(true)).Children(pick)
 			})
 		}
 		if onPhone { // a phone's page is white, whatever the ground
 			return
 		}
-		setLine(c)
-		setRow(c, "底色", "页面的底色，卡片始终是白的；只在浅色外观下生效", func() {
+		setLine()
+		setRow("底色", "页面的底色，卡片始终是白的；只在浅色外观下生效", func() {
 			for _, g := range grounds {
 				on := a.cfg.Ground == g.key
-				box := ui.Row(c.Key("ground:"+g.key)).Height(30).Padding(0, 12, 0, 8).Gap(7).Radius(radiusPill).AlignItems(ui.Center).
-					Cursor(ui.CursorPointer).Label("底色 " + g.name)
+				box := ui.Row().Key("ground:"+g.key).Style(s.Height(30), s.Padding(0, 12, 0, 8), s.Gap(7), s.Radius(radiusPill), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label("底色 " + g.name)
 				key(box, t)
 				if on {
-					box.Background(t.Accent.Alpha(0.14))
+					box.Style(s.Background(s.Palette.Accent.Alpha(0.14)))
 				}
-				if box.Clicked() {
+				box.OnClick(func() {
 					a.cfg.Ground = g.key
 					a.cfg.save()
-				}
+				})
 				box.Children(func() {
-					ui.Box(c).Size(14, 14).Radius(7).Background(ui.Hex(g.ground)).Border(1, t.Text.Alpha(0.16)).PassThrough()
-					txt := ui.Text(c, g.name).FontSize(textSmall).PassThrough()
+					ui.Box().Style(s.Width(14), s.Height(14)).Style(s.Radius(7), s.Background(s.Hex(g.ground)), s.BorderWidth(1), s.BorderColor(s.Palette.Text.Alpha(0.16))).PassThrough(true)
+					txt := ui.Text(g.name).Style(s.FontSize(textSmall)).PassThrough(true)
 					if on {
-						txt.FontWeight(700).TextColor(t.Accent.MixOklab(t.Text, 0.3))
+						txt.Style(s.FontWeight(700)).Style(s.TextColor(t.Accent.MixOklab(t.Text, 0.3)))
 					}
 				})
 			}
@@ -177,30 +173,30 @@ func (a *app) groundSettings(c *ui.Context) {
 }
 
 // updateSettings shows the version, and checks for a newer one.
-func (a *app) updateSettings(c *ui.Context) {
+func (a *app) updateSettings() {
 	if a.apkUpdates() { // an Android app's: by the system's installer (apkupdate.go)
-		a.apkSettings(c)
+		a.apkSettings()
 		return
 	}
 	if onPhone { // no updater on a phone: the newest package, installed over this one
-		rowsField(c, "版本", "下载后打开安装包即可更新，导图和收集都还在。", func() {
-			setRow(c, appName+" "+version, "", func() {
-				if button(c, "下载最新版…").Clicked() {
+		rowsField("版本", "下载后打开安装包即可更新，导图和收集都还在。", func() {
+			setRow(appName+" "+version, "", func() {
+				button("下载最新版…").OnClick(func() {
 					a.plat.OpenURL(apkURL)
-				}
+				})
 			})
 		})
 		return
 	}
-	rowsField(c, "版本", "", func() {
-		setRow(c, appName+" "+version, "", func() {
-			if button(c, "检查更新…").Clicked() {
+	rowsField("版本", "", func() {
+		setRow(appName+" "+version, "", func() {
+			button("检查更新…").OnClick(func() {
 				a.plat.CheckUpdates()
-			}
+			})
 		})
-		setLine(c)
+		setLine()
 		auto := a.plat.AutoUpdates()
-		switchRow(c, &auto, "自动检查更新", "每天检查一次；有新版本时显示更新说明，点「安装更新」后自动下载并重启", func() {
+		switchRow(&auto, "自动检查更新", "每天检查一次；有新版本时显示更新说明，点「安装更新」后自动下载并重启", func() {
 			a.plat.SetAutoUpdates(auto)
 		})
 	})

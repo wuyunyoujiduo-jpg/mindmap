@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -25,7 +26,8 @@ type screenShot struct {
 	// kept it below the menu bar. The shot is drawn that much up and to
 	// the left, so that it lies on the screen as it was.
 	off     pt
-	textKey int // 每次新开文字输入换一个 key，输入框状态不沿用
+	textKey int    // 每次新开文字输入换一个 key，输入框状态不沿用
+	touch   func() // 状态变了：重画，控件重做
 }
 
 // session 是一次截图：每块屏幕一个全屏窗口，最先框选的那块屏幕独占编辑。
@@ -128,29 +130,52 @@ func openSession(shots []*screenShot, deliver func([]byte, Action), onEnd func()
 	return s
 }
 
-func (s *session) view(sh *screenShot) func(c *ui.Context) {
-	return func(c *ui.Context) {
+func (s *session) view(sh *screenShot) func() {
+	return func() {
+		c := ui.Current()
 		sh.drawn.Store(true)
 		e := sh.ed
-		w, h := c.Size()
-		e.bounds = ui.Rect{W: w, H: h}
-		s.shortcuts(c, sh)
-
-		var avoid []ui.Rect // 落在控件上的按下交给控件
-		showBar := e.hasSel && !e.dragging() && (s.owner == sh.index)
-		var barAt pt
-		if showBar {
-			barAt = toolbarOrigin(e.sel, toolbarW, toolbarH, e.bounds)
-			avoid = append(avoid, ui.Rect{X: barAt.X, Y: barAt.Y, W: toolbarW, H: toolbarH})
+		// What the shot's state is drawn of is asked again when the pointer
+		// or a key changed it (MyGo 1.0: a view runs once): the drawing
+		// repainted, the toolbar and the field made anew.
+		ver := ui.NewSignal(0)
+		var root ui.Element
+		sh.touch = func() {
+			ver.Update(func(n int) int { return n + 1 })
+			root.Repaint()
 		}
-		if e.editing {
-			avoid = append(avoid, ui.Rect{X: e.editAt.X, Y: e.editAt.Y, W: textInputWidth(e), H: textLineHeight})
+		avoid := func() []ui.Rect { // 落在控件上的按下交给控件
+			var out []ui.Rect
+			if s.showBar(sh) {
+				at := toolbarOrigin(e.sel, toolbarW, toolbarH, e.bounds)
+				out = append(out, ui.Rect{X: at.X, Y: at.Y, W: toolbarW, H: toolbarH})
+			}
+			if e.editing {
+				out = append(out, ui.Rect{X: e.editAt.X, Y: e.editAt.Y, W: textInputWidth(e), H: textLineHeight})
+			}
+			return out
 		}
-
-		c.Root().Background(ui.RGB(0, 0, 0))
-		root := ui.Box(c).Fill().Cursor(e.cursor(sh.hover))
-		root.HandleInput(func(ev ui.InputEvent) bool { return s.input(sh, ev, avoid) })
+		s.shortcuts(sh)
+		c.Root().Style(style.Background(style.RGB(0, 0, 0)))
+		// The pointer moved, pressed or not: the cursor follows it. A move
+		// alone remakes nothing: a toolbar made anew under the pointer lost
+		// the click about to come.
+		moved := ui.NewSignal(pt{})
+		root = ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill),
+			style.Cursor(func() style.CursorShape { ver.Get(); moved.Get(); return e.cursor(sh.hover) }))
+		root.OnPointer(func(ev ui.PointerEvent) {
+			if s.input(sh, ev, avoid()) {
+				sh.touch()
+			}
+		})
+		root.OnPointerMove(func(x, y float32) {
+			sh.hover = pt{x, y}
+			e.move(sh.hover)
+			moved.Set(sh.hover)
+			root.Repaint()
+		})
 		root.Draw(func(p *ui.Painter, r ui.Rect) {
+			e.bounds = ui.Rect{W: r.W, H: r.H}
 			// The display's shot, where it lies under the window; the
 			// marks in the window's own place.
 			p.Image(sh.bmp, ui.Rect{X: -sh.off.X, Y: -sh.off.Y, W: sh.size().X, H: sh.size().Y}, ui.FillBox)
@@ -160,58 +185,77 @@ func (s *session) view(sh *screenShot) func(c *ui.Context) {
 			drawChrome(p, e, sh.scale)
 		})
 		root.Children(func() {
-			if e.editing {
-				s.textInput(c, sh)
-			}
-			if showBar {
-				s.toolbar(c, sh, barAt)
-			}
+			ui.Dynamic(func() {
+				ver.Get()
+				size := c.Size().Get()
+				e.bounds = ui.Rect{W: size.Width, H: size.Height}
+				if e.editing {
+					s.textInput(sh)
+				}
+				if s.showBar(sh) {
+					s.toolbar(sh, toolbarOrigin(e.sel, toolbarW, toolbarH, e.bounds))
+				}
+			})
 		})
 	}
 }
 
-func (s *session) shortcuts(c *ui.Context, sh *screenShot) {
+func (s *session) showBar(sh *screenShot) bool {
 	e := sh.ed
-	if c.Shortcut(0, ui.KeyEscape) {
+	return e.hasSel && !e.dragging() && s.owner == sh.index
+}
+
+func (s *session) shortcuts(sh *screenShot) {
+	e := sh.ed
+	key := func(mods ui.Modifiers, k ui.Key, fn func()) {
+		ui.Shortcut(mods, k, func() { fn(); sh.touch() })
+	}
+	key(0, ui.KeyEscape, func() {
 		if e.editing {
 			e.commitText()
 		} else {
 			s.end()
 		}
-	}
-	if c.Shortcut(0, ui.KeyEnter) {
+	})
+	key(0, ui.KeyEnter, func() {
 		if e.editing {
 			e.commitText()
 		} else if e.hasSel {
 			s.copy(sh) // 回车复制，同 ✓
 		}
-	}
-	if e.editing {
-		return // 输入文字时 ⌘Z、⌘C 等留给输入框
-	}
-	if c.Shortcut(ui.Cmd, ui.KeyZ) {
-		e.undo()
-	}
-	if c.Shortcut(ui.Cmd, ui.KeyC) && e.hasSel {
-		s.copy(sh)
-	}
-	if c.Shortcut(ui.Cmd, ui.KeyS) && e.hasSel {
-		s.save(sh)
-	}
-	if c.Shortcut(ui.Shift, ui.KeyEnter) && e.hasSel {
-		s.keep(sh)
-	}
+	})
+	// 输入文字时 ⌘Z、⌘C 等留给输入框：它有焦点，先拿到。
+	key(ui.Cmd, ui.KeyZ, func() {
+		if !e.editing {
+			e.undo()
+		}
+	})
+	key(ui.Cmd, ui.KeyC, func() {
+		if !e.editing && e.hasSel {
+			s.copy(sh)
+		}
+	})
+	key(ui.Cmd, ui.KeyS, func() {
+		if !e.editing && e.hasSel {
+			s.save(sh)
+		}
+	})
+	key(ui.Shift, ui.KeyEnter, func() {
+		if !e.editing && e.hasSel {
+			s.keep(sh)
+		}
+	})
 }
 
-func (s *session) input(sh *screenShot, ev ui.InputEvent, avoid []ui.Rect) bool {
+func (s *session) input(sh *screenShot, ev ui.PointerEvent, avoid []ui.Rect) bool {
 	e := sh.ed
 	p := pt{ev.X, ev.Y}
 	switch ev.Kind {
-	case ui.InputPointerMove:
+	case ui.PointerMove: // a move pressed: a drag
 		sh.hover = p
 		e.move(p)
 		return true
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		for _, r := range avoid {
 			if contains(r, p) {
 				return false
@@ -231,7 +275,7 @@ func (s *session) input(sh *screenShot, ev ui.InputEvent, avoid []ui.Rect) bool 
 			sh.textKey++
 		}
 		return true
-	case ui.InputPointerUp:
+	case ui.PointerRelease:
 		if e.drag == dragNone {
 			return false
 		}
@@ -247,19 +291,20 @@ func (s *session) input(sh *screenShot, ev ui.InputEvent, avoid []ui.Rect) bool 
 	return false
 }
 
-func textInputWidth(e *editor) float32 {
-	return max(60, e.sel.X+e.sel.W-e.editAt.X)
+func (s *session) textInput(sh *screenShot) {
+	e := sh.ed
+	txt := ui.NewSignal(e.editText)
+	ui.Effect(func() { e.editText = txt.Get() })
+	ui.TextInputBase(txt).OnSubmit(func() {
+		e.commitText()
+		sh.touch()
+	}).Key(sh.textKey).
+		Style(style.Position(style.Absolute), style.Left(e.editAt.X), style.Top(e.editAt.Y), style.Width(textInputWidth(e)), style.FontSize(textSize), style.FontWeight(style.Weight(
+			textWeight)), style.TextColor(colorOf(e.color)), style.SingleLine(true)).AutoFocus()
 }
 
-func (s *session) textInput(c *ui.Context, sh *screenShot) {
-	e := sh.ed
-	in := ui.TextInputBase(c.Key(sh.textKey), &e.editText).
-		Absolute().Left(e.editAt.X).Top(e.editAt.Y).Width(textInputWidth(e)).
-		FontSize(textSize).FontWeight(textWeight).TextColor(colorOf(e.color)).
-		SingleLine().AutoFocus()
-	if in.Submitted() {
-		e.commitText()
-	}
+func textInputWidth(e *editor) float32 {
+	return max(60, e.sel.X+e.sel.W-e.editAt.X)
 }
 
 const (
@@ -273,18 +318,16 @@ const (
 )
 
 var (
-	toolbarBg   = ui.RGB(0xFA, 0xFA, 0xFA)
-	iconGray    = ui.RGB(0x44, 0x44, 0x44)
-	iconActive  = ui.RGB(0x1E, 0x6F, 0xFF)
-	iconCancel  = ui.RGB(0xE5, 0x48, 0x4D)
-	iconConfirm = ui.RGB(0x22, 0xA8, 0x4A)
+	toolbarBg   = style.RGB(0xFA, 0xFA, 0xFA)
+	iconGray    = style.RGB(0x44, 0x44, 0x44)
+	iconActive  = style.RGB(0x1E, 0x6F, 0xFF)
+	iconCancel  = style.RGB(0xE5, 0x48, 0x4D)
+	iconConfirm = style.RGB(0x22, 0xA8, 0x4A)
 )
 
-func (s *session) toolbar(c *ui.Context, sh *screenShot, at pt) {
+func (s *session) toolbar(sh *screenShot, at pt) {
 	e := sh.ed
-	ui.Row(c).Absolute().Left(at.X).Top(at.Y).Size(toolbarW, toolbarH).Padding(toolbarPad).Gap(2).
-		AlignItems(ui.Center).Background(toolbarBg).Radius(8).
-		Shadow(0, 2, 12, 0, ui.RGBA(0, 0, 0, 0.3)).Cursor(ui.CursorDefault).
+	ui.Row().Style(style.Position(style.Absolute), style.Left(at.X), style.Top(at.Y), style.Padding(toolbarPad), style.Gap(2), style.Align(style.Center), style.Background(toolbarBg), style.Radius(8), style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 12, Spread: 0, Color: style.RGBA(0, 0, 0, 0.3)}), style.Cursor(style.CursorDefault)).Style(style.Width(toolbarW), style.Height(toolbarH)).
 		Children(func() {
 			for _, t := range []struct {
 				icon *ui.SVG
@@ -297,48 +340,55 @@ func (s *session) toolbar(c *ui.Context, sh *screenShot, at pt) {
 				{iconText, "文字", toolText},
 			} {
 				color := iconGray
-				btn := toolButton(c, t.icon, t.tip)
+				btn := toolButton(t.icon, t.tip)
 				if e.tool == t.tool {
 					color = iconActive
-					btn.Background(ui.RGBA(0x1E, 0x6F, 0xFF, 0.12))
+					btn.Style(style.Background(style.RGBA(0x1E, 0x6F, 0xFF, 0.12)))
 				}
-				btn.TextColor(color)
-				if btn.Clicked() {
+				btn.Style(style.TextColor(color))
+				btn.OnClick(func() {
+					defer sh.touch()
 					e.setTool(t.tool)
-				}
+				})
 			}
-			ui.Box(c).Size(1, 20).MarginX(4).Background(ui.RGBA(0, 0, 0, 0.15))
+			ui.Box().Style(style.Width(1), style.Height(20)).Style(style.Margin(0, 4, 0, 4), style.Background(style.RGBA(0, 0, 0, 0.15)))
 			for i, col := range markColors {
-				if colorDot(c, i, col, colorOf(e.color) == col).Clicked() {
+				colorDot(i, col, colorOf(e.color) == col).OnClick(func() {
+					defer sh.touch()
 					e.color = col
 					if e.tool == toolNone {
 						e.setTool(toolRect) // 选了颜色就是要画
 					}
-				}
+				})
 			}
-			ui.Box(c).Size(1, 20).MarginX(4).Background(ui.RGBA(0, 0, 0, 0.15))
-			if toolButton(c, iconUndo, "撤销 "+cmdLabel("Z")).TextColor(iconGray).Clicked() {
+			ui.Box().Style(style.Width(1), style.Height(20)).Style(style.Margin(0, 4, 0, 4), style.Background(style.RGBA(0, 0, 0, 0.15)))
+			toolButton(iconUndo, "撤销 "+cmdLabel("Z")).Style(style.TextColor(iconGray)).OnClick(func() {
+				defer sh.touch()
 				e.undo()
-			}
-			if toolButton(c, iconClose, "取消 Esc").TextColor(iconCancel).Clicked() {
+			})
+			toolButton(iconClose, "取消 Esc").Style(style.TextColor(iconCancel)).OnClick(func() {
+				defer sh.touch()
 				s.end()
-			}
-			if toolButton(c, iconSave, "保存 "+cmdLabel("S")).TextColor(iconGray).Clicked() {
+			})
+			toolButton(iconSave, "保存 "+cmdLabel("S")).Style(style.TextColor(iconGray)).OnClick(func() {
+				defer sh.touch()
 				s.save(sh)
-			}
-			if toolButton(c, iconLibrary, "存到收集 ⇧↩").TextColor(iconGray).Clicked() {
+			})
+			toolButton(iconLibrary, "存到收集 ⇧↩").Style(style.TextColor(iconGray)).OnClick(func() {
+				defer sh.touch()
 				s.keep(sh)
-			}
-			if toolButton(c, iconCheck, "复制到剪贴板 ↩").TextColor(iconConfirm).Clicked() {
+			})
+			toolButton(iconCheck, "复制到剪贴板 ↩").Style(style.TextColor(iconConfirm)).OnClick(func() {
+				defer sh.touch()
 				s.copy(sh)
-			}
+			})
 		})
 }
 
 // colorDot is a color to mark in, ringed when chosen.
-func colorDot(c *ui.Context, i int, col ui.Color, on bool) ui.Element {
+func colorDot(i int, col style.Color, on bool) ui.Element {
 	names := []string{"红色", "黄色", "绿色", "蓝色"}
-	b := ui.ButtonBase(c.Key(names[i])).Size(toolbarDot, 28).Label(names[i]).Tooltip(names[i])
+	b := ui.ButtonBase().Key(names[i]).Style(style.Width(toolbarDot), style.Height(28)).Label(names[i]).Tooltip(names[i])
 	b.Draw(func(p *ui.Painter, r ui.Rect) {
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
 		if on {
@@ -349,12 +399,11 @@ func colorDot(c *ui.Context, i int, col ui.Color, on bool) ui.Element {
 	return b
 }
 
-func toolButton(c *ui.Context, icon *ui.SVG, tip string) ui.Element {
-	btn := ui.ButtonBase(c).Size(toolbarBtn, 28).Radius(4).Label(tip).Tooltip(tip)
-	if btn.Hovered() {
-		btn.Background(ui.RGBA(0, 0, 0, 0.06))
-	}
-	btn.Children(func() { ui.Icon(c, icon).Size(18, 18) })
+func toolButton(icon *ui.SVG, tip string) ui.Element {
+	btn := ui.ButtonBase().Style(style.Width(toolbarBtn), style.Height(28)).Style(style.Radius(4)).Label(tip).Tooltip(tip)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	btn.Style(style.Hover(style.Background(style.RGBA(0, 0, 0, 0.06))))
+	btn.Children(func() { ui.Icon(icon).Style(style.Width(18), style.Height(18)) })
 	return btn
 }
 

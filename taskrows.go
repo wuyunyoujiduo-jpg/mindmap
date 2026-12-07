@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -14,21 +15,24 @@ import (
 // taskKeys is the list's keys: the arrows go from a task to the next and
 // the one before, its details following; the space bar ticks off the one
 // chosen. Not while something is written in.
-func (a *app) taskKeys(c *ui.Context, shown func(yield func(taskItem) bool)) {
-	if a.barOpen || c.FocusTakesText() {
-		return
+func (a *app) taskKeys(shown func(yield func(taskItem) bool)) {
+	c := ui.Current()
+	key := func(step int, tick bool) func() {
+		return func() {
+			if a.barOpen || c.FocusTakesText() {
+				return
+			}
+			a.taskKey(shown, step, tick)
+			touch()
+		}
 	}
-	step := 0
-	switch {
-	case c.Shortcut(0, ui.KeyDown):
-		step = 1
-	case c.Shortcut(0, ui.KeyUp):
-		step = -1
-	}
-	tick := c.Shortcut(0, ui.KeySpace)
-	if step == 0 && !tick {
-		return
-	}
+	ui.Shortcut(0, ui.KeyDown, key(1, false))
+	ui.Shortcut(0, ui.KeyUp, key(-1, false))
+	ui.Shortcut(0, ui.KeySpace, key(0, true))
+}
+
+// taskKey goes step from the task chosen in the list, or ticks it off.
+func (a *app) taskKey(shown func(yield func(taskItem) bool), step int, tick bool) {
 	var list []taskItem
 	at := -1
 	for it := range shown {
@@ -68,7 +72,7 @@ func (a *app) taskKeys(c *ui.Context, shown func(yield func(taskItem) bool)) {
 // taskRow is a task in a list: its circle, in its priority's color, which
 // ticks it off; its title, which opens it in its map; its map and day.
 // It is a row of its group's card.
-func (a *app) taskRow(c *ui.Context, it taskItem, overdue bool) { a.taskRowAs(c, it, overdue, false) }
+func (a *app) taskRow(it taskItem, overdue bool) { a.taskRowAs(it, overdue, false) }
 
 // doneRow is a task among those done: one ticked off as any row; one
 // that repeats, done a time and to do again, as done that time: ticked,
@@ -81,34 +85,34 @@ const doneStep = 100
 
 // doneRows are the rows of done tasks, the first of them, and the key to
 // show more.
-func (a *app) doneRows(c *ui.Context, key string, view int, items []taskItem) {
+func (a *app) doneRows(key string, view int, items []taskItem) {
 	if a.tasks.doneView != view {
 		a.tasks.doneView, a.tasks.doneShown = view, 0
 	}
 	shown := min(len(items), max(a.tasks.doneShown, doneStep))
-	listCard(c, key).Children(func() {
+	listCard(key).Children(func() {
 		for _, it := range items[:shown] {
-			a.doneRow(c, it)
+			a.doneRow(it)
 		}
 	})
 	if rest := len(items) - shown; rest > 0 {
-		ui.Column(c.Key(key+":more")).Padding(10, 0, 4).AlignItems(ui.Center).FillWidth().Children(func() {
-			if textKey(c, fmt.Sprintf("再显示 %d 条", min(rest, doneStep)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").Clicked() {
+		ui.Column().Key(key+":more").Style(style.Padding(10, 0, 4)).Style(style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+			textKey(fmt.Sprintf("再显示 %d 条", min(rest, doneStep)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").OnClick(func() {
 				a.tasks.doneShown = shown + doneStep
-			}
+			})
 		})
 	}
 }
 
-func (a *app) doneRow(c *ui.Context, it taskItem) { a.taskRowAs(c, it, false, !it.done()) }
+func (a *app) doneRow(it taskItem) { a.taskRowAs(it, false, !it.done()) }
 
 // taskRowAs is taskRow; once shows a task that repeats as done a time.
 // On a phone a finger swipes it aside (phone.go's DESIGN): to the right
 // to tick it off, to the left to put it on tomorrow or delete it, each
 // said with its 撤销.
-func (a *app) taskRowAs(c *ui.Context, it taskItem, overdue, once bool) {
+func (a *app) taskRowAs(it taskItem, overdue, once bool) {
 	if !narrowLayout || once {
-		a.taskRowBody(c, it, overdue, once)
+		a.taskRowBody(it, overdue, once)
 		return
 	}
 	tomorrow := today(a.now()).AddDate(0, 0, 1)
@@ -117,14 +121,14 @@ func (a *app) taskRowAs(c *ui.Context, it taskItem, overdue, once bool) {
 	if done {
 		tick = "未完成"
 	}
-	green := c.Theme().Success
-	mobile.SwipeRow(c.Key("swipe:"+it.key()), nil, mobile.SwipeOptions{
-		Leading: []mobile.SwipeAction{{Label: tick, Color: &green, OnTap: func() { a.later(func() { a.setTaskDone(it, !done) }) }}},
+	green := style.Palette.Success
+	mobile.SwipeRow(nil, mobile.SwipeOptions{
+		Leading: []mobile.SwipeAction{{Label: tick, Color: green, OnTap: func() { a.later(func() { a.setTaskDone(it, !done) }) }}},
 		Trailing: []mobile.SwipeAction{
 			{Label: "明天", OnTap: func() { a.later(func() { a.moveTaskDay(it, &tomorrow) }) }},
 			{Label: "删除", Destructive: true, OnTap: func() { a.later(func() { a.deleteTask(it) }) }},
 		},
-	}, func() { a.taskRowBody(c, it, overdue, once) })
+	}, func() { a.taskRowBody(it, overdue, once) })
 }
 
 // deleteTask takes a task off its map, its own topics with it, and says
@@ -192,49 +196,51 @@ func (a *app) removeTask(it taskItem) (back func(), err error) {
 }
 
 // taskRowBody is a task's row itself.
-func (a *app) taskRowBody(c *ui.Context, it taskItem, overdue, once bool) {
+func (a *app) taskRowBody(it taskItem, overdue, once bool) {
+	c := ui.Current()
 	t := c.Theme()
 	task := it.node.Task
 	key, label := "task:", "任务 "
 	if once {
 		key, label = "once:", "做完一次 "
 	}
-	row := ui.Row(c.Key(key+it.path+"#"+it.node.ID)).MinHeight(54).Padding(8, 6).Gap(12).AlignItems(ui.Center).
-		FillWidth().Cursor(ui.CursorPointer).Label(label+it.node.Title).
-		BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(0.55)).Background(t.Text.Alpha(0)).Transition(rowMotion)
+	row := ui.Row().Key(key+it.path+"#"+it.node.ID).Style(style.MinHeight(54), style.Padding(8, 6), style.Gap(12), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer), style.BorderColor(style.Palette.
+		Border.Alpha(0.55)), style.Background(style.Palette.
+		Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label(label + it.node.Title).
+		Style(rowMotion)
 	if !once {
 		row.Drag(taskDrag{it.path, it.node.ID})
 	}
 	if narrowLayout { // a finger's: taller, and on the page's white, which a swipe slides aside
-		row.MinHeight(60).Background(cardColor(t))
+		row.Style(style.MinHeight(60)).Style(style.Background(cardColor(t)))
 	}
-	if row.Hovered() {
-		row.Background(t.Text.Alpha(0.035))
-	}
-	switch {
-	case row.DoubleClicked():
-		a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
-	case row.Clicked():
-		a.later(func() {
-			if !once && a.pickClick(it) {
-				return
-			}
-			a.unpick()
-			a.showTask(it)
-		})
-	}
+	row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
+	onDouble(row, func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
+	row.OnClick(func() {
+		defer touch()
+		a.mods = ui.Current().Modifiers() // the click's (taskpick.go)
+		if !once && a.pickClick(it) {
+			return
+		}
+		a.unpick()
+		a.showTask(it)
+	})
 	if !once {
 		a.tasks.rowsNow = append(a.tasks.rowsNow, it.key())
 	}
 	if a.tasks.picked[it.key()] && !once {
-		row.Background(chosen(t)).Radius(radiusRow).BorderColor(t.Text.Alpha(0)).InsetShadow(0, 0, 0, 1, chosenLine(t))
+		row.Style(style.Background(chosen(t))).Style(style.Radius(radiusRow)).Style(style.BorderColor(style.Palette.Text.Alpha(0))).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: chosenLine(t), Inset: true}))
 	}
 	if a.tasks.sel == it.key() && !once {
 		// Chosen, it is a round block in the accent's breath and line; its
 		// line under goes, keeping its room.
-		row.Background(chosen(t)).Radius(radiusRow).BorderColor(t.Text.Alpha(0)).InsetShadow(0, 0, 0, 1, chosenLine(t))
+		row.Style(style.Background(chosen(t))).Style(style.Radius(radiusRow)).Style(style.BorderColor(style.Palette.Text.Alpha(0))).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: chosenLine(t), Inset: true}))
 		if a.tasks.reveal == it.key() { // gone to by the keyboard, it is brought into view
-			row.ScrollIntoView()
+			c.Post(func() { // once it is laid out
+				if row.Valid() {
+					row.ScrollIntoView(ui.ScrollIntoViewOptions{})
+				}
+			})
 			a.tasks.reveal = ""
 		}
 	}
@@ -242,27 +248,27 @@ func (a *app) taskRowBody(c *ui.Context, it taskItem, overdue, once bool) {
 	table := a.tasks.table
 	row.Children(func() {
 		if once { // done that time: a mark, not a key (the task to tick is in its list)
-			ui.Box(c.Key("ticked")).Size(18, 18).Shrink(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+			ui.Box().Key("ticked").Style(style.Width(18), style.Height(18)).Style(style.NoShrink(true)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 				rr := ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}
-				p.Fill(rr, t.TextMuted.Alpha(0.5), rr.W/2)
-				drawIcon(p, r, 18*0.62, iconCheck, t.Background)
+				p.Fill(rr, style.Palette.TextMuted.Alpha(0.5), rr.W/2)
+				drawIcon(p, r, 18*0.62, iconCheck, style.Palette.Background)
 			})
 		} else {
-			a.taskCircle(c, it, 18)
+			a.taskCircle(it, 18)
 		}
-		ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Gap(2).PassThrough().Children(func() {
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).PassThrough(true).Children(func() {
 			// Its words, and after them what it is marked with: how
 			// pressing, and its state when that is not the plain one.
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				title := ui.Text(c, it.node.Title).FontSize(textBody).SingleLine().Shrink(1).MinWidth(0)
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				title := ui.Text(it.node.Title).Style(style.FontSize(textBody), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				if narrowLayout {
-					title.FontSize(textTitle)
+					title.Style(style.FontSize(textTitle))
 				}
 				if it.done() || once {
-					title.TextColor(t.TextMuted).Strikethrough()
+					title.Style(style.TextColor(style.Palette.TextMuted)).Style(style.Strikethrough(true))
 				}
 				if !once {
-					taskPills(c, it)
+					taskPills(it)
 				}
 			})
 			sub := it.mapName
@@ -271,40 +277,40 @@ func (a *app) taskRowBody(c *ui.Context, it taskItem, overdue, once bool) {
 			}
 			if table { // its map has a column of its own: here only where in it
 				if w := it.placeIn(); w != "" && a.tasks.onMap == "" {
-					ui.Text(c, w).FontSize(textCaption).TextColor(t.TextMuted).SingleLine()
+					ui.Text(w).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 				}
 				return
 			}
-			ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-				mapDot(c, a.mapColor(it.path), 6) // its map's color
-				ui.Text(c, sub).FontSize(textCaption).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0)
+			ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+				mapDot(a.mapColor(it.path), 6) // its map's color
+				ui.Text(sub).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
 		})
 		if table {
 			// The column of its project: its map, or, on a project's own
 			// page, where in the map.
-			ui.Row(c).Width(taskColProject).Shrink(0).Gap(7).AlignItems(ui.Center).PassThrough().Children(func() {
+			ui.Row().Style(style.Width(taskColProject), style.NoShrink(true), style.Gap(7), style.Align(style.Center)).PassThrough(true).Children(func() {
 				if a.tasks.onMap != "" {
-					ui.Text(c, it.placeIn()).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0)
+					ui.Text(it.placeIn()).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 					return
 				}
-				mapDot(c, a.mapColor(it.path), 7)
-				ui.Text(c, it.mapName).FontSize(textSmall).TextColor(ink2(t)).SingleLine().Shrink(1).MinWidth(0)
+				mapDot(a.mapColor(it.path), 7)
+				ui.Text(it.mapName).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
 		}
 		if p, ok := a.tasks.places[it.node.ID]; ok && !once { // where the AI would put it
-			ui.Text(c, "→ "+p.label).FontSize(textSmall).TextColor(t.Accent).SingleLine().Shrink(2).MinWidth(60).PassThrough()
-			if ghostButton(c.Key("take:"+it.node.ID), "放过去", "移到「"+p.label+"」下").Label("放过去 " + it.node.Title).Clicked() {
+			ui.Text("→ "+p.label).Style(style.FontSize(textSmall), style.TextColor(style.Palette.Accent), style.SingleLine(true), style.Shrink(2), style.MinWidth(60)).PassThrough(true)
+			ghostButton("放过去", "移到「"+p.label+"」下").Label("放过去 " + it.node.Title).OnClick(func() {
 				a.later(func() { a.takePlace(it) })
-			}
-			if iconButton(c.Key("skip:"+it.node.ID), iconClose, "不放 "+it.node.Title, "不采纳这个建议", 22, true).Clicked() {
+			})
+			iconButton(iconClose, "不放 "+it.node.Title, "不采纳这个建议", 22, true).OnClick(func() {
 				delete(a.tasks.places, it.node.ID)
-			}
+			})
 		}
 		if d := it.date(); d != nil {
-			col := t.TextMuted
+			col := style.Palette.TextMuted
 			if !once && (overdue || !it.done() && d.Before(today(a.now()))) {
-				col = t.Danger
+				col = style.Palette.Danger
 			}
 			label := rowDay(*d, a.now())
 			switch {
@@ -322,17 +328,17 @@ func (a *app) taskRowBody(c *ui.Context, it taskItem, overdue, once bool) {
 				label += " ↻"
 			}
 			if table { // the column of its day, its words at the column's end
-				ui.Row(c).Width(taskColDay).Shrink(0).PassThrough().Children(func() {
-					ui.Spacer(c)
-					mono(ui.Text(c, label).FontSize(textCaption).TextColor(col).NoWrap()) // late: in the danger's ink, no block (0.114)
+				ui.Row().Style(style.Width(taskColDay), style.NoShrink(true)).PassThrough(true).Children(func() {
+					ui.Spacer()
+					mono(ui.Text(label).Style(style.FontSize(textCaption), style.TextColor(col), style.NoWrap(true))) // late: in the danger's ink, no block (0.114)
 				})
 			} else {
-				mono(ui.Text(c, label).FontSize(textCaption).TextColor(col).Shrink(0).PassThrough())
+				mono(ui.Text(label).Style(style.FontSize(textCaption), style.TextColor(col), style.NoShrink(true)).PassThrough(true))
 			}
 		} else if table {
 			// With no day, its column keeps its room: the project's stood
 			// in it, out of line with the rows above.
-			ui.Box(c).Width(taskColDay).Shrink(0).PassThrough()
+			ui.Box().Style(style.Width(taskColDay), style.NoShrink(true)).PassThrough(true)
 		}
 	})
 }
@@ -347,22 +353,22 @@ const (
 // taskTableHead names the columns of the tasks' table, once, over its
 // groups: the task, its project (or, on a project's page, where in the
 // map), its day.
-func taskTableHead(c *ui.Context, ofMap bool) {
+func taskTableHead(ofMap bool) {
+	c := ui.Current()
 	t := c.Theme()
 	second := "项目"
 	if ofMap {
 		second = "位置"
 	}
-	ui.Row(c.Key("table-head")).Height(28).Padding(0, 6).Gap(12).AlignItems(ui.Center).FillWidth().
-		BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Children(func() {
+	ui.Row().Key("table-head").Style(style.Height(28), style.Padding(0, 6), style.Gap(12), style.Align(style.Center), style.Width(style.Fill), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		name := func(s string) ui.Element {
-			return mono(ui.Text(c, s).FontSize(10.5).LetterSpacing(0.8).TextColor(faint(t)).NoWrap())
+			return mono(ui.Text(s).Style(style.FontSize(10.5), style.LetterSpacing(0.8), style.TextColor(faint(t)), style.NoWrap(true)))
 		}
-		ui.Box(c).Width(18).Shrink(0)
-		ui.Box(c).Grow(1).Basis(0).Children(func() { name("任务") })
-		ui.Box(c).Width(taskColProject).Shrink(0).Children(func() { name(second) })
-		ui.Row(c).Width(taskColDay).Shrink(0).Children(func() {
-			ui.Spacer(c)
+		ui.Box().Style(style.Width(18), style.NoShrink(true))
+		ui.Box().Style(style.Grow(1), style.Basis(0)).Children(func() { name("任务") })
+		ui.Box().Style(style.Width(taskColProject), style.NoShrink(true)).Children(func() { name(second) })
+		ui.Row().Style(style.Width(taskColDay), style.NoShrink(true)).Children(func() {
+			ui.Spacer()
 			name("日期")
 		})
 	})
@@ -371,7 +377,8 @@ func taskTableHead(c *ui.Context, ofMap bool) {
 // taskPills are the small tags after a task's words: how pressing it is,
 // when it is, in its priority's color, and its state when that is not the
 // plain one (an idea, or being done).
-func taskPills(c *ui.Context, it taskItem) {
+func taskPills(it taskItem) {
+	c := ui.Current()
 	t := c.Theme()
 	task := it.node.Task
 	if task == nil || it.done() {
@@ -381,18 +388,17 @@ func taskPills(c *ui.Context, it taskItem) {
 	// that a row has one color on it, not three.
 	// Each a hairline of its color round its word, no fill (0.114's
 	// look); 进行中's dot breathes (liveDot).
-	pill := func(key, text string, col ui.Color, dot bool) {
+	pill := func(key, text string, col style.Color, dot bool) {
 		_, ink := tinted(t, col)
-		ui.Row(c.Key("pill:"+key)).Height(19).Padding(0, 6).Gap(5).Radius(4).AlignItems(ui.Center).Shrink(0).
-			Border(1, col.Alpha(0.35)).PassThrough().Children(func() {
+		ui.Row().Key("pill:"+key).Style(style.Height(19), style.Padding(0, 6), style.Gap(5), style.Radius(4), style.Align(style.Center), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(col.Alpha(0.35))).PassThrough(true).Children(func() {
 			if dot {
 				if key == "state" && task.Status == model.StatusDoing {
-					liveDot(c, "live", col)
+					liveDot("live", col)
 				} else {
-					ui.Box(c).Size(5, 5).Radius(3).Background(col)
+					ui.Box().Style(style.Width(5), style.Height(5)).Style(style.Radius(3), style.Background(col))
 				}
 			}
-			ui.Text(c, text).FontSize(11).FontWeight(600).TextColor(ink).NoWrap()
+			ui.Text(text).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(ink), style.NoWrap(true))
 		})
 	}
 	if task.Priority != model.PriorityNone {
@@ -400,50 +406,74 @@ func taskPills(c *ui.Context, it taskItem) {
 	}
 	switch task.Status {
 	case model.StatusDoing:
-		pill("state", "进行中", t.Success, true)
+		pill("state", "进行中", style.Palette.Success, true)
 	case model.StatusIdea:
-		pill("state", "想法", t.TextMuted, true)
+		pill("state", "想法", style.Palette.TextMuted, true)
 	}
 }
 
 // taskCircle ticks a task off, or back on: an open circle in its
 // priority's color, a check when done.
-func (a *app) taskCircle(c *ui.Context, it taskItem, size float32) {
+func (a *app) taskCircle(it taskItem, size float32) {
+	c := ui.Current()
 	t := c.Theme()
 	col := taskPriorityColor(t, it.node.Task.Priority)
 	done := it.done()
-	box := ui.Box(c.Key("circle")).Size(size, size).Shrink(0).Cursor(ui.CursorPointer).Label("完成 " + it.node.Title)
+	box := ui.Box().Key("circle").Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true), style.Cursor(style.CursorPointer)).Label("完成 " + it.node.Title)
 	// Ticked, it fills from its middle and the check comes after; under
 	// the pointer it shows a hint of the fill.
 	target := float32(0)
 	if done {
 		target = 1
 	}
-	fill := box.AnimateTo("done", target, ui.Animation{Duration: motionFast, Ease: easeDetent, NonMotion: true})
-	hint := box.AnimateTo("hover", b2f(box.Hovered() && !done), ui.Animation{Duration: motionQuick, NonMotion: true})
+	// The box is made anew as it is ticked (bridge.go): the fill starts
+	// from how it was if it was ticked a moment ago.
+	from := target
+	if at, ok := circleTicked[it.key()]; ok {
+		if time.Since(at) < time.Second {
+			from = 1 - target
+		}
+		delete(circleTicked, it.key())
+	}
+	fillA := ui.NewAnimated(from, ui.Animation{Duration: motionFast, Ease: easeDetent, NonMotion: true})
+	ui.Watch(func() float32 { return target }, func(to, _ float32) { fillA.Set(to) })
+	over := ui.NewSignal(false)
+	box.OnHover(func(in bool) { over.Set(in) })
+	hintA := ui.AnimateTo(func() float32 { return b2f(over.Get() && !done) }, ui.Animation{Duration: motionQuick, NonMotion: true})
+	ui.Effect(func() {
+		fillA.Get()
+		hintA.Get()
+		box.Repaint()
+	})
 	// A small square of round corners (0.114's look; a circle before),
 	// filled with the accent as it is ticked.
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
+		fill, hint := fillA.Peek(), hintA.Peek()
 		rr := ui.Rect{X: r.X + 1.5, Y: r.Y + 1.5, W: r.W - 3, H: r.H - 3}
 		corner := rr.W * 0.3
 		if hint > 0 {
 			p.Fill(rr, col.Alpha(0.16*hint), corner)
 		}
 		if fill < 1 {
-			p.Stroke(rr, col.Alpha(1-fill), corner, 1.5)
+			p.Border(rr, col.Alpha(1-fill), 1.5, corner)
 		}
 		if fill > 0 {
 			k := 0.5 + 0.5*fill // it grows as it fills
 			in := ui.Rect{X: rr.X + rr.W*(1-k)/2, Y: rr.Y + rr.H*(1-k)/2, W: rr.W * k, H: rr.H * k}
-			p.Fill(in, t.Accent.Alpha(0.85*fill), corner*k)
-			drawIcon(p, r, size*0.62*k, iconCheck, ui.Hex("#FFFFFF").Alpha(fill))
+			p.Fill(in, style.Palette.Accent.Alpha(0.85*fill), corner*k)
+			drawIcon(p, r, size*0.62*k, iconCheck, style.Hex("#FFFFFF").Alpha(fill))
 		}
 	})
 	press(box, 0.88)
-	if box.Clicked() {
+	box.OnClick(func() {
+		circleTicked[it.key()] = time.Now()
 		a.later(func() { a.setTaskDone(it, !done) })
-	}
+	})
 }
+
+// circleTicked is when each task's circle was clicked, for its fill to
+// go on from where it was as the circle is made anew (taskCircle).
+var circleTicked = map[string]time.Time{}
 
 func b2f(b bool) float32 {
 	if b {
@@ -452,14 +482,14 @@ func b2f(b bool) float32 {
 	return 0
 }
 
-func taskPriorityColor(t *ui.Theme, p model.Priority) ui.Color {
+func taskPriorityColor(t *ui.Theme, p model.Priority) style.Color {
 	switch p {
 	case model.PriorityHigh:
-		return ui.Hex("#D9605B")
+		return style.Hex("#D9605B")
 	case model.PriorityMedium:
-		return ui.Hex("#D4A836")
+		return style.Hex("#D4A836")
 	case model.PriorityLow:
-		return ui.Hex("#5B80D6")
+		return style.Hex("#5B80D6")
 	}
 	return t.TextMuted
 }
@@ -469,42 +499,51 @@ func (a *app) taskMenu(m *ui.Menu, it taskItem) {
 	day := today(a.now())
 	set := func(d *time.Time) { a.later(func() { a.moveTaskDay(it, d) }) } // said, with the way back
 	at := func(d time.Time) *time.Time { return &d }
-	if m.Item("今天").Chosen() {
+	m.Item("今天").OnClick(func() {
+		defer touch()
 		set(at(day))
-	}
-	if m.Item("明天").Chosen() {
+	})
+	m.Item("明天").OnClick(func() {
+		defer touch()
 		set(at(day.AddDate(0, 0, 1)))
-	}
-	if m.Item("下周一").Chosen() {
+	})
+	m.Item("下周一").OnClick(func() {
+		defer touch()
 		set(at(weekStart(day).AddDate(0, 0, 7)))
-	}
-	if m.Item("清除日期").Disabled(it.date() == nil).Chosen() {
+	})
+	m.Item("清除日期").Disabled(it.date() == nil).OnClick(func() {
+		defer touch()
 		set(nil)
-	}
+	})
 	m.Separator()
 	if !onPhone { // no submenu on a phone, whose menu lays it out in the list (a task's priority is in its details)
 		m.Submenu("优先级", func(m *ui.Menu) {
 			for _, p := range []model.Priority{model.PriorityHigh, model.PriorityMedium, model.PriorityLow, model.PriorityNone} {
-				if m.Item(p.Label()).Checked(it.node.Task.Priority == p).Chosen() {
+				m.Item(p.Label()).Checked(it.node.Task.Priority == p).OnClick(func() {
+					defer touch()
 					a.later(func() { a.editTask(it, "改优先级", func(n *model.Node) { n.Task.Priority = p }) })
-				}
+				})
 			}
 		})
 		m.Separator()
 	}
-	if m.Item("移到导图…").Chosen() {
+	m.Item("移到导图…").OnClick(func() {
+		defer touch()
 		a.later(func() { a.moveTaskTo(it) })
-	}
-	if m.Item("存为随记").Disabled(len(a.taskClips(it.node)) > 0).Chosen() {
+	})
+	m.Item("存为随记").Disabled(len(a.taskClips(it.node)) > 0).OnClick(func() {
+		defer touch()
 		a.later(func() { a.taskToMemo(it, true) })
-	}
-	if m.Item("改成随记（去掉任务）").Chosen() {
+	})
+	m.Item("改成随记（去掉任务）").OnClick(func() {
+		defer touch()
 		a.later(func() { a.taskToMemo(it, false) })
-	}
+	})
 	m.Separator()
-	if m.Item("在导图中打开").Chosen() {
+	m.Item("在导图中打开").OnClick(func() {
+		defer touch()
 		a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
-	}
+	})
 }
 
 // moveTaskTo asks which topic of which map a task goes under, and moves

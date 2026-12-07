@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -65,100 +66,109 @@ func (a *app) sideWidth() float32 {
 // key, the switch of the places, the one bar, which takes the room,
 // then the AI's key, the screenshot's, the search of everything and the
 // settings. It is the window's title bar, and drags it.
-func (a *app) topBar(c *ui.Context) {
-	bar := c.TitleBar()
+func (a *app) topBar() {
+	c := ui.Current()
+	bar := readOnce(c.TitleBar())
 	now := a.place()
-	ui.Row(c.Key("top-bar")).Height(toolbarHeight).Padding(0, max(10, bar.Right), 0, max(12, bar.Left+6)).Gap(10).AlignItems(ui.Center).
-		Shrink(0).FillWidth().DragWindow().ZIndex(20).Children(func() {
+	ui.Row().Key("top-bar").Style(s.Height(toolbarHeight), s.Padding(0, max(10, bar.Right), 0, max(12, bar.Left+6)), s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill), s.ZIndex(20)).DragWindow().Children(func() {
 		side := "收起侧栏"
 		if a.cfg.HideTree {
 			side = "显示侧栏"
 		}
 		switch {
 		case narrowLayout: // on a phone, over the page (phoneDrawer)
-			if kubaiKey(c, "sidebar", "侧栏", "侧栏", a.drawer, true).Clicked() {
+			kubaiKey("sidebar", "侧栏", "侧栏", a.drawer, true).OnClick(func() {
 				a.drawer = !a.drawer
-			}
-		case kubaiKey(c, "sidebar", side, side, false, true).Clicked():
-			a.cfg.HideTree = !a.cfg.HideTree
-			a.cfg.save()
+				touch()
+			})
+		default:
+			kubaiKey("sidebar", side, side, false, true).OnClick(func() {
+				a.cfg.HideTree = !a.cfg.HideTree
+				a.cfg.save()
+				touch()
+			})
 		}
 		// On a phone the places are at the window's foot (phoneTabs).
 		if !narrowLayout {
-			a.placesTrack(c, now)
+			a.placesTrack(now)
 			// Back and forward (⌘[ ⌘], nav.go), by the places: faint
 			// where there is nowhere to go (0.114, the draft).
-			ui.Row(c.Key("nav")).Gap(0).Shrink(0).Children(func() {
-				if iconButton(c, iconBack, "后退", "后退（"+keyLabel("CmdOrCtrl+[")+"）", 28, a.canBack()).Clicked() && a.canBack() {
-					a.later(a.goBack)
-				}
-				if iconButton(c, iconForward, "前进", "前进（"+keyLabel("CmdOrCtrl+]")+"）", 28, a.canForward()).Clicked() && a.canForward() {
-					a.later(a.goForward)
-				}
+			ui.Row().Key("nav").Style(s.Gap(0), s.NoShrink(true)).Children(func() {
+				iconButton(iconBack, "后退", "后退（"+keyLabel("CmdOrCtrl+[")+"）", 28, a.canBack()).OnClick(func() {
+					if a.canBack() {
+						a.later(a.goBack)
+					}
+				})
+				iconButton(iconForward, "前进", "前进（"+keyLabel("CmdOrCtrl+]")+"）", 28, a.canForward()).OnClick(func() {
+					if a.canForward() {
+						a.later(a.goForward)
+					}
+				})
 			})
 		}
 		// The places and the bar by the keyboard, from every page (the
 		// menu 前往 has them too, and takes the keys first where there is
 		// one). ⌘1–3 are the views of a map and ⌘K the commands: these are
 		// beside them.
-		switch {
-		case c.Shortcut(ui.Cmd|ui.Alt, ui.Key1):
-			a.later(a.goToday)
-		case c.Shortcut(ui.Cmd|ui.Alt, ui.Key2):
-			a.later(a.showProjects)
-		case c.Shortcut(ui.Cmd|ui.Alt, ui.Key3):
-			a.later(a.goCollect)
-		case c.Shortcut(ui.Cmd|ui.Alt, ui.Key4):
-			a.later(a.showSkills)
-		case c.Shortcut(ui.Cmd, ui.KeyJ):
+		ui.Shortcut(ui.Cmd|ui.Alt, ui.Key1, func() { a.later(a.goToday) })
+		ui.Shortcut(ui.Cmd|ui.Alt, ui.Key2, func() { a.later(a.showProjects) })
+		ui.Shortcut(ui.Cmd|ui.Alt, ui.Key3, func() { a.later(a.goCollect) })
+		ui.Shortcut(ui.Cmd|ui.Alt, ui.Key4, func() { a.later(a.showSkills) })
+		ui.Shortcut(ui.Cmd, ui.KeyJ, func() {
 			a.openBar()
-		}
-		a.oneBar(c)
+			touch()
+		})
+		a.oneBar()
 		// The AI's panel, from every page.
-		if kubaiKey(c, "sparkles", "AI 助手", "问 AI：问问导图和资料里的内容", a.aiOpen, false).Clicked() {
+		kubaiKey("sparkles", "AI 助手", "问 AI：问问导图和资料里的内容", a.aiOpen, false).OnClick(func() {
 			a.aiOpen = !a.aiOpen
-		}
+			touch()
+		})
 		// A screenshot is taken from any page, of any app: its key is here
 		// (not on a phone, whose system takes them).
-		if !onPhone && kubaiKey(c, "scan", "截图", "截图：框选屏幕、标注后存到收集（"+keyLabel(a.shotKey())+"）", false, true).Clicked() {
-			a.later(a.screenshot)
+		if !onPhone {
+			kubaiKey("scan", "截图", "截图：框选屏幕、标注后存到收集（"+keyLabel(a.shotKey())+"）", false, true).OnClick(func() {
+				defer touch()
+				a.later(a.screenshot)
+			})
 		}
-		if kubaiKey(c, "search", "搜索全部", "搜索导图、主题、随记和资料，#标签 按标签找", false, true).Clicked() {
+		kubaiKey("search", "搜索全部", "搜索导图、主题、随记和资料，#标签 按标签找", false, true).OnClick(func() {
 			a.later(func() { a.openPalette(paletteAll) })
-		}
-		if kubaiKey(c, "settings", "设置", "设置", false, true).Clicked() {
+		})
+		kubaiKey("settings", "设置", "设置", false, true).OnClick(func() {
 			a.later(a.openSettings)
-		}
+		})
 	})
 }
 
 // placesTrack is the switch of the places in the top row: a track with
 // a pill under the one shown.
-func (a *app) placesTrack(c *ui.Context, now int) {
+func (a *app) placesTrack(now int) {
+	c := ui.Current()
 	t := c.Theme()
-	well(ui.Row(c.Key("places")).Padding(2).Gap(2).Radius(radiusPill).Shrink(0).Label("位置"), t).Children(func() {
+	well(ui.Row().Key("places").Style(s.Padding(2), s.Gap(2), s.Radius(radiusPill), s.NoShrink(true)).Label("位置"), t).Children(func() {
 		part := func(p int, name, tip string, click func()) {
 			on := p == now
-			b := ui.Box(c.Key("place:"+name)).Height(30).Padding(0, 16).Radius(radiusPill - 2).Center().Cursor(ui.CursorPointer).
-				Label(name).Tooltip(tip).Background(t.Text.Alpha(0))
+			b := ui.Box().Key("place:"+name).Style(s.Height(30), s.Padding(0, 16), s.Radius(radiusPill-2), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+				Text.Alpha(0))).Label(name).Tooltip(tip)
 			hoverLook(b)
-			if !on && b.Hovered() {
-				b.Background(t.Text.Alpha(0.05))
+			if !on {
+				b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 			}
-			if b.Clicked() {
+			b.OnClick(func() {
 				a.later(click)
-			}
+			})
 			press(b, 0.97)
 			b.Children(func() {
 				if on {
-					slidePill(c, "places", radiusPill-2)
-					b.ZIndex(-1) // under the others, which the pill slides behind
+					slidePill("places", radiusPill-2)
+					b.Style(s.ZIndex(-1)) // under the others, which the pill slides behind
 				}
-				txt := ui.Text(c, name).FontSize(textBody).PassThrough()
+				txt := ui.Text(name).Style(s.FontSize(textBody)).PassThrough(true)
 				if on {
-					txt.FontWeight(700)
+					txt.Style(s.FontWeight(700))
 				} else {
-					txt.TextColor(t.TextMuted)
+					txt.Style(s.TextColor(s.Palette.TextMuted))
 				}
 			})
 		}
@@ -174,7 +184,8 @@ func (a *app) placesTrack(c *ui.Context, now int) {
 // the one chosen, as cards, those starred first; a folder's own folders
 // are a row of pills under it. The folder the maps are all kept in, and
 // how the sync goes, are at the page's foot.
-func (a *app) projectsView(c *ui.Context) {
+func (a *app) projectsView() {
+	c := ui.Current()
 	t := c.Theme()
 	// What each map has to do, and how much of it is done.
 	type count struct{ done, total int }
@@ -212,7 +223,7 @@ func (a *app) projectsView(c *ui.Context) {
 			a.projFolder = ""
 		}
 	}
-	w, _ := c.Size()
+	w, _ := winSize(c)
 	if a.treeShown() {
 		w -= sideWidthOf // the directory's
 	}
@@ -226,35 +237,37 @@ func (a *app) projectsView(c *ui.Context) {
 
 	card := func(f model.FileInfo) {
 		path, col := f.Path, a.mapColor(f.Path)
-		el := wallCard(ui.Column(c.Key("map:"+path)).Padding(8, 8, 12).Gap(10).Radius(radiusCard).MinWidth(0).Cursor(ui.CursorPointer).
+		el := wallCard(ui.Column().Key("map:"+path).Style(s.Padding(8, 8, 12)).Style(s.Gap(10), s.Radius(radiusCard), s.MinWidth(0), s.Cursor(s.CursorPointer)).
 			Label(f.Name).Drag(fileDrag{Path: path}), t)
 		// Another map dropped on a map goes under its center.
-		if d, ok := ui.Drop[fileDrag](el); ok && d.Path != path {
-			a.later(func() { a.dropOnMap(path, d) })
-		}
-		if _, over := ui.DragOver[fileDrag](el); over {
-			chosenCard(el, t)
-		}
-		if el.Clicked() && a.renaming != path { // not on a press, which may start dragging it
-			a.later(func() { _ = a.open(path) })
-		}
-		hover := el.Hovered()
+		dropped(el, func(d fileDrag) {
+			if d.Path != path {
+				a.later(func() { a.dropOnMap(path, d) })
+			}
+		})
+		dropLook[fileDrag](el, nil, s.Shadow(s.BoxShadow{Spread: 1.5, Color: t.Accent})) // chosenCard's
+		el.OnClick(func() {                                                              // not on a press, which may start dragging it
+			if a.renaming != path {
+				a.later(func() { _ = a.open(path) })
+			}
+		})
+		hover := hovered(el)
 		el.ContextMenu(func(m *ui.Menu) { a.mapMenu(m, path) })
 		n := counts[path]
 		// The map itself, small: its face, by which it is told from the others.
 		face := a.mapFaceOf(path)
 		topics := face.topics
 		el.Children(func() {
-			ui.Box(c.Key("face")).Height(116).FillWidth().Radius(radiusCard - 4).Background(t.Text.Alpha(0.028)).PassThrough().
+			ui.Box().Key("face").Style(s.Height(116), s.Width(s.Fill), s.Radius(radiusCard-4), s.Background(s.Palette.Text.Alpha(0.028))).PassThrough(true).
 				Draw(func(pt *ui.Painter, r ui.Rect) {
 					pt.Clip(r, radiusCard-4, func() { face.draw(pt, r, col) })
 				})
-			ui.Row(c).Padding(0, 4, 0, 8).Gap(6).AlignItems(ui.Center).FillWidth().Children(func() {
-				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
+			ui.Row().Style(s.Padding(0, 4, 0, 8), s.Gap(6), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
 					if a.renaming == path {
-						a.renameInput(c)
+						a.renameInput()
 					} else {
-						ui.Text(c, f.Name).FontSize(15).FontWeight(700).SingleLine().FillWidth().PassThrough()
+						ui.Text(f.Name).Style(s.FontSize(15), s.FontWeight(700), s.SingleLine(true), s.Width(s.Fill)).PassThrough(true)
 					}
 					// A word on it: where it is, when not in the folder shown; how
 					// much it holds; how its tasks stand.
@@ -267,73 +280,78 @@ func (a *app) projectsView(c *ui.Context) {
 					} else {
 						says = append(says, fmt.Sprintf("%d 个主题", max(topics, 0)))
 					}
-					ui.Text(c, strings.Join(says, " · ")).FontSize(textCaption).TextColor(t.TextMuted).SingleLine().FillWidth().PassThrough()
+					ui.Text(strings.Join(says, " · ")).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Width(s.Fill)).PassThrough(true)
 				})
 				if a.starred(path) && !hover {
-					ui.Text(c, "★").FontSize(textSmall).TextColor(ui.Hex("#D4A836")).PassThrough()
+					ui.Text("★").Style(s.FontSize(textSmall), s.TextColor(s.Hex("#D4A836"))).PassThrough(true)
 				}
 				if n.total > 0 && !hover { // how far its tasks are, as a ring
 					done := float32(n.done) / float32(n.total)
-					ui.Box(c).Size(18, 18).Shrink(0).PassThrough().Draw(func(pt *ui.Painter, r ui.Rect) {
+					ui.Box().Style(s.Width(18), s.Height(18)).Style(s.NoShrink(true)).PassThrough(true).Draw(func(pt *ui.Painter, r ui.Rect) {
 						cx, cy, rad := r.X+r.W/2, r.Y+r.H/2, float32(7)
-						pt.StrokePath(new(ui.Path).Circle(cx, cy, rad), 2.5, t.Text.Alpha(0.09))
+						pt.StrokePath(new(ui.Path).Circle(cx, cy, rad), 2.5, s.Palette.Text.Alpha(0.09))
 						if done > 0 {
 							pt.StrokePath(new(ui.Path).Circle(cx, cy, rad).Trim(0, done).Cap(ui.RoundCap), 2.5, col)
 						}
 					})
 				}
-				a.rowMore(c, hover, "导图菜单", func(m *ui.Menu) { a.mapMenu(m, path) })
+				a.rowMore(hover, "导图菜单", func(m *ui.Menu) { a.mapMenu(m, path) })
 			})
 		})
 	}
 	// A folder's pill: a click shows its maps, a map dropped on it goes
 	// into it, and its menu renames, moves and deletes it.
 	pill := func(key, name, count, path string, on bool) {
-		b := ui.Row(c.Key(key)).Height(32).Padding(0, 14).Gap(6).Radius(radiusPill).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-			Label(name).Shrink(0)
+		b := ui.Row().Key(key).Style(s.Height(32), s.Padding(0, 14), s.Gap(6), s.Radius(radiusPill), s.Align(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(name)
 		hoverLook(b)
-		switch {
-		case path != "" && draggedOver(b):
-			b.Background(t.Accent.Alpha(0.18))
-		case on: // chosen: the accent's breath and line (0.114)
-			b.Background(t.Accent.Alpha(0.1)).InsetShadow(0, 0, 0, 1, t.Accent.Alpha(0.45))
-		default:
-			keyFace(b, t, b.Hovered(), b.Pressed())
+		if on { // chosen: the accent's breath and line (0.114)
+			b.Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.Shadow(inLine(s.Palette.Accent.Alpha(0.45))))
+		} else {
+			keyFace(b, t, false)
 		}
 		press(b, 0.96)
 		if path != "" {
 			a.dropOnFolder(b, path)
 			b.ContextMenu(func(m *ui.Menu) { a.folderMenu(m, path) })
-		} else if d, ok := ui.Drop[fileDrag](b); ok && d.Path != "" { // onto 全部: out of its folder
-			a.later(func() { a.moveMap(d.Path, a.dir) })
-		}
-		if b.Clicked() && a.renaming != path {
-			if on && path != "" { // again: back to the folder it is in
-				path = filepath.Dir(path)
-				if path == a.dir {
-					path = ""
+		} else { // onto 全部: out of its folder
+			dropped(b, func(d fileDrag) {
+				if d.Path != "" {
+					a.later(func() { a.moveMap(d.Path, a.dir) })
 				}
-			}
-			a.projFolder = path
+			})
 		}
-		b.Children(func() {
-			if path != "" && a.renaming == path {
-				ui.Box(c).Width(120).Children(func() { a.renameInput(c) })
+		b.OnClick(func() {
+			if a.renaming == path {
 				return
 			}
-			txt := ui.Text(c, name).FontSize(textBody).NoWrap().PassThrough()
-			if on {
-				txt.FontWeight(700)
+			to := path
+			if on && to != "" { // again: back to the folder it is in
+				to = filepath.Dir(to)
+				if to == a.dir {
+					to = ""
+				}
 			}
-			ui.Text(c, count).FontSize(textSmall).TextColor(t.TextMuted).PassThrough()
+			a.projFolder = to
+			touch()
+		})
+		b.Children(func() {
+			if path != "" && a.renaming == path {
+				ui.Box().Style(s.Width(120)).Children(func() { a.renameInput() })
+				return
+			}
+			txt := ui.Text(name).Style(s.FontSize(textBody), s.NoWrap(true)).PassThrough(true)
+			if on {
+				txt.Style(s.FontWeight(700))
+			}
+			ui.Text(count).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted)).PassThrough(true)
 		})
 	}
 
-	ui.Row(c.Key("projects")).Grow(1).AlignItems(ui.Stretch).Label("项目").Children(func() {
+	ui.Row().Key("projects").Style(s.Grow(1), s.Align(s.Stretch)).Label("项目").Children(func() {
 		if rail {
-			defer a.projectsRail(c)
+			defer a.projectsRail()
 		}
-		pageColumn(c, "projects-column", true).MaxWidth(100000).Grow(1).Basis(0).MinWidth(0).Children(func() {
+		pageColumn("projects-column", true).Style(s.MaxWidth(100000), s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
 			title, sub, shown := "项目", "一张导图就是一个项目", a.files
 			if a.projFolder != "" && a.treeShown() {
 				title, sub, shown = at.Name, "", at.AllFiles()
@@ -347,46 +365,52 @@ func (a *app) projectsView(c *ui.Context) {
 			if rail && a.projFolder == "" {
 				figs = nil // the column beside says them, larger
 			}
-			pageHead(c, "projects-head", title, sub, figs, func() {
+			pageHead("projects-head", title, sub, figs, func() {
 				if a.cfg.HideTree {
-					if iconButton(c, iconSidebar, "显示目录", "显示目录：文件夹和导图的列表", 32, true).Clicked() {
+					iconButton(iconSidebar, "显示目录", "显示目录：文件夹和导图的列表", 32, true).OnClick(func() {
 						a.cfg.HideTree = false
 						a.cfg.save()
-					}
+					})
 				}
 				if a.projFolder != "" { // the folder shown: rename, move, delete
 					path := a.projFolder
-					iconButton(c, iconMore, "文件夹菜单", "这个文件夹：重命名、移动、删除…", 32, true).Menu(func(m *ui.Menu) { a.folderMenu(m, path) })
+					iconButton(iconMore, "文件夹菜单", "这个文件夹：重命名、移动、删除…", 32, true).Menu(func(m *ui.Menu) { a.folderMenu(m, path) })
 				}
 				if narrowLayout { // a phone's is the ＋ of its top row (phoneTop)
 					return
 				}
-				accentButton(c, "＋ 新建", "新建导图、文件夹，或导入").Label("新建").Menu(func(m *ui.Menu) {
-					if m.Item("新建导图").Shortcut(ui.Cmd, ui.KeyN).Chosen() {
+				accentButton("＋ 新建", "新建导图、文件夹，或导入").Label("新建").Menu(func(m *ui.Menu) {
+					m.Item("新建导图").Shortcut(ui.Cmd, ui.KeyN).OnClick(func() {
+						defer touch()
 						a.later(func() { a.newMapIn(at.Path) })
-					}
-					if m.Item("从模板新建…").Chosen() {
+					})
+					m.Item("从模板新建…").OnClick(func() {
+						defer touch()
 						a.templatesOpen = true
-					}
-					if m.Item("新建文件夹").Chosen() {
+					})
+					m.Item("新建文件夹").OnClick(func() {
+						defer touch()
 						a.later(func() { a.newFolder(at.Path) })
-					}
+					})
 					m.Separator()
-					if m.Item("导入 XMind…").Chosen() {
+					m.Item("导入 XMind…").OnClick(func() {
+						defer touch()
 						a.askImportXMind()
-					}
-					if m.Item("导入 Markdown / OPML…").Chosen() {
+					})
+					m.Item("导入 Markdown / OPML…").OnClick(func() {
+						defer touch()
 						a.askImportOutline()
-					}
-					if m.Item("导入文件夹里的文档…").Chosen() {
+					})
+					m.Item("导入文件夹里的文档…").OnClick(func() {
+						defer touch()
 						a.askImportFolder()
-					}
+					})
 				})
 			})
 			// The folders, where the directory is put away: those of the top,
 			// then those of each one chosen.
 			if len(a.tree.Folders) > 0 && !a.treeShown() {
-				ui.Column(c.Key("folders")).Gap(8).Padding(2, 0, 14).FillWidth().Shrink(0).Children(func() {
+				ui.Column().Key("folders").Style(s.Gap(8), s.Width(s.Fill), s.NoShrink(true)).Style(s.Padding(2, 0, 14)).Children(func() {
 					for depth := 0; depth <= len(chain); depth++ {
 						parent := a.tree
 						if depth > 0 {
@@ -395,11 +419,11 @@ func (a *app) projectsView(c *ui.Context) {
 						if len(parent.Folders) == 0 {
 							break
 						}
-						ui.Row(c.Key(fmt.Sprint("row", depth))).Gap(6).Wrap().GapY(6).AlignItems(ui.Center).FillWidth().Children(func() {
+						ui.Row().Key(fmt.Sprint("row", depth)).Style(s.Gap(6), s.Wrap(true), s.GapY(6), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 							if depth == 0 {
 								pill("all", "全部", fmt.Sprint(len(a.files)), "", a.projFolder == "")
 							} else {
-								ui.Text(c, parent.Name+" ›").FontSize(textSmall).TextColor(t.TextMuted).Margin(0, 4, 0, 8)
+								ui.Text(parent.Name+" ›").Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.Margin(0, 4, 0, 8))
 							}
 							for _, f := range parent.Folders {
 								on := depth < len(chain) && chain[depth].Path == f.Path
@@ -409,22 +433,22 @@ func (a *app) projectsView(c *ui.Context) {
 					}
 				})
 			}
-			ui.Scroll(c.Key("projects-scroll:"+a.projFolder)).Grow(1).Margin(0, -12).Children(func() {
-				ui.Column(c.Key("projects-list")).Padding(6, 12, 32).FillWidth().Children(func() {
+			scrollView().Key("projects-scroll:"+a.projFolder).Style(s.Grow(1), s.Margin(0, -12)).Children(func() {
+				ui.Column().Key("projects-list").Style(s.Padding(6, 12, 32)).Style(s.Width(s.Fill)).Children(func() {
 					files := a.projectFiles(at)
 					if len(files) == 0 {
 						says := "还没有导图"
 						if a.projFolder != "" {
 							says = "这个文件夹里还没有导图"
 						}
-						emptyState(c, "maps", "folder-open", says, "一张导图就是一个项目：把要做的事拆开，任务、资料都挂在上面。", func() {
-							if inkButton(c, "新建导图", true).Clicked() {
+						emptyState("maps", "folder-open", says, "一张导图就是一个项目：把要做的事拆开，任务、资料都挂在上面。", func() {
+							inkButton("新建导图", true).OnClick(func() {
 								a.later(func() { a.newMapIn(at.Path) })
-							}
+							})
 						})
 						return
 					}
-					ui.Grid(c.Key("maps")).Columns(cols).Gap(16).FillWidth().Children(func() {
+					ui.Box().Key("maps").Style(s.Columns(s.Repeat(cols, s.Fr(1))), s.Gap(16), s.Width(s.Fill)).Children(func() {
 						for _, f := range files {
 							card(f)
 						}
@@ -439,17 +463,17 @@ func (a *app) projectsView(c *ui.Context) {
 			if narrowLayout {
 				return
 			}
-			ui.Row(c.Key("projects-foot")).Height(36).Gap(8).AlignItems(ui.Center).Shrink(0).FillWidth().Children(func() {
-				a.folderSwitch(c, false)
-				ui.Spacer(c)
-				ui.Box(c.Key("sync")).Shrink(0).Children(func() { a.syncFoot(c) })
+			ui.Row().Key("projects-foot").Style(s.Height(36), s.Gap(8), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill)).Children(func() {
+				a.folderSwitch(false)
+				ui.Spacer()
+				ui.Box().Key("sync").Style(s.NoShrink(true)).Children(func() { a.syncFoot() })
 			})
 		})
 	})
 }
 
 // deleteConfirm asks before a map or a folder goes to the trash.
-func (a *app) deleteConfirm(c *ui.Context) {
+func (a *app) deleteConfirm() {
 	trash := trashWord()
 	title, says := "把「"+mapName(a.deletePath)+"」移到"+trash+"？", "可以在"+trash+"中找回。"
 	folder := a.deletePath != "" && !strings.HasSuffix(a.deletePath, model.Ext)
@@ -459,13 +483,14 @@ func (a *app) deleteConfirm(c *ui.Context) {
 			says = fmt.Sprintf("里面的 %d 张导图会一起移走，可以在%s中找回。", n, trash)
 		}
 	}
-	if ui.AlertDialog(c, &a.confirmDelete, title, says, "取消", "移到"+trash) == 1 {
+	ui.AlertDialog(bind(&a.confirmDelete), title, says, ui.AlertButton{Label: "取消"}, ui.AlertButton{Label: "移到" + trash, Destructive: true, OnClick: func() {
 		if folder {
 			a.deleteFolder(a.deletePath)
 		} else {
 			a.deleteMap(a.deletePath)
 		}
-	}
+		touch()
+	}})
 }
 
 // countTopics is how many topics a topic and those under it are.
@@ -558,7 +583,7 @@ func (f *mapFace) lay(doc *model.Document) {
 }
 
 // draw draws the face in r, in the map's color.
-func (f *mapFace) draw(p *ui.Painter, r ui.Rect, col ui.Color) {
+func (f *mapFace) draw(p *ui.Painter, r ui.Rect, col s.Color) {
 	if !f.laid {
 		rw, rh := float32(52), float32(18)
 		p.Fill(ui.Rect{X: r.X + r.W/2 - rw/2, Y: r.Y + r.H/2 - rh/2, W: rw, H: rh}, col, rh/2)
@@ -573,8 +598,8 @@ func (f *mapFace) draw(p *ui.Painter, r ui.Rect, col ui.Color) {
 	ox := r.X + (r.W-lr.Width*z)/2
 	oy := r.Y + (r.H-lr.Height*z)/2
 	first := colorIndex(col)
-	tint := func(id string) ui.Color { return mapColors[(first+f.branch[id]+1)%len(mapColors)] }
-	drawEdges(p, lr, f.structure, ox, oy, z, 1.4, ui.Rect{}, func(to string) ui.Color { return tint(to).Alpha(0.7) })
+	tint := func(id string) s.Color { return mapColors[(first+f.branch[id]+1)%len(mapColors)] }
+	drawEdges(p, lr, f.structure, ox, oy, z, 1.4, ui.Rect{}, func(to string) s.Color { return tint(to).Alpha(0.7) })
 	for id, b := range lr.Boxes {
 		box := ui.Rect{X: ox + b.X*z, Y: oy + b.Y*z, W: b.W * z, H: b.H * z}
 		switch f.depth[id] {
@@ -589,7 +614,7 @@ func (f *mapFace) draw(p *ui.Painter, r ui.Rect, col ui.Color) {
 }
 
 // colorIndex is a map's color's place among the maps' colors, or 0.
-func colorIndex(col ui.Color) int {
+func colorIndex(col s.Color) int {
 	return max(slices.Index(mapColors, col), 0)
 }
 
@@ -605,7 +630,8 @@ const (
 // how far each is, and the tasks that come next, whatever map they are of.
 // It is what the room of a large screen is for: a second thing beside the
 // first, not the first stretched.
-func (a *app) projectsRail(c *ui.Context) {
+func (a *app) projectsRail() {
+	c := ui.Current()
 	t := c.Theme()
 	now := a.now()
 	day := today(now)
@@ -634,40 +660,40 @@ func (a *app) projectsRail(c *ui.Context) {
 		}
 		counts[it.path] = n
 	}
-	ui.Column(c.Key("projects-rail")).Width(projRailWidth).Shrink(0).FillHeight().BorderWidth(0, 0, 0, 1).BorderColor(hairline(t)).
-		Background(t.Text.Alpha(0.018)).Label("项目概况").Children(func() {
-		ui.Scroll(c.Key("rail-scroll")).Grow(1).Basis(0).MinHeight(0).Children(func() {
-			ui.Column(c).Padding(18, 20, 32).Gap(6).FillWidth().Children(func() {
+	ui.Column().Key("projects-rail").Style(s.Width(projRailWidth), s.NoShrink(true), s.Height(s.Fill), s.BorderColor(hairline(t)), s.Background(s.Palette.
+		Text.Alpha(0.018)), s.BorderWidth(0, 0, 0, 1)).Label("项目概况").Children(func() {
+		scrollView().Key("rail-scroll").Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
+			ui.Column().Style(s.Padding(18, 20, 32)).Style(s.Gap(6), s.Width(s.Fill)).Children(func() {
 				// Four figures in a grid of hairlines: the figure large in the
 				// monospace, what it counts after it (0.114, as the strip of
 				// a page's head; an icon to each before).
-				ui.Grid(c.Key("tiles")).Columns(2).FillWidth().Radius(radiusRow+2).Border(1, t.Border).Clip().Margin(0, 0, 6).Children(func() {
+				ui.Box().Key("tiles").Style(s.Columns(s.Repeat(2, s.Fr(1))), s.Width(s.Fill), s.Radius(radiusRow+2), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Overflow(s.Clip)).Style(s.Margin(0, 0, 6)).Children(func() {
 					i := 0
-					tile := func(name string, n int, col ui.Color) {
-						cell := ui.Row(c.Key(name)).Padding(10, 14).Gap(8).AlignItems(ui.End).MinWidth(0).Label(fmt.Sprintf("%d %s", n, name)).
-							BorderColor(hairline(t))
-						cell.BorderWidth(0, float32(1-i%2), float32(1-i/2), 0)
+					tile := func(name string, n int, col s.Color) {
+						cell := ui.Row().Key(name).Style(s.Padding(10, 14), s.Gap(8), s.Align(s.End), s.MinWidth(0), s.BorderColor(hairline(t))).Label(fmt.Sprintf("%d %s", n, name))
+
+						cell.Style(s.BorderWidth(0, float32(1-i%2), float32(1-i/2), 0))
 						i++
 						cell.Children(func() {
-							mono(ui.Text(c, fmt.Sprintf("%02d", n)).FontSize(19).FontWeight(600).LineHeight(1.1).TextColor(col))
-							ui.Text(c, name).FontSize(textCaption).TextColor(t.TextMuted).Margin(0, 0, 2).NoWrap()
+							mono(ui.Textf("%02d", n).Style(s.FontSize(19), s.FontWeight(600), s.LineHeight(1.1), s.TextColor(col)))
+							ui.Text(name).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.NoWrap(true)).Style(s.Margin(0, 0, 2))
 						})
 					}
-					tile("张导图", len(a.files), t.Text)
-					tile("件要做", open, t.Text)
-					doneInk := t.Text
+					tile("张导图", len(a.files), s.Palette.Text)
+					tile("件要做", open, s.Palette.Text)
+					doneInk := s.Palette.Text
 					if done > 0 {
-						doneInk = t.Success
+						doneInk = s.Palette.Success
 					}
 					tile("件做完", done, doneInk)
-					lateInk := t.Text
+					lateInk := s.Palette.Text
 					if late > 0 {
-						lateInk = t.Danger
+						lateInk = s.Palette.Danger
 					}
 					tile("件逾期", late, lateInk)
 				})
 				// Those worked on lately, each with how far it is.
-				trayHead(c, "head:最近在做", "最近在做", "", nil).Margin(12, 0, 0)
+				trayHead("head:最近在做", "最近在做", "", nil).Style(s.Margin(12, 0, 0))
 				shown := 0
 				for _, fi := range a.recentFiles() {
 					n := counts[fi.Path]
@@ -676,22 +702,20 @@ func (a *app) projectsRail(c *ui.Context) {
 					}
 					shown++
 					path, col := fi.Path, a.mapColor(fi.Path)
-					row := ui.Row(c.Key("recent:"+path)).MinHeight(44).Padding(6, 8).Gap(10).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
-						Cursor(ui.CursorPointer).Label("打开 " + mapName(path)).Background(t.Text.Alpha(0))
+					row := ui.Row().Key("recent:"+path).Style(s.MinHeight(44), s.Padding(6, 8), s.Gap(10), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+						Text.Alpha(0))).Label("打开 " + mapName(path))
 					hoverLook(row)
-					if row.Hovered() {
-						row.Background(t.Text.Alpha(0.05))
-					}
-					if row.Clicked() {
+					row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
+					row.OnClick(func() {
 						a.later(func() { _ = a.open(path) })
-					}
+					})
 					row.Children(func() {
-						ui.Box(c).Size(15, 15).Center().Shrink(0).PassThrough().Children(func() { mapDot(c, col, 8) })
-						ui.Column(c).Gap(5).Grow(1).Shrink(1).Basis(0).MinWidth(0).PassThrough().Children(func() {
-							ui.Text(c, mapName(path)).FontSize(textBody).SingleLine()
+						ui.Box().Style(s.Width(15), s.Height(15)).Style(s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).PassThrough(true).Children(func() { mapDot(col, 8) })
+						ui.Column().Style(s.Gap(5), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).PassThrough(true).Children(func() {
+							ui.Text(mapName(path)).Style(s.FontSize(textBody), s.SingleLine(true))
 							if n.total > 0 {
-								ui.Box(c).Height(4).FillWidth().Radius(2).Background(t.Text.Alpha(0.08)).Children(func() {
-									ui.Box(c).Height(4).WidthPercent(max(float32(n.done)/float32(n.total), 0.02) * 100).Radius(2).Background(col)
+								ui.Box().Style(s.Height(4), s.Width(s.Fill), s.Radius(2), s.Background(s.Palette.Text.Alpha(0.08))).Children(func() {
+									ui.Box().Style(s.Height(4), s.Width(s.Percent(max(float32(n.done)/float32(n.total), 0.02)*100)), s.Radius(2), s.Background(col))
 								})
 							}
 						})
@@ -699,50 +723,48 @@ func (a *app) projectsRail(c *ui.Context) {
 						if n.total > 0 {
 							word = fmt.Sprintf("%d%%", n.done*100/n.total)
 						}
-						ui.Text(c, word).FontSize(textCaption).TextColor(t.TextMuted).FontFeatures("tnum").NoWrap().Shrink(0).PassThrough()
+						ui.Text(word).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.FontFeatures("tnum"), s.NoWrap(true), s.NoShrink(true)).PassThrough(true)
 					})
 				}
 				// The tasks that come next, of whatever map.
-				trayHead(c, "head:接下来的任务", "接下来的任务", "", func() {
-					if textLink(c, "全部 ›", "全部任务").Clicked() {
+				trayHead("head:接下来的任务", "接下来的任务", "", func() {
+					textLink("全部 ›", "全部任务").OnClick(func() {
 						a.later(func() {
 							a.openTasks()
 							a.tasks.view, a.tasks.onMap = tasksAll, ""
 						})
-					}
-				}).Margin(12, 0, 0)
+					})
+				}).Style(s.Margin(12, 0, 0))
 				if len(next) == 0 {
-					emptyNote(c, "有日期的任务会出现在这里。")
+					emptyNote("有日期的任务会出现在这里。")
 				}
 				for _, it := range next {
-					row := ui.Row(c.Key("next:"+it.key())).MinHeight(44).Padding(6, 8).Gap(10).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
-						Cursor(ui.CursorPointer).Label("任务 " + it.node.Title).Background(t.Text.Alpha(0))
+					row := ui.Row().Key("next:"+it.key()).Style(s.MinHeight(44), s.Padding(6, 8), s.Gap(10), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+						Text.Alpha(0))).Label("任务 " + it.node.Title)
 					hoverLook(row)
-					if row.Hovered() {
-						row.Background(t.Text.Alpha(0.05))
-					}
-					if row.Clicked() {
+					row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
+					row.OnClick(func() {
 						a.later(func() {
 							a.openTasks()
 							a.showTask(it)
 						})
-					}
+					})
 					row.Children(func() {
-						a.taskCircle(c, it, 15)
+						a.taskCircle(it, 15)
 						words, _ := titleAndSite(it.node.Title)
-						ui.Column(c).Gap(2).Grow(1).Shrink(1).Basis(0).MinWidth(0).PassThrough().Children(func() {
-							ui.Text(c, words).FontSize(textBody).SingleLine()
-							ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-								mapDot(c, a.mapColor(it.path), 6)
-								ui.Text(c, it.mapName).FontSize(textCaption).TextColor(t.TextMuted).SingleLine()
+						ui.Column().Style(s.Gap(2), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).PassThrough(true).Children(func() {
+							ui.Text(words).Style(s.FontSize(textBody), s.SingleLine(true))
+							ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+								mapDot(a.mapColor(it.path), 6)
+								ui.Text(it.mapName).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 							})
 						})
 						d := *it.date()
-						col := t.TextMuted
+						col := s.Palette.TextMuted
 						if d.Before(day) { // late: the danger's ink, no block (0.114)
-							col = t.Danger
+							col = s.Palette.Danger
 						}
-						mono(ui.Text(c, rowDay(d, now)).FontSize(textCaption).TextColor(col).NoWrap().Shrink(0).PassThrough())
+						mono(ui.Text(rowDay(d, now)).Style(s.FontSize(textCaption), s.TextColor(col), s.NoWrap(true), s.NoShrink(true)).PassThrough(true))
 					})
 				}
 			})

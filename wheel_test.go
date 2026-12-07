@@ -18,12 +18,12 @@ func TestWheelNotchGlides(t *testing.T) {
 	tt.Frame()
 	cam := a.cam()
 	y := cam.Y
-	a.canvasInput(ui.InputEvent{Kind: ui.InputScroll, DY: 40, Precise: true})
+	a.canvasScroll(ui.ScrollEvent{DY: 40, Precise: true})
 	if cam.Y != y-40 {
 		t.Fatalf("a trackpad's scroll did not move at once: %v", cam.Y-y)
 	}
 	y = cam.Y
-	a.canvasInput(ui.InputEvent{Kind: ui.InputScroll, DY: 40})
+	a.canvasScroll(ui.ScrollEvent{DY: 40})
 	if cam.Y != y {
 		t.Fatal("a notch jumped")
 	}

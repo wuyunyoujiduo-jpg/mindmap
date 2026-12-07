@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -19,14 +20,16 @@ func (a *app) treeShown() bool { return a.sideShown() && a.place() == placeMaps 
 // opens it, so that going from one map to another is one click; a click
 // on a folder shows its maps as cards, on the page of cards. At its foot,
 // the folder the maps are all kept in and how the sync goes.
-func (a *app) mapTree(c *ui.Context) {
+func (a *app) mapTree() {
+	c := ui.Current()
 	t := c.Theme()
-	side := ui.Column(c.Key("map-tree")).Width(sideWidthNow()).Shrink(0).FillHeight().BorderWidth(0, 1, 0, 0).BorderColor(hairline(t))
+	side := ui.Column().Key("map-tree").Style(s.Width(sideWidthNow()), s.NoShrink(true), s.Height(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(0, 1, 0, 0))
 	side.Children(func() {
 		a.sideDrawn, a.sideItems = a.sideItems, nil // the keys go by the list drawn
-		ui.Scroll(c.Key("tree-scroll")).Grow(1).Children(func() {
+		scrollView().Key("tree-scroll").Style(s.Grow(1)).Children(func() {
 			// The keys on a column in the scroll, which takes the arrows first.
-			list := ui.Column(c.Key("tree-list")).Padding(0, 8, 12).Gap(1).FillWidth().Label("目录").FocusBind(&a.sideFocus, "side")
+			list := ui.Column().Key("tree-list").Style(s.Padding(0, 8, 12)).Style(s.Gap(1), s.Width(s.Fill)).Label("目录")
+			focusAs(list, &a.sideFocus, "side")
 			a.sideKeys(list)
 			list.Children(func() {
 				// 快捷访问: the maps starred, first and in a part of their own,
@@ -39,41 +42,43 @@ func (a *app) mapTree(c *ui.Context) {
 					}
 				}
 				if len(quick) > 0 {
-					ui.Row(c.Key("quick-head")).Height(36).Padding(6, 0, 0, 10).AlignItems(ui.Center).Shrink(0).Children(func() {
-						ui.Text(c, "快捷访问").FontSize(textCaption).FontWeight(700).LetterSpacing(0.4).TextColor(faint(t)).PassThrough()
+					ui.Row().Key("quick-head").Style(s.Height(36), s.Padding(6, 0, 0, 10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+						ui.Text("快捷访问").Style(s.FontSize(textCaption), s.FontWeight(700), s.LetterSpacing(0.4), s.TextColor(faint(t))).PassThrough(true)
 					})
 					a.treeQuick = true
 					for _, f := range quick {
 						path := f.Path
-						a.treeRow(c.Key("quick:"+path), 0, f.Name, "", path, path == a.path && !a.libOpen, iconMap, a.mapColor(path),
+						a.treeRow(0, f.Name, "", path, path == a.path && !a.libOpen, iconMap, a.mapColor(path),
 							func() {
 								_ = a.open(path)
 								a.sideFocus = "side"
 							}, func(m *ui.Menu) { a.mapMenu(m, path) })
 					}
 					a.treeQuick = false
-					sideLine(c)
+					sideLine()
 				}
-				ui.Row(c.Key("tree-head")).Height(36).Padding(2, 0, 0, 10).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-					ui.Text(c, "目录").FontSize(textCaption).FontWeight(700).LetterSpacing(0.4).TextColor(faint(t)).Grow(1).PassThrough()
-					iconButton(c, iconPlus, "目录新建", "新建导图、文件夹", 28, true).Menu(func(m *ui.Menu) {
-						if m.Item("新建导图").Chosen() {
+				ui.Row().Key("tree-head").Style(s.Height(36), s.Padding(2, 0, 0, 10), s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+					ui.Text("目录").Style(s.FontSize(textCaption), s.FontWeight(700), s.LetterSpacing(0.4), s.TextColor(faint(t)), s.Grow(1)).PassThrough(true)
+					iconButton(iconPlus, "目录新建", "新建导图、文件夹", 28, true).Menu(func(m *ui.Menu) {
+						m.Item("新建导图").OnClick(func() {
+							defer touch()
 							a.later(func() { a.newMapIn(a.treeFolder()) })
-						}
-						if m.Item("新建文件夹").Chosen() {
+						})
+						m.Item("新建文件夹").OnClick(func() {
+							defer touch()
 							a.later(func() { a.newFolder(a.treeFolder()) })
-						}
+						})
 					})
 				})
 				if a.libOpen { // every map, as the cards' 全部
-					a.treeRow(c.Key("all"), 0, "全部导图", fmt.Sprint(len(a.files)), "", a.projFolder == "", iconLevels, t.TextMuted, func() { a.projFolder = "" }, nil)
+					a.treeRow(0, "全部导图", fmt.Sprint(len(a.files)), "", a.projFolder == "", iconLevels, s.Palette.TextMuted, func() { a.projFolder = "" }, nil)
 				}
-				a.treeFolderRows(c, a.tree, 0)
+				a.treeFolderRows(a.tree, 0)
 			})
 		})
-		ui.Column(c.Key("tree-foot")).Padding(6, 8, 8).Gap(2).Shrink(0).Children(func() {
-			a.folderSwitch(c, true)
-			a.syncFoot(c)
+		ui.Column().Key("tree-foot").Style(s.Padding(6, 8, 8)).Style(s.Gap(2), s.NoShrink(true)).Children(func() {
+			a.folderSwitch(true)
+			a.syncFoot()
 		})
 	})
 }
@@ -92,57 +97,57 @@ func (a *app) treeFolder() string {
 
 // treeRow is a row of the directory: indented by its depth, an icon, a
 // name, a count at its end, lit when it is the one shown.
-func (a *app) treeRow(c *ui.Context, depth int, name, count, path string, on bool, ic icon, col ui.Color, click func(), menu func(m *ui.Menu)) ui.Element {
-	t := c.Theme()
-	row := ui.Row(c).Height(34).Padding(0, 4, 0, 10+float32(depth)*14).Gap(8).Radius(radiusRow).AlignItems(ui.Center).FillWidth().
-		Cursor(ui.CursorPointer).Label(name).Background(t.Text.Alpha(0))
+func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col s.Color, click func(), menu func(m *ui.Menu)) ui.Element {
+	row := ui.Row().Style(s.Height(34), s.Padding(0, 4, 0, 10+float32(depth)*14), s.Gap(8), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+		Text.Alpha(0))).Label(name)
 	hoverLook(row)
-	hover := row.Hovered()
-	switch {
-	case on:
-		row.Background(t.Text.Alpha(0.07))
-	case hover:
-		row.Background(t.Text.Alpha(0.04))
+	hover := hovered(row)
+	if on {
+		row.Style(s.Background(s.Palette.Text.Alpha(0.07)))
+	} else {
+		row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.04))))
 	}
-	if row.Clicked() && (path == "" || a.renaming != path) { // not on a press, which may start dragging it
-		a.later(click)
-	}
+	row.OnClick(func() { // not on a press, which may start dragging it
+		if path == "" || a.renaming != path {
+			a.later(click)
+		}
+	})
 	if menu != nil {
 		row.ContextMenu(menu)
 	}
 	row.Children(func() {
 		if ic == iconMap { // a map is told by its color: a dot of it
-			ui.Box(c).Size(16, 16).Center().Shrink(0).PassThrough().Children(func() { mapDot(c, col, 9) })
+			ui.Box().Style(s.Width(16), s.Height(16)).Style(s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).PassThrough(true).Children(func() { mapDot(col, 9) })
 		} else {
 			switch {
 			case ic == iconFolder && path != "" && a.folderOpen(path):
-				kubaiIcon(c, "folder-open", sideIconSize, on || hover)
+				kubaiIcon("folder-open", sideIconSize, on || hover)
 			case ic == iconFolder:
-				kubaiIcon(c, "folder", sideIconSize, on || hover)
+				kubaiIcon("folder", sideIconSize, on || hover)
 			case ic == iconLevels:
-				kubaiIcon(c, "sitemap", sideIconSize, on || hover)
+				kubaiIcon("sitemap", sideIconSize, on || hover)
 			default:
-				sideTile(c, ic, col)
+				sideTile(ic, col)
 			}
 		}
 		if path != "" && a.renaming == path {
-			a.renameInput(c)
+			a.renameInput()
 			return
 		}
-		txt := ui.Text(c, midEllipsis(name, sideWidthNow()-96-float32(depth)*14)).FontSize(textSmall + 0.5).Grow(1).Shrink(1).MinWidth(0).SingleLine().PassThrough()
+		txt := ui.Text(midEllipsis(name, sideWidthNow()-96-float32(depth)*14)).Style(s.FontSize(textSmall+0.5), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true)).PassThrough(true)
 		if on {
-			txt.FontWeight(700)
+			txt.Style(s.FontWeight(700))
 		}
 		if path != "" && a.starred(path) && !hover && !a.treeQuick { // under 快捷访问 the star says nothing
-			ui.Text(c, "★").FontSize(11).TextColor(ui.Hex("#D4A836")).Margin(0, 6, 0, 0).PassThrough()
+			ui.Text("★").Style(s.FontSize(11), s.TextColor(s.Hex("#D4A836")), s.Margin(0, 6, 0, 0)).PassThrough(true)
 		}
 		// Its count as every count of the left column (sideCount); none
 		// for a folder that holds nothing.
 		if count != "" && count != "0" && !(hover && menu != nil) {
-			ui.Box(c).Margin(0, 6, 0, 0).Shrink(0).PassThrough().Children(func() { sideCount(c, count, on, false) })
+			ui.Box().Style(s.Margin(0, 6, 0, 0), s.NoShrink(true)).PassThrough(true).Children(func() { sideCount(count, on, false) })
 		}
 		if menu != nil {
-			a.rowMore(c, hover, "目录菜单", menu)
+			a.rowMore(hover, "目录菜单", menu)
 		}
 	})
 	return row
@@ -150,12 +155,11 @@ func (a *app) treeRow(c *ui.Context, depth int, name, count, path string, on boo
 
 // treeFolderRows shows a folder's folders, each with what it holds when
 // open, then its maps, those starred first.
-func (a *app) treeFolderRows(c *ui.Context, f model.Folder, depth int) {
-	t := c.Theme()
+func (a *app) treeFolderRows(f model.Folder, depth int) {
 	for _, sub := range f.Folders {
 		path, open := sub.Path, a.folderOpen(sub.Path)
 		ic := iconFolder
-		row := a.treeRow(c.Key("folder:"+path), depth, sub.Name, fmt.Sprint(len(sub.AllFiles())), path, a.libOpen && a.projFolder == path, ic, t.TextMuted,
+		row := a.treeRow(depth, sub.Name, fmt.Sprint(len(sub.AllFiles())), path, a.libOpen && a.projFolder == path, ic, s.Palette.TextMuted,
 			func() {
 				if a.libOpen && a.projFolder != path { // its cards, and what it holds
 					a.projFolder = path
@@ -164,15 +168,12 @@ func (a *app) treeFolderRows(c *ui.Context, f model.Folder, depth int) {
 				}
 				a.setFolderOpen(path, !open)
 			}, func(m *ui.Menu) { a.folderMenu(m, path) })
-		if draggedOver(row) {
-			row.Background(t.Accent.Alpha(0.15))
-		}
 		a.dropOnFolder(row, path)
 		if a.renaming == path {
-			row.ScrollIntoView() // a folder just made shows, wherever it sorts
+			reveal(row, ui.ScrollIntoViewOptions{}) // a folder just made shows, wherever it sorts
 		}
 		if open {
-			a.treeFolderRows(c, sub, depth+1)
+			a.treeFolderRows(sub, depth+1)
 		}
 	}
 	files := slices.Clone(f.Files)
@@ -180,23 +181,23 @@ func (a *app) treeFolderRows(c *ui.Context, f model.Folder, depth int) {
 	for _, file := range files {
 		path := file.Path
 		a.sideItems = append(a.sideItems, path)
-		row := a.treeRow(c.Key("file:"+path), depth, file.Name, "", path, path == a.path && !a.libOpen, iconMap, a.mapColor(path),
+		row := a.treeRow(depth, file.Name, "", path, path == a.path && !a.libOpen, iconMap, a.mapColor(path),
 			func() {
 				_ = a.open(path)
 				a.sideFocus = "side" // its keys go to the directory
 			}, func(m *ui.Menu) { a.mapMenu(m, path) })
 		row.Drag(fileDrag{Path: path})
 		if a.treeReveal == path && !a.libOpen { // just opened: seen where it is kept
-			row.ScrollIntoView()
+			reveal(row, ui.ScrollIntoViewOptions{})
 			a.treeReveal = ""
 		}
 		// Another map dropped on a map goes under its center.
-		if d, ok := ui.Drop[fileDrag](row); ok && d.Path != path {
-			a.later(func() { a.dropOnMap(path, d) })
-		}
-		if _, over := ui.DragOver[fileDrag](row); over {
-			row.Background(t.Accent.Alpha(0.15))
-		}
+		dropped(row, func(d fileDrag) {
+			if d.Path != path {
+				a.later(func() { a.dropOnMap(path, d) })
+			}
+		})
+		dropLook[fileDrag](row, nil, s.Background(s.Palette.Accent.Alpha(0.15)))
 	}
 }
 
@@ -214,60 +215,71 @@ func (a *app) sideKeys(list ui.Element) {
 		path := items[i]
 		a.later(func() { _ = a.open(path) })
 	}
-	switch {
-	case a.libOpen: // by the cards, the keys are the page's
-	case list.Shortcut(0, ui.KeyDown):
-		open(at + 1)
-	case list.Shortcut(0, ui.KeyUp):
+	if a.libOpen { // by the cards, the keys are the page's
+		return
+	}
+	list.OnShortcut(0, ui.KeyDown, func() { open(at + 1) })
+	list.OnShortcut(0, ui.KeyUp, func() {
 		if at < 0 {
-			at = len(items)
+			open(len(items) - 1)
+			return
 		}
 		open(at - 1)
-	case at < 0:
-	case list.Shortcut(0, ui.KeyEnter):
+	})
+	if at < 0 {
+		return
+	}
+	list.OnShortcut(0, ui.KeyEnter, func() {
+		defer touch()
 		if items[at] == a.inboxPath() {
 			a.tell("收件箱是默认的导图，改了名就不是收件箱了")
-			break
+			return
 		}
 		a.renaming, a.renameText = items[at], mapName(items[at])
-	case list.Shortcut(0, ui.KeyBackspace), list.Shortcut(ui.Cmd, ui.KeyBackspace), list.Shortcut(0, ui.KeyDelete):
+	})
+	del := func() {
+		defer touch()
 		if items[at] == a.inboxPath() {
 			a.tell("收件箱是兜底的导图，不能删：里面的任务归位后，它就空了")
-			break
+			return
 		}
 		a.deletePath, a.confirmDelete = items[at], true
 	}
+	list.OnShortcut(0, ui.KeyBackspace, del)
+	list.OnShortcut(ui.Cmd, ui.KeyBackspace, del)
+	list.OnShortcut(0, ui.KeyDelete, del)
 }
 
 // folderSwitch is the key to the folder the maps are kept in, its name on
 // it, and a menu to open another or show it: at the left column's foot
 // (wide, the row's width) and at 项目's (a pill beside the sync's line).
-func (a *app) folderSwitch(c *ui.Context, wide bool) {
-	t := c.Theme()
-	where := ui.Row(c.Key("folder-switch")).Height(30).Gap(8).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Label("切换文件夹").Tooltip("导图所在的文件夹：" + a.dir).Background(t.Text.Alpha(0))
+func (a *app) folderSwitch(wide bool) {
+	where := ui.Row().Key("folder-switch").Style(s.Height(30), s.Gap(8), s.Align(s.Center), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+		Text.Alpha(0))).Label("切换文件夹").Tooltip("导图所在的文件夹：" + a.dir)
 	if wide {
-		where.Padding(0, 8).Radius(radiusSmall).FillWidth()
+		where.Style(s.Padding(0, 8)).Style(s.Radius(radiusSmall)).Style(s.Width(s.Fill))
 	} else {
-		where.Padding(0, 10).Radius(radiusPill).Shrink(1).MinWidth(0)
+		where.Style(s.Padding(0, 10)).Style(s.Radius(radiusPill)).Style(s.Shrink(1)).Style(s.MinWidth(0))
 	}
 	hoverLook(where)
-	if where.Hovered() {
-		where.Background(t.Text.Alpha(0.06))
-	}
+	where.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))))
 	where.Menu(func(m *ui.Menu) {
-		if m.Item("打开其他文件夹…").Shortcut(ui.Cmd, ui.KeyO).Chosen() {
+		m.Item("打开其他文件夹…").Shortcut(ui.Cmd, ui.KeyO).OnClick(func() {
+			defer touch()
 			a.pickWorkspace()
-		}
-		if !onPhone && m.Item(revealWord()).Chosen() {
-			a.plat.ShowInFolder(a.dir)
+		})
+		if !onPhone {
+			m.Item(revealWord()).OnClick(func() {
+				defer touch()
+				a.plat.ShowInFolder(a.dir)
+			})
 		}
 	})
 	where.Children(func() {
-		glyph(c, iconFolder, 15, t.TextMuted)
-		name := ui.Text(c, filepath.Base(a.dir)).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0).PassThrough()
+		glyph(iconFolder, 15, s.Palette.TextMuted)
+		name := ui.Text(filepath.Base(a.dir)).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
 		if wide {
-			name.Grow(1)
+			name.Style(s.Grow(1))
 		}
 	})
 }

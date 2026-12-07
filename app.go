@@ -187,7 +187,7 @@ type app struct {
 	// editComposing tells an input method is composing in the title.
 	editComposing bool
 	// The board's columns' lists, and the task to show there next.
-	boardLists  map[model.Status]*ui.ListState
+	boardLists  map[model.Status]*ui.ScrollState
 	boardReveal string
 	reveal      bool              // scroll the selected node into view in the next frame
 	multi       map[string]bool   // nodes selected besides a.selected, with Shift or Cmd
@@ -216,7 +216,7 @@ type app struct {
 
 	// The canvas: where each canvas of the file is looked at from.
 	cams    map[string]*camera
-	canvas  ui.Handle
+	canvas  ui.Element
 	boxes   layout.Result // the layout of the last frame, in map coordinates
 	vp      ui.Rect       // the canvas's box in the last frame
 	pointer [2]float32    // where the pointer is over the canvas
@@ -259,8 +259,9 @@ type app struct {
 	captureWhere   int
 	captureErr     string
 	settingsOpen   bool
-	cardOpen       bool      // the window of a clip's card
-	cardHandle     ui.Handle // the card drawn small on a phone, for its height
+	cardOpen       bool       // the window of a clip's card
+	cardHandle     ui.Element // the card drawn small on a phone, for its height
+	winW, winH     float32    // the window's size, as the view was last made
 	cardFor        string
 	cardOpts       cardOpts
 	cardShowDate   bool
@@ -280,7 +281,7 @@ type app struct {
 	trayAt         time.Time // when the menu bar icon was last brought up to date
 	tlWeeks        bool      // the timeline shows weeks rather than days
 	tlDrag         tlDrag
-	tlScroll       ui.ScrollState
+	tlScroll       *ui.ScrollState
 	reminded       map[string]bool // tasks reminded of on remindedDay
 	remindedDay    time.Time
 	remindedAt     time.Time
@@ -293,7 +294,6 @@ type app struct {
 	selRel         string       // the relation line selected
 	justFloated    bool         // a double click just made a floating topic, whose release should not end its editing
 	floatDrag      string       // the floating topic being dragged
-	floatOver      string       // the topic it would go under, let go there
 	floatMoved     [2]float32   // how far the last frame moved it, on the map
 	floatAt        *model.Point // where the clip chosen in the palette goes, as a floating topic
 	pressAt        [2]float32   // where the canvas was last pressed, in its box
@@ -314,8 +314,8 @@ type app struct {
 	lensShown      *lensData             // those the canvas being built shows, nil by the branches
 	lensQuiet      bool                  // and whether nothing is chosen under it (lensOver)
 	lensRuns       int                   // how many times they were worked out, for the tests
-	lensRow        ui.Handle             // the lens's row on the canvas, and the canvas's own bar: measured,
-	canvasBar      ui.Handle             // so that the one stands over the other where both do not fit
+	lensRow        ui.Element            // the lens's row on the canvas, and the canvas's own bar: measured,
+	canvasBar      ui.Element            // so that the one stands over the other where both do not fit
 	nodeIdx        map[string]*nodeIndex // maps' nodes by their words (matcher.go)
 	attachRef      string                // the material the palette places (paletteAttach)
 	placesKey      string                // what placesList was worked out for
@@ -357,12 +357,12 @@ type app struct {
 	diaBare       bool               // a kind is drawn as a figure: no scrolling room, bar or margin (diaFigure)
 	figNat        map[string]float32 // a figure's own height, once drawn, by what it is of
 	figLast       string             // the figure drawn in the frame before
-	figHandle     ui.Handle
+	figHandle     ui.Element
 	diaZoom       float32 // of the diagram shown; 0 fits the page's width
 	diaReveal     string  // the node of a graph to bring into view
 	diaFocus      bool    // the diagram takes the keys, just opened
-	diaStage      ui.Handle
-	diaBody       ui.Handle
+	diaStage      ui.Element
+	diaBody       ui.Element
 	mentionOf     map[string][]mention
 	mapWorking    string
 	mapAuto       bool                 // the analysis running was started by itself
@@ -380,14 +380,14 @@ type app struct {
 	// outlineAnchor to outlineEnd, by dragging across lines or Shift+arrows.
 	outlineBlock              bool
 	outlineAnchor, outlineEnd string
-	outlineRowAt              map[string]ui.Rect       // where each line built was drawn
-	outlineDragFrom           string                   // the line pressed, dragged from
-	outlinePressed            bool                     // it is pressed still, in this frame
-	outlineDragSeen           bool                     // its line was built in this frame, and told so
-	outlineLetGo              bool                     // the pointer was let go since, wherever the line is
-	outlineDragY              float32                  // where the pointer is, dragging
-	outlineLists              map[string]*ui.ListState // the outline's list, of each canvas
-	outlineFocusWas           string                   // the focus a frame before: a line it goes to is scrolled to
+	outlineRowAt              map[string]ui.Rect         // where each line built was drawn
+	outlineDragFrom           string                     // the line pressed, dragged from
+	outlinePressed            bool                       // it is pressed still, in this frame
+	outlineDragSeen           bool                       // its line was built in this frame, and told so
+	outlineLetGo              bool                       // the pointer was let go since, wherever the line is
+	outlineDragY              float32                    // where the pointer is, dragging
+	outlineLists              map[string]*ui.ScrollState // the outline's list, of each canvas
+	outlineFocusWas           string                     // the focus a frame before: a line it goes to is scrolled to
 
 	// The library of clips.
 	lib          *library.Library
@@ -414,9 +414,11 @@ type app struct {
 	backTo int
 	// A finger panning a map's canvas (fingerPan): the frames counted,
 	// the last one it moved in, how fast, and the glide after a flick.
-	frameN, panSeen int
-	panning         bool
-	panV, glide     [2]float32
+	frameN      int
+	panning     bool
+	panLast     ui.Point
+	panAt       time.Time
+	panV, glide [2]float32
 	// What a mouse's notches have still to move the canvas, and when it
 	// last moved (wheelGlide).
 	wheelLeft [2]float32
@@ -429,6 +431,7 @@ type app struct {
 		id    string
 		at    time.Time
 		moved bool
+		from  ui.Point
 	}
 	sideItems     []string // the list's maps, in order
 	sideDrawn     []string // as the frame before drew them
@@ -497,7 +500,7 @@ type app struct {
 	syncAt, syncTried           time.Time
 	syncHold                    time.Time // not synced before: GitHub's calls are used up till then
 	syncLast                    ghsync.Result
-	syncDrafts                  [2]string
+	syncDrafts                  [5]string // GitHub's repository and token; WebDAV's address, account and password
 	syncRun                     func(context.Context, string, ghsync.Config, func(string)) (ghsync.Result, error)
 	merges                      []*mergeAsk // maps merged by the sync, whose clashes are asked
 	mergeOpen                   bool
@@ -640,6 +643,7 @@ type app struct {
 	folds          map[string]bool          // the folded parts opened (foldKey)
 	vidShots       map[string]vidShots      // the pictures taken of the videos, by clip
 	tagOffered     bool                     // the tags offered under a title being written show
+	tagOfferAt     string                   // the field|word whose offer the views last showed
 	tagCaret       string                   // the topic whose title field has its caret put back at its end, a tag taken
 	tagCaretTTL    int                      // frames left for tagCaret to find its field
 	tagDismissed   string                   // the #word whose offer was put away: field|word
@@ -828,7 +832,8 @@ func (a *app) tellUndo(msg string, undo func()) { a.tellAct(msg, "撤销", undo)
 
 // toasts shows a notice not shown yet as a toast, on whatever page: with
 // 撤销 on it when what was done can be taken back.
-func (a *app) toasts(c *ui.Context) {
+func (a *app) toasts() {
+	c := ui.Current()
 	if a.notice == "" || a.noticeAt.Equal(a.noticeToasted) {
 		return
 	}
@@ -1070,7 +1075,8 @@ const saveRetry = 4 * time.Second
 
 // tick saves after a pause in editing and reloads the file when another
 // program, as an AI agent, changed it. It runs every frame.
-func (a *app) tick(c *ui.Context) {
+func (a *app) tick() {
+	c := ui.Current()
 	now := a.now()
 	if !a.dirty {
 		a.unsaved = time.Time{}
@@ -1083,7 +1089,7 @@ func (a *app) tick(c *ui.Context) {
 			wait = most
 		}
 		if wait > 0 {
-			c.After(wait)
+			wake(c, wait)
 		} else if a.syncBusy && modTime(a.path).IsZero() {
 			// The file removed by a sync under way: the map renamed or
 			// deleted on the other computer. Saved now, it came back under
@@ -1102,7 +1108,7 @@ func (a *app) tick(c *ui.Context) {
 	} else {
 		a.reminderCheck()
 		a.keepMeasured(now)
-		a.vaultTick(c, now)
+		a.vaultTick(now)
 		if now.Sub(a.trayAt) >= time.Minute || a.trayAt.IsZero() {
 			a.trayAt = now
 			a.plat.UpdateTray()
@@ -1124,15 +1130,16 @@ func (a *app) tick(c *ui.Context) {
 	// (an agent's hook writing the map as the user typed).
 	if a.path != "" && a.checked == now && a.editing == "" {
 		if mt := modTime(a.path); !mt.IsZero() && !mt.Equal(a.modTime) {
-			a.reloadFromDisk(c)
+			a.reloadFromDisk()
 		}
 	}
-	c.After(2 * time.Second)
+	wake(c, 2*time.Second)
 }
 
 // reloadFromDisk takes the file as changed outside the app.
 // Both versions are kept: the app's before, and the file's after.
-func (a *app) reloadFromDisk(c *ui.Context) {
+func (a *app) reloadFromDisk() {
+	c := ui.Current()
 	if !a.dirty && byWindow(a.path) {
 		// Another window of the app wrote it (mapwindow.go): taken as it
 		// is, nothing said nor kept, as what is saved here is not.
@@ -1184,7 +1191,14 @@ func modTime(path string) time.Time {
 
 // later runs fn once the view is built, for actions taken while building
 // a collection that they change.
-func (a *app) later(fn func()) { a.pending = append(a.pending, fn) }
+func (a *app) later(fn func()) {
+	if !building { // a handler's: at once
+		fn()
+		touch()
+		return
+	}
+	a.pending = append(a.pending, fn)
+}
 
 func (a *app) runPending() {
 	for len(a.pending) > 0 {

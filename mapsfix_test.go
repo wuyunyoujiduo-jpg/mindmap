@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/diagram"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -90,7 +91,7 @@ func TestNoSummaryOfTheMiddleWhereNoneIsDrawn(t *testing.T) {
 		}
 		tt.Frame()
 		b, cam := a.boxes.Boxes[a.doc.Root.ID], a.cam()
-		tt.RightClickAt(a.vp.X+cam.X+(b.X+b.W/2)*cam.Zoom, a.vp.Y+cam.Y+(b.Y+b.H/2)*cam.Zoom)
+		tt.RightClickAt(ui.Point{X: a.vp.X + cam.X + (b.X+b.W/2)*cam.Zoom, Y: a.vp.Y + cam.Y + (b.Y+b.H/2)*cam.Zoom})
 		err := tt.ChooseMenuItem("插入", "概要")
 		tt.CloseMenu()
 		tt.Frame()
@@ -204,7 +205,7 @@ func TestFloatOfASummaryAndInFocus(t *testing.T) {
 	cam.X += keepIn(cam.X+b.X*cam.Zoom, b.W*cam.Zoom, a.vp.W)
 	cam.Y += keepIn(cam.Y+b.Y*cam.Zoom, b.H*cam.Zoom, a.vp.H)
 	tt.Frame()
-	tt.RightClickAt(a.vp.X+cam.X+(b.X+b.W/2)*cam.Zoom, a.vp.Y+cam.Y+(b.Y+b.H/2)*cam.Zoom)
+	tt.RightClickAt(ui.Point{X: a.vp.X + cam.X + (b.X+b.W/2)*cam.Zoom, Y: a.vp.Y + cam.Y + (b.Y+b.H/2)*cam.Zoom})
 	if err := tt.ChooseMenuItem("插入", "设为自由主题"); err == nil {
 		t.Fatal("offered for a summary's topic")
 	}
@@ -394,11 +395,11 @@ func TestStepsEndWithTheDragAndTheField(t *testing.T) {
 		t.Helper()
 		b, cam := a.boxes.Boxes[f.ID], a.cam()
 		x, y := a.vp.X+cam.X+(b.X+b.W/2)*cam.Zoom, a.vp.Y+cam.Y+(b.Y+b.H/2)*cam.Zoom
-		tt.Press(x, y)
+		tt.Press(ui.Point{X: x, Y: y}, 0)
 		for i := 1; i <= 8; i++ {
-			tt.Move(x+dx*float32(i)/8, y+dy*float32(i)/8)
+			tt.MoveTo(ui.Point{X: x + dx*float32(i)/8, Y: y + dy*float32(i)/8})
 		}
-		tt.Release(x+dx, y+dy)
+		tt.Release(ui.Point{X: x + dx, Y: y + dy})
 		tt.Frame()
 		tt.Frame()
 		f, _ = a.doc.Find(f.ID)
@@ -443,7 +444,7 @@ func TestStepsEndWithTheDragAndTheField(t *testing.T) {
 	if n.Title != "架构甲乙" {
 		t.Fatalf("title %q", n.Title)
 	}
-	tt.ClickAt(a.vp.X+a.vp.W-30, a.vp.Y+a.vp.H/2) // the bare canvas
+	tt.ClickAt(ui.Point{X: a.vp.X + a.vp.W - 30, Y: a.vp.Y + a.vp.H/2}) // the bare canvas
 	tt.Frame()
 	a.selectNode(n.ID)
 	tt.Frame()
@@ -656,7 +657,7 @@ func TestNodeBarMenuOfAFloatingTopic(t *testing.T) {
 	tt.CloseMenu()
 	tt.Frame()
 	b, cam := a.boxes.Boxes[f.ID], a.cam()
-	tt.RightClickAt(a.vp.X+cam.X+(b.X+b.W/2)*cam.Zoom, a.vp.Y+cam.Y+(b.Y+b.H/2)*cam.Zoom)
+	tt.RightClickAt(ui.Point{X: a.vp.X + cam.X + (b.X+b.W/2)*cam.Zoom, Y: a.vp.Y + cam.Y + (b.Y+b.H/2)*cam.Zoom})
 	other := tt.Menu()
 	tt.CloseMenu()
 	tt.Frame()
@@ -692,7 +693,7 @@ func TestSchemeChosenInTheBarColorsTheBranches(t *testing.T) {
 	if st.Scheme != "ocean" || st.SingleColor {
 		t.Fatalf("style %+v", st)
 	}
-	if l := lookOf(st); l.branch(0) == l.branch(1) || l.branch(1) != ui.Hex("#2563EB") {
+	if l := lookOf(st); l.branch(0) == l.branch(1) || l.branch(1) != style.Hex("#2563EB") {
 		t.Fatal("the branches are of one color still")
 	}
 }

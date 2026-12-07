@@ -289,7 +289,7 @@ func TestLongOutline(t *testing.T) {
 		t.Fatalf("written into %q", far.Title)
 	}
 	// Scrolled away from, the line with the focus is written in still.
-	tt.Scroll(640, 400, 0, -4000)
+	tt.Scroll(ui.Point{X: 640, Y: 400}, 0, -4000)
 	tt.Frame()
 	tt.Frame()
 	if box, _ = tt.Find("大纲 " + far.Title); box.Y >= 0 && box.Y < 800 && box.H > 0 {
@@ -359,13 +359,14 @@ func TestLongOutline(t *testing.T) {
 	}
 	// A drag from a line onto the third above it selects the four.
 	i := a.outlineIndex(rows, a.outlineFocus)
+	a.outlineRects() // read as a drag begins (1.0)
 	b1, b2 := a.outlineRowAt[rows[i].node.ID], a.outlineRowAt[rows[i-3].node.ID]
 	if b1.H == 0 || b2.H == 0 {
 		t.Fatalf("the lines by the focus are not built: %v %v", b1, b2)
 	}
-	tt.Press(b1.X+b1.W-40, b1.Y+b1.H/2)
-	tt.Move(b1.X+b1.W-40, b2.Y+b2.H/2)
-	tt.Release(b1.X+b1.W-40, b2.Y+b2.H/2)
+	tt.Press(ui.Point{X: b1.X + b1.W - 40, Y: b1.Y + b1.H/2}, 0)
+	tt.MoveTo(ui.Point{X: b1.X + b1.W - 40, Y: b2.Y + b2.H/2})
+	tt.Release(ui.Point{X: b1.X + b1.W - 40, Y: b2.Y + b2.H/2})
 	tt.Frame()
 	for _, r := range rows[i-3 : i+1] {
 		if !a.isSelected(r.node.ID) {
@@ -406,19 +407,20 @@ func TestOutlineDragScrolledAway(t *testing.T) {
 		tt.Frame()
 		tt.Frame()
 		i := a.outlineIndex(rows, start.ID)
+		a.outlineRects() // read as a drag begins (1.0)
 		b1, b2 := a.outlineRowAt[start.ID], a.outlineRowAt[rows[i-2].node.ID]
 		if b1.H == 0 || b2.H == 0 {
 			t.Fatalf("the lines by the focus are not built: %v %v", b1, b2)
 		}
 		x := b1.X + b1.W - 40
-		tt.Press(x, b1.Y+b1.H/2)
-		tt.Move(x, b2.Y+b2.H/2)
+		tt.Press(ui.Point{X: x, Y: b1.Y + b1.H/2}, 0)
+		tt.MoveTo(ui.Point{X: x, Y: b2.Y + b2.H/2})
 		tt.Frame()
 		if !a.outlineBlock || a.outlineDragFrom != start.ID {
 			t.Fatalf("the drag did not begin: block %v, from %q", a.outlineBlock, a.outlineDragFrom)
 		}
 		// The wheel, held: the line it began on goes far out of view.
-		tt.Scroll(x, b2.Y+b2.H/2, 0, wheel)
+		tt.Scroll(ui.Point{X: x, Y: b2.Y + b2.H/2}, 0, wheel)
 		tt.Frame()
 		tt.Frame()
 		if box, _ := tt.Find("大纲 " + start.Title); box.H > 0 && box.Y+box.H > 0 && box.Y < 800 {
@@ -430,6 +432,7 @@ func TestOutlineDragScrolledAway(t *testing.T) {
 		// Onto a line in view now.
 		var over string
 		var ob ui.Rect
+		a.outlineRects()
 		for id, b := range a.outlineRowAt {
 			if b.H > 0 && b.Y > 300 && b.Y < 500 {
 				over, ob = id, b
@@ -439,7 +442,7 @@ func TestOutlineDragScrolledAway(t *testing.T) {
 		if over == "" {
 			t.Fatal("no line in view to drag onto")
 		}
-		tt.Move(x, ob.Y+ob.H/2)
+		tt.MoveTo(ui.Point{X: x, Y: ob.Y + ob.H/2})
 		tt.Frame()
 		j := a.outlineIndex(rows, over)
 		if j < 0 || j > i-10 && j < i+10 {
@@ -448,7 +451,7 @@ func TestOutlineDragScrolledAway(t *testing.T) {
 		if a.outlineEnd != over {
 			t.Fatalf("%v: the selection did not grow to the line under the pointer", wheel)
 		}
-		tt.Release(x, ob.Y+ob.H/2)
+		tt.Release(ui.Point{X: x, Y: ob.Y + ob.H/2})
 		tt.Frame()
 		tt.Frame()
 		lo, hi := min(i, j), max(i, j)
@@ -461,7 +464,7 @@ func TestOutlineDragScrolledAway(t *testing.T) {
 			t.Fatalf("%v: the drag selected past its ends, or did not end: focus %q, from %q", wheel, a.outlineFocus, a.outlineDragFrom)
 		}
 		// A move after it was let go selects nothing more.
-		tt.Move(x, 200)
+		tt.MoveTo(ui.Point{X: x, Y: 200})
 		tt.Frame()
 		if a.outlineEnd != over || a.outlineAnchor != start.ID {
 			t.Fatalf("%v: the selection moved after the drag ended", wheel)

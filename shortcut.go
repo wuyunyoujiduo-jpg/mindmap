@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -136,29 +137,30 @@ func recordedAccel(mods ui.Modifiers, key ui.Key) (string, bool) {
 // def is what an empty setting means, set saves a new accelerator ("" for
 // the default) and registers it, and pause lets go of the shortcut while
 // recording, so that pressing it is recorded rather than run.
-func (a *app) shortcutField(c *ui.Context, name, value, def string, set func(acc string) error, pause func()) {
+func (a *app) shortcutField(name, value, def string, set func(acc string) error, pause func()) {
+	c := ui.Current()
 	t := c.Theme()
 	recording := a.recordingKey == name
 	current := value
 	if current == "" {
 		current = def
 	}
-	label, col := keyLabel(current), t.Text
+	label, col := keyLabel(current), s.Palette.Text
 	if recording {
-		label, col = "请按下新的快捷键…", t.TextMuted
+		label, col = "请按下新的快捷键…", s.Palette.TextMuted
 	}
-	ui.Row(c.Key("sc:" + name)).Gap(10).AlignItems(ui.Center).Children(func() {
-		box := ui.Row(c.Key("rec")).Width(180).Height(30).Padding(0, 10).AlignItems(ui.Center).
-			Radius(radiusPill).Transition(easeLook).Focusable().Cursor(ui.CursorPointer).
+	ui.Row().Key("sc:"+name).Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+		box := ui.Row().Key("rec").Style(s.Width(180), s.Height(30), s.Padding(0, 10), s.Align(s.Center), s.Radius(radiusPill), s.Cursor(s.CursorPointer)).Style(easeLook).Focusable().
 			Label(name).Tooltip("点一下，再按下新的组合键")
 		fieldFace(box, t)
 		if recording { // as a field written in: white, in the accent's line
-			box.Background(t.Background).InsetShadow(0, 0, 0, 1.5, t.Accent)
+			box.Style(s.Background(s.Palette.Background)).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1.5, Color: s.Palette.Accent, Inset: true}))
 		}
-		box.HandleInput(func(ev ui.InputEvent) bool {
-			if a.recordingKey != name || ev.Kind != ui.InputKeyDown {
+		box.OnKey(func(ev ui.KeyEvent) bool {
+			if a.recordingKey != name {
 				return false
 			}
+			defer touch()
 			if ev.Key == ui.KeyEscape && ev.Mods == 0 {
 				a.stopRecording(set, value)
 				return true
@@ -179,25 +181,34 @@ func (a *app) shortcutField(c *ui.Context, name, value, def string, set func(acc
 			}
 			return true
 		})
-		if box.Clicked() && !recording {
-			a.recordingKey = name
-			delete(a.keyErr, name)
-			pause()
-		}
-		if recording && !box.Focused() && box.PressedOutside() {
-			a.stopRecording(set, value) // clicked elsewhere
+		if !recording {
+			box.OnClick(func() {
+				a.recordingKey = name
+				delete(a.keyErr, name)
+				pause()
+				touch()
+			})
+		} else {
+			box.AutoFocus() // the keys come to it
+			box.OnPressOutside(func() {
+				defer touch()
+				a.stopRecording(set, value) // clicked elsewhere
+			})
 		}
 		box.Children(func() {
-			ui.Text(c, label).FontSize(textBody).TextColor(col).NoWrap().PassThrough()
+			ui.Text(label).Style(s.FontSize(textBody), s.TextColor(col), s.NoWrap(true)).PassThrough(true)
 		})
-		if value != "" && !recording && ui.Link(c, "恢复默认", "").FontSize(12).Clicked() {
-			if err := set(""); err != nil {
-				a.keyErr[name] = err.Error()
-			}
+		if value != "" && !recording {
+			ui.Link("恢复默认", "").Style(s.FontSize(12)).OnClick(func() {
+				defer touch()
+				if err := set(""); err != nil {
+					a.keyErr[name] = err.Error()
+				}
+			})
 		}
 	})
 	if msg := a.keyErr[name]; msg != "" {
-		ui.Text(c, msg).FontSize(12).TextColor(t.Danger).Wrap()
+		ui.Text(msg).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
 	}
 }
 

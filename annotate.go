@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -89,17 +90,19 @@ func (a *app) canvasPoint(x, y float32) (model.Point, bool) {
 // The double click that makes one is said on it, being found no other way.
 func (a *app) canvasMenu(m *ui.Menu) {
 	x, y := a.pressAt[0], a.pressAt[1]
-	if m.Item("新建自由主题").Trailing("双击空白处").Chosen() {
+	m.Item("新建自由主题").Trailing("双击空白处").OnClick(func() {
+		defer touch()
 		a.later(func() { a.addFloatingAt(x, y) })
-	}
-	if m.Item("从收集放一条…").Disabled(a.lib == nil).Chosen() {
+	})
+	m.Item("从收集放一条…").Disabled(a.lib == nil).OnClick(func() {
+		defer touch()
 		a.later(func() {
 			if at, ok := a.canvasPoint(x, y); ok {
 				a.openPalette(paletteClip)
 				a.floatAt = &at
 			}
 		})
-	}
+	})
 }
 
 // addFloatingClip puts a clip on the canvas as a floating topic that links
@@ -434,7 +437,7 @@ func bentCurve(fx, fy, tx, ty, z float32, mid *[2]float32) relCurve {
 // drawRelations draws the relation lines between the nodes shown: dashed
 // curves, an arrow at the end, and the label at the middle; the one
 // selected thicker.
-func (a *app) drawRelations(p *ui.Painter, r layout.Result, ox, oy, z float32, col ui.Color) {
+func (a *app) drawRelations(p *ui.Painter, r layout.Result, ox, oy, z float32, col style.Color) {
 	for _, rel := range a.doc.Relations {
 		if k, ok := relationCurveOf(rel, r, ox, oy, z); ok {
 			drawRelationCurve(p, k, z, col, rel.Label, rel.ID == a.selRel)
@@ -450,7 +453,7 @@ func (a *app) drawRelations(p *ui.Painter, r layout.Result, ox, oy, z float32, c
 
 // drawRelationCurve draws a relation line: dashes evenly along the curve,
 // an arrow at its end and its label in the middle.
-func drawRelationCurve(p *ui.Painter, k relCurve, z float32, col ui.Color, label string, selected bool) {
+func drawRelationCurve(p *ui.Painter, k relCurve, z float32, col style.Color, label string, selected bool) {
 	if math.Hypot(float64(k.tx-k.fx), float64(k.ty-k.fy)) < 1 && k.c1x == k.fx && k.c1y == k.fy {
 		return
 	}
@@ -479,7 +482,7 @@ func drawRelationCurve(p *ui.Painter, k relCurve, z float32, col ui.Color, label
 		size := 12 * z
 		w := float32(len([]rune(label)))*size + 10*z
 		p.Fill(ui.Rect{X: mx - w/2, Y: my - size*0.9, W: w, H: size * 1.8}, p.Theme().Background, 4*z)
-		p.Text(mx-w/2+5*z, my-size*0.65, label, size, col)
+		paintText(p, mx-w/2+5*z, my-size*0.65, label, size, col)
 	}
 }
 
@@ -545,7 +548,7 @@ func (a *app) relationAt(x, y float32) string {
 
 // relationHandle is the handle of the relation line selected: at its
 // middle, dragged to bend it; its menu deletes it.
-func (a *app) relationHandle(c *ui.Context) {
+func (a *app) relationHandle() {
 	i := slices.IndexFunc(a.doc.Relations, func(r model.Relation) bool { return r.ID == a.selRel })
 	if i < 0 {
 		a.selRel = ""
@@ -558,13 +561,25 @@ func (a *app) relationHandle(c *ui.Context) {
 	if !ok {
 		return
 	}
-	t := c.Theme()
+
 	mx, my := k.at(0.5)
 	const size = 14
-	h := ui.Box(c.Key("rel-handle")).Absolute().Left(mx-size/2).Top(my-size/2).Size(size, size).Radius(999).
-		Background(t.Background).Border(2.5, ui.Hex("#6366f1")).Cursor(ui.CursorGrab).
+	h := ui.Box().Key("rel-handle").Style(style.Position(style.Absolute), style.Left(mx-size/2), style.Top(my-size/2), style.Radius(999), style.Background(style.Palette.
+		Background), style.BorderWidth(2.5), style.BorderColor(style.Hex("#6366f1")), style.Cursor(style.CursorGrab)).Style(style.Width(size), style.Height(size)).
 		Label("拖动改变关联线形状").Tooltip("拖动改变形状 · Delete 删除")
-	if dx, dy, ok := h.Dragged(); ok {
+	// A drag bends the line by the handle: the pointer's way from where it
+	// was pressed, the view made anew as it is let go (bridge.go).
+	var from ui.Point
+	h.Style(style.Pressed(style.Cursor(style.CursorGrabbing)))
+	onPointer(h, func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress {
+			from = ev.Window
+			return
+		}
+		if ev.Kind != ui.PointerMove {
+			return
+		}
+		dx, dy := ev.Window.X-from.X, ev.Window.Y-from.Y
 		id := rel.ID
 		a.mutate("bend:"+id, func() {
 			for j := range a.doc.Relations {
@@ -578,13 +593,14 @@ func (a *app) relationHandle(c *ui.Context) {
 				}
 			}
 		})
-		h.Cursor(ui.CursorGrabbing)
-	}
+	})
 	h.ContextMenu(func(m *ui.Menu) {
-		if m.Item("删除关联线").Chosen() {
+		m.Item("删除关联线").OnClick(func() {
+			defer touch()
 			a.later(func() { a.removeRelation(rel.ID) })
-		}
-		if m.Item("恢复默认弧度").Disabled(rel.Bend == nil).Chosen() {
+		})
+		m.Item("恢复默认弧度").Disabled(rel.Bend == nil).OnClick(func() {
+			defer touch()
 			id := rel.ID
 			a.later(func() {
 				a.mutate("", func() {
@@ -595,7 +611,7 @@ func (a *app) relationHandle(c *ui.Context) {
 					}
 				})
 			})
-		}
+		})
 	})
 }
 
@@ -642,7 +658,7 @@ func subtreeBox(r layout.Result, n *model.Node) (layout.Rect, bool) {
 }
 
 // drawBoundaries draws the frames around branches, behind the nodes.
-func (a *app) drawBoundaries(p *ui.Painter, r layout.Result, shown *model.Document, ox, oy, z float32, colorOf func(string) ui.Color) {
+func (a *app) drawBoundaries(p *ui.Painter, r layout.Result, shown *model.Document, ox, oy, z float32, colorOf func(string) style.Color) {
 	shown.Walk(func(n, _ *model.Node, _ int) bool {
 		if n.Boundary == nil {
 			return true
@@ -661,7 +677,7 @@ func (a *app) drawBoundaries(p *ui.Painter, r layout.Result, shown *model.Docume
 			w := float32(len([]rune(n.Boundary.Label)))*size + 12*z
 			label := ui.Rect{X: rect.X + 12*z, Y: rect.Y - size*0.9, W: w, H: size * 1.7}
 			p.Fill(label, col, 4*z)
-			p.Text(label.X+6*z, label.Y+size*0.25, n.Boundary.Label, size, textOn(col))
+			paintText(p, label.X+6*z, label.Y+size*0.25, n.Boundary.Label, size, textOn(col))
 		}
 		return true
 	})
@@ -669,7 +685,7 @@ func (a *app) drawBoundaries(p *ui.Painter, r layout.Result, shown *model.Docume
 
 // drawSummaries draws the summaries' braces, by the children they sum up,
 // and from their tips a line to their topics.
-func (a *app) drawSummaries(p *ui.Painter, r layout.Result, shown *model.Document, ox, oy, z float32, colorOf func(string) ui.Color) {
+func (a *app) drawSummaries(p *ui.Painter, r layout.Result, shown *model.Document, ox, oy, z float32, colorOf func(string) style.Color) {
 	for id, br := range r.Braces {
 		tb, ok := r.Boxes[br.Topic]
 		if !ok {
@@ -711,38 +727,39 @@ func (a *app) addSummary(n *model.Node) {
 
 // annotationsSection is the panel's part for a node's summary, boundary,
 // relations, and whether it floats.
-func (a *app) annotationsSection(c *ui.Context, n *model.Node) {
-	t := c.Theme()
+func (a *app) annotationsSection(n *model.Node) {
 	rels := slices.DeleteFunc(slices.Clone(a.doc.Relations), func(r model.Relation) bool { return r.From != n.ID && r.To != n.ID })
 	if n.Summary == nil && n.Boundary == nil && len(rels) == 0 {
 		return
 	}
-	ui.Field(c, "概要、外框与关联线", func() {
-		ui.Column(c).Gap(8).Children(func() {
+	ui.Field("概要、外框与关联线", func() {
+		ui.Column().Style(style.Gap(8)).Children(func() {
 			mark := func(key, name string, m **model.Mark) {
 				if *m == nil {
 					return
 				}
-				ui.Row(c.Key(key)).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, name).FontSize(12).TextColor(t.TextMuted).Width(40)
-					label := (*m).Label
-					if ui.TextInput(c, &label).Placeholder("标签").FontSize(12).Grow(1).Label(name + "标签").Changed() {
-						a.mutate(key+":"+n.ID, func() { (*m).Label = label })
-					}
-					if iconButton(c, iconClose, "删除"+name, "删除"+name, 22, true).Clicked() {
+				ui.Row().Key(key).Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					ui.Text(name).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Width(40))
+					label := stableStr("mark:"+key+":"+n.ID, (*m).Label)
+					textInput(label).Placeholder("标签").Style(style.FontSize(12), style.Grow(1)).Label(name + "标签").OnChange(func() {
+						defer touch()
+						typed := typedText(label)
+						a.mutate(key+":"+n.ID, func() { (*m).Label = typed })
+					})
+					iconButton(iconClose, "删除"+name, "删除"+name, 22, true).OnClick(func() {
 						a.later(func() { a.mutate("", func() { *m = nil }) })
-					}
+					})
 				})
 			}
 			if st := n.SummaryTopic(); st != nil { // edited as the node it is
-				ui.Row(c.Key("summary")).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "概要").FontSize(12).TextColor(t.TextMuted).Width(40)
-					if ui.Text(c, st.Title).FontSize(12).Grow(1).MaxLines(1).Cursor(ui.CursorPointer).Clicked() {
+				ui.Row().Key("summary").Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					ui.Text("概要").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Width(40))
+					ui.Text(st.Title).Style(style.FontSize(12), style.Grow(1), style.MaxLines(1), style.Cursor(style.CursorPointer)).OnClick(func() {
 						a.selected, a.multi = st.ID, nil
-					}
-					if iconButton(c, iconClose, "删除概要", "删除概要", 22, true).Clicked() {
+					})
+					iconButton(iconClose, "删除概要", "删除概要", 22, true).OnClick(func() {
 						a.later(func() { a.mutate("", func() { n.Summary = nil }) })
-					}
+					})
 				})
 			}
 			mark("boundary", "外框", &n.Boundary)
@@ -756,22 +773,24 @@ func (a *app) annotationsSection(c *ui.Context, n *model.Node) {
 				if o == nil {
 					continue
 				}
-				ui.Row(c.Key("rel:" + rel.ID)).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, fmt.Sprintf("%s %s", arrow, o.Title)).FontSize(12).Width(110).MaxLines(1)
-					label := rel.Label
-					if ui.TextInput(c, &label).Placeholder("关联线标签").FontSize(12).Grow(1).Label("关联线标签").Changed() {
+				ui.Row().Key("rel:"+rel.ID).Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					ui.Textf("%s %s", arrow, o.Title).Style(style.FontSize(12), style.Width(110), style.MaxLines(1))
+					label := stableStr("rel:"+rel.ID, rel.Label)
+					textInput(label).Placeholder("标签").Style(style.FontSize(12), style.Grow(1)).Label("关联线标签").OnChange(func() {
+						defer touch()
+						typed := typedText(label)
 						a.mutate("rel:"+rel.ID, func() {
 							for j := range a.doc.Relations {
 								if a.doc.Relations[j].ID == rel.ID {
-									a.doc.Relations[j].Label = label
+									a.doc.Relations[j].Label = typed
 								}
 							}
 						})
-					}
-					if iconButton(c, iconClose, "删除关联线", "删除关联线", 22, true).Clicked() {
+					})
+					iconButton(iconClose, "删除关联线", "删除关联线", 22, true).OnClick(func() {
 						id := rel.ID
 						a.later(func() { a.removeRelation(id) })
-					}
+					})
 				})
 			}
 		})
@@ -781,31 +800,46 @@ func (a *app) annotationsSection(c *ui.Context, n *model.Node) {
 // annotationMenu is the part of a node's menu that adds these.
 func (a *app) annotationMenu(m *ui.Menu, n *model.Node, depth int) {
 	m.Submenu("插入", func(m *ui.Menu) {
-		if depth > 0 && m.Item("上方的同级主题").Shortcut(ui.Shift, ui.KeyEnter).Chosen() {
-			a.later(func() { a.addSiblingAt(false) })
+		if depth > 0 {
+			m.Item("上方的同级主题").Shortcut(ui.Shift, ui.KeyEnter).OnClick(func() {
+				defer touch()
+				a.later(func() { a.addSiblingAt(false) })
+			})
 		}
-		if n.Image == nil && m.Item("粘贴的图片").Shortcut(ui.Cmd, ui.KeyV).Chosen() {
-			a.later(func() { a.pasteImage() })
+		if n.Image == nil {
+			m.Item("粘贴的图片").Shortcut(ui.Cmd, ui.KeyV).OnClick(func() {
+				defer touch()
+				a.later(func() { a.pasteImage() })
+			})
 		}
 		m.Separator()
-		if m.Item("关联线到…").Shortcut(ui.Cmd|ui.Shift, ui.KeyL).Chosen() {
+		m.Item("关联线到…").Shortcut(ui.Cmd|ui.Shift, ui.KeyL).OnClick(func() {
+			defer touch()
 			a.later(func() { a.startRelation(n) })
-		}
+		})
 		// Not of the topic in the middle where the structure draws none
 		// there: it was made, edited, and nowhere to be seen.
 		unseen := n == a.shownRoot() && !rootSummaryShown(a.doc.Structure)
-		if m.Item("概要").Disabled(len(n.Children) == 0 || n.Summary != nil || unseen).Chosen() {
+		m.Item("概要").Disabled(len(n.Children) == 0 || n.Summary != nil || unseen).OnClick(func() {
+			defer touch()
 			a.later(func() { a.addSummary(n) })
-		}
-		if m.Item("外框").Disabled(n.Boundary != nil).Chosen() {
+		})
+		m.Item("外框").Disabled(n.Boundary != nil).OnClick(func() {
+			defer touch()
 			a.later(func() { a.mutate("", func() { n.Boundary = &model.Mark{} }) })
-		}
+		})
 		m.Separator()
-		if depth > 0 && !a.doc.IsFloating(n.ID) && !a.doc.IsSummaryTopic(n.ID) && m.Item("设为自由主题").Chosen() {
-			a.later(func() { a.floatNode(n) })
+		if depth > 0 && !a.doc.IsFloating(n.ID) && !a.doc.IsSummaryTopic(n.ID) {
+			m.Item("设为自由主题").OnClick(func() {
+				defer touch()
+				a.later(func() { a.floatNode(n) })
+			})
 		}
-		if a.doc.IsFloating(n.ID) && m.Item("挂到主题下…").Chosen() {
-			a.later(func() { a.openPalette(paletteMove) })
+		if a.doc.IsFloating(n.ID) {
+			m.Item("挂到主题下…").OnClick(func() {
+				defer touch()
+				a.later(func() { a.openPalette(paletteMove) })
+			})
 		}
 	})
 }

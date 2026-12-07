@@ -43,7 +43,7 @@ type tasksState struct {
 	spanBad           bool
 	// weekScroll is how far the week's hours are scrolled; weekAt the week
 	// it was set for, a week newly shown opening at its first hours.
-	weekScroll ui.ScrollState
+	weekScroll *ui.ScrollState
 	weekAt     time.Time
 	weekDays   int
 	// On the hours: the span being chosen by pressing (pick), the task

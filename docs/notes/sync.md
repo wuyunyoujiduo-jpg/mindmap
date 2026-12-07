@@ -30,6 +30,25 @@ Code: `sync.go`, `internal/ghsync`, `mergeask.go`; `internal/atomicfile`, `inter
   guess between, the user found; two files of one map, the
   copy syncs before 0.100 kept, were two to compare by eye, which the
   user could not, and are folded into their map (`mergeConflictCopies`).
+- WebDAV, 坚果云's first (0.115, the user's: "接入坚果云如何？ github作为可选的一个存储配置？"):
+  `internal/ghsync/webdav.go`, a `Store` the same sync runs on, the
+  three-way merge and its state as GitHub's. The folder is a store as
+  git's: `objects/<blob sha>`, `trees/<sha>` (gzip JSON of the paths),
+  `commits/<id>` (the tree, the parent, up to 400 ancestors in
+  `Before`) and `HEAD`. A sync moves HEAD from what it read (If-Match
+  where the server keeps ETags), then reads it back: 坚果云 and
+  x/net/webdav ignore If-Match, so two writers may race, and the one
+  overwritten finds at its next round that its commit is not among
+  HEAD's ancestors (`descends`) and starts from what both have, nothing
+  deleted (`TestWebDAVMovedWhileSyncing`). Trees older than eight
+  commits are pruned. 坚果云 limits the requests of a while (429/503):
+  `LimitError{By}`, the round waits as for GitHub's hour. Its password
+  is the 应用密码 (第三方应用管理), not the login's: a 401 says so. The
+  settings choose 坚果云 or GitHub (`SyncKind`; "" keeps GitHub where a
+  repository was set before 0.115, else 坚果云), the address offered
+  `davDefault`; the state is told apart by `Repo`, "webdav:"+address, so
+  a change of place merges the two, deleting nothing.
+
 ## What 0.105.2 left to keep to
 
 - Sync: a folder that has none of the files remembered, by name or by

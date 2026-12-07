@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -34,10 +35,10 @@ func (a *app) pickWorkspace() {
 
 // rowMore is the "···" of a row of the list, shown while the pointer is on
 // the row: its menu, which a right click opens too.
-func (a *app) rowMore(c *ui.Context, hover bool, label string, menu func(m *ui.Menu)) {
-	more := iconButton(c, iconMore, label, "重命名、移动、删除…", 22, true)
+func (a *app) rowMore(hover bool, label string, menu func(m *ui.Menu)) {
+	more := iconButton(iconMore, label, "重命名、移动、删除…", 22, true)
 	if !hover {
-		more.Width(0).Opacity(0) // no room taken, and its menu, if open, stays
+		more.Style(s.Width(0)).Style(ui.LiveOpacity(float32(0))) // no room taken, and its menu, if open, stays
 	}
 	more.Menu(menu)
 }
@@ -55,23 +56,30 @@ func trashOn(goos string) string {
 
 // folderMenu is what can be done with a folder of the list.
 func (a *app) folderMenu(m *ui.Menu, path string) {
-	if m.Item("在此新建导图").Chosen() {
+	m.Item("在此新建导图").OnClick(func() {
+		defer touch()
 		a.later(func() { a.newMapIn(path) })
-	}
-	if m.Item("新建子文件夹").Chosen() {
+	})
+	m.Item("新建子文件夹").OnClick(func() {
+		defer touch()
 		a.later(func() { a.newFolder(path) })
-	}
+	})
 	m.Separator()
-	if m.Item("重命名").Chosen() {
+	m.Item("重命名").OnClick(func() {
+		defer touch()
 		a.renaming, a.renameText = path, filepath.Base(path)
-	}
-	if !onPhone && m.Item(revealWord()).Chosen() {
-		a.plat.ShowInFolder(path)
+	})
+	if !onPhone {
+		m.Item(revealWord()).OnClick(func() {
+			defer touch()
+			a.plat.ShowInFolder(path)
+		})
 	}
 	m.Separator()
-	if m.Item("移到" + trashWord() + "…").Chosen() {
+	m.Item("移到" + trashWord() + "…").OnClick(func() {
+		defer touch()
 		a.deletePath, a.confirmDelete = path, true
-	}
+	})
 }
 
 // mapsIn are the maps of a folder and of those in it.
@@ -125,24 +133,32 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 		// and is to be there always (the user, 0.96.6).
 		m.Item("默认的收件箱：没说放哪的任务先到这里").Disabled(true)
 		m.Separator()
-		if !onPhone && m.Item(revealWord()).Chosen() {
-			a.plat.ShowInFolder(path)
+		if !onPhone {
+			m.Item(revealWord()).OnClick(func() {
+				defer touch()
+				a.plat.ShowInFolder(path)
+			})
 		}
 		return
 	}
-	if !onPhone && path != a.path && m.Item("在新窗口打开").Chosen() {
-		a.later(func() { a.plat.OpenMapWindow(path) })
+	if !onPhone && path != a.path {
+		m.Item("在新窗口打开").OnClick(func() {
+			defer touch()
+			a.later(func() { a.plat.OpenMapWindow(path) })
+		})
 	}
 	label := "加星标（排在前面）"
 	if a.starred(path) {
 		label = "取消星标"
 	}
-	if m.Item(label).Chosen() {
+	m.Item(label).OnClick(func() {
+		defer touch()
 		a.toggleFavorite(path)
-	}
-	if m.Item("重命名").Chosen() {
+	})
+	m.Item("重命名").OnClick(func() {
+		defer touch()
 		a.renaming, a.renameText = path, mapName(path)
-	}
+	})
 	m.Submenu("移动到", func(m *ui.Menu) {
 		for _, dir := range a.tree.FolderPaths() {
 			name := filepath.Base(dir)
@@ -150,32 +166,38 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 				rel, _ := filepath.Rel(a.dir, dir)
 				name = strings.ReplaceAll(rel, string(filepath.Separator), " / ")
 			}
-			if m.Item(name).Disabled(dir == filepath.Dir(path)).Chosen() {
+			m.Item(name).Disabled(dir == filepath.Dir(path)).OnClick(func() {
+				defer touch()
 				to := dir
 				a.later(func() { a.moveMap(path, to) })
-			}
+			})
 		}
 	})
 	m.Separator()
-	if !onPhone && m.Item(revealWord()).Chosen() {
-		a.plat.ShowInFolder(path)
+	if !onPhone {
+		m.Item(revealWord()).OnClick(func() {
+			defer touch()
+			a.plat.ShowInFolder(path)
+		})
 	}
-	if m.Item("移到" + trashWord() + "…").Chosen() {
+	m.Item("移到" + trashWord() + "…").OnClick(func() {
+		defer touch()
 		a.deletePath, a.confirmDelete = path, true
-	}
+	})
 }
 
 // renameInput edits the name of the map or folder being renamed.
-func (a *app) renameInput(c *ui.Context) {
-	in := ui.TextInputBase(c.Key("rename"), &a.renameText).FontSize(13).Grow(1).AutoFocus()
-	switch {
-	case in.Shortcut(0, ui.KeyEscape):
-		a.renaming = ""
-	case in.Submitted(), in.PressedOutside():
+func (a *app) renameInput() {
+	in := textInputBase(&a.renameText).Key("rename").Style(s.FontSize(13), s.Grow(1)).AutoFocus()
+	done := func() {
+		if a.renaming == "" {
+			return // ended already
+		}
 		path, name := a.renaming, a.renameText
 		a.renaming = ""
-		a.later(func() { a.rename(path, name) })
+		a.rename(path, name)
 	}
+	fieldEnds(in, func() { a.renaming = "" }, done, done)
 }
 
 // rename renames a map file, or a folder, keeping what refers to it.
@@ -364,8 +386,7 @@ func b2i(b bool) int {
 // how many nodes of the open map carry it. Choosing one highlights its
 // nodes and filters the tasks; its context menu renames, recolors and
 // deletes it. Past a few tags, a field filters the list.
-func (a *app) tagList(c *ui.Context) {
-	t := c.Theme()
+func (a *app) tagList() {
 	tags := a.allTags()
 	counts := map[string]int{}
 	a.file.Walk(func(n *model.Node) {
@@ -377,113 +398,119 @@ func (a *app) tagList(c *ui.Context) {
 	if len(tags) > 0 {
 		title = fmt.Sprintf("本导图标签 %d", len(tags))
 	}
-	section(c, iconTag, title, nil, func() {
+	section(iconTag, title, nil, func() {
 		if len(tags) > 8 {
-			ui.TextInput(c.Key("tag-query"), &a.tagQuery).Placeholder("筛选标签").Margin(2, 6, 4)
+			textInput(&a.tagQuery).Placeholder("筛选标签").Key("tag-query").Style(s.Margin(2, 6, 4))
 		}
 		if a.tagFilter != "" {
-			if ui.Link(c, "清除筛选：#"+a.tagFilter, "").FontSize(12).Margin(0, 12, 4).Clicked() {
+			ui.Link("清除筛选：#"+a.tagFilter, "").Style(s.FontSize(12)).Style(s.Margin(0, 12, 4)).OnClick(func() {
+				defer touch()
 				a.tagFilter = ""
-			}
+			})
 		}
 		for _, tag := range filterTags(tags, a.tagQuery) {
-			a.tagRow(c.Key("tag:"+tag), tag, counts[tag])
+			a.tagRow(tag, counts[tag])
 		}
 		if a.tagAdding {
-			in := ui.TextInput(c.Key("tag-new"), &a.tagNew).Placeholder("标签名").AutoFocus().Margin(2, 6, 4)
-			switch {
-			case in.Shortcut(0, ui.KeyEscape):
-				a.tagAdding, a.tagNew = false, ""
-			case in.Submitted():
+			in := textInput(&a.tagNew).Placeholder("标签名").Key("tag-new").AutoFocus().Style(s.Margin(2, 6, 4))
+			fieldEnds(in, func() { a.tagAdding, a.tagNew = false, "" }, func() {
 				a.addTag(a.tagNew)
 				a.tagNew = "" // stays open for the next
-			case in.PressedOutside():
-				a.addTag(a.tagNew)
-				a.tagAdding, a.tagNew = false, ""
-			}
-		} else if ui.Link(c, "＋ 新建标签", "").FontSize(12).Margin(2, 12, 4).Clicked() {
-			a.tagAdding = true
+			}, func() {
+				if a.tagAdding {
+					a.addTag(a.tagNew)
+					a.tagAdding, a.tagNew = false, ""
+				}
+			})
+		} else {
+			ui.Link("＋ 新建标签", "").Style(s.FontSize(12)).Style(s.Margin(2, 12, 4)).OnClick(func() {
+				defer touch()
+				a.tagAdding = true
+			})
 		}
 		if len(tags) == 0 {
-			ui.Text(c, "标签在所有导图间共用。选中主题后，在它的面板或菜单里打标签，也可以在标题里写 #。").
-				FontSize(12).TextColor(t.TextMuted).Wrap().Margin(2, 12)
+			ui.Text("标签在所有导图间共用。选中主题后，在它的面板或菜单里打标签，也可以在标题里写 #。").
+				Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Margin(2, 12))
 		}
 	})
 }
 
-func (a *app) tagRow(c *ui.Context, tag string, count int) {
-	t := c.Theme()
+func (a *app) tagRow(tag string, count int) {
 	if a.tagRenaming == tag {
-		in := ui.TextInput(c.Key("tag-rename"), &a.tagRenameText).AutoFocus().Margin(2, 6)
-		switch {
-		case in.Shortcut(0, ui.KeyEscape):
-			a.tagRenaming = ""
-		case in.Submitted(), in.PressedOutside():
+		in := textInput(&a.tagRenameText).Key("tag-rename").AutoFocus().Style(s.Margin(2, 6))
+		done := func() {
+			if a.tagRenaming != tag {
+				return // ended already
+			}
 			to := a.tagRenameText
 			a.tagRenaming = ""
-			a.later(func() { a.renameTag(tag, to) })
+			a.renameTag(tag, to)
 		}
+		fieldEnds(in, func() { a.tagRenaming = "" }, done, done)
 		return
 	}
 	active := a.tagFilter == tag
-	row := ui.Row(c).Padding(4, 8, 4, 12).Gap(8).Radius(radiusSmall).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Label("筛选标签 " + tag).Tooltip("只看带这个标签的主题")
-	switch {
-	case active:
-		row.Background(tagColor(tag).Alpha(0.18))
-	case row.Hovered():
-		row.Background(t.Text.Alpha(0.06))
+	row := ui.Row().Style(s.Padding(4, 8, 4, 12), s.Gap(8), s.Radius(radiusSmall), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label("筛选标签 " + tag).Tooltip("只看带这个标签的主题")
+	if active {
+		row.Style(s.Background(tagColor(tag).Alpha(0.18)))
+	} else {
+		row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))))
 	}
-	if row.Clicked() {
+	row.OnClick(func() {
+		defer touch()
 		if active {
 			a.tagFilter = ""
 		} else {
 			a.tagFilter = tag
 		}
-	}
+	})
 	// What can be done with a tag is one menu, under the ⋯ the pointer
 	// shows at its row's end and under the pointer's other key: that key
 	// alone was the way to it, and a tip said so.
 	menu := func(m *ui.Menu) {
-		if m.Item("重命名").Chosen() {
+		m.Item("重命名").OnClick(func() {
+			defer touch()
 			a.tagRenaming, a.tagRenameText = tag, tag
-		}
+		})
 		m.Submenu("颜色", func(m *ui.Menu) {
 			cur := ""
 			if i := a.libraryIndex(tag); i >= 0 {
 				cur = a.cfg.Tags[i].Color
 			}
-			if m.Item("自动").Checked(cur == "").Chosen() {
+			m.Item("自动").Checked(cur == "").OnClick(func() {
+				defer touch()
 				a.setTagColor(tag, "")
-			}
+			})
 			for _, col := range tagColorChoices {
-				if m.Item(col.name).Checked(cur == col.hex).Chosen() {
+				m.Item(col.name).Checked(cur == col.hex).OnClick(func() {
+					defer touch()
 					a.setTagColor(tag, col.hex)
-				}
+				})
 			}
 		})
 		m.Separator()
-		if m.Item("删除（从所有导图的主题上移除）").Chosen() {
+		m.Item("删除（从所有导图的主题上移除）").OnClick(func() {
+			defer touch()
 			a.later(func() { a.deleteTag(tag) })
-		}
+		})
 	}
 	row.ContextMenu(menu)
-	hover := row.Hovered()
+	hover := hovered(row)
 	row.Children(func() {
-		ui.Box(c).Size(8, 8).Radius(999).Background(tagColor(tag))
-		text := ui.Text(c, tag).FontSize(13).Grow(1).SingleLine()
+		ui.Box().Style(s.Width(8), s.Height(8)).Style(s.Radius(999), s.Background(tagColor(tag)))
+		text := ui.Text(tag).Style(s.FontSize(13), s.Grow(1), s.SingleLine(true))
 		if active {
-			text.Bold()
+			text.Style(s.FontWeight(s.Bold))
 		}
 		// Under the pointer its count gives way to the ⋯, which lies over
 		// the row's end and takes no room of it: the row is as it was.
 		if count > 0 {
-			ui.Text(c, fmt.Sprint(count)).FontSize(11).TextColor(t.TextMuted).Opacity(1 - b2f(hover))
+			ui.Text(fmt.Sprint(count)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Opacity(float32(1-b2f(hover))))
 		}
-		ui.Box(c.Key("more")).Absolute().Top(0).Bottom(0).Right(2).Center().Children(func() {
-			more := iconButton(c, iconMore, "标签菜单 "+tag, "重命名、改颜色、删除…", 22, true)
+		ui.Box().Key("more").Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(2), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			more := iconButton(iconMore, "标签菜单 "+tag, "重命名、改颜色、删除…", 22, true)
 			if !hover {
-				more.Opacity(0) // its menu, if open, stays
+				more.Style(ui.LiveOpacity(float32(0))) // its menu, if open, stays
 			}
 			more.Menu(menu)
 		})
@@ -508,15 +535,14 @@ func filterTags(tags []string, query string) []string {
 // sideTile is a row's icon in the maps' list, of the rail's family: thin
 // lines in the muted ink. A map's carries a dot of the map's color, the
 // one place its color shows there.
-func sideTile(c *ui.Context, ic icon, col ui.Color) {
-	t := c.Theme()
-	ui.Box(c).Size(18, 18).Shrink(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+func sideTile(ic icon, col s.Color) {
+	ui.Box().Style(s.Width(18), s.Height(18)).Style(s.NoShrink(true)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		switch ic {
 		case iconMap:
-			drawRailMap(p, r, 17, t.TextMuted)
+			drawRailMap(p, r, 17, s.Palette.TextMuted)
 			p.FillPath(new(ui.Path).Circle(r.X+r.W*0.29, r.Y+r.H/2, 2.6), col) // its topic, in its color
 		default:
-			drawIcon(p, r, 15, ic, t.TextMuted)
+			drawIcon(p, r, 15, ic, s.Palette.TextMuted)
 		}
 	})
 }

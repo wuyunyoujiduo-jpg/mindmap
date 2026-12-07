@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -89,8 +90,8 @@ const (
 // topic is read against its neighbors at a glance, which two hues at once
 // would not let it be (进度's three are the app's own for done, doing and
 // late, each one step).
-func lensTint(lens string, step int) (hue func(*ui.Theme) ui.Color, part float32) {
-	accent := func(t *ui.Theme) ui.Color { return t.Accent }
+func lensTint(lens string, step int) (hue func(*ui.Theme) style.Color, part float32) {
+	accent := func(t *ui.Theme) style.Color { return t.Accent }
 	switch lens {
 	case lensAge:
 		return accent, []float32{0, 0.09, 0.20, 0.34}[step]
@@ -99,11 +100,11 @@ func lensTint(lens string, step int) (hue func(*ui.Theme) ui.Color, part float32
 	case lensTask:
 		switch step {
 		case taskDone:
-			return func(t *ui.Theme) ui.Color { return t.Success }, 0.22
+			return func(t *ui.Theme) style.Color { return t.Success }, 0.22
 		case taskDoing:
 			return accent, 0.14
 		case taskLate:
-			return func(t *ui.Theme) ui.Color { return t.Danger }, 0.16
+			return func(t *ui.Theme) style.Color { return t.Danger }, 0.16
 		}
 	}
 	return accent, 0
@@ -111,7 +112,7 @@ func lensTint(lens string, step int) (hue func(*ui.Theme) ui.Color, part float32
 
 // lensFill is a step's fill; plain tells the step that has none, which is
 // white with a hairline, its words muted.
-func lensFill(t *ui.Theme, lens string, step int) (fill ui.Color, plain bool) {
+func lensFill(t *ui.Theme, lens string, step int) (fill style.Color, plain bool) {
 	hue, part := lensTint(lens, step)
 	if part == 0 {
 		return t.Background, true
@@ -511,49 +512,46 @@ func (a *app) lensGo(id string) {
 
 // lensPanel is the right column with a lens on and nothing chosen: the
 // lens's name, the map in two figures, and a short list to go to.
-func (a *app) lensPanel(c *ui.Context) {
+func (a *app) lensPanel() {
+	c := ui.Current()
 	t := c.Theme()
 	d := a.lensLooks()
 	if d == nil {
 		return
 	}
-	ui.Column(c.Key("lens:" + d.lens)).Padding(16).Gap(14).Label("镜头 " + lensName(d.lens)).Children(func() {
-		ui.Text(c, lensName(d.lens)).FontSize(textHeadline).FontWeight(700).LetterSpacing(-0.4)
-		figures(c, d.figures[0], d.figures[1])
-		ui.Column(c.Key("list")).FillWidth().Children(func() {
-			ui.Text(c, d.part).FontSize(textSmall).FontWeight(700).Margin(0, 0, 4)
+	ui.Column().Key("lens:"+d.lens).Style(style.Padding(16), style.Gap(14)).Label("镜头 " + lensName(d.lens)).Children(func() {
+		ui.Text(lensName(d.lens)).Style(style.FontSize(textHeadline), style.FontWeight(700), style.LetterSpacing(-0.4))
+		figures(d.figures[0], d.figures[1])
+		ui.Column().Key("list").Style(style.Width(style.Fill)).Children(func() {
+			ui.Text(d.part).Style(style.FontSize(textSmall), style.FontWeight(700)).Style(style.Margin(0, 0, 4))
 			if len(d.lines) == 0 {
-				ui.Text(c, d.none).FontSize(textSmall).TextColor(t.TextMuted).Margin(6, 0)
+				ui.Text(d.none).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.Margin(6, 0))
 				return
 			}
 			for _, l := range d.lines {
-				row := ui.Row(c.Key(l.id)).Gap(8).Padding(9, 2).AlignItems(ui.Center).FillWidth().
-					BorderWidth(0, 0, 1, 0).BorderColor(hairline(t)).Cursor(ui.CursorPointer).Label("到主题 " + l.title)
-				col := t.Text
-				if row.Hovered() {
-					col = t.Accent
-				}
-				if row.Clicked() {
+				row := ui.Row().Key(l.id).Style(style.Gap(8), style.Padding(9, 2), style.Align(style.Center), style.Width(style.Fill), style.BorderColor(hairline(t)), style.Cursor(style.CursorPointer), style.BorderWidth(0, 0, 1, 0)).Label("到主题 " + l.title)
+				row.Group()
+				row.OnClick(func() {
 					id := l.id
 					a.later(func() { a.lensGo(id) })
-				}
+				})
 				row.Children(func() {
 					title := l.title
 					if strings.TrimSpace(title) == "" {
 						title = "无标题"
 					}
-					ui.Text(c, title).FontSize(textBody).TextColor(col).SingleLine().Grow(1).Shrink(1).MinWidth(0).PassThrough()
+					ui.Text(title).Style(style.FontSize(textBody), style.TextColor(style.Palette.Text), style.GroupHover(style.TextColor(style.Palette.Accent)), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
 					if l.cap != "" {
-						cap := t.TextMuted
+						cap := style.Palette.TextMuted
 						if l.late {
-							cap = t.Danger
+							cap = style.Palette.Danger
 						}
-						ui.Text(c, l.cap).FontSize(textCaption).TextColor(cap).FontFeatures("tnum").NoWrap().Shrink(0).PassThrough()
+						ui.Text(l.cap).Style(style.FontSize(textCaption), style.TextColor(cap), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true)).PassThrough(true)
 					}
 				})
 			}
 			if d.more > 0 {
-				ui.Text(c, fmt.Sprintf("还有 %d 个", d.more)).FontSize(textCaption).TextColor(t.TextMuted).Margin(8, 2, 0)
+				ui.Textf("还有 %d 个", d.more).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted)).Style(style.Margin(8, 2, 0))
 			}
 		})
 	})
@@ -567,11 +565,12 @@ func (a *app) lensPanel(c *ui.Context) {
 // it while both fit, and over it when they do not, by what the two
 // measure (their boxes of the last frame), not by a width guessed; the
 // legend is over the bar, and over the row when the row is there.
-func (a *app) lensBar(c *ui.Context) {
+func (a *app) lensBar() {
+	c := ui.Current()
 	t := c.Theme()
 	const edge, apart = 14, 8
 	lens := a.lensNow()
-	bar, row := a.canvasBar.Bounds(c), a.lensRow.Bounds(c)
+	bar, row := boxOf("canvas-bar"), boxOf("lens-row")
 	foot := float32(edge) // the row's, from the canvas's foot
 	over := bar.W > 0 && row.W > 0 && a.vp.W > 0 && edge+row.W+2*apart+bar.W+edge > a.vp.W
 	switch {
@@ -580,38 +579,36 @@ func (a *app) lensBar(c *ui.Context) {
 	case bar.H > row.H && row.H > 0:
 		foot = edge + (bar.H-row.H)/2 // in the bar's middle
 	}
-	ui.Row(c.Key("lens")).Absolute().Left(edge).Bottom(foot).Gap(2).AlignItems(ui.Center).Bind(&a.lensRow).Children(func() {
+	keepBox("lens-row", ui.Row().Key("lens").Style(style.Position(style.Absolute), style.Left(edge), style.Bottom(foot), style.Gap(2), style.Align(style.Center)).Ref(&a.lensRow)).Children(func() {
 		// Its name: a mark and two small letters, apart, and a thin line
 		// after them. Not a choice, and not to look as one.
-		ui.Row(c.Key("name")).Gap(5).AlignItems(ui.Center).Padding(0, 10, 0, 2).Label("镜头").Children(func() {
-			glyph(c, iconLens, 13, t.TextMuted)
-			ui.Text(c, "镜头").FontSize(11).FontWeight(700).LetterSpacing(0.6).TextColor(t.TextMuted).NoWrap()
+		ui.Row().Key("name").Style(style.Gap(5), style.Align(style.Center), style.Padding(0, 10, 0, 2)).Label("镜头").Children(func() {
+			glyph(iconLens, 13, style.Palette.TextMuted)
+			ui.Text("镜头").Style(style.FontSize(11), style.FontWeight(700), style.LetterSpacing(0.6), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 		})
-		ui.Box(c).Width(1).Height(14).Background(hairline(t)).Margin(0, 6, 0, 0).Shrink(0)
+		ui.Box().Style(style.Width(1), style.Height(14), style.Background(hairline(t)), style.Margin(0, 6, 0, 0), style.NoShrink(true))
 		for _, l := range lenses {
 			on := l.id == lens
 			// As wide as its word in bold, chosen or not: the words after
 			// it stay where they are whichever is chosen.
-			w, _ := a.measureText(c, 0, ui.Span{Text: l.name, Size: textCaption, Weight: 700})
-			b := ui.Box(c.Key("lens:"+l.id)).Padding(3, 8).MinWidth(float32(math.Ceil(float64(w))) + 17).Radius(radiusSmall).Center().
-				Cursor(ui.CursorPointer).Label("镜头：" + l.name).Tooltip(l.tip)
+			w, _ := a.measureText(0, ui.Span{Text: l.name, Style: style.Of(style.FontSize(textCaption), style.FontWeight(700))})
+			b := ui.Box().Key("lens:"+l.id).Style(style.Padding(3, 8), style.MinWidth(float32(math.Ceil(float64(w)))+17), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).Label("镜头：" + l.name).Tooltip(l.tip)
 			hoverLook(b)
-			col := t.TextMuted
-			switch {
-			case on:
-				b.Background(blockFill(t))
-				col = t.Text
-			case b.Hovered():
-				col = ink2(t)
+			col := style.Palette.TextMuted
+			hot := ink2(t)
+			if on {
+				b.Style(style.Background(blockFill(t)))
+				col, hot = style.Palette.Text, style.Palette.Text
 			}
-			if b.Clicked() {
+			b.Group()
+			b.OnClick(func() {
 				id := l.id
 				a.later(func() { a.setLens(id) })
-			}
+			})
 			b.Children(func() {
-				word := ui.Text(c, l.name).FontSize(textCaption).TextColor(col).NoWrap().PassThrough()
+				word := ui.Text(l.name).Style(style.FontSize(textCaption), style.TextColor(col), style.GroupHover(style.TextColor(hot)), style.NoWrap(true)).PassThrough(true)
 				if on {
-					word.FontWeight(700)
+					word.Style(style.FontWeight(700))
 				}
 			})
 		}
@@ -624,13 +621,13 @@ func (a *app) lensBar(c *ui.Context) {
 	if over {
 		up += row.H + apart
 	}
-	ui.Row(c.Key("lens-legend")).Absolute().Right(edge).Bottom(up).Gap(12).AlignItems(ui.Center).PassThrough().
+	ui.Row().Key("lens-legend").Style(style.Position(style.Absolute), style.Right(edge), style.Bottom(up), style.Gap(12), style.Align(style.Center)).PassThrough(true).
 		Label("图例").Children(func() {
 		for _, s := range steps {
 			fill, _ := lensFill(t, lens, s.step)
-			ui.Row(c.Key(s.name)).Gap(5).AlignItems(ui.Center).PassThrough().Children(func() {
-				ui.Box(c).Size(14, 10).Radius(3).Background(fill).Border(1, hairline(t)).Shrink(0)
-				ui.Text(c, s.name).FontSize(11).TextColor(faint(t)).NoWrap()
+			ui.Row().Key(s.name).Style(style.Gap(5), style.Align(style.Center)).PassThrough(true).Children(func() {
+				ui.Box().Style(style.Width(14), style.Height(10)).Style(style.Radius(3), style.Background(fill), style.BorderWidth(1), style.BorderColor(hairline(t)), style.NoShrink(true))
+				ui.Text(s.name).Style(style.FontSize(11), style.TextColor(faint(t)), style.NoWrap(true))
 			})
 		}
 	})
@@ -639,8 +636,8 @@ func (a *app) lensBar(c *ui.Context) {
 // overLensRow tells whether the pointer is on the lens's row: a click
 // there is not one on the bare canvas under it, which makes a topic at a
 // double click.
-func (a *app) overLensRow(c *ui.Context) bool {
-	r := a.lensRow.Bounds(c)
+func (a *app) overLensRow() bool {
+	r := boxOf("lens-row")
 	x, y := a.vp.X+a.pointer[0], a.vp.Y+a.pointer[1]
 	return r.W > 0 && x >= r.X && x <= r.X+r.W && y >= r.Y && y <= r.Y+r.H
 }
@@ -648,19 +645,21 @@ func (a *app) overLensRow(c *ui.Context) bool {
 // lensCount is a topic's count under 来源, a small tablet on its corner at
 // its end: on the corner and not in the topic, which would be wider for
 // it, and a lens moves nothing.
-func (a *app) lensCount(c *ui.Context, n *model.Node, box [4]float32, left bool, count int) {
+func (a *app) lensCount(n *model.Node, box [4]float32, left bool, count int) {
+	c := ui.Current()
 	t := c.Theme()
 	cam := a.cam()
 	z := cam.Zoom
 	text := fmt.Sprint(count)
-	w, _ := a.measureText(c, 0, ui.Span{Text: text, Size: 10, Weight: 700})
+	w, _ := a.measureText(0, ui.Span{Text: text, Style: style.Of(style.FontSize(10), style.FontWeight(700))})
 	bw, bh := (w+9)*z, 14*z
 	x := cam.X + (box[0]+box[2])*z - bw*0.45
 	if left {
 		x = cam.X + box[0]*z - bw*0.55
 	}
-	ui.Box(c.Key("lens-count:"+n.ID)).Absolute().Left(x).Top(cam.Y+box[1]*z-bh*0.5).Size(bw, bh).Radius(bh/2).Center().
-		Background(t.Background).Border(1, hairline(t)).PassThrough().Label(fmt.Sprintf("%d 条来源", count)).Children(func() {
-		ui.Text(c, text).FontSize(10 * z).FontWeight(700).TextColor(teal(t).MixOklab(t.Text, 0.35)).FontFeatures("tnum").NoWrap()
+	ui.Box().Key("lens-count:"+n.ID).Style(style.Position(style.Absolute), style.Left(x), style.Top(cam.Y+box[1]*z-bh*0.5), style.Radius(bh/2), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
+		Background), style.BorderWidth(1), style.BorderColor(hairline(t))).Style(style.Width(bw), style.Height(bh)).
+		PassThrough(true).Label(fmt.Sprintf("%d 条来源", count)).Children(func() {
+		ui.Text(text).Style(style.FontSize(10*z), style.FontWeight(700), style.TextColor(teal(t).MixOklab(t.Text, 0.35)), style.FontFeatures("tnum"), style.NoWrap(true))
 	})
 }

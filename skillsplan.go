@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/skills"
 )
@@ -142,7 +143,8 @@ func (a *app) skillsTidyOnOpen() {
 
 // skillsSuggest shows what can be done at the page's head: one key for
 // all that needs no judgment, and the way to what does.
-func (a *app) skillsSuggest(c *ui.Context) {
+func (a *app) skillsSuggest() {
+	c := ui.Current()
 	t := c.Theme()
 	r := a.skills.report
 	p := a.skillsPlanned()
@@ -163,26 +165,26 @@ func (a *app) skillsSuggest(c *ui.Context) {
 	if len(p.ops) == 0 && look == 0 && !fresh {
 		return
 	}
-	raise(ui.Column(c.Key("skills-suggest")).Padding(4, 16).Radius(radiusCard).FillWidth().Margin(10, 0, 0), t).Children(func() {
+	raise(ui.Column().Key("skills-suggest").Style(s.Padding(4, 16), s.Radius(radiusCard), s.Width(s.Fill)).Style(s.Margin(10, 0, 0)), t).Children(func() {
 		row := func(id, title string, lines []string, act, tip string, main bool, do func()) {
-			ui.Row(c.Key("sugg:"+id)).MinHeight(56).Padding(10, 0).Gap(14).AlignItems(ui.Center).FillWidth().Children(func() {
-				ui.Column(c).Gap(3).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(func() {
-					ui.Text(c, title).FontSize(textBody).FontWeight(700).Wrap()
+			ui.Row().Key("sugg:"+id).Style(s.MinHeight(56), s.Padding(10, 0), s.Gap(14), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Gap(3), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Children(func() {
+					ui.Text(title).Style(s.FontSize(textBody), s.FontWeight(700))
 					for _, l := range lines {
-						ui.Text(c, l).FontSize(textCaption).TextColor(t.TextMuted).LineHeight(1.45).Wrap()
+						ui.Text(l).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.45))
 					}
 				})
 				var b ui.Element
 				if main {
-					b = accentButton(c, act, tip)
+					b = accentButton(act, tip)
 				} else {
-					b = key(ui.Box(c.Key("act:"+id)).Height(keyHeight).Padding(0, 14).Radius(radiusPill).Center().Cursor(ui.CursorPointer).
-						Label(act).Tooltip(tip).Shrink(0), t)
-					b.Children(func() { ui.Text(c, act).FontSize(textSmall).NoWrap().PassThrough() })
+					b = key(ui.Box().Key("act:"+id).Style(s.Height(keyHeight), s.Padding(0, 14), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(act).Tooltip(tip), t)
+					b.Children(func() { ui.Text(act).Style(s.FontSize(textSmall), s.NoWrap(true)).PassThrough(true) })
 				}
-				if b.Clicked() {
+				b.OnClick(func() {
+					defer touch()
 					a.later(do)
-				}
+				})
 			})
 		}
 		first := true
@@ -203,7 +205,7 @@ func (a *app) skillsSuggest(c *ui.Context) {
 				names[i] = tl.Name
 			}
 			if !first {
-				setLine(c)
+				setLine()
 			}
 			row("fresh", "发现新装的 "+strings.Join(names, "、"), []string{"按它们的技能目录认出来的。"}, "知道了", "", false, func() {
 				for _, tl := range p.fresh {
@@ -214,7 +216,7 @@ func (a *app) skillsSuggest(c *ui.Context) {
 		}
 		if look > 0 {
 			if !first {
-				setLine(c)
+				setLine()
 			}
 			row("look", fmt.Sprintf("还有 %d 个要你看一眼", look), []string{"格式不对、和全局同名、内容和 MyMind 的不一样、像含密钥：这些得你来定。"},
 				"去看看", "", false, func() { a.skills.side, a.skills.tool, a.skills.sel = "needs", "", "" })
