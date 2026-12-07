@@ -9,7 +9,7 @@ import (
 
 // The map's icon at the sizes it shows, for the snapshots.
 func TestIconPreview(t *testing.T) {
-	tt := ui.NewTester(func() {
+	tt := newTester(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20), s.Gap(16), s.Background(s.Hex("#F5F5F5"))).Children(func() {
 			for _, size := range []float32{14, 16, 20, 32, 64} {
 				ui.Row().Style(s.Gap(14), s.Align(s.Center)).Children(func() {

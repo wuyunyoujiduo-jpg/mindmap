@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	mygostyle "github.com/egoist/mygo/style"
@@ -100,9 +101,8 @@ func cardSize(text string) float32 {
 	return 17
 }
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-// cardView draws a card. bound, when not nil, is given the card's box.
-func cardView(o cardOpts, bound *ui.Handle) {
+// cardView draws a card. bound, when not nil, is given the card's element.
+func cardView(o cardOpts, bound *ui.Element) {
 	st := cardStyles[min(o.style, len(cardStyles)-1)]
 	size := o.fontSize
 	if size == 0 {
@@ -110,8 +110,7 @@ func cardView(o cardOpts, bound *ui.Handle) {
 	}
 	page := ui.Column().Key("card").Style(mygostyle.Width(cardWidth), mygostyle.Padding(28), mygostyle.Background(st.page))
 	if bound != nil {
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		page.Bind(bound)
+		page.Ref(bound)
 	}
 	paras := strings.Split(strings.TrimSpace(o.text), "\n")
 	words := func(col mygostyle.Color) {
@@ -234,8 +233,7 @@ func cardImage(o cardOpts) (data []byte, err error) {
 			err = fmt.Errorf("%v", r)
 		}
 	}()
-	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-	var bound ui.Handle
+	var bound ui.Element
 	var box ui.Rect
 	tt := ui.NewTester(func() {
 		ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill)).Children(func() { cardView(o, &bound) })
@@ -316,12 +314,10 @@ func (a *app) cardPreview(o cardOpts, room float32) {
 		natH = b.H
 	}
 	ui.Box().Key("card-small").Style(mygostyle.Width(cardWidth*s), mygostyle.Height(max(natH, 1)*s)).Style(mygostyle.NoShrink(true)).Children(func() {
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-		in := ui.Column().Key("own").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Top(0), mygostyle.Width(cardWidth)).TransformOrigin(0, 0).Style(mygostyle.Scale(s, s))
-		if natH == 0 {
-			in.Style(ui.LiveOpacity(0))
-			touch()
+		in := ui.Column().Key("own").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Top(0), mygostyle.Width(cardWidth), mygostyle.Origin(0, 0), mygostyle.Scale(s))
+		if natH == 0 { // measured as it is laid out: drawn again then
+			in.Style(ui.LiveOpacity(float32(0)))
+			wake(c, 16*time.Millisecond)
 		}
 		in.Children(func() { cardView(o, &a.cardHandle) })
 	})
@@ -346,7 +342,7 @@ func (a *app) cardControls(o cardOpts, clip *library.Clip) {
 		})
 	})
 	ui.Field("内容", func() {
-		area(&a.cardOpts.text).Lines(4, 12).Label("卡片内容")
+		area(&a.cardOpts.text).Style(mygostyle.MinHeight(110)).Label("卡片内容") // four lines
 	})
 	if cardStyles[a.cardOpts.style].kind == "mint" {
 		ui.Field("题记", func() {
@@ -354,11 +350,9 @@ func (a *app) cardControls(o cardOpts, clip *library.Clip) {
 		})
 	}
 	ui.Row().Style(mygostyle.Gap(8), mygostyle.Align(mygostyle.Center)).Children(func() {
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep a.cardShowDate in a *ui.Signal and pass it
-		ui.Checkbox(&a.cardShowDate, "日期")
+		ui.Checkbox(bind(&a.cardShowDate), "日期")
 		if a.cardSource != "" {
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep a.cardShowSource in a *ui.Signal and pass it
-			ui.Checkbox(&a.cardShowSource, "来源")
+			ui.Checkbox(bind(&a.cardShowSource), "来源")
 		}
 	})
 	ui.Row().Style(mygostyle.Gap(8)).Children(func() {

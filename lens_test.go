@@ -271,7 +271,7 @@ func TestLensColumn(t *testing.T) {
 		t.Fatalf("the topic's page does not say the lens's fact: %q", tt.Texts())
 	}
 	// The bare canvas: nothing chosen, the lens again.
-	tt.ClickAt(a.vp.X+a.vp.W/2, a.vp.Y+14)
+	tt.ClickAt(ui.Point{X: a.vp.X + a.vp.W/2, Y: a.vp.Y + 14})
 	tt.Frame()
 	tt.Frame()
 	if a.selected != a.doc.Root.ID || !tt.HasText("最久没动的") {
@@ -314,7 +314,7 @@ func TestLensColumn(t *testing.T) {
 	floats := len(a.doc.Floating)
 	r, _ := tt.Find("镜头")
 	for range 2 {
-		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+		tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	}
 	tt.Frame()
 	tt.Frame()
@@ -437,7 +437,7 @@ func TestLensRowKeepsClear(t *testing.T) {
 	for _, w := range []int{1500, 1280, 1100, 1000, 920, 860} {
 		for _, panel := range []bool{true, false} {
 			a.panelOff = !panel
-			tt.SetSize(w, 760)
+			tt.Resize(w, 760)
 			for range 4 {
 				tt.Frame()
 			}
@@ -525,7 +525,7 @@ func TestLensSnapshots(t *testing.T) {
 	a, tt := newTestApp(t)
 	lensMap(t, a)
 	a.cfg.HideTree = true // as the draft, the left column put away
-	tt.SetSize(1180, 700)
+	tt.Resize(1180, 700)
 	for _, l := range []struct{ id, name string }{{lensBranch, "branch"}, {lensAge, "age"}, {lensSrc, "src"}, {lensTask, "task"}} {
 		a.setLens(l.id)
 		for range 3 {

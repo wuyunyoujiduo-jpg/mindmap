@@ -16,12 +16,17 @@ import (
 // it, 休 on a day the notice gives off and 班 on a weekend day worked; its
 // weeks begin as the settings say.
 
-// datePick is a date field's calendar: open or not, and the day the keys
-// are on.
+// datePick is a date field's calendar: open or not, the day the keys
+// are on, and the day chosen in it, given to the field the next time the
+// view is made (dateField).
 type datePick struct {
 	open   bool
 	cursor time.Time
+	picked *time.Time
 }
+
+// datePicks are the date fields' calendars, by the fields' keys.
+var datePicks = map[string]*datePick{}
 
 const (
 	pickCellW = 36
@@ -39,16 +44,37 @@ func (a *app) dateField(key, label string, d *time.Time) bool {
 		text = fmt.Sprintf("%d年%s", d.Year(), text)
 	}
 	b := ui.Row().Key(key).Style(style.Height(28), style.Padding(0, 9, 0, 10), style.Gap(8), style.Radius(radiusSmall), style.Align(style.Center), style.NoShrink(true), style.Cursor(style.CursorPointer)).Style(easeLook).Focusable().Label(label).Tooltip("换一天")
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	st := ui.Local(b, "pick", func() datePick { return datePick{} })
+	st := datePicks[key]
+	if st == nil {
+		st = &datePick{}
+		datePicks[key] = st
+	}
+	changed := false
+	if st.picked != nil { // chosen in the calendar since the view was made
+		h, m, s := d.Clock()
+		day := *st.picked
+		*d = time.Date(day.Year(), day.Month(), day.Day(), h, m, s, d.Nanosecond(), d.Location())
+		st.picked, changed = nil, true
+		touch()
+	}
 	fieldFace(b, t)
 	if st.open {
 		b.Style(style.BorderColor(style.Palette.Accent.Alpha(0.6)))
 	}
-	if b.Clicked() || !st.open && (b.Shortcut(0, ui.KeyEnter) || b.Shortcut(0, ui.KeySpace)) {
+	cur := *d
+	toggle := func() {
 		st.open = !st.open
-		st.cursor = *d
+		st.cursor = cur
+		touch()
 	}
+	b.OnClick(toggle)
+	b.OnKey(func(ev ui.KeyEvent) bool {
+		if !st.open && ev.Mods == 0 && (ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace) {
+			toggle()
+			return true
+		}
+		return false
+	})
 	b.Children(func() {
 		ui.Text(text).Style(style.FontSize(textSmall), style.FontFeatures("tnum"), style.NoWrap(true)).PassThrough(true)
 		ui.Box().Style(style.Width(14), style.Height(14)).Style(style.NoShrink(true)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) { // a calendar's page
@@ -56,25 +82,20 @@ func (a *app) dateField(key, label string, d *time.Time) bool {
 			p.Fill(ui.Rect{X: r.X + 1, Y: r.Y + 5, W: r.W - 2, H: 1.2}, style.Palette.TextMuted, 0)
 		})
 	})
-	changed := false
-	// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep st.open in a *ui.Signal and pass it
-	ui.PopoverBase(b, &st.open, func(panel ui.Element) {
-		lifted(panel.Style(style.Padding(10)).Style(style.Radius(radiusCard)).Style(style.Background(cardColor(t))), t).Children(func() {
-			if day, ok := a.monthPick(*d, &st.cursor); ok {
-				h, m, s := d.Clock()
-				*d = time.Date(day.Year(), day.Month(), day.Day(), h, m, s, d.Nanosecond(), d.Location())
-				st.open, changed = false, true
-			}
+	ui.PopoverBase(b, bind(&st.open), func(panel ui.Element) {
+		lifted(panel.Key(key+":calendar").Style(style.Padding(10)).Style(style.Radius(radiusCard)).Style(style.Background(cardColor(t))), t).Children(func() {
+			a.monthPick(cur, &st.cursor, func(day time.Time) {
+				st.picked, st.open = &day, false
+			})
 		})
-	}).Key(key + ":calendar")
-
+	})
 	return changed
 }
 
 // monthPick is the month of *cursor to choose a day in, chosen being the
-// day that is: a click chooses, as Enter does of the day the arrows are
-// on; the keys at its head, Page Up and Page Down turn the months.
-func (a *app) monthPick(chosen time.Time, cursor *time.Time) (day time.Time, ok bool) {
+// day that is: a click chooses (pick), as Enter does of the day the arrows
+// are on; the keys at its head, Page Up and Page Down turn the months.
+func (a *app) monthPick(chosen time.Time, cursor *time.Time, pick func(time.Time)) {
 	c := ui.Current()
 	t := c.Theme()
 	cur := *cursor
@@ -86,22 +107,31 @@ func (a *app) monthPick(chosen time.Time, cursor *time.Time) (day time.Time, ok 
 		*cursor = time.Date(last.Year(), last.Month(), min(cur.Day(), last.Day()), 0, 0, 0, 0, cur.Location())
 	}
 	grid := ui.Column().Key("month-pick").Style(style.Gap(2), style.NoShrink(true)).Focusable().AutoFocus().Label(fmt.Sprintf("%d年%d月", month.Year(), month.Month()))
-	switch {
-	case grid.Shortcut(0, ui.KeyLeft):
-		*cursor = cur.AddDate(0, 0, -1)
-	case grid.Shortcut(0, ui.KeyRight):
-		*cursor = cur.AddDate(0, 0, 1)
-	case grid.Shortcut(0, ui.KeyUp):
-		*cursor = cur.AddDate(0, 0, -7)
-	case grid.Shortcut(0, ui.KeyDown):
-		*cursor = cur.AddDate(0, 0, 7)
-	case grid.Shortcut(0, ui.KeyPageUp):
-		turn(-1)
-	case grid.Shortcut(0, ui.KeyPageDown):
-		turn(1)
-	case grid.Shortcut(0, ui.KeyEnter), grid.Shortcut(0, ui.KeySpace):
-		day, ok = cur, true
-	}
+	grid.OnKey(func(ev ui.KeyEvent) bool {
+		if ev.Mods != 0 {
+			return false
+		}
+		switch ev.Key {
+		case ui.KeyLeft:
+			*cursor = cur.AddDate(0, 0, -1)
+		case ui.KeyRight:
+			*cursor = cur.AddDate(0, 0, 1)
+		case ui.KeyUp:
+			*cursor = cur.AddDate(0, 0, -7)
+		case ui.KeyDown:
+			*cursor = cur.AddDate(0, 0, 7)
+		case ui.KeyPageUp:
+			turn(-1)
+		case ui.KeyPageDown:
+			turn(1)
+		case ui.KeyEnter, ui.KeySpace:
+			pick(cur)
+		default:
+			return false
+		}
+		touch()
+		return true
+	})
 	grid.Children(func() {
 		ui.Row().Style(style.Align(style.Center), style.Padding(0, 2, 4, 8)).Children(func() {
 			ui.Textf("%d年%d月", month.Year(), month.Month()).Style(style.FontSize(textBody), style.FontWeight(700), style.FontFeatures("tnum"), style.Grow(1))
@@ -112,6 +142,7 @@ func (a *app) monthPick(chosen time.Time, cursor *time.Time) (day time.Time, ok 
 				back.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.09))))
 				back.OnClick(func() {
 					*cursor = today(now)
+					touch()
 				})
 				back.Children(func() {
 					ui.Text("今天").Style(style.FontSize(textCaption), style.FontWeight(700), style.TextColor(style.Palette.Accent), style.NoWrap(true)).PassThrough(true)
@@ -119,9 +150,11 @@ func (a *app) monthPick(chosen time.Time, cursor *time.Time) (day time.Time, ok 
 			}
 			iconButton(iconBack, "上个月", "上个月", 26, true).OnClick(func() {
 				turn(-1)
+				touch()
 			})
 			iconButton(iconForward, "下个月", "下个月", 26, true).OnClick(func() {
 				turn(1)
+				touch()
 			})
 		})
 		start := a.weekOf(month)
@@ -139,20 +172,20 @@ func (a *app) monthPick(chosen time.Time, cursor *time.Time) (day time.Time, ok 
 			ui.Row().Key(fmt.Sprint("pick-week:", w)).Children(func() {
 				for i := range 7 {
 					d := start.AddDate(0, 0, w*7+i)
-					if a.pickDay(d, d.Month() == month.Month(), sameDay(d, chosen), sameDay(d, cur), sameDay(d, now)) {
-						day, ok = d, true
-					}
+					a.pickDay(d, d.Month() == month.Month(), sameDay(d, chosen), sameDay(d, cur), sameDay(d, now)).OnClick(func() {
+						pick(d)
+						touch()
+					})
 				}
 			})
 		}
 	})
-	return day, ok
 }
 
 // pickDay is a day of the small calendar: its figure, on the ground of
 // rest if it is a day of rest, and at its corner 休 or 班 where the
 // notice names it. The day chosen is on the accent, today's figure in it.
-func (a *app) pickDay(d time.Time, in, chosen, atCursor, isToday bool) bool {
+func (a *app) pickDay(d time.Time, in, chosen, atCursor, isToday bool) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
 	rest := restDay(d)
@@ -168,8 +201,7 @@ func (a *app) pickDay(d time.Time, in, chosen, atCursor, isToday bool) bool {
 	// A cell is a little apart from the next, so that the grounds of the
 	// days of rest read as days and the day chosen as one of them.
 	cell := ui.Box().Key(d.Format("pick:2006-01-02")).Style(style.Width(pickCellW), style.Height(pickCellH)).Style(style.Padding(1), style.Cursor(style.CursorPointer)).Label(says).Tooltip(says)
-	clicked := cell.Clicked()
-	hovered := cell.Hovered()
+	cell.Group()
 	cell.Children(func() {
 		face := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Style(easeLook)
 		ink := style.Palette.Text
@@ -183,10 +215,12 @@ func (a *app) pickDay(d time.Time, in, chosen, atCursor, isToday bool) bool {
 		case chosen:
 			face.Style(style.Background(style.Palette.Accent))
 			ink, markInk = style.Palette.AccentText, style.Palette.AccentText
-		case hovered || atCursor:
+		case atCursor:
 			face.Style(style.Background(style.Palette.Text.Alpha(0.09)))
 		case rest:
-			face.Style(style.Background(restFill(t)))
+			face.Style(style.Background(restFill(t)), style.GroupHover(style.Background(style.Palette.Text.Alpha(0.09))))
+		default:
+			face.Style(style.GroupHover(style.Background(style.Palette.Text.Alpha(0.09))))
 		}
 		if isToday && !chosen {
 			ink = style.Palette.Accent
@@ -201,5 +235,5 @@ func (a *app) pickDay(d time.Time, in, chosen, atCursor, isToday bool) bool {
 			}
 		})
 	})
-	return clicked
+	return cell
 }

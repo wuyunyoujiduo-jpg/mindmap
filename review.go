@@ -62,10 +62,14 @@ func (a *app) weekReview(all []taskItem) {
 	ui.Row().Key("review-week").Style(s.Gap(4), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 		iconButton(iconBack, "上一周", "往前一周", 24, true).OnClick(func() {
 			a.tasks.reviewBack++
+			touch()
 		})
-		if iconButton(iconForward, "下一周", "往后一周", 24, back > 0).Clicked() && back > 0 {
-			a.tasks.reviewBack--
-		}
+		iconButton(iconForward, "下一周", "往后一周", 24, back > 0).OnClick(func() {
+			if back > 0 {
+				a.tasks.reviewBack--
+				touch()
+			}
+		})
 		ui.Textf("%s：%d月%d日 – %d月%d日", which, from.Month(), from.Day(), last.Month(), last.Day()).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.Margin(0, 0, 0, 4))
 		ui.Spacer()
 		if len(done)+len(late)+len(kept) > 0 {

@@ -170,11 +170,11 @@ func TestTasksDrag(t *testing.T) {
 	}
 	x0, y0 := src.X+src.W/2, src.Y+src.H/2
 	x1 := x0 + dx*src.W*1.1
-	tt.Press(x0, y0)
+	tt.Press(ui.Point{X: x0, Y: y0}, 0)
 	for i := 1; i <= 6; i++ {
-		tt.Move(x0+(x1-x0)*float32(i)/6, y0+40)
+		tt.MoveTo(ui.Point{X: x0 + (x1-x0)*float32(i)/6, Y: y0 + 40})
 	}
-	tt.Release(x1, y0+40)
+	tt.Release(ui.Point{X: x1, Y: y0 + 40})
 	tt.Frame()
 	tt.Frame()
 	if !search.Task.Due.Equal(target) {
@@ -204,11 +204,11 @@ func TestTasksDragInList(t *testing.T) {
 	}
 	drag := func(from, to ui.Rect) {
 		x0, y0, x1, y1 := from.X+40, from.Y+from.H/2, to.X+60, to.Y+to.H/2
-		tt.Press(x0, y0)
+		tt.Press(ui.Point{X: x0, Y: y0}, 0)
 		for i := 1; i <= 6; i++ {
-			tt.Move(x0+(x1-x0)*float32(i)/6, y0+(y1-y0)*float32(i)/6)
+			tt.MoveTo(ui.Point{X: x0 + (x1-x0)*float32(i)/6, Y: y0 + (y1-y0)*float32(i)/6})
 		}
-		tt.Release(x1, y1)
+		tt.Release(ui.Point{X: x1, Y: y1})
 		tt.Frame()
 		tt.Frame()
 	}
@@ -606,7 +606,7 @@ func TestHoursMakeTasks(t *testing.T) {
 		return nil
 	}
 	// A click at 10:00: a task from 10 to 11.
-	tt.ClickAt(x, at(600))
+	tt.ClickAt(ui.Point{X: x, Y: at(600)})
 	tt.Frame()
 	tt.Frame()
 	if a.tasks.draft == nil || a.tasks.draft.from != 600 || a.tasks.draft.to != 660 {
@@ -621,14 +621,14 @@ func TestHoursMakeTasks(t *testing.T) {
 		t.Fatalf("写方案: %+v", task)
 	}
 	// Pressed at 13:00 and drawn to 15:20: from 13 to 15:30.
-	tt.Press(x, at(780))
+	tt.Press(ui.Point{X: x, Y: at(780)}, 0)
 	tt.Frame()
-	tt.Move(x, at(870))
+	tt.MoveTo(ui.Point{X: x, Y: at(870)})
 	tt.Frame()
-	tt.Move(x, at(920))
+	tt.MoveTo(ui.Point{X: x, Y: at(920)})
 	tt.Frame()
 	snapshot(t, tt, "hours-pick")
-	tt.Release(x, at(920))
+	tt.Release(ui.Point{X: x, Y: at(920)})
 	tt.Frame()
 	tt.Frame()
 	if a.tasks.draft == nil || a.tasks.draft.from != 780 || a.tasks.draft.to != 930 {
@@ -647,13 +647,13 @@ func TestHoursMakeTasks(t *testing.T) {
 		t.Fatal("no foot")
 	}
 	fx, fy := foot.X+foot.W/2, foot.Y+foot.H/2
-	tt.Press(fx, fy)
+	tt.Press(ui.Point{X: fx, Y: fy}, 0)
 	tt.Frame()
 	for i := 1; i <= 4; i++ {
-		tt.Move(fx, fy+float32(i)*hourHeight/4)
+		tt.MoveTo(ui.Point{X: fx, Y: fy + float32(i)*hourHeight/4})
 		tt.Frame()
 	}
-	tt.Release(fx, fy+hourHeight)
+	tt.Release(ui.Point{X: fx, Y: fy + hourHeight})
 	tt.Frame()
 	tt.Frame()
 	if task := find("写方案"); task.Span() != "10:00–12:00" || a.tasks.draft != nil {

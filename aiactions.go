@@ -309,7 +309,7 @@ func (a *app) fromTextView() {
 			ui.Text("从文本生成导图").Style(s.FontSize(17), s.FontWeight(s.Bold))
 			ui.Text("粘贴需求文档、会议记录或和 AI 的对话，AI 会整理成主题挂在当前画布的中心主题下，你确认后才添加。没有设置 AI 时，按缩进 / 列表直接转成主题。").
 				Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-			area(&a.fromText).Lines(10, int(max(10, (h-320)/18))).Placeholder("粘贴文本…").AutoFocus().Style(s.Width(s.Fill))
+			areaOf(&a.fromText, func(t *ui.TextAreaElement) { t.Lines(10, int(max(10, (h-320)/18))).Placeholder("粘贴文本…") }).AutoFocus().Style(s.Width(s.Fill))
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				ui.Spacer()
 				button("取消").OnClick(func() {

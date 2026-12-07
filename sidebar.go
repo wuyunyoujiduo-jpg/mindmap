@@ -38,7 +38,7 @@ func (a *app) pickWorkspace() {
 func (a *app) rowMore(hover bool, label string, menu func(m *ui.Menu)) {
 	more := iconButton(iconMore, label, "重命名、移动、删除…", 22, true)
 	if !hover {
-		more.Style(s.Width(0)).Style(ui.LiveOpacity(0)) // no room taken, and its menu, if open, stays
+		more.Style(s.Width(0)).Style(ui.LiveOpacity(float32(0))) // no room taken, and its menu, if open, stays
 	}
 	more.Menu(menu)
 }
@@ -189,14 +189,15 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 // renameInput edits the name of the map or folder being renamed.
 func (a *app) renameInput() {
 	in := textInputBase(&a.renameText).Key("rename").Style(s.FontSize(13), s.Grow(1)).AutoFocus()
-	switch {
-	case in.Shortcut(0, ui.KeyEscape):
-		a.renaming = ""
-	case in.Submitted(), in.PressedOutside():
+	done := func() {
+		if a.renaming == "" {
+			return // ended already
+		}
 		path, name := a.renaming, a.renameText
 		a.renaming = ""
-		a.later(func() { a.rename(path, name) })
+		a.rename(path, name)
 	}
+	fieldEnds(in, func() { a.renaming = "" }, done, done)
 }
 
 // rename renames a map file, or a folder, keeping what refers to it.
@@ -403,6 +404,7 @@ func (a *app) tagList() {
 		}
 		if a.tagFilter != "" {
 			ui.Link("清除筛选：#"+a.tagFilter, "").Style(s.FontSize(12)).Style(s.Margin(0, 12, 4)).OnClick(func() {
+				defer touch()
 				a.tagFilter = ""
 			})
 		}
@@ -411,16 +413,15 @@ func (a *app) tagList() {
 		}
 		if a.tagAdding {
 			in := textInput(&a.tagNew).Placeholder("标签名").Key("tag-new").AutoFocus().Style(s.Margin(2, 6, 4))
-			switch {
-			case in.Shortcut(0, ui.KeyEscape):
-				a.tagAdding, a.tagNew = false, ""
-			case in.Submitted():
+			fieldEnds(in, func() { a.tagAdding, a.tagNew = false, "" }, func() {
 				a.addTag(a.tagNew)
 				a.tagNew = "" // stays open for the next
-			case in.PressedOutside():
-				a.addTag(a.tagNew)
-				a.tagAdding, a.tagNew = false, ""
-			}
+			}, func() {
+				if a.tagAdding {
+					a.addTag(a.tagNew)
+					a.tagAdding, a.tagNew = false, ""
+				}
+			})
 		} else {
 			ui.Link("＋ 新建标签", "").Style(s.FontSize(12)).Style(s.Margin(2, 12, 4)).OnClick(func() {
 				defer touch()
@@ -437,25 +438,26 @@ func (a *app) tagList() {
 func (a *app) tagRow(tag string, count int) {
 	if a.tagRenaming == tag {
 		in := textInput(&a.tagRenameText).Key("tag-rename").AutoFocus().Style(s.Margin(2, 6))
-		switch {
-		case in.Shortcut(0, ui.KeyEscape):
-			a.tagRenaming = ""
-		case in.Submitted(), in.PressedOutside():
+		done := func() {
+			if a.tagRenaming != tag {
+				return // ended already
+			}
 			to := a.tagRenameText
 			a.tagRenaming = ""
-			a.later(func() { a.renameTag(tag, to) })
+			a.renameTag(tag, to)
 		}
+		fieldEnds(in, func() { a.tagRenaming = "" }, done, done)
 		return
 	}
 	active := a.tagFilter == tag
 	row := ui.Row().Style(s.Padding(4, 8, 4, 12), s.Gap(8), s.Radius(radiusSmall), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label("筛选标签 " + tag).Tooltip("只看带这个标签的主题")
-	switch {
-	case active:
+	if active {
 		row.Style(s.Background(tagColor(tag).Alpha(0.18)))
-	case row.Hovered():
-		row.Style(s.Background(s.Palette.Text.Alpha(0.06)))
+	} else {
+		row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))))
 	}
 	row.OnClick(func() {
+		defer touch()
 		if active {
 			a.tagFilter = ""
 		} else {
@@ -493,7 +495,7 @@ func (a *app) tagRow(tag string, count int) {
 		})
 	}
 	row.ContextMenu(menu)
-	hover := row.Hovered()
+	hover := hovered(row)
 	row.Children(func() {
 		ui.Box().Style(s.Width(8), s.Height(8)).Style(s.Radius(999), s.Background(tagColor(tag)))
 		text := ui.Text(tag).Style(s.FontSize(13), s.Grow(1), s.SingleLine(true))
@@ -503,12 +505,12 @@ func (a *app) tagRow(tag string, count int) {
 		// Under the pointer its count gives way to the ⋯, which lies over
 		// the row's end and takes no room of it: the row is as it was.
 		if count > 0 {
-			ui.Text(fmt.Sprint(count)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Opacity(1-b2f(hover)))
+			ui.Text(fmt.Sprint(count)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Opacity(float32(1-b2f(hover))))
 		}
 		ui.Box().Key("more").Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(2), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			more := iconButton(iconMore, "标签菜单 "+tag, "重命名、改颜色、删除…", 22, true)
 			if !hover {
-				more.Style(ui.LiveOpacity(0)) // its menu, if open, stays
+				more.Style(ui.LiveOpacity(float32(0))) // its menu, if open, stays
 			}
 			more.Menu(menu)
 		})

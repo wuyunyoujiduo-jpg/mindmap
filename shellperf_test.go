@@ -21,7 +21,7 @@ import (
 // busyFolder is an app on a folder as the audit measured: 41 maps and
 // 200 tasks, on the days round today, some at a time of their day, some
 // that repeat, some done.
-func busyFolder(t *testing.T) (*app, *ui.Tester) {
+func busyFolder(t *testing.T) (*app, *tester) {
 	t.Helper()
 	a, tt := newTestApp(t)
 	for m := range 40 {
@@ -120,7 +120,7 @@ func TestShellFramesWorkNothingOut(t *testing.T) {
 		start := time.Now()
 		const frames = 20
 		for i := range frames {
-			tt.Move(400+float32(i*20), 300+float32(i*10)) // the pointer over the page
+			tt.MoveTo(ui.Point{X: 400 + float32(i*20), Y: 300 + float32(i*10)}) // the pointer over the page
 			tt.Frame()
 		}
 		if got := workOf(a); got != was {
@@ -555,7 +555,7 @@ func TestDoneListShownInSteps(t *testing.T) {
 		if r, ok := tt.Find("再显示"); ok && r.Y < 700 {
 			break
 		}
-		tt.Scroll(640, 400, 0, 600)
+		tt.Scroll(ui.Point{X: 640, Y: 400}, 0, 600)
 		tt.Frame()
 	}
 	if err := tt.Click("再显示"); err != nil {

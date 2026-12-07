@@ -134,7 +134,7 @@ func TestHome(t *testing.T) {
 	a.tasks.view = tasksWaiting
 	tt.Frame()
 	row, _ := tt.Find("记下的 随记来了")
-	tt.Move(row.X+row.W/2, row.Y+row.H/2)
+	tt.MoveTo(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2})
 	tt.Frame()
 	if err := tt.Click("操作 随记来了"); err != nil {
 		t.Fatal(err)
@@ -212,7 +212,7 @@ func TestPanelPutAway(t *testing.T) {
 	dir := t.TempDir()
 	a := newApp(&fakePlatform{}, config{Dir: dir})
 	a.now = func() time.Time { return testNow }
-	tt := ui.NewTester(a.view, 1280, 800)
+	tt := newTester(a.view, 1280, 800)
 	a.openDir(dir)
 	if len(a.files) > 0 {
 		_ = a.open(a.files[0].Path)
@@ -552,7 +552,7 @@ func TestTodayOnAWideWindow(t *testing.T) {
 	}
 	toPlaceAll(a)
 	a.openTasks()
-	tt.SetSize(2000, 1000)
+	tt.Resize(2000, 1000)
 	tt.Frame()
 	tt.Frame()
 	rail, ok := tt.Find("记下的 买了永久的流量")
@@ -595,7 +595,7 @@ func TestTodayOnAWideWindow(t *testing.T) {
 		t.Fatalf("chosen from what waits, its column left: %v %v", stays, list3)
 	}
 	a.tasks.sel = ""
-	tt.SetSize(1280, 800)
+	tt.Resize(1280, 800)
 	tt.Frame()
 	tt.Frame()
 	band, _ := tt.Find("记下的 买了永久的流量")

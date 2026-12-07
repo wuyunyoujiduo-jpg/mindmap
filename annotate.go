@@ -482,7 +482,7 @@ func drawRelationCurve(p *ui.Painter, k relCurve, z float32, col style.Color, la
 		size := 12 * z
 		w := float32(len([]rune(label)))*size + 10*z
 		p.Fill(ui.Rect{X: mx - w/2, Y: my - size*0.9, W: w, H: size * 1.8}, p.Theme().Background, 4*z)
-		p.Text(mx-w/2+5*z, my-size*0.65, label, size, col)
+		paintText(p, mx-w/2+5*z, my-size*0.65, label, size, col)
 	}
 }
 
@@ -567,8 +567,19 @@ func (a *app) relationHandle() {
 	h := ui.Box().Key("rel-handle").Style(style.Position(style.Absolute), style.Left(mx-size/2), style.Top(my-size/2), style.Radius(999), style.Background(style.Palette.
 		Background), style.BorderWidth(2.5), style.BorderColor(style.Hex("#6366f1")), style.Cursor(style.CursorGrab)).Style(style.Width(size), style.Height(size)).
 		Label("拖动改变关联线形状").Tooltip("拖动改变形状 · Delete 删除")
-	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-	if dx, dy, ok := h.Dragged(); ok {
+	// A drag bends the line by the handle: the pointer's way from where it
+	// was pressed, the view made anew as it is let go (bridge.go).
+	var from ui.Point
+	h.Style(style.Pressed(style.Cursor(style.CursorGrabbing)))
+	h.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress {
+			from = ev.Window
+			return
+		}
+		if ev.Kind != ui.PointerMove {
+			return
+		}
+		dx, dy := ev.Window.X-from.X, ev.Window.Y-from.Y
 		id := rel.ID
 		a.mutate("bend:"+id, func() {
 			for j := range a.doc.Relations {
@@ -582,8 +593,7 @@ func (a *app) relationHandle() {
 				}
 			}
 		})
-		h.Style(style.Cursor(style.CursorGrabbing))
-	}
+	})
 	h.ContextMenu(func(m *ui.Menu) {
 		m.Item("删除关联线").OnClick(func() {
 			defer touch()
@@ -667,7 +677,7 @@ func (a *app) drawBoundaries(p *ui.Painter, r layout.Result, shown *model.Docume
 			w := float32(len([]rune(n.Boundary.Label)))*size + 12*z
 			label := ui.Rect{X: rect.X + 12*z, Y: rect.Y - size*0.9, W: w, H: size * 1.7}
 			p.Fill(label, col, 4*z)
-			p.Text(label.X+6*z, label.Y+size*0.25, n.Boundary.Label, size, textOn(col))
+			paintText(p, label.X+6*z, label.Y+size*0.25, n.Boundary.Label, size, textOn(col))
 		}
 		return true
 	})

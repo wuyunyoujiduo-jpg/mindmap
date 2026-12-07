@@ -82,11 +82,11 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 	row.Style(style.Gap(10)).Style(style.Radius(radiusRow)).Style(style.Align(style.Center)).Style(style.Width(style.Fill)).
 		Style(style.Cursor(style.CursorPointer)).Label(name).Style(style.Background(style.Palette.Text.Alpha(0)))
 	hoverLook(row)
-	switch {
-	case on:
+	hov := hovered(row)
+	if on {
 		row.Style(style.Background(chosen(t)))
-	case row.Hovered():
-		row.Style(style.Background(style.Palette.Text.Alpha(0.04)))
+	} else {
+		row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.04))))
 	}
 	if on && narrowLayout {
 		row.OnClick(func() {
@@ -98,7 +98,7 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 		switch {
 		case trail != nil:
 			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-				trail(row.Hovered())
+				trail(hov)
 			})
 		case count != "" && count != "0":
 			sideCount(count, on, false)
@@ -115,12 +115,12 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 			ui.Column().Style(style.Gap(5), style.Grow(1), style.MinWidth(0)).PassThrough(true).Children(func() {
 				ui.Row().Style(style.Height(20), style.Gap(8), style.Align(style.Center)).PassThrough(true).Children(func() {
 					if lead != nil {
-						lead(on || row.Hovered())
+						lead(on || hov)
 					}
 					txt := ui.Text(name).Style(style.FontSize(textBody+0.5), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
 					if on {
 						txt.Style(style.FontWeight(700))
-					} else if !row.Hovered() {
+					} else if !hov {
 						txt.Style(style.TextColor(ink2(t)))
 					}
 					trailOf()
@@ -151,12 +151,12 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 			ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(height/2-8), style.Radius(2), style.Background(style.Palette.Accent)).Style(style.Width(3), style.Height(16)).PassThrough(true)
 		}
 		if lead != nil {
-			lead(on || row.Hovered())
+			lead(on || hov)
 		}
 		txt := ui.Text(name).Style(style.FontSize(textBody+0.5), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
 		if on {
 			txt.Style(style.FontWeight(700))
-		} else if !row.Hovered() {
+		} else if !hov {
 			txt.Style(style.TextColor(ink2(t))) // read second, until it is chosen or pointed at
 		}
 		trailOf()
@@ -285,7 +285,6 @@ func (a *app) todaySide() {
 			if total[path] > 0 {
 				done = float32(total[path]-n) / float32(total[path])
 			}
-			toMap := false // its key under the pointer was pressed
 			// Under its name, how far it is, a hairline of its color, and
 			// its next step (0.114); a starred row goes to its map, kept
 			// short, and a phone's drawer has no room for them.
@@ -319,13 +318,15 @@ func (a *app) todaySide() {
 					Text.Alpha(0))).Label("打开导图 " + mapName(path)).Tooltip("打开这张导图")
 				hoverLook(key)
 				ink := ink2(th)
-				if key.Hovered() {
+				if hovered(key) {
 					key.Style(style.Background(style.Palette.Accent.Alpha(0.14)))
 					ink = style.Palette.Accent
 				}
 				press(key, 0.9)
 				key.Children(func() { glyph(iconForward, 11, ink) })
-				toMap = key.Clicked()
+				key.OnClick(func() { // to its map, not to its tasks
+					a.later(func() { _ = a.open(path) })
+				})
 			})
 			if direct {
 				row.Label("打开 " + mapName(path)).Tooltip("打开这张导图")
@@ -333,16 +334,14 @@ func (a *app) todaySide() {
 				row.Label("只看 " + mapName(path))
 			}
 			// A task dropped on a project goes to it, under its center.
-			// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-			if d, over := ui.DragOver[taskDrag](row); over && d.path != path {
-				row.Style(style.Background(style.Palette.Accent.Alpha(0.14)))
-			}
-			// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-			if d, ok := ui.Drop[taskDrag](row); ok && d.path != path {
-				a.later(func() { a.dropTaskOnMap(d, path) })
-			}
-			if toMap || direct && row.Clicked() { // to its map, not to its tasks
-				a.later(func() { _ = a.open(path) })
+			dropped(row, func(d taskDrag) {
+				if d.path != path {
+					a.later(func() { a.dropTaskOnMap(d, path) })
+				}
+			})
+			dropLook(row, func(d taskDrag) bool { return d.path != path }, style.Background(style.Palette.Accent.Alpha(0.14)))
+			if direct { // to its map, not to its tasks
+				row.OnClick(func() { a.later(func() { _ = a.open(path) }) })
 			} else {
 				row.OnClick(func() {
 					defer touch()
@@ -471,14 +470,8 @@ func (a *app) libSide() {
 				row := sideRow("tag:"+name, "#"+name, fmt.Sprint(tc.n), a.libTag == name, nil)
 				row.Label(fmt.Sprintf("#%s %d", name, tc.n))
 				// A clip dropped on a tag takes it.
-				// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-				if _, over := ui.DragOver[clipDrag](row); over {
-					row.Style(style.Background(style.Palette.Accent.Alpha(0.14)))
-				}
-				// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-				if d, ok := ui.Drop[clipDrag](row); ok {
-					a.later(func() { a.tagClipUndoably(d.id, name) })
-				}
+				dropped(row, func(d clipDrag) { a.later(func() { a.tagClipUndoably(d.id, name) }) })
+				dropLook[clipDrag](row, nil, style.Background(style.Palette.Accent.Alpha(0.14)))
 				row.OnClick(func() {
 					a.libTag, a.libReview = toggled(a.libTag, name), reviewOff
 				})
@@ -492,12 +485,19 @@ func (a *app) libSide() {
 // motion turned off it is a still dot.
 func liveDot(key string, col style.Color) {
 	dot := ui.Box().Key(key).Style(style.Width(9), style.Height(9)).Style(style.NoShrink(true)).PassThrough(true)
-	f := float32(-1)
+	var loop *ui.Animated
 	if !motionOff {
-		// TODO(mygo 1.0): animations keyed on an element are gone: ui.Loop(period, ease), made once (see docs/ui/migration.md#animation)
-		f = dot.Loop("breath", 1800*time.Millisecond, ui.EaseOut)
+		loop = ui.Loop(1800*time.Millisecond, ui.EaseOut)
+		ui.Effect(func() {
+			loop.Get()
+			dot.Repaint()
+		})
 	}
 	dot.Draw(func(p *ui.Painter, r ui.Rect) {
+		f := float32(-1)
+		if loop != nil {
+			f = loop.Peek()
+		}
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
 		p.FillPath(new(ui.Path).Circle(cx, cy, 2.5), col)
 		if f >= 0 {

@@ -14,7 +14,7 @@ import (
 func TestSmallWindowSheets(t *testing.T) {
 	for _, w := range []int{900, 1000, 1280} {
 		a, tt := newTestApp(t)
-		tt.SetSize(w, 640)
+		tt.Resize(w, 640)
 		phoneSeed(t, a)
 		inWindow := func(what, name string) {
 			t.Helper()

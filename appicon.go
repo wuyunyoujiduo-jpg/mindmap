@@ -91,13 +91,10 @@ func (a *app) iconSettings() {
 				for _, ic := range appIcons {
 					on := a.cfg.Icon == ic.key
 					box := ui.Column().Key("icon:"+ic.name).Style(s.Padding(8, 10), s.Gap(6), s.Radius(12), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label("图标 " + ic.name)
-					switch {
-					case on:
-						box.Style(s.Background(s.Palette.Accent.Alpha(0.1))).Style(s.BorderWidth(2), s.BorderColor(s.Palette.Accent))
-					case box.Hovered():
-						box.Style(s.Background(s.Palette.Text.Alpha(0.05))).Style(s.BorderWidth(2), s.BorderColor(s.RGBA(0, 0, 0, 0)))
-					default:
-						box.Style(s.BorderWidth(2), s.BorderColor(s.RGBA(0, 0, 0, 0)))
+					if on {
+						box.Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.BorderWidth(2), s.BorderColor(s.Palette.Accent))
+					} else {
+						box.Style(s.BorderWidth(2), s.BorderColor(s.RGBA(0, 0, 0, 0)), s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 					}
 					box.OnClick(func() {
 						key := ic.key

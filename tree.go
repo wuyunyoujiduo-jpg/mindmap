@@ -28,7 +28,7 @@ func (a *app) mapTree() {
 		a.sideDrawn, a.sideItems = a.sideItems, nil // the keys go by the list drawn
 		scrollView().Key("tree-scroll").Style(s.Grow(1)).Children(func() {
 			// The keys on a column in the scroll, which takes the arrows first.
-			list := ui.Column().Key("tree-list").Style(s.Padding(0, 8, 12)).Style(s.Gap(1), s.Width(s.Fill)).Label("目录").FocusBind(&a.sideFocus, "side")
+			list := ui.Column().Key("tree-list").Style(s.Padding(0, 8, 12)).Style(s.Gap(1), s.Width(s.Fill)).Label("目录").FocusBind(bind(&a.sideFocus), "side")
 			a.sideKeys(list)
 			list.Children(func() {
 				// 快捷访问: the maps starred, first and in a part of their own,
@@ -100,16 +100,17 @@ func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col
 	row := ui.Row().Style(s.Height(34), s.Padding(0, 4, 0, 10+float32(depth)*14), s.Gap(8), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 		Text.Alpha(0))).Label(name)
 	hoverLook(row)
-	hover := row.Hovered()
-	switch {
-	case on:
+	hover := hovered(row)
+	if on {
 		row.Style(s.Background(s.Palette.Text.Alpha(0.07)))
-	case hover:
-		row.Style(s.Background(s.Palette.Text.Alpha(0.04)))
+	} else {
+		row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.04))))
 	}
-	if row.Clicked() && (path == "" || a.renaming != path) { // not on a press, which may start dragging it
-		a.later(click)
-	}
+	row.OnClick(func() { // not on a press, which may start dragging it
+		if path == "" || a.renaming != path {
+			a.later(click)
+		}
+	})
 	if menu != nil {
 		row.ContextMenu(menu)
 	}
@@ -166,13 +167,9 @@ func (a *app) treeFolderRows(f model.Folder, depth int) {
 				}
 				a.setFolderOpen(path, !open)
 			}, func(m *ui.Menu) { a.folderMenu(m, path) })
-		if draggedOver(row) {
-			row.Style(s.Background(s.Palette.Accent.Alpha(0.15)))
-		}
 		a.dropOnFolder(row, path)
 		if a.renaming == path {
-			// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-			row.ScrollIntoView() // a folder just made shows, wherever it sorts
+			reveal(row, ui.ScrollIntoViewOptions{}) // a folder just made shows, wherever it sorts
 		}
 		if open {
 			a.treeFolderRows(sub, depth+1)
@@ -190,19 +187,16 @@ func (a *app) treeFolderRows(f model.Folder, depth int) {
 			}, func(m *ui.Menu) { a.mapMenu(m, path) })
 		row.Drag(fileDrag{Path: path})
 		if a.treeReveal == path && !a.libOpen { // just opened: seen where it is kept
-			// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-			row.ScrollIntoView()
+			reveal(row, ui.ScrollIntoViewOptions{})
 			a.treeReveal = ""
 		}
 		// Another map dropped on a map goes under its center.
-		// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-		if d, ok := ui.Drop[fileDrag](row); ok && d.Path != path {
-			a.later(func() { a.dropOnMap(path, d) })
-		}
-		// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-		if _, over := ui.DragOver[fileDrag](row); over {
-			row.Style(s.Background(s.Palette.Accent.Alpha(0.15)))
-		}
+		dropped(row, func(d fileDrag) {
+			if d.Path != path {
+				a.later(func() { a.dropOnMap(path, d) })
+			}
+		})
+		dropLook[fileDrag](row, nil, s.Background(s.Palette.Accent.Alpha(0.15)))
 	}
 }
 
@@ -220,29 +214,39 @@ func (a *app) sideKeys(list ui.Element) {
 		path := items[i]
 		a.later(func() { _ = a.open(path) })
 	}
-	switch {
-	case a.libOpen: // by the cards, the keys are the page's
-	case list.Shortcut(0, ui.KeyDown):
-		open(at + 1)
-	case list.Shortcut(0, ui.KeyUp):
+	if a.libOpen { // by the cards, the keys are the page's
+		return
+	}
+	list.OnShortcut(0, ui.KeyDown, func() { open(at + 1) })
+	list.OnShortcut(0, ui.KeyUp, func() {
 		if at < 0 {
-			at = len(items)
+			open(len(items) - 1)
+			return
 		}
 		open(at - 1)
-	case at < 0:
-	case list.Shortcut(0, ui.KeyEnter):
+	})
+	if at < 0 {
+		return
+	}
+	list.OnShortcut(0, ui.KeyEnter, func() {
+		defer touch()
 		if items[at] == a.inboxPath() {
 			a.tell("收件箱是默认的导图，改了名就不是收件箱了")
-			break
+			return
 		}
 		a.renaming, a.renameText = items[at], mapName(items[at])
-	case list.Shortcut(0, ui.KeyBackspace), list.Shortcut(ui.Cmd, ui.KeyBackspace), list.Shortcut(0, ui.KeyDelete):
+	})
+	del := func() {
+		defer touch()
 		if items[at] == a.inboxPath() {
 			a.tell("收件箱是兜底的导图，不能删：里面的任务归位后，它就空了")
-			break
+			return
 		}
 		a.deletePath, a.confirmDelete = items[at], true
 	}
+	list.OnShortcut(0, ui.KeyBackspace, del)
+	list.OnShortcut(ui.Cmd, ui.KeyBackspace, del)
+	list.OnShortcut(0, ui.KeyDelete, del)
 }
 
 // folderSwitch is the key to the folder the maps are kept in, its name on

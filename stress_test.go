@@ -64,7 +64,7 @@ func TestStressCollect(t *testing.T) {
 	a.showLibrary()
 	frame("收集 first", 1)
 	frame("收集", 10)
-	tt.Move(500, 300)
+	tt.MoveTo(ui.Point{X: 500, Y: 300})
 	frame("收集 pointer moved", 10)
 	a.libQuery = "架构"
 	frame("search first", 1)

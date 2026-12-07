@@ -172,13 +172,13 @@ func (a *app) captureView() {
 		placeholder := "写下想法；写「明天 交周报」这样带日期的一句，就是任务"
 		in := textAreaBase(&a.captureText).Placeholder(placeholder).
 			Lines(3, 8).Key("capture").Style(style.FontSize(15), style.LineHeight(1.6), style.Width(style.Fill), style.Grow(1)).AutoFocus().Label("快速记录")
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		in.HandleInput(func(ev ui.InputEvent) bool {
-			if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEnter && (ev.Mods == 0 || ev.Mods == ui.Cmd) {
+		in.OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Key == ui.KeyEnter && (ev.Mods == 0 || ev.Mods == ui.Cmd) {
 				save()
+				touch()
 				return true
 			}
-			if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEscape {
+			if ev.Key == ui.KeyEscape {
 				a.plat.HideCapture()
 				return true
 			}
@@ -205,11 +205,10 @@ func (a *app) captureView() {
 				on := a.captureWhere == captureHere
 				b := ui.Box().Key("capture-here").Style(style.Padding(4, 8), style.Radius(6), style.Cursor(style.CursorPointer)).Label("记到选中的主题下").
 					Tooltip("记成导图里「" + hereTitle + "」下的子主题")
-				switch {
-				case on:
+				if on {
 					b.Style(style.Background(t.Accent.Alpha(0.14)))
-				case b.Hovered():
-					b.Style(style.Background(t.Text.Alpha(0.06)))
+				} else {
+					b.Style(style.Hover(style.Background(t.Text.Alpha(0.06))))
 				}
 				b.OnClick(func() {
 					if on {
@@ -797,13 +796,12 @@ func (a *app) settingsView() {
 					on := i == a.settingsTab
 					row := ui.Row().Key("settings-tab:"+name).Style(style.Height(36), style.Padding(0, 10), style.Gap(10), style.Radius(radiusRow), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
 						Text.Alpha(0)), style.Width(style.Fill)).Label(name).Style(easeLook)
-					hot := on || row.Hovered()
-					switch {
-					case on: // as the left column's row: the accent's tint, a bar at its edge
+					if on { // as the left column's row: the accent's tint, a bar at its edge
 						row.Style(style.Background(chosen(t)))
-					case hot:
-						row.Style(style.Background(style.Palette.Text.Alpha(0.05)))
+					} else {
+						row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
 					}
+					row.Group()
 					row.OnClick(func() {
 						a.settingsTab = i
 					})
@@ -816,8 +814,8 @@ func (a *app) settingsView() {
 						txt := ui.Text(name).Style(style.FontSize(textBody + 0.5)).PassThrough(true)
 						if on {
 							txt.Style(style.FontWeight(700)).Style(style.TextColor(style.Palette.Accent))
-						} else if !hot {
-							txt.Style(style.TextColor(ink2(t)))
+						} else { // the ink's under the pointer
+							txt.Style(style.TextColor(ink2(t)), style.GroupHover(style.TextColor(style.Palette.Text)))
 						}
 					})
 				}
@@ -901,8 +899,7 @@ func switchRow(on *bool, label, text string, changed func()) {
 				ui.Text(text).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.45))
 			}
 		})
-		// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-		ui.Switch(on).Style(style.NoShrink(true)).PassThrough(true)
+		ui.SwitchBase(bind(on)).Style(style.NoShrink(true)).PassThrough(true)
 	})
 }
 

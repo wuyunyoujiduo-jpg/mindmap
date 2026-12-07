@@ -18,7 +18,7 @@ func TestPhonePages(t *testing.T) {
 	onPhone = true
 	defer func() { onPhone = was }()
 	a, tt := newTestApp(t)
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	tt.SetInsets(47, 0, 34, 0)
 	if os.Getenv("DARK") != "" {
 		tt.SetDark(true)

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"slices"
@@ -148,7 +149,6 @@ type snapMark struct {
 	text, gone string
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // aiState is the conversation of the AI's window.
 type aiState struct {
 	provider  string                       // of the conversation, which stays with it
@@ -181,7 +181,7 @@ type aiState struct {
 	material     []string
 	nextMaterial []string
 	cancel       context.CancelFunc
-	scroll       ui.ScrollState
+	scroll       *ui.ScrollState // where the conversation is scrolled (scrollState)
 	keyDraft     string
 	baseDraft    string
 }
@@ -560,7 +560,7 @@ func (a *app) aiTurn(q aiQuestion) {
 	answers := ai.answers
 	ai.answers = nil
 	ai.busy = true
-	ai.scroll.Y = 1e9
+	ai.toEnd()
 	text, files := q.text, q.files
 	// The snapshot and what goes with it, as one text before the words.
 	lead := strings.TrimPrefix(q.snapshot+"\n\n"+q.extra, "\n\n")
@@ -582,7 +582,7 @@ func (a *app) aiTurn(q aiQuestion) {
 		post(func() {
 			if ai.turn == turn && ai.busy {
 				ai.streaming += s
-				ai.scroll.Y = 1e9
+				ai.toEnd()
 			}
 		})
 	}
@@ -729,7 +729,7 @@ func (a *app) aiReceive(r aiReply, err error) {
 	ai := &a.ai
 	ai.busy, ai.cancel, ai.streaming = false, nil, ""
 	defer a.saveChat()
-	ai.scroll.Y = 1e9
+	ai.toEnd()
 	switch {
 	case err != nil:
 		ai.msgs = append(ai.msgs, chatMsg{role: "error", text: aiError(err)})
@@ -924,3 +924,14 @@ func (a *app) createMapFromAI(nm *aiNewMap, material []string) (string, error) {
 	a.tell("已新建导图「" + mapName(path) + "」")
 	return mapName(path), nil
 }
+
+// scrollState is where the conversation is scrolled, made the first time.
+func (ai *aiState) scrollState() *ui.ScrollState {
+	if ai.scroll == nil {
+		ai.scroll = ui.NewScrollState()
+	}
+	return ai.scroll
+}
+
+// toEnd scrolls the conversation to its end, as a reply comes.
+func (ai *aiState) toEnd() { ai.scrollState().ScrollTo(0, math.MaxFloat32) }

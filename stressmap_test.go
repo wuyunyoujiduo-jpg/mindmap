@@ -22,7 +22,7 @@ func TestStressMap(t *testing.T) {
 		t.Skip("MINDMAP_STRESS=1")
 	}
 	a, tt := newTestApp(t)
-	tt.SetSize(1440, 900)
+	tt.Resize(1440, 900)
 	path := filepath.Join(a.dir, model.FileName("大导图"))
 	f := model.NewFile("大导图")
 	s := f.Sheets[0]
@@ -68,7 +68,7 @@ func TestStressMap(t *testing.T) {
 	t.Logf("open %d topics: %v", n, time.Since(start))
 	frame("map first", 1, nil)
 	frame("map", 10, nil)
-	frame("map pointer moved", 10, func() { tt.Move(700, 400) })
+	frame("map pointer moved", 10, func() { tt.MoveTo(ui.Point{X: 700, Y: 400}) })
 	frame("map panned", 20, func() { a.cam().X -= 40 })
 	frame("map zoomed out", 10, func() { a.cam().Zoom *= 0.85 })
 	frame("map zoomed out, still", 10, nil)
@@ -113,7 +113,7 @@ func TestStressMapKept(t *testing.T) {
 			cache, _ = userCacheDir()
 		}
 		cacheAt(t, cache) // the launch before's
-		tt.SetSize(1440, 900)
+		tt.Resize(1440, 900)
 		path := filepath.Join(a.dir, model.FileName("大导图"))
 		f := model.NewFile("大导图")
 		s := f.Sheets[0]

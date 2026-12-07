@@ -126,13 +126,13 @@ func TestCanvasTabDragged(t *testing.T) {
 	}
 	x0, y0 := from.X+from.W/2, from.Y+from.H/2
 	x1, y1 := to.X+to.W/2, to.Y+to.H/2
-	tt.Press(x0, y0)
+	tt.Press(ui.Point{X: x0, Y: y0}, 0)
 	for i := 1; i <= 8; i++ {
 		f := float32(i) / 8
-		tt.Move(x0+(x1-x0)*f, y0+(y1-y0)*f)
+		tt.MoveTo(ui.Point{X: x0 + (x1-x0)*f, Y: y0 + (y1-y0)*f})
 	}
 	snapshot(t, tt, "sheet-drag")
-	tt.Release(x1, y1)
+	tt.Release(ui.Point{X: x1, Y: y1})
 	tt.Frame()
 	tt.Frame()
 	if got := order(); got[0] != "第三张" || got[1] != "项目结构" || got[2] != "迭代计划" {
@@ -155,7 +155,7 @@ func TestPhoneCanvasTabHeld(t *testing.T) {
 	onPhone = true
 	defer func() { onPhone = was }()
 	a, tt := newTestApp(t)
-	tt.SetSize(390, 844)
+	tt.Resize(390, 844)
 	for range 3 {
 		tt.Frame()
 	}
@@ -166,7 +166,7 @@ func TestPhoneCanvasTabHeld(t *testing.T) {
 	if !ok {
 		t.Fatalf("no tab: %q", tt.Texts())
 	}
-	tt.FingerDown(r.X+r.W/2, r.Y+r.H/2)
+	tt.FingerDown(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	tt.Advance(900 * time.Millisecond)
 	tt.Frame()

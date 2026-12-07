@@ -23,13 +23,13 @@ import (
 // what the page works out of the clips is to be worked out once.
 
 // benchApp is an app for a benchmark, as newTestApp's.
-func benchApp(b *testing.B) (*app, *ui.Tester) {
+func benchApp(b *testing.B) (*app, *tester) {
 	b.Helper()
 	homeAt(b, b.TempDir())
 	clock = func() time.Time { return testNow }
 	a := newApp(&fakePlatform{}, config{Dir: b.TempDir(), PanelOpen: true, LibraryManual: true})
 	a.noLocalModel, a.noMotion = true, true
-	return a, ui.NewTester(a.view, 1280, 800)
+	return a, newTester(a.view, 1280, 800)
 }
 
 // wordy is a text of about n characters that names a key and a token in
@@ -67,7 +67,7 @@ func addLinks(tb testing.TB, a *app, n, size int) {
 }
 
 // showWall shows 收集's wall, settled.
-func showWall(a *app, tt *ui.Tester) {
+func showWall(a *app, tt *tester) {
 	a.showLibrary()
 	a.tasks.open = false
 	tt.Frame()

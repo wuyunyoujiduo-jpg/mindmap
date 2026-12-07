@@ -104,18 +104,14 @@ func (a *app) boardColumns(tasks []model.TaskNode) {
 			}
 			// A hollow in the page, faintly of its state's color.
 			column := boardColumn(ui.Column().Key(string(s))).Style(style.Radius(radiusCard), style.Padding(0, 6), style.Background(blockFill(t)))
-			// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-			if _, over := ui.DragOver[nodeDrag](column); over {
-				column.Style(style.Background(statusColor(s).Alpha(0.08)))
-			}
-			// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-			if d, ok := ui.Drop[nodeDrag](column); ok {
+			overLook[nodeDrag](column, nil, style.Background(statusColor(s).Alpha(0.08)))
+			onDrop(column, func(d nodeDrag, _ ui.Point) {
 				if sheet := a.file.SheetOf(d.ID); sheet != nil {
 					if n, _ := sheet.Find(d.ID); n != nil && (n.Task == nil || n.Task.Status != s) { // a 重点问题 not a task becomes one
 						a.setStatus(n, s)
 					}
 				}
-			}
+			})
 			column.Children(func() {
 				boardHead(func() { statusIcon(s, 14) }, s.Label(), len(col))
 				if len(col) == 0 {
@@ -124,18 +120,11 @@ func (a *app) boardColumns(tasks []model.TaskNode) {
 					return
 				}
 				// A virtual list: only the cards in view are built.
-				st := a.boardList(s)
+				list := a.boardList(col, false)
 				if i := slices.IndexFunc(col, func(tn model.TaskNode) bool { return tn.Node.ID == a.boardReveal }); i >= 0 {
-					st.ScrollIntoView(i)
+					list.ScrollTo(i, style.Center)
 					a.boardReveal = ""
 				}
-				// TODO(mygo 1.0): .Rows is not in 1.0: see docs/ui/migration.md
-				// TODO(mygo 1.0): ItemKey is gone: a collection's key is its second argument (ui.List(items, key, row))
-				ui.List(st, len(col)).Style(style.Grow(1)).ItemKey(func(i int) any { return col[i].Node.ID }).Rows(func(r ui.ListRow) {
-					ui.Box(r.Context).Style(style.Padding(0, 0, 8)).Children(func() {
-						a.taskCard(r.Context, col[r.Index], false)
-					})
-				})
 			})
 		}
 	}
@@ -151,15 +140,16 @@ func (a *app) boardColumns(tasks []model.TaskNode) {
 	ui.Row().Style(style.Grow(1), style.Padding(14, 16), style.Gap(16), style.Align(style.Stretch)).Children(cols)
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-func (a *app) boardList(s model.Status) *ui.ListState {
-	if a.boardLists == nil {
-		a.boardLists = map[model.Status]*ui.ListState{}
-	}
-	if a.boardLists[s] == nil {
-		a.boardLists[s] = &ui.ListState{}
-	}
-	return a.boardLists[s]
+// boardList is a column's cards, a virtual list: only those in view are
+// built. Where it was scrolled is kept as the view is made anew.
+func (a *app) boardList(col []model.TaskNode, keyIssues bool) *ui.ListElement[model.TaskNode, string] {
+	list := ui.List(col, func(tn model.TaskNode) string { return tn.Node.ID }, func(tn model.TaskNode, r ui.ListRow) {
+		ui.Box().Style(style.Padding(0, 0, 8)).Children(func() {
+			a.taskCard(tn, keyIssues && tn.Node.Task != nil)
+		})
+	}).Style(style.Grow(1))
+	keptScroll(list.Element)
+	return list
 }
 
 // showOnBoard shows the task with the ID on the board, selected and in
@@ -193,19 +183,14 @@ func (a *app) keyIssueColumn() {
 	col := a.keyIssues()
 	red := style.Hex("#D9605B")
 	column := boardColumn(ui.Column().Key("key-issues")).Style(style.Radius(radiusCard), style.Background(style.Palette.Text.Alpha(0.04)), style.Padding(0, 6))
-	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	if _, over := ui.DragOver[nodeDrag](column); over {
-		// TODO(mygo 1.0): .Alpha is not in 1.0: see docs/ui/migration.md
-		column.Style(style.Background(red.Alpha(0.08)))
-	}
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	if d, ok := ui.Drop[nodeDrag](column); ok {
+	overLook[nodeDrag](column, nil, style.Background(red.Alpha(0.08)))
+	onDrop(column, func(d nodeDrag, _ ui.Point) {
 		if sheet := a.file.SheetOf(d.ID); sheet != nil {
 			if n, _ := sheet.Find(d.ID); n != nil {
 				a.setKeyIssue(n, true)
 			}
 		}
-	}
+	})
 	column.Children(func() {
 		boardHead(func() {
 			ui.Box().Style(style.Width(14), style.Height(14)).Draw(func(p *ui.Painter, r ui.Rect) { drawMarker(p, r, keyMarker) })
@@ -215,13 +200,7 @@ func (a *app) keyIssueColumn() {
 			ui.Spacer()
 			return
 		}
-		// TODO(mygo 1.0): .Rows is not in 1.0: see docs/ui/migration.md
-		// TODO(mygo 1.0): ItemKey is gone: a collection's key is its second argument (ui.List(items, key, row))
-		ui.List(a.boardList("key"), len(col)).Style(style.Grow(1)).ItemKey(func(i int) any { return col[i].Node.ID }).Rows(func(r ui.ListRow) {
-			ui.Box(r.Context).Style(style.Padding(0, 0, 8)).Children(func() {
-				a.taskCard(r.Context, col[r.Index], col[r.Index].Node.Task != nil)
-			})
-		})
+		a.boardList(col, true)
 	})
 }
 
@@ -240,20 +219,14 @@ func (a *app) taskCard(tn model.TaskNode, showStatus bool) {
 	if n.ID == a.selected {
 		chosenCard(card, t)
 	}
-	if card.Pressed() {
-		a.selectTask(tn)
-	}
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	if card.DoubleClicked() {
+	onPressed(card, func() { a.selectTask(tn) })
+	onDouble(card, func() {
 		a.showView(viewMap)
 		a.selectTask(tn)
 		a.selectNode(n.ID)
 		a.canvas.Focus()
-	}
-	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
-	if card.Dragging() {
-		card.Style(ui.LiveOpacity(0.4))
-	}
+	})
+	faded(card, 0.4)
 	card.ContextMenu(func(m *ui.Menu) {
 		a.selectTask(tn)
 		m.Item("在导图中显示").OnClick(func() {

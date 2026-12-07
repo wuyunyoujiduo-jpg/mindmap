@@ -48,9 +48,12 @@ func (a *app) oneBar() {
 				return
 			}
 			open := ui.Column().Key("open").Style(s.Position(s.Absolute), s.Top(-6), s.Left(0), s.Right(0), s.Gap(8), s.ZIndex(20))
-			if open.PressedOutside() && text == "" {
-				a.barOpen = false
-			}
+			open.OnPressOutside(func() {
+				if text == "" {
+					a.barOpen = false
+					touch()
+				}
+			})
 			open.Children(func() { a.barCard(text) })
 		})
 	})
@@ -130,8 +133,7 @@ func (a *app) barCard(text string) {
 			})
 			// What there is already, as it is written: a click goes to it.
 			if hits := a.barHits(text, 4); len(hits) > 0 && !asking {
-				lifted(ui.Column().Key("found").Style(s.Padding(6), s.Gap(1), s.Radius(radiusCard), s.Background(cardColor(t)), s.Width(s.Fill)), t).
-					Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: -8}}).Children(func() {
+				lifted(ui.Column().Key("found").Style(s.Padding(6), s.Gap(1), s.Radius(radiusCard), s.Background(cardColor(t)), s.Width(s.Fill)), t).Children(func() {
 					ui.Text("已经有的").Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted)).Style(s.Margin(6, 12, 2))
 					for i, it := range hits {
 						row := ui.Row().Key(i).Style(s.MinHeight(40), s.Padding(6, 12), s.Gap(10), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.

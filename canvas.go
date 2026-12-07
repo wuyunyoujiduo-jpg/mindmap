@@ -74,21 +74,46 @@ type measureKey struct {
 	italic     bool
 }
 
-// measureText is c.MeasureText, kept: the layout measures every node of
-// the map at every frame, and their titles seldom change.
-func (a *app) measureText(wrap float32, span ui.Span) (float32, float32) {
-	c := ui.Current()
-	k := measureKey{text: span.Text, font: span.Font, size: span.Size, wrap: wrap, weight: int(span.Weight), italic: span.Italic}
+// textSpec is a text to measure, and its look: what measureSpec keys.
+type textSpec struct {
+	text, font string
+	size       float32
+	weight     int
+	italic     bool
+}
+
+// measureSpec is the size of a text laid out at wrap (0: one line), kept:
+// the layout measures every node of the map each time it is made, and
+// their titles seldom change.
+func (a *app) measureSpec(wrap float32, m textSpec) (float32, float32) {
+	k := measureKey{text: m.text, font: m.font, size: m.size, wrap: wrap, weight: m.weight, italic: m.italic}
 	if v, ok := a.measured[k]; ok {
 		return v[0], v[1]
 	}
-	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-	w, h := c.MeasureText(wrap, span)
+	attrs := []style.Attr{style.FontSize(m.size)}
+	if m.weight != 0 {
+		attrs = append(attrs, style.FontWeight(style.Weight(m.weight)))
+	}
+	if m.italic {
+		attrs = append(attrs, style.Italic(true))
+	}
+	if m.font != "" {
+		attrs = append(attrs, style.Font(m.font))
+	}
+	l := ui.ShapeText(m.text, style.Of(attrs...), wrap)
+	w, h := l.Width, l.Height
 	if a.measured == nil || len(a.measured) > 50000 {
 		a.measured = map[measureKey][2]float32{}
 	}
 	a.measured[k] = [2]float32{w, h}
 	return w, h
+}
+
+// measureText is the size of a span laid out at wrap, not kept: for the
+// few texts measured outside the map.
+func (a *app) measureText(wrap float32, span ui.Span) (float32, float32) {
+	l := ui.ShapeText(span.Text, span.Style, wrap)
+	return l.Width, l.Height
 }
 
 // pictureOnly tells whether a node shows its picture alone: one with a
@@ -122,30 +147,30 @@ func (a *app) measure() layout.Measure {
 		}
 		w += float32(len(n.Markers)) * (markerSize(depth) + nodeGap)
 		for _, tag := range p.tags {
-			mw, _ := a.measureText(0, ui.Span{Text: tag, Style: style.FontSize(markSize)})
+			mw, _ := a.measureSpec(0, textSpec{text: tag, size: markSize})
 			w += nodeGap + mw + markSize*1.1
 		}
 		if p.more > 0 {
-			mw, _ := a.measureText(0, ui.Span{Text: fmt.Sprintf("+%d", p.more), Style: style.FontSize(markSize)})
+			mw, _ := a.measureSpec(0, textSpec{text: fmt.Sprintf("+%d", p.more), size: markSize})
 			w += nodeGap + mw
 		}
 		if p.due != "" {
-			mw, _ := a.measureText(0, ui.Span{Text: p.due, Style: style.FontSize(markSize)})
+			mw, _ := a.measureSpec(0, textSpec{text: p.due, size: markSize})
 			w += nodeGap + mw
 		}
 		if pg := a.progress[n.ID]; pg[1] > 0 {
-			mw, _ := a.measureText(0, ui.Span{Text: progressText(pg), Style: style.FontSize(markSize)})
+			mw, _ := a.measureSpec(0, textSpec{text: progressText(pg), size: markSize})
 			w += nodeGap + markSize + 3 + mw
 		}
 		if p.note {
 			w += nodeGap + markSize + 3
 		}
 		if links := nodeLinks(n); len(links) > 0 {
-			mw, _ := a.measureText(0, ui.Span{Text: linksMark(links), Style: style.FontSize(markSize + 1)})
+			mw, _ := a.measureSpec(0, textSpec{text: linksMark(links), size: markSize + 1})
 			w += nodeGap + mw
 		}
 		if m := filesMark(n); m != "" {
-			mw, _ := a.measureText(0, ui.Span{Text: m, Style: style.FontSize(markSize)})
+			mw, _ := a.measureSpec(0, textSpec{text: m, size: markSize})
 			w += nodeGap + mw
 		}
 		h := float32(nodeHeight)
@@ -166,27 +191,26 @@ func (a *app) measure() layout.Measure {
 // edited wraps the same way, so what is typed first stays in view.
 func (a *app) titleBox(n *model.Node, depth int) (w, h float32) {
 	st := styleOf(n)
-	span := ui.Span{Text: a.parts(n).title, Style: style.Of(style.FontSize(fontSize(n, depth)), style.FontWeight(style.Weight(fontWeight(n, depth))),
-		style.Italic(st.Italic), style.Font(drawnFont(style.Resolve(a.doc.Style).Font())))}
+	span := textSpec{text: a.parts(n).title, size: fontSize(n, depth), weight: int(fontWeight(n, depth)), italic: st.Italic, font: drawnFont(a.doc.Style.Font)}
 	if a.editing == n.ID {
 		// As wide as what is typed (or the placeholder), with room for the
 		// caret: the node keeps its size as editing starts, and grows as
 		// the title does.
 		if a.editText == "" {
-			span.Text = "新主题"
+			span.text = "新主题"
 		}
 		wrap := float32(titleMax)
 		if st.Width > 0 {
 			wrap = st.Width
 		}
-		w, h = a.measureText(0, span)
+		w, h = a.measureSpec(0, span)
 		if a.editComposing {
 			// An input method's text, not in the title until chosen, has
 			// room too: a few characters more, rather than a new line.
-			w += 6 * span.Size
+			w += 6 * span.size
 		}
 		if w > wrap {
-			_, h = a.measureText(wrap, span)
+			_, h = a.measureSpec(wrap, span)
 			w = wrap
 		}
 		// It grows by steps, and never narrows while edited: the map does
@@ -200,13 +224,13 @@ func (a *app) titleBox(n *model.Node, depth int) (w, h float32) {
 		}
 		return max(a.editW, titleMin) + 4, h
 	}
-	w, h = a.measureText(0, span)
+	w, h = a.measureSpec(0, span)
 	if st.Width > 0 { // a width of its own, at which the title wraps
-		_, h = a.measureText(st.Width, span)
+		_, h = a.measureSpec(st.Width, span)
 		return st.Width, h
 	}
 	if w > titleMax {
-		_, h = a.measureText(titleMax, span)
+		_, h = a.measureSpec(titleMax, span)
 		w = titleMax
 	}
 	// A point to spare: laid out at its very width, a title of glyphs of
@@ -221,8 +245,7 @@ func (a *app) titleOneLine(n *model.Node, depth int) bool {
 	if st.Width > 0 {
 		return false
 	}
-	w, _ := a.measureText(0, ui.Span{Text: a.parts(n).title, Style: style.Of(style.FontSize(fontSize(n, depth)), style.FontWeight(style.Weight(fontWeight(n, depth))),
-		style.Italic(st.Italic), style.Font(drawnFont(style.Resolve(a.doc.Style).Font())))})
+	w, _ := a.measureSpec(0, textSpec{text: a.parts(n).title, size: fontSize(n, depth), weight: int(fontWeight(n, depth)), italic: st.Italic, font: drawnFont(a.doc.Style.Font)})
 	return w <= titleMax
 }
 
@@ -489,39 +512,16 @@ func (a *app) canvasArea() {
 	if exporting {
 		cv.Style(style.Width(style.Fill), style.Height(style.Fill))
 	} else {
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		cv.Focusable().FocusRing(false).Bind(&a.canvas)
+		cv.Focusable().FocusRing(false)
+		a.canvas = cv
 	}
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	cv.HandleInput(a.canvasInput)
+	a.canvasEvents(cv, shown)
 	if !exporting {
 		a.wheelGlide(cam)
 	}
 	if narrowLayout && !exporting { // a finger pans the canvas, and a flick glides on (phone.go)
 		a.panGlide(cam)
 		a.fingerPan(cv, cam)
-	}
-	if !exporting {
-		a.overCanvas = cv.Hovered()
-	}
-	if a.relFrom != "" && !exporting { // the line being drawn follows the pointer
-		a.relTo = nil
-		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-		if x, y, over := cv.PointerPosition(); over {
-			b := a.vp
-			a.relTo = &[2]float32{b.X + x, b.Y + y}
-		}
-	}
-	if cv.Pressed() && a.editing == "" {
-		a.canvas.Focus()
-	}
-	if cv.Pressed() {
-		a.selImage = "" // its click, inside, selects it again
-	}
-	if cv.Pressed() && !exporting && a.relFrom == "" { // a relation line near the pointer is selected
-		if x, y, over := cv.PointerPosition(); over {
-			a.selRel = a.relationAt(x, y)
-		}
 	}
 	cv.OnClick(func() {
 		if !a.justFloated { // not the end of the double click that made one
@@ -535,14 +535,6 @@ func (a *app) canvasArea() {
 			a.selected, a.lensRoot = shown.Root.ID, false
 		}
 	})
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	if cv.DoubleClicked() && !exporting && shown == a.doc && !a.overNode() && !a.overLensRow() {
-		x, y := a.pointer[0], a.pointer[1]
-		a.later(func() { // a floating topic where it was double-clicked
-			a.addFloatingAt(x, y)
-			a.justFloated = true
-		})
-	}
 	if !exporting && shown == a.doc && !narrowLayout {
 		// Not on a phone: there a finger held on the canvas is a topic
 		// being taken up (carryTopic), which a long press's menu would end.
@@ -633,7 +625,7 @@ func (a *app) canvasArea() {
 			return
 		}
 		// Zoom and recenter, over the canvas's corner.
-		lifted(ui.Row().Style(style.Position(style.Absolute), style.Right(14), style.Bottom(14), style.Gap(0), style.Padding(3, 5), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))), t).Bind(&a.canvasBar).Children(func() {
+		lifted(ui.Row().Style(style.Position(style.Absolute), style.Right(14), style.Bottom(14), style.Gap(0), style.Padding(3, 5), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))), t).Ref(&a.canvasBar).Children(func() {
 			iconButton(iconMinus, "缩小", "缩小 ⌘-", 28, true).OnClick(func() {
 				a.zoomStep(false)
 			})
@@ -688,18 +680,44 @@ func keepIn(pos, size, length float32) float32 {
 	return 0
 }
 
-// canvasInput takes the wheel, the touchpad and the keys on the canvas.
-func (a *app) canvasInput(ev ui.InputEvent) bool {
-	cam := a.cam()
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	switch ev.Kind {
-	case ui.InputPointerMove:
+// canvasEvents has the canvas take the pointer, the wheel, the touchpad
+// and the keys: what 0.11 asked of it each frame (Pressed, Hovered,
+// PointerPosition) and its HandleInput.
+func (a *app) canvasEvents(cv ui.Element, shown *model.Canvas) {
+	if exportingNow(a) {
+		return
+	}
+	cv.OnHover(func(in bool) { a.overCanvas = in })
+	cv.OnPointerMove(func(x, y float32) {
+		a.pointer = [2]float32{x, y}
+		if a.relFrom != "" { // the line being drawn follows the pointer
+			a.relTo = &[2]float32{a.vp.X + x, a.vp.Y + y}
+			cv.Repaint()
+		}
+	})
+	cv.ObserveInput(func(ev ui.InputEvent) {
+		if ev.Kind != ui.InputPointerDown {
+			return
+		}
 		a.pointer = [2]float32{ev.X, ev.Y}
-		return false
-	case ui.InputPointerDown:
 		a.pressAt = [2]float32{ev.X, ev.Y} // where the canvas's menu opens (canvasMenu)
-		return false
-	case ui.InputZoom: // two fingers pinching, on a phone (the Mac's trackpad: watchPinch)
+		if a.editing == "" && a.canvas.Valid() {
+			a.canvas.Focus()
+		}
+		a.selImage = "" // its click, inside, selects it again
+		if a.relFrom == "" { // a relation line near the pointer is selected
+			a.selRel = a.relationAt(ev.X, ev.Y)
+		}
+		if ev.Clicks == 2 && shown == a.doc && !a.overNode() && !a.overLensRow() {
+			x, y := ev.X, ev.Y
+			a.later(func() { // a floating topic where it was double-clicked
+				a.addFloatingAt(x, y)
+				a.justFloated = true
+			})
+		}
+	})
+	cv.OnPinch(func(ev ui.Pinch) { // two fingers pinching, on a phone (the Mac's trackpad: watchPinch)
+		cam := a.cam()
 		if narrowLayout {
 			if !a.pinching {
 				a.pinchFrom, a.pinching = *cam, true // the pinch begins: its topics drawn as they are, scaled (pinchLayer)
@@ -709,34 +727,43 @@ func (a *app) canvasInput(ev ui.InputEvent) bool {
 		if ev.Scale > 0 {
 			a.zoomBy(ev.Scale, ev.X, ev.Y, true)
 		}
+		touch()
+	})
+	cv.OnScroll(func(ev ui.ScrollEvent) bool {
+		a.canvasScroll(ev)
+		touch()
 		return true
-	case ui.InputScroll:
-		mods := ev.Mods | a.mods
-		if mods&(ui.Cmd|ui.Ctrl) != 0 {
-			f := float32(math.Exp(float64(-ev.DY) * 0.01))
-			if !ev.Precise {
-				f = float32(math.Pow(1.1, float64(-ev.DY)/40))
-			}
-			a.zoomBy(f, a.pointer[0], a.pointer[1], ev.Precise)
-			return true
+	})
+	handleInput(cv, a.canvasKey)
+}
+
+// canvasScroll takes the wheel and the touchpad on the canvas: a pan, or,
+// with ⌘ or ⌃, a zoom.
+func (a *app) canvasScroll(ev ui.ScrollEvent) {
+	cam := a.cam()
+	mods := ev.Mods | a.mods
+	if mods&(ui.Cmd|ui.Ctrl) != 0 {
+		f := float32(math.Exp(float64(-ev.DY) * 0.01))
+		if !ev.Precise {
+			f = float32(math.Pow(1.1, float64(-ev.DY)/40))
 		}
-		dx, dy := ev.DX, ev.DY
-		if mods&ui.Shift != 0 && dx == 0 {
-			dx, dy = dy, 0
-		}
-		if !ev.Precise && !a.noMotion { // a mouse's notch: glided to (wheelGlide)
-			if a.wheelLeft == [2]float32{} {
-				a.wheelAt = a.now()
-			}
-			a.wheelLeft[0] -= dx
-			a.wheelLeft[1] -= dy
-			return true
-		}
-		cam.X -= dx
-		cam.Y -= dy
-		return true
+		a.zoomBy(f, a.pointer[0], a.pointer[1], ev.Precise)
+		return
 	}
-	return a.canvasKey(ev)
+	dx, dy := ev.DX, ev.DY
+	if mods&ui.Shift != 0 && dx == 0 {
+		dx, dy = dy, 0
+	}
+	if !ev.Precise && !a.noMotion { // a mouse's notch: glided to (wheelGlide)
+		if a.wheelLeft == [2]float32{} {
+			a.wheelAt = a.now()
+		}
+		a.wheelLeft[0] -= dx
+		a.wheelLeft[1] -= dy
+		return
+	}
+	cam.X -= dx
+	cam.Y -= dy
 }
 
 func (a *app) commitEditIfAny() {

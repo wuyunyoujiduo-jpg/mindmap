@@ -473,7 +473,7 @@ func tagSpans(spans []ui.Span, accent style.Color) []ui.Span {
 						out = append(out, part)
 					}
 					tag := sp
-					tag.Text, tag.Color = m, accent
+					tag.Text, tag.Style = m, spanColor(sp.Style, accent)
 					out = append(out, tag)
 					at = i + len(m)
 				}
@@ -548,20 +548,17 @@ func (a *app) takeRich(doc *richtext.Document, p *caretPick, i int, name func(li
 
 // caretOfferList shows the offers at a clip's caret.
 func (a *app) caretOfferList(key string, d *clipDoc, at ui.Element) {
-	a.offerList(key, &d.caretPick, func(list ui.Element) ui.Element {
-		return list.AttachTo(at, style.AnchorBottomLeft, style.AnchorTopLeft).Style(style.Margin(6, 0))
-	}, func(i int) { a.later(func() { a.takeOffer(d, i) }) })
+	a.offerList(key, &d.caretPick, at, ui.Placement{Offset: 6}, func(i int) { a.later(func() { a.takeOffer(d, i) }) })
 }
 
-// offerList shows what p offers, placed by place (by the caret, under a
-// field), the one the arrows are on lit, a click taking one.
-func (a *app) offerList(key string, p *caretPick, place func(list ui.Element) ui.Element, take func(i int)) {
+// offerList shows what p offers, placed by at as pl says (by the caret,
+// under a field), the one the arrows are on lit, a click taking one.
+func (a *app) offerList(key string, p *caretPick, at ui.Element, pl ui.Placement, take func(i int)) {
 	c := ui.Current()
 	t := c.Theme()
-	ui.Overlay(func() {
-		list := lifted(place(ui.Column().Key(key+"-offers")).
-			Style(style.Width(300)).Style(style.Padding(5)).Style(style.Gap(1)).Style(style.Radius(radiusPill)).Style(style.Background(cardColor(t))).KeepFocus().
-			Transition(ui.ElementTransition{Enter: &ui.Motion{Y: -4}, Animation: &springMove}), t)
+	ui.AttachTo(at, pl, func(panel ui.Element) {
+		list := lifted(ui.Column().Key(key+"-offers").
+			Style(style.Width(300)).Style(style.Padding(5)).Style(style.Gap(1)).Style(style.Radius(radiusPill)).Style(style.Background(cardColor(t))).KeepFocus(), t)
 		list.Children(func() {
 			if len(p.offers) == 0 {
 				ui.Text("没有找到可以链接的：换个词，随记、资料、导图、主题和技能都能搜").Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.Padding(6, 8))
@@ -572,11 +569,10 @@ func (a *app) offerList(key string, p *caretPick, place func(list ui.Element) ui
 				row := ui.Row().Key(fmt.Sprint("offer", i)).Style(style.Height(32), style.Padding(0, 9), style.Gap(8), style.Radius(radiusSmall), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
 					Text.Alpha(0))).KeepFocus().Label(o.label()).Tooltip(o.where + "：" + o.name)
 				hoverLook(row)
-				switch {
-				case on:
+				if on {
 					row.Style(style.Background(style.Palette.Accent.Alpha(0.12)))
-				case row.Hovered():
-					row.Style(style.Background(style.Palette.Text.Alpha(0.05)))
+				} else {
+					row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
 				}
 				row.Children(func() {
 					ink := style.Palette.Text

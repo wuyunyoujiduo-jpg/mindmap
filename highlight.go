@@ -40,14 +40,16 @@ func highlight(code, lang string, size float32, t *ui.Theme) []ui.Span {
 	}
 	hash := hashComments[lang]
 	var spans []ui.Span
+	var last style.Color // the color of the last span
 	add := func(s string, col style.Color) {
 		if s == "" {
 			return
 		}
-		if n := len(spans); n > 0 && spans[n-1].Color == col {
+		if n := len(spans); n > 0 && last == col {
 			spans[n-1].Text += s
 			return
 		}
+		last = col
 		spans = append(spans, ui.Span{Text: s, Style: style.Of(style.FontSize(size), style.TextColor(col))})
 	}
 	r := []rune(code)

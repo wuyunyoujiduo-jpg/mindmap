@@ -285,7 +285,7 @@ func (a *app) agentRow(it agentItem, now time.Time) {
 
 		hoverLook(more)
 		dots := style.Palette.TextMuted.Alpha(0.7)
-		if more.Hovered() {
+		if hovered(more) {
 			more.Style(style.Background(style.Palette.Text.Alpha(0.06)))
 			dots = style.Palette.Text
 		}

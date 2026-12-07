@@ -81,7 +81,7 @@ var windows int
 func bridged(view func()) func() {
 	return func() {
 		c := ui.Current()
-		redrawCtx.CompareAndSwap(nil, c)
+		redrawCtx.Store(c)
 		windows++
 		win := strconv.Itoa(windows)
 		ui.Box().Style(fillBox).ObserveInput(func(ev ui.InputEvent) {

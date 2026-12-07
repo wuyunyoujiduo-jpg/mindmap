@@ -190,7 +190,7 @@ type app struct {
 	// editComposing tells an input method is composing in the title.
 	editComposing bool
 	// The board's columns' lists, and the task to show there next.
-	boardLists  map[model.Status]*ui.ListState
+	boardLists  map[model.Status]*ui.ScrollState
 	boardReveal string
 	reveal      bool              // scroll the selected node into view in the next frame
 	multi       map[string]bool   // nodes selected besides a.selected, with Shift or Cmd
@@ -219,7 +219,7 @@ type app struct {
 
 	// The canvas: where each canvas of the file is looked at from.
 	cams    map[string]*camera
-	canvas  ui.Handle
+	canvas  ui.Element
 	boxes   layout.Result // the layout of the last frame, in map coordinates
 	vp      ui.Rect       // the canvas's box in the last frame
 	pointer [2]float32    // where the pointer is over the canvas
@@ -262,8 +262,8 @@ type app struct {
 	captureWhere   int
 	captureErr     string
 	settingsOpen   bool
-	cardOpen       bool      // the window of a clip's card
-	cardHandle     ui.Handle // the card drawn small on a phone, for its height
+	cardOpen       bool       // the window of a clip's card
+	cardHandle     ui.Element // the card drawn small on a phone, for its height
 	cardFor        string
 	cardOpts       cardOpts
 	cardShowDate   bool
@@ -283,7 +283,7 @@ type app struct {
 	trayAt         time.Time // when the menu bar icon was last brought up to date
 	tlWeeks        bool      // the timeline shows weeks rather than days
 	tlDrag         tlDrag
-	tlScroll       ui.ScrollState
+	tlScroll       *ui.ScrollState
 	reminded       map[string]bool // tasks reminded of on remindedDay
 	remindedDay    time.Time
 	remindedAt     time.Time
@@ -317,8 +317,8 @@ type app struct {
 	lensShown      *lensData             // those the canvas being built shows, nil by the branches
 	lensQuiet      bool                  // and whether nothing is chosen under it (lensOver)
 	lensRuns       int                   // how many times they were worked out, for the tests
-	lensRow        ui.Handle             // the lens's row on the canvas, and the canvas's own bar: measured,
-	canvasBar      ui.Handle             // so that the one stands over the other where both do not fit
+	lensRow        ui.Element            // the lens's row on the canvas, and the canvas's own bar: measured,
+	canvasBar      ui.Element            // so that the one stands over the other where both do not fit
 	nodeIdx        map[string]*nodeIndex // maps' nodes by their words (matcher.go)
 	attachRef      string                // the material the palette places (paletteAttach)
 	placesKey      string                // what placesList was worked out for
@@ -360,12 +360,12 @@ type app struct {
 	diaBare       bool               // a kind is drawn as a figure: no scrolling room, bar or margin (diaFigure)
 	figNat        map[string]float32 // a figure's own height, once drawn, by what it is of
 	figLast       string             // the figure drawn in the frame before
-	figHandle     ui.Handle
+	figHandle     ui.Element
 	diaZoom       float32 // of the diagram shown; 0 fits the page's width
 	diaReveal     string  // the node of a graph to bring into view
 	diaFocus      bool    // the diagram takes the keys, just opened
-	diaStage      ui.Handle
-	diaBody       ui.Handle
+	diaStage      ui.Element
+	diaBody       ui.Element
 	mentionOf     map[string][]mention
 	mapWorking    string
 	mapAuto       bool                 // the analysis running was started by itself
@@ -383,14 +383,14 @@ type app struct {
 	// outlineAnchor to outlineEnd, by dragging across lines or Shift+arrows.
 	outlineBlock              bool
 	outlineAnchor, outlineEnd string
-	outlineRowAt              map[string]ui.Rect       // where each line built was drawn
-	outlineDragFrom           string                   // the line pressed, dragged from
-	outlinePressed            bool                     // it is pressed still, in this frame
-	outlineDragSeen           bool                     // its line was built in this frame, and told so
-	outlineLetGo              bool                     // the pointer was let go since, wherever the line is
-	outlineDragY              float32                  // where the pointer is, dragging
-	outlineLists              map[string]*ui.ListState // the outline's list, of each canvas
-	outlineFocusWas           string                   // the focus a frame before: a line it goes to is scrolled to
+	outlineRowAt              map[string]ui.Rect         // where each line built was drawn
+	outlineDragFrom           string                     // the line pressed, dragged from
+	outlinePressed            bool                       // it is pressed still, in this frame
+	outlineDragSeen           bool                       // its line was built in this frame, and told so
+	outlineLetGo              bool                       // the pointer was let go since, wherever the line is
+	outlineDragY              float32                    // where the pointer is, dragging
+	outlineLists              map[string]*ui.ScrollState // the outline's list, of each canvas
+	outlineFocusWas           string                     // the focus a frame before: a line it goes to is scrolled to
 
 	// The library of clips.
 	lib          *library.Library

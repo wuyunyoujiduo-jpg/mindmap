@@ -20,10 +20,10 @@ func (a *app) aiPanel() {
 	t := c.Theme()
 	ai := &a.ai
 	panel := ui.Column().Key("ai").Style(style.Width(style.Fill), style.Height(style.Fill))
-	// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
-	if files := panel.DroppedFiles(); len(files) > 0 {
-		a.later(func() { a.addAttach(files) })
-	}
+	panel.OnFileDrop(func(files []string) {
+		a.addAttach(files)
+		touch()
+	})
 	panel.Children(func() {
 		ui.Row().Key("ai-head").Style(style.Height(toolbarHeight), style.Padding(0, 10, 0, 16), style.Gap(6), style.Align(style.Center), style.NoShrink(true), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).DragWindow().Children(func() {
 			ui.Box().Style(style.Width(16), style.Height(16)).Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 14, iconSparkle, style.Palette.Accent) })
@@ -38,8 +38,13 @@ func (a *app) aiPanel() {
 				}
 			}
 			ui.Text("· 关于"+about).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0))
-			if len(ai.msgs) > 0 && iconButton(iconPlus, "新对话", "新对话", 28, !ai.busy).Clicked() && !ai.busy {
-				a.newChat()
+			if len(ai.msgs) > 0 {
+				iconButton(iconPlus, "新对话", "新对话", 28, !ai.busy).OnClick(func() {
+					defer touch()
+					if !ai.busy {
+						a.newChat()
+					}
+				})
 			}
 			iconButton(iconMore, "AI 菜单", "以前的对话、AI 设置", 28, !ai.busy).Menu(func(m *ui.Menu) {
 				a.chatsMenu(m)
@@ -58,7 +63,7 @@ func (a *app) aiPanel() {
 			a.aiSettings()
 			return
 		}
-		scrollView().Key("chat").Style(style.Grow(1), style.Gap(10)).TrackScroll(&ai.scroll).Style(style.Padding(14, 16, 12)).Children(func() {
+		ui.ScrollView().Key("chat").Style(style.Grow(1), style.Gap(10)).TrackScroll(ai.scrollState()).Style(style.Padding(14, 16, 12)).Children(func() {
 			if len(ai.msgs) == 0 && a.aiOnProjects() {
 				ui.Text("问问所有项目的事：AI 看得到每张导图的任务和进展，要细看哪张会自己去读。").
 					Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
@@ -135,9 +140,12 @@ func (a *app) aiPanel() {
 				// The answer as it is written, a caret after its last word:
 				// the words coming are the sign that it goes on.
 				markdownView(ai.streaming+" ▍", 13)
-				if ui.Link("停止", "").Style(style.FontSize(12)).Clicked() && ai.cancel != nil {
-					ai.cancel()
-				}
+				ui.Link("停止", "").Style(style.FontSize(12)).OnClick(func() {
+					defer touch()
+					if ai.cancel != nil {
+						ai.cancel()
+					}
+				})
 			case ai.busy:
 				// Before its first word: what it has read, and that it thinks.
 				read := "读了收集里相关的资料"
@@ -147,9 +155,12 @@ func (a *app) aiPanel() {
 					read = "读了「" + mapName(a.path) + "」里" + aiScopes[ai.scope].name + "的内容"
 				}
 				stageLines("ai", []string{read}, "思考中…")
-				if ui.Link("停止", "").Style(style.FontSize(12)).Clicked() && ai.cancel != nil {
-					ai.cancel()
-				}
+				ui.Link("停止", "").Style(style.FontSize(12)).OnClick(func() {
+					defer touch()
+					if ai.cancel != nil {
+						ai.cancel()
+					}
+				})
 			}
 		})
 		ui.Column().Style(style.Padding(12, 16, 14)).Style(style.Gap(8), style.BorderColor(hairline(t)), style.BorderWidth(1, 0, 0, 0)).Children(func() {
@@ -166,18 +177,15 @@ func (a *app) aiPanel() {
 				Style(style.Padding(10, 12), style.Radius(10), style.BorderWidth(1), style.BorderColor(hairline(t)), style.Background(style.Palette.Background), style.FontSize(13))
 
 			if ai.focus {
-				// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-				in.Focus()
+				in.AutoFocus()
 				ai.focus = false
 			}
 			// Return sends, as in chats; Shift+Return, the field's own, is
 			// a new line. The field takes keys before shortcuts: its key
 			// handler, which comes first, takes Return. A Return that ends
 			// an input method's composition never reaches it.
-			send := false
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			in.HandleInput(func(ev ui.InputEvent) bool {
-				if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEnter && (ev.Mods == 0 || ev.Mods == ui.Cmd) {
+			in.OnKey(func(ev ui.KeyEvent) bool {
+				if ev.Key == ui.KeyEnter && (ev.Mods == 0 || ev.Mods == ui.Cmd) {
 					a.later(a.aiSend)
 					return true
 				}
@@ -198,12 +206,9 @@ func (a *app) aiPanel() {
 				ui.Text("用 "+model).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0)).
 					Tooltip("用设置里配置的模型：" + providerModelName(a.cfg) + "（在 AI 设置里更换）")
 				inkButton("发送", !ai.busy && (strings.TrimSpace(ai.draft) != "" || len(ai.attach) > 0)).OnClick(func() {
-					send = true
+					a.later(a.aiSend)
 				})
 			})
-			if send {
-				a.aiSend()
-			}
 		})
 	})
 }
@@ -420,9 +425,10 @@ func (a *app) aiSettings() {
 			names = append(names, current)
 		}
 		ui.Field("模型", func() {
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep current in a *ui.Signal and pass it
-			ui.Select(&current, names).Key("model" + a.cfg.AIProvider).Label("模型").OnChange(func() {
+			chosen := ui.NewSignal(current)
+			ui.Select(chosen, names).Key("model" + a.cfg.AIProvider).Label("模型").OnChange(func() {
 				defer touch()
+				current := chosen.Peek()
 				for _, m := range models {
 					if m.name == current {
 						if deepseek {
@@ -478,11 +484,7 @@ var aiScopes = []struct{ name, desc string }{
 func (a *app) scopeChip() {
 	ai := &a.ai
 	chip := ui.Row().Key("ai-scope").Style(style.Gap(4), style.Padding(3, 8), style.Radius(999), style.Align(style.Center), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Cursor(style.CursorPointer)).Label("AI 范围").Tooltip("AI 能看到的内容：" + aiScopes[ai.scope].desc)
-	if chip.Hovered() {
-		chip.Style(style.Background(style.Palette.SurfaceHover))
-	} else {
-		chip.Style(style.Background(style.Palette.Surface))
-	}
+	chip.Style(style.Background(style.Palette.Surface), style.Hover(style.Background(style.Palette.SurfaceHover)))
 	chip.Menu(func(m *ui.Menu) {
 		for i, s := range aiScopes {
 			m.Item(s.name + "  ·  " + s.desc).Checked(ai.scope == i).OnClick(func() {

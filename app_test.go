@@ -133,7 +133,7 @@ func cacheAt(t testing.TB, dir string) {
 	t.Cleanup(func() { userCacheDir = was })
 }
 
-func newTestApp(t testing.TB) (*app, *ui.Tester) {
+func newTestApp(t testing.TB) (*app, *tester) {
 	t.Helper()
 	homeAt(t, t.TempDir())
 	dir := t.TempDir()
@@ -145,13 +145,13 @@ func newTestApp(t testing.TB) (*app, *ui.Tester) {
 	if a.doc == nil {
 		t.Fatal("no map opened")
 	}
-	tt := ui.NewTester(a.view, 1280, 800)
+	tt := newTester(a.view, 1280, 800)
 	return a, tt
 }
 
 // scrollTo scrolls what is under (x, y) until text is well inside the
 // window, however far a row is that rows added above it push down.
-func scrollTo(t *testing.T, tt *ui.Tester, text string, x, y float32) {
+func scrollTo(t *testing.T, tt *tester, text string, x, y float32) {
 	t.Helper()
 	for range 40 {
 		r, ok := tt.Find(text)
@@ -159,9 +159,9 @@ func scrollTo(t *testing.T, tt *ui.Tester, text string, x, y float32) {
 		case !ok:
 			t.Fatalf("no %q", text)
 		case r.Y+r.H > 700:
-			tt.Scroll(x, y, 0, min(200, r.Y+r.H-600))
+			tt.Scroll(ui.Point{X: x, Y: y}, 0, min(200, r.Y+r.H-600))
 		case r.Y < 100:
-			tt.Scroll(x, y, 0, max(-200, r.Y-200))
+			tt.Scroll(ui.Point{X: x, Y: y}, 0, max(-200, r.Y-200))
 		default:
 			return
 		}
@@ -171,7 +171,7 @@ func scrollTo(t *testing.T, tt *ui.Tester, text string, x, y float32) {
 }
 
 // snapshot saves the frame as a PNG when MINDMAP_SNAPSHOTS names a folder.
-func snapshot(t *testing.T, tt *ui.Tester, name string) {
+func snapshot(t *testing.T, tt *tester, name string) {
 	dir := os.Getenv("MINDMAP_SNAPSHOTS")
 	if dir == "" {
 		return
@@ -188,12 +188,12 @@ func snapshot(t *testing.T, tt *ui.Tester, name string) {
 
 // clickNode clicks the middle of a node's box on the canvas, which the
 // sidebar's rows of the same text cannot take.
-func clickNode(t *testing.T, tt *ui.Tester, a *app, title string) error {
+func clickNode(t *testing.T, tt *tester, a *app, title string) error {
 	t.Helper()
 	return clickNodeMods(t, tt, a, 0, title)
 }
 
-func clickNodeMods(t *testing.T, tt *ui.Tester, a *app, mods ui.Modifiers, title string) error {
+func clickNodeMods(t *testing.T, tt *tester, a *app, mods ui.Modifiers, title string) error {
 	t.Helper()
 	tt.Frame()
 	n := find(t, a, title)
@@ -213,7 +213,7 @@ func clickNodeMods(t *testing.T, tt *ui.Tester, a *app, mods ui.Modifiers, title
 
 // clickInPanel clicks an element of the right panel, scrolling it into the
 // window first.
-func clickInPanel(t *testing.T, tt *ui.Tester, label string) {
+func clickInPanel(t *testing.T, tt *tester, label string) {
 	t.Helper()
 	for range 10 {
 		r, ok := tt.Find(label)
@@ -223,7 +223,7 @@ func clickInPanel(t *testing.T, tt *ui.Tester, label string) {
 		if r.Y+r.H < 780 {
 			break
 		}
-		tt.Scroll(1100, 400, 0, 200)
+		tt.Scroll(ui.Point{X: 1100, Y: 400}, 0, 200)
 	}
 	if err := tt.Click(label); err != nil {
 		t.Fatal(err)
@@ -231,7 +231,7 @@ func clickInPanel(t *testing.T, tt *ui.Tester, label string) {
 }
 
 // clickNodeWith clicks a node holding modifier keys.
-func clickNodeWith(t *testing.T, tt *ui.Tester, a *app, mods ui.Modifiers, title string) {
+func clickNodeWith(t *testing.T, tt *tester, a *app, mods ui.Modifiers, title string) {
 	t.Helper()
 	tt.HoldModifiers(mods)
 	defer tt.HoldModifiers(0)
@@ -523,12 +523,12 @@ func TestDragNodeToReparent(t *testing.T) {
 	// Onto its middle: near its top or bottom edge, it would go before or
 	// after it.
 	x, y := to.X+5, to.Y+to.H/2
-	tt.Press(from.X+5, from.Y+5)
+	tt.Press(ui.Point{X: from.X + 5, Y: from.Y + 5}, 0)
 	for i := 1; i <= 10; i++ {
 		f := float32(i) / 10
-		tt.Move(from.X+5+(x-from.X-5)*f, from.Y+5+(y-from.Y-5)*f)
+		tt.MoveTo(ui.Point{X: from.X + 5 + (x-from.X-5)*f, Y: from.Y + 5 + (y-from.Y-5)*f})
 	}
-	tt.Release(x, y)
+	tt.Release(ui.Point{X: x, Y: y})
 	tt.Frame()
 	feat := find(t, a, "功能")
 	if !slices.ContainsFunc(feat.Children, func(n *model.Node) bool { return n.Title == "支持导出图片" }) {
@@ -565,26 +565,26 @@ func TestPanCanvas(t *testing.T) {
 	// the central node does.
 	r, _ := tt.Find("我的项目")
 	px, py := r.X, r.Y+250 // below the map
-	tt.Move(px, py)
+	tt.MoveTo(ui.Point{X: px, Y: py})
 	if tt.Cursor() != style.CursorDefault {
 		t.Fatalf("cursor over the empty canvas is %v", tt.Cursor())
 	}
-	tt.Press(px, py)
+	tt.Press(ui.Point{X: px, Y: py}, 0)
 	for i := 1; i <= 5; i++ {
-		tt.Move(px+float32(i)*20, py+float32(i)*10)
+		tt.MoveTo(ui.Point{X: px + float32(i)*20, Y: py + float32(i)*10})
 	}
-	tt.Release(px+100, py+50)
+	tt.Release(ui.Point{X: px + 100, Y: py + 50})
 	if cam.X != x0 || cam.Y != y0 {
 		t.Fatalf("dragging the empty canvas moved the map by %v, %v", cam.X-x0, cam.Y-y0)
 	}
 	// The wheel moves it too, and Cmd with the wheel zooms.
 	x1 := cam.X
-	tt.Scroll(px, py, 30, 0)
+	tt.Scroll(ui.Point{X: px, Y: py}, 30, 0)
 	if cam.X != x1-30 {
 		t.Fatalf("scrolling moved x from %v to %v", x1, cam.X)
 	}
 	tt.HoldModifiers(ui.Cmd)
-	tt.Scroll(px, py, 0, -40)
+	tt.Scroll(ui.Point{X: px, Y: py}, 0, -40)
 	tt.HoldModifiers(0)
 	if cam.Zoom <= 1 {
 		t.Fatalf("zoom %v after Cmd+scroll", cam.Zoom)
@@ -604,12 +604,12 @@ func TestDraggingNodeDoesNotPan(t *testing.T) {
 	r, _ := tt.Find("前端")
 	root, _ := tt.Find("我的项目")
 	bx, by := root.X, root.Y+250 // empty canvas below the map
-	tt.Press(r.X+5, r.Y+5)
+	tt.Press(ui.Point{X: r.X + 5, Y: r.Y + 5}, 0)
 	for i := 1; i <= 5; i++ {
 		f := float32(i) / 5
-		tt.Move(r.X+5+(bx-r.X-5)*f, r.Y+5+(by-r.Y-5)*f)
+		tt.MoveTo(ui.Point{X: r.X + 5 + (bx-r.X-5)*f, Y: r.Y + 5 + (by-r.Y-5)*f})
 	}
-	tt.Release(bx, by)
+	tt.Release(ui.Point{X: bx, Y: by})
 	if cam.X != x0 {
 		t.Fatal("dragging a node moved the canvas")
 	}
@@ -659,8 +659,8 @@ func TestSheets(t *testing.T) {
 		t.Fatal("the new canvas is not at the end of the row")
 	}
 	r, _ := tt.Find("迭代计划")
-	tt.ClickAt(r.X+r.W+12, r.Y+r.H/2)
-	tt.ClickAt(r.X+r.W+12, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W + 12, Y: r.Y + r.H/2})
+	tt.ClickAt(ui.Point{X: r.X + r.W + 12, Y: r.Y + r.H/2})
 	if a.renamingSheet == "" {
 		t.Fatal("double click did not rename")
 	}
@@ -701,8 +701,8 @@ func TestBoardShowsTasksOfEveryCanvas(t *testing.T) {
 		t.Fatalf("board misses the second canvas's task: %q", tt.Texts())
 	}
 	r, _ := tt.Find("发布 0.2")
-	tt.ClickAt(r.X+2, r.Y+2)
-	tt.ClickAt(r.X+2, r.Y+2)
+	tt.ClickAt(ui.Point{X: r.X + 2, Y: r.Y + 2})
+	tt.ClickAt(ui.Point{X: r.X + 2, Y: r.Y + 2})
 	if a.mode != viewMap || a.doc.Title != "迭代计划" {
 		t.Fatalf("double click shows %v %q", a.mode, a.doc.Title)
 	}
@@ -731,18 +731,18 @@ func TestDragRootMovesMap(t *testing.T) {
 	x0, y0 := cam.X, cam.Y
 	r, _ := tt.Find("我的项目") // the root's text, not its edge
 	px, py := r.X+r.W/2, r.Y+r.H/2
-	tt.Move(px, py)
+	tt.MoveTo(ui.Point{X: px, Y: py})
 	if tt.Cursor() != style.CursorGrab {
 		t.Fatalf("cursor over the root's text is %v", tt.Cursor())
 	}
-	tt.Press(px, py)
+	tt.Press(ui.Point{X: px, Y: py}, 0)
 	for i := 1; i <= 5; i++ {
-		tt.Move(px+float32(i)*20, py+float32(i)*12)
+		tt.MoveTo(ui.Point{X: px + float32(i)*20, Y: py + float32(i)*12})
 	}
 	if tt.Cursor() != style.CursorGrabbing {
 		t.Fatalf("cursor while dragging the root is %v", tt.Cursor())
 	}
-	tt.Release(px+100, py+60)
+	tt.Release(ui.Point{X: px + 100, Y: py + 60})
 	if dx, dy := cam.X-x0, cam.Y-y0; dx < 80 || dy < 50 {
 		t.Fatalf("dragging the root moved the map by %v, %v", dx, dy)
 	}
@@ -755,7 +755,7 @@ func TestDragRootMovesMap(t *testing.T) {
 
 	// Other nodes show a hand, over their text too.
 	c, _ := tt.Find("功能")
-	tt.Move(c.X+c.W/2, c.Y+c.H/2)
+	tt.MoveTo(ui.Point{X: c.X + c.W/2, Y: c.Y + c.H/2})
 	if tt.Cursor() != style.CursorPointer {
 		t.Fatalf("cursor over a node's text is %v", tt.Cursor())
 	}
@@ -1387,7 +1387,7 @@ func TestToolbarFitsNarrowWindow(t *testing.T) {
 			a.rename(a.path, "一个名字很长很长的项目导图二零二六")
 		}
 		for _, w := range []int{1400, 1280, 1160, 1100, 1088, 1000, 920} {
-			tt.SetSize(w, 760)
+			tt.Resize(w, 760)
 			tt.Frame()
 			tt.Frame()
 			last, ok := tt.Find("主题面板") // the bar's last key
@@ -1779,7 +1779,7 @@ func TestGlobalTags(t *testing.T) {
 	tt.Frame()
 	cam := a.cam()
 	b := a.boxes.Boxes[n.ID]
-	tt.RightClickAt(a.vp.X+cam.X+(b.X+b.W/2)*cam.Zoom, a.vp.Y+cam.Y+(b.Y+b.H/2)*cam.Zoom)
+	tt.RightClickAt(ui.Point{X: a.vp.X + cam.X + (b.X+b.W/2)*cam.Zoom, Y: a.vp.Y + cam.Y + (b.Y+b.H/2)*cam.Zoom})
 	if err := tt.ChooseMenuItem("标签", "待评审"); err != nil {
 		t.Fatalf("%v; menu %q", err, tt.Menu())
 	}
@@ -1920,10 +1920,10 @@ func TestResizePanel(t *testing.T) {
 		t.Fatal("no resizer")
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.Press(x, y)
-	tt.Move(x-60, y)
-	tt.Move(x-120, y)
-	tt.Release(x-120, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
+	tt.MoveTo(ui.Point{X: x - 60, Y: y})
+	tt.MoveTo(ui.Point{X: x - 120, Y: y})
+	tt.Release(ui.Point{X: x - 120, Y: y})
 	if a.panelWidth < 410 || a.panelWidth > 430 {
 		t.Fatalf("panel %v", a.panelWidth)
 	}
@@ -1933,9 +1933,9 @@ func TestResizePanel(t *testing.T) {
 	// It stops at its narrowest.
 	r, _ = tt.Find("调整面板宽度")
 	x = r.X + r.W/2
-	tt.Press(x, y)
-	tt.Move(x+500, y)
-	tt.Release(x+500, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
+	tt.MoveTo(ui.Point{X: x + 500, Y: y})
+	tt.Release(ui.Point{X: x + 500, Y: y})
 	if a.panelWidth != panelMin {
 		t.Fatalf("panel %v", a.panelWidth)
 	}
@@ -2489,20 +2489,20 @@ func TestTimeline(t *testing.T) {
 	}
 	snapshot(t, tt, "timeline")
 	// Two days later.
-	tt.Press(r.X+r.W/2, r.Y+r.H/2)
-	tt.Move(r.X+r.W/2+30, r.Y+r.H/2)
-	tt.Move(r.X+r.W/2+56, r.Y+r.H/2)
-	tt.Release(r.X+r.W/2+56, r.Y+r.H/2)
+	tt.Press(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2 + 30, Y: r.Y + r.H/2})
+	tt.MoveTo(ui.Point{X: r.X + r.W/2 + 56, Y: r.Y + r.H/2})
+	tt.Release(ui.Point{X: r.X + r.W/2 + 56, Y: r.Y + r.H/2})
 	tt.Frame()
 	if !search.Task.Start.Equal(day.AddDate(0, 0, 2)) || !search.Task.Due.Equal(day.AddDate(0, 0, 5)) {
 		t.Fatalf("dates %v – %v", search.Task.Start, search.Task.Due)
 	}
 	// Its end, a day longer.
 	e, _ := tt.Find("调整截止 搜索")
-	tt.Press(e.X+e.W/2, e.Y+e.H/2)
-	tt.Move(e.X+e.W/2+15, e.Y+e.H/2)
-	tt.Move(e.X+e.W/2+28, e.Y+e.H/2)
-	tt.Release(e.X+e.W/2+28, e.Y+e.H/2)
+	tt.Press(ui.Point{X: e.X + e.W/2, Y: e.Y + e.H/2}, 0)
+	tt.MoveTo(ui.Point{X: e.X + e.W/2 + 15, Y: e.Y + e.H/2})
+	tt.MoveTo(ui.Point{X: e.X + e.W/2 + 28, Y: e.Y + e.H/2})
+	tt.Release(ui.Point{X: e.X + e.W/2 + 28, Y: e.Y + e.H/2})
 	tt.Frame()
 	if !search.Task.Start.Equal(day.AddDate(0, 0, 2)) || !search.Task.Due.Equal(day.AddDate(0, 0, 6)) {
 		t.Fatalf("after the end: %v – %v", search.Task.Start, search.Task.Due)
@@ -2546,7 +2546,7 @@ func TestQuickCaptureAndInbox(t *testing.T) {
 	fp := a.plat.(*fakePlatform)
 	guide := a.path
 	// The capture window, a window of its own.
-	ct := ui.NewTester(a.captureView, 560, 240)
+	ct := newTester(a.captureView, 560, 240)
 	fp.capture = true
 	ct.Frame()
 	snapshot(t, ct, "capture")
@@ -2876,9 +2876,9 @@ func TestAnnotations(t *testing.T) {
 	// A floating topic, by a double click on the canvas.
 	tt.Frame()
 	x, y := a.vp.X+40, a.vp.Y+a.vp.H-80
-	tt.Move(x, y)
-	tt.ClickAt(x, y)
-	tt.ClickAt(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
+	tt.ClickAt(ui.Point{X: x, Y: y})
+	tt.ClickAt(ui.Point{X: x, Y: y})
 	tt.Frame()
 	if len(a.doc.Floating) != 1 || a.editing != a.doc.Floating[0].ID {
 		t.Fatalf("floating %+v editing %q", a.doc.Floating, a.editing)
@@ -2896,10 +2896,10 @@ func TestAnnotations(t *testing.T) {
 	b := a.boxes.Boxes[fl.ID]
 	cam := a.cam()
 	sx, sy := a.vp.X+cam.X+(b.X+b.W/2)*cam.Zoom, a.vp.Y+cam.Y+(b.Y+b.H/2)*cam.Zoom
-	tt.Press(sx, sy)
-	tt.Move(sx+20, sy-10)
-	tt.Move(sx+40, sy-20)
-	tt.Release(sx+40, sy-20)
+	tt.Press(ui.Point{X: sx, Y: sy}, 0)
+	tt.MoveTo(ui.Point{X: sx + 20, Y: sy - 10})
+	tt.MoveTo(ui.Point{X: sx + 40, Y: sy - 20})
+	tt.Release(ui.Point{X: sx + 40, Y: sy - 20})
 	if fl.Pos.X <= pos.X || fl.Pos.Y >= pos.Y {
 		t.Fatalf("pos %v → %v", pos, *fl.Pos)
 	}
@@ -3030,7 +3030,7 @@ func TestChooseAppIcon(t *testing.T) {
 	fp := a.plat.(*fakePlatform)
 	a.openSettings()
 	tt.Frame()
-	tt.Scroll(720, 400, 0, 2000) // the icons are the last part
+	tt.Scroll(ui.Point{X: 720, Y: 400}, 0, 2000) // the icons are the last part
 	tt.Frame()
 	snapshot(t, tt, "settings-icon")
 	if err := tt.Click("图标 知识星图"); err != nil {
@@ -3133,13 +3133,13 @@ func TestReorderSiblings(t *testing.T) {
 		if after {
 			y = to.Y + to.H - 3
 		}
-		tt.Press(from.X+5, from.Y+5)
+		tt.Press(ui.Point{X: from.X + 5, Y: from.Y + 5}, 0)
 		for i := 1; i <= 10; i++ {
 			f := float32(i) / 10
-			tt.Move(from.X+5+(x-from.X-5)*f, from.Y+5+(y-from.Y-5)*f)
+			tt.MoveTo(ui.Point{X: from.X + 5 + (x-from.X-5)*f, Y: from.Y + 5 + (y-from.Y-5)*f})
 		}
 		snapshot(t, tt, fmt.Sprintf("reorder-%v", after))
-		tt.Release(x, y)
+		tt.Release(ui.Point{X: x, Y: y})
 		tt.Frame()
 	}
 	a.selectNode(arch.Children[len(arch.Children)-1].ID)
@@ -3259,13 +3259,13 @@ func TestRelationLine(t *testing.T) {
 	if !ok {
 		t.Fatal("no 功能")
 	}
-	tt.Move(to.X-40, to.Y+to.H/2)
+	tt.MoveTo(ui.Point{X: to.X - 40, Y: to.Y + to.H/2})
 	tt.Frame()
 	if a.relTo == nil {
 		t.Fatal("the line does not follow the pointer")
 	}
 	snapshot(t, tt, "relation-drawing")
-	tt.ClickAt(to.X+to.W/2, to.Y+to.H/2)
+	tt.ClickAt(ui.Point{X: to.X + to.W/2, Y: to.Y + to.H/2})
 	tt.Frame()
 	rels := a.doc.Relations
 	if len(rels) != 1 || rels[0].From != find(t, a, "前端").ID || rels[0].To != find(t, a, "功能").ID || a.relFrom != "" {
@@ -3309,7 +3309,7 @@ func TestSelectBendDeleteRelation(t *testing.T) {
 	if got := a.relationAt(mx, my); got != rel.ID {
 		t.Fatalf("relation at its middle %q", got)
 	}
-	tt.ClickAt(a.vp.X+mx, a.vp.Y+my)
+	tt.ClickAt(ui.Point{X: a.vp.X + mx, Y: a.vp.Y + my})
 	tt.Frame()
 	if a.selRel != rel.ID {
 		t.Fatal("not selected")
@@ -3321,11 +3321,11 @@ func TestSelectBendDeleteRelation(t *testing.T) {
 		t.Fatal("no handle")
 	}
 	hx, hy := h.X+h.W/2, h.Y+h.H/2
-	tt.Press(hx, hy)
+	tt.Press(ui.Point{X: hx, Y: hy}, 0)
 	for i := 1; i <= 10; i++ {
-		tt.Move(hx, hy-float32(i)*6)
+		tt.MoveTo(ui.Point{X: hx, Y: hy - float32(i)*6})
 	}
-	tt.Release(hx, hy-60)
+	tt.Release(ui.Point{X: hx, Y: hy - 60})
 	tt.Frame()
 	bent := a.doc.Relations[0]
 	if bent.Bend == nil {
@@ -3410,7 +3410,7 @@ func TestMixedTitleOnOneLine(t *testing.T) {
 func TestPinchZooms(t *testing.T) {
 	a, tt := newTestApp(t)
 	r, _ := tt.Find("我的项目")
-	tt.Move(r.X+r.W/2, r.Y+r.H+60)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H + 60})
 	tt.Frame()
 	if !a.overCanvas {
 		t.Fatal("not over the canvas")
@@ -3422,7 +3422,7 @@ func TestPinchZooms(t *testing.T) {
 		t.Fatalf("zoom %v, was %v", got, z)
 	}
 	// Elsewhere, as over the toolbar, a pinch does nothing.
-	tt.Move(300, 20)
+	tt.MoveTo(ui.Point{X: 300, Y: 20})
 	tt.Frame()
 	z = a.cam().Zoom
 	a.pinch(0.25)
@@ -3616,9 +3616,9 @@ func TestNotePictureAndCopyImage(t *testing.T) {
 	// A double click on it shows it large: under the note's head.
 	head, _ := tt.Find("插入图片")
 	y := head.Y + 157
-	tt.ClickAt(1130, y)
+	tt.ClickAt(ui.Point{X: 1130, Y: y})
 	tt.Frame()
-	tt.ClickAt(1130, y)
+	tt.ClickAt(ui.Point{X: 1130, Y: y})
 	tt.Frame()
 	if a.lightbox != "note:"+n.ID {
 		t.Fatalf("lightbox %q", a.lightbox)
@@ -3925,12 +3925,12 @@ func TestSummaryStructures(t *testing.T) {
 func TestFloatingByHand(t *testing.T) {
 	a, tt := newTestApp(t)
 	drag := func(fx, fy, tx, ty float32) {
-		tt.Press(fx, fy)
+		tt.Press(ui.Point{X: fx, Y: fy}, 0)
 		for i := 1; i <= 10; i++ {
 			f := float32(i) / 10
-			tt.Move(fx+(tx-fx)*f, fy+(ty-fy)*f)
+			tt.MoveTo(ui.Point{X: fx + (tx-fx)*f, Y: fy + (ty-fy)*f})
 		}
-		tt.Release(tx, ty)
+		tt.Release(ui.Point{X: tx, Y: ty})
 		tt.Frame()
 		tt.Frame()
 	}
@@ -3957,17 +3957,17 @@ func TestFloatingByHand(t *testing.T) {
 	snapshot(t, tt, "floating-out")
 	// Back onto a topic: it goes under it.
 	to, _ := tt.Find("架构")
-	tt.Press(cx, cy)
+	tt.Press(ui.Point{X: cx, Y: cy}, 0)
 	for i := 1; i <= 10; i++ {
 		f := float32(i) / 10
-		tt.Move(cx+(to.X+to.W/2-cx)*f, cy+(to.Y+to.H/2-cy)*f)
+		tt.MoveTo(ui.Point{X: cx + (to.X+to.W/2-cx)*f, Y: cy + (to.Y+to.H/2-cy)*f})
 	}
 	tt.Frame()
 	if a.floatOver != find(t, a, "架构").ID {
 		t.Fatalf("over %q", a.floatOver)
 	}
 	snapshot(t, tt, "floating-over")
-	tt.Release(to.X+to.W/2, to.Y+to.H/2)
+	tt.Release(ui.Point{X: to.X + to.W/2, Y: to.Y + to.H/2})
 	tt.Frame()
 	tt.Frame()
 	arch := find(t, a, "架构")
@@ -3982,8 +3982,8 @@ func TestFloatingByHand(t *testing.T) {
 	}
 	// The canvas's menu makes one where it was opened.
 	mx, my := a.vp.X+a.vp.W-260, a.vp.Y+a.vp.H-120
-	tt.Move(mx, my)
-	tt.RightClickAt(mx, my)
+	tt.MoveTo(ui.Point{X: mx, Y: my})
+	tt.RightClickAt(ui.Point{X: mx, Y: my})
 	if err := tt.ChooseMenuItem("新建自由主题"); err != nil {
 		t.Fatalf("%v; menu %q", err, tt.Menu())
 	}
@@ -4006,8 +4006,8 @@ func TestFloatingByHand(t *testing.T) {
 	}
 	tt.Frame()
 	mx -= 200
-	tt.Move(mx, my)
-	tt.RightClickAt(mx, my)
+	tt.MoveTo(ui.Point{X: mx, Y: my})
+	tt.RightClickAt(ui.Point{X: mx, Y: my})
 	if err := tt.ChooseMenuItem("从收集放一条…"); err != nil {
 		t.Fatalf("%v; menu %q", err, tt.Menu())
 	}
@@ -4034,7 +4034,7 @@ func TestViewTabsStay(t *testing.T) {
 	for _, width := range []int{760, 900, 1000, 1100, 1280, 1500, 2000} {
 		for _, shape := range []string{"", "topic", "nopanel", "noside"} {
 			a, tt := newTestApp(t)
-			tt.SetSize(width, 900)
+			tt.Resize(width, 900)
 			switch shape {
 			case "topic":
 				a.selectNode(a.doc.Root.Children[0].ID)
@@ -4087,7 +4087,7 @@ func TestViewTabsStay(t *testing.T) {
 func TestViewTabsStayWithASet(t *testing.T) {
 	for _, width := range []int{1280, 1600} {
 		a, tt := newTestApp(t)
-		tt.SetSize(width, 900)
+		tt.Resize(width, 900)
 		fake := &fakeClaude{replies: []string{claudeText(refundSet)}}
 		a.sendAI = fake.send
 		a.cfg.AIKey = "sk-ant-test"
@@ -4203,7 +4203,7 @@ func TestTagsWrittenInATitle(t *testing.T) {
 	tt.Frame()
 	cam := a.cam()
 	b := a.boxes.Boxes[n.ID]
-	tt.RightClickAt(a.vp.X+cam.X+(b.X+b.W/2)*cam.Zoom, a.vp.Y+cam.Y+(b.Y+b.H/2)*cam.Zoom)
+	tt.RightClickAt(ui.Point{X: a.vp.X + cam.X + (b.X+b.W/2)*cam.Zoom, Y: a.vp.Y + cam.Y + (b.Y+b.H/2)*cam.Zoom})
 	menu := strings.Join(tt.Menu(), "|")
 	for _, gone := range []string{"编辑标题", "连线到…", "在上方添加同级节点", "AI 拆解成任务", "展开全部下级"} {
 		if strings.Contains(menu, gone) {

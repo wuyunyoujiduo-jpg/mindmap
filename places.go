@@ -79,10 +79,14 @@ func (a *app) topBar() {
 		case narrowLayout: // on a phone, over the page (phoneDrawer)
 			kubaiKey("sidebar", "侧栏", "侧栏", a.drawer, true).OnClick(func() {
 				a.drawer = !a.drawer
+				touch()
 			})
-		case kubaiKey("sidebar", side, side, false, true).Clicked():
-			a.cfg.HideTree = !a.cfg.HideTree
-			a.cfg.save()
+		default:
+			kubaiKey("sidebar", side, side, false, true).OnClick(func() {
+				a.cfg.HideTree = !a.cfg.HideTree
+				a.cfg.save()
+				touch()
+			})
 		}
 		// On a phone the places are at the window's foot (phoneTabs).
 		if !narrowLayout {
@@ -90,34 +94,35 @@ func (a *app) topBar() {
 			// Back and forward (⌘[ ⌘], nav.go), by the places: faint
 			// where there is nowhere to go (0.114, the draft).
 			ui.Row().Key("nav").Style(s.Gap(0), s.NoShrink(true)).Children(func() {
-				if iconButton(iconBack, "后退", "后退（"+keyLabel("CmdOrCtrl+[")+"）", 28, a.canBack()).Clicked() && a.canBack() {
-					a.later(a.goBack)
-				}
-				if iconButton(iconForward, "前进", "前进（"+keyLabel("CmdOrCtrl+]")+"）", 28, a.canForward()).Clicked() && a.canForward() {
-					a.later(a.goForward)
-				}
+				iconButton(iconBack, "后退", "后退（"+keyLabel("CmdOrCtrl+[")+"）", 28, a.canBack()).OnClick(func() {
+					if a.canBack() {
+						a.later(a.goBack)
+					}
+				})
+				iconButton(iconForward, "前进", "前进（"+keyLabel("CmdOrCtrl+]")+"）", 28, a.canForward()).OnClick(func() {
+					if a.canForward() {
+						a.later(a.goForward)
+					}
+				})
 			})
 		}
 		// The places and the bar by the keyboard, from every page (the
 		// menu 前往 has them too, and takes the keys first where there is
 		// one). ⌘1–3 are the views of a map and ⌘K the commands: these are
 		// beside them.
-		switch {
-		case c.Shortcut(ui.Cmd|ui.Alt, ui.Key1):
-			a.later(a.goToday)
-		case c.Shortcut(ui.Cmd|ui.Alt, ui.Key2):
-			a.later(a.showProjects)
-		case c.Shortcut(ui.Cmd|ui.Alt, ui.Key3):
-			a.later(a.goCollect)
-		case c.Shortcut(ui.Cmd|ui.Alt, ui.Key4):
-			a.later(a.showSkills)
-		case c.Shortcut(ui.Cmd, ui.KeyJ):
+		ui.Shortcut(ui.Cmd|ui.Alt, ui.Key1, func() { a.later(a.goToday) })
+		ui.Shortcut(ui.Cmd|ui.Alt, ui.Key2, func() { a.later(a.showProjects) })
+		ui.Shortcut(ui.Cmd|ui.Alt, ui.Key3, func() { a.later(a.goCollect) })
+		ui.Shortcut(ui.Cmd|ui.Alt, ui.Key4, func() { a.later(a.showSkills) })
+		ui.Shortcut(ui.Cmd, ui.KeyJ, func() {
 			a.openBar()
-		}
+			touch()
+		})
 		a.oneBar()
 		// The AI's panel, from every page.
 		kubaiKey("sparkles", "AI 助手", "问 AI：问问导图和资料里的内容", a.aiOpen, false).OnClick(func() {
 			a.aiOpen = !a.aiOpen
+			touch()
 		})
 		// A screenshot is taken from any page, of any app: its key is here
 		// (not on a phone, whose system takes them).
@@ -147,8 +152,8 @@ func (a *app) placesTrack(now int) {
 			b := ui.Box().Key("place:"+name).Style(s.Height(30), s.Padding(0, 16), s.Radius(radiusPill-2), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 				Text.Alpha(0))).Label(name).Tooltip(tip)
 			hoverLook(b)
-			if !on && b.Hovered() {
-				b.Style(s.Background(s.Palette.Text.Alpha(0.05)))
+			if !on {
+				b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 			}
 			b.OnClick(func() {
 				a.later(click)
@@ -235,18 +240,18 @@ func (a *app) projectsView() {
 		el := wallCard(ui.Column().Key("map:"+path).Style(s.Padding(8, 8, 12)).Style(s.Gap(10), s.Radius(radiusCard), s.MinWidth(0), s.Cursor(s.CursorPointer)).
 			Label(f.Name).Drag(fileDrag{Path: path}), t)
 		// Another map dropped on a map goes under its center.
-		// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-		if d, ok := ui.Drop[fileDrag](el); ok && d.Path != path {
-			a.later(func() { a.dropOnMap(path, d) })
-		}
-		// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-		if _, over := ui.DragOver[fileDrag](el); over {
-			chosenCard(el, t)
-		}
-		if el.Clicked() && a.renaming != path { // not on a press, which may start dragging it
-			a.later(func() { _ = a.open(path) })
-		}
-		hover := el.Hovered()
+		dropped(el, func(d fileDrag) {
+			if d.Path != path {
+				a.later(func() { a.dropOnMap(path, d) })
+			}
+		})
+		dropLook[fileDrag](el, nil, s.Shadow(s.BoxShadow{Spread: 1.5, Color: t.Accent})) // chosenCard's
+		el.OnClick(func() {                                                    // not on a press, which may start dragging it
+			if a.renaming != path {
+				a.later(func() { _ = a.open(path) })
+			}
+		})
+		hover := hovered(el)
 		el.ContextMenu(func(m *ui.Menu) { a.mapMenu(m, path) })
 		n := counts[path]
 		// The map itself, small: its face, by which it is told from the others.
@@ -299,30 +304,36 @@ func (a *app) projectsView() {
 	pill := func(key, name, count, path string, on bool) {
 		b := ui.Row().Key(key).Style(s.Height(32), s.Padding(0, 14), s.Gap(6), s.Radius(radiusPill), s.Align(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(name)
 		hoverLook(b)
-		switch {
-		case path != "" && draggedOver(b):
-			b.Style(s.Background(s.Palette.Accent.Alpha(0.18)))
-		case on: // chosen: the accent's breath and line (0.114)
-			b.Style(s.Background(s.Palette.Accent.Alpha(0.1))).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: s.Palette.Accent.Alpha(0.45), Inset: true}))
-		default:
-			keyFace(b, t, b.Hovered(), b.Pressed())
+		if on { // chosen: the accent's breath and line (0.114)
+			b.Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.Shadow(inLine(s.Palette.Accent.Alpha(0.45))))
+		} else {
+			keyFace(b, t, false)
 		}
 		press(b, 0.96)
 		if path != "" {
 			a.dropOnFolder(b, path)
 			b.ContextMenu(func(m *ui.Menu) { a.folderMenu(m, path) })
-		} else if d, ok := ui.Drop[fileDrag](b); ok && d.Path != "" { // onto 全部: out of its folder
-			a.later(func() { a.moveMap(d.Path, a.dir) })
+		} else { // onto 全部: out of its folder
+			dropped(b, func(d fileDrag) {
+				if d.Path != "" {
+					a.later(func() { a.moveMap(d.Path, a.dir) })
+				}
+			})
 		}
-		if b.Clicked() && a.renaming != path {
-			if on && path != "" { // again: back to the folder it is in
-				path = filepath.Dir(path)
-				if path == a.dir {
-					path = ""
+		b.OnClick(func() {
+			if a.renaming == path {
+				return
+			}
+			to := path
+			if on && to != "" { // again: back to the folder it is in
+				to = filepath.Dir(to)
+				if to == a.dir {
+					to = ""
 				}
 			}
-			a.projFolder = path
-		}
+			a.projFolder = to
+			touch()
+		})
 		b.Children(func() {
 			if path != "" && a.renaming == path {
 				ui.Box().Style(s.Width(120)).Children(func() { a.renameInput() })
@@ -338,7 +349,7 @@ func (a *app) projectsView() {
 
 	ui.Row().Key("projects").Style(s.Grow(1), s.Align(s.Stretch)).Label("项目").Children(func() {
 		if rail {
-			defer a.projectsRail(c)
+			defer a.projectsRail()
 		}
 		pageColumn("projects-column", true).Style(s.MaxWidth(100000), s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
 			title, sub, shown := "项目", "一张导图就是一个项目", a.files
@@ -472,15 +483,14 @@ func (a *app) deleteConfirm() {
 			says = fmt.Sprintf("里面的 %d 张导图会一起移走，可以在%s中找回。", n, trash)
 		}
 	}
-	// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep a.confirmDelete in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.AlertDialog returns nothing in 1.0: each button is a ui.AlertButton{Label, Destructive, OnClick} that runs what it does; Escape closes the alert, running none
-	if ui.AlertDialog(&a.confirmDelete, title, says, "取消", "移到"+trash) == 1 {
+	ui.AlertDialog(bind(&a.confirmDelete), title, says, ui.AlertButton{Label: "取消"}, ui.AlertButton{Label: "移到" + trash, Destructive: true, OnClick: func() {
 		if folder {
 			a.deleteFolder(a.deletePath)
 		} else {
 			a.deleteMap(a.deletePath)
 		}
-	}
+		touch()
+	}})
 }
 
 // countTopics is how many topics a topic and those under it are.

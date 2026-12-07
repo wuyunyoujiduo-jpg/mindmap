@@ -180,7 +180,7 @@ func (a *app) restoreChat(key string, chat savedChat) {
 				Content: []anthropic.BetaContentBlockParamUnion{anthropic.NewBetaTextBlock(t.text)}})
 		}
 	}
-	ai.scroll.Y = 1e9
+	ai.toEnd()
 	a.ai = ai
 }
 
