@@ -383,7 +383,8 @@ func (a *app) titleTagOffer(in ui.Element, key, text string, take func(part, tag
 
 	offers := a.titleTagOffers(part)
 	a.tagOffered, a.tagOfferAt = true, at
-	ui.Popover(in, bind(&a.tagOffered), func(ui.Element) {
+	ui.Popover(in, bind(&a.tagOffered), func(panel ui.Element) {
+		observed(panel)
 		ui.Column().Key("tag-offers").Style(style.Gap(6), style.Padding(8, 10), style.MaxWidth(420)).KeepFocus().Children(func() {
 			ui.Row().Style(style.Gap(6), style.Wrap(true), style.GapY(6), style.Align(style.Center)).Children(func() {
 				for i, tag := range offers {

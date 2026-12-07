@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -53,6 +54,47 @@ type vidPlayer struct {
 	used   int  // the frame it was last shown in
 	posed  bool // its first picture shows, held: what a card shows at rest
 	played bool // played by the user: no more held at its first picture
+	seen   vidState
+}
+
+// vidState is what the views show of a player: read once as they are
+// made (now), and followed while they show it (follow), the player's
+// signals changing as it plays, which a view made once does not see.
+type vidState struct {
+	ready, buffering, playing bool
+	err                       string
+	w, h                      int
+	length                    time.Duration
+}
+
+func (v *vidPlayer) read() vidState {
+	st := vidState{ready: v.p.Ready(), buffering: v.p.Buffering(), playing: v.p.Playing(), length: v.p.Duration()}
+	if err := v.p.Err(); err != nil {
+		st.err = err.Error()
+	}
+	st.w, st.h = v.p.Size()
+	return st
+}
+
+// now is the player's state, for the view being made, which follow has
+// made anew as it changes.
+func (v *vidPlayer) now() vidState {
+	v.seen = ui.Untrack(v.read)
+	v.follow()
+	return v.seen
+}
+
+// follow has the views made anew when what they show of the player
+// changes: ready, playing, buffering, its size and length. Where it is
+// follows of itself (videoPlayer's time and slider), not making the
+// views anew at each picture.
+func (v *vidPlayer) follow() {
+	ui.Watch(v.read, func(st, _ vidState) {
+		if st != v.seen {
+			v.seen = st
+			touch()
+		}
+	})
 }
 
 // broken tells what keeps it from showing, or nothing.
@@ -60,7 +102,10 @@ func (v *vidPlayer) broken() error {
 	if v.err != nil {
 		return v.err
 	}
-	return v.p.Err()
+	if st := v.now(); st.err != "" {
+		return errors.New(st.err)
+	}
+	return nil
 }
 
 // videoOf is the player of key, opened on the file at path when there is
@@ -159,10 +204,12 @@ func (a *app) videoCard(clip *library.Clip, hovered bool) {
 		if hovered {
 			if v := a.videoOf("card:"+clip.ID, a.lib.FilePath(clip)); v.broken() == nil {
 				ui.Video(v.p).Fit(ui.Cover).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0)).PassThrough(true)
-				if v.p.Ready() && !v.p.Playing() {
-					v.p.SetLoop(true).Play()
-				}
-				playing = v.p.Ready()
+				ui.Effect(func() { // under the pointer it plays, once it can
+					if v.p.Ready() && !v.p.Playing() {
+						v.p.SetLoop(true).Play()
+					}
+				})
+				playing = v.now().ready
 			}
 		}
 		if !playing {
@@ -209,19 +256,22 @@ func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
 		})
 		return
 	}
-	if !v.played {
-		holdFirst(v)
-	}
+	ui.Effect(func() {
+		if !v.played {
+			holdFirst(v)
+		}
+	})
+	st := v.now()
 	// As wide as the room, or as its height allows its shape: in the
 	// details, as wide as the column, whatever its width.
-	vw, vh := v.p.Size()
+	vw, vh := st.w, st.h
 	shape := float32(16) / 9
 	if vw > 0 && vh > 0 {
 		shape = float32(vw) / float32(vh)
 	}
 	pw := min(w, h*shape)
 	toggle := func() {
-		if v.p.Playing() && v.played {
+		if ui.Untrack(v.p.Playing) && v.played {
 			v.p.Pause()
 			return
 		}
@@ -237,19 +287,19 @@ func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
 		})
 		pic.Children(func() {
 			ui.Video(v.p).Fit(ui.Contain).Style(style.Width(style.Fill), style.Height(style.Fill)).Label("视频 " + clip.Label()).PassThrough(true)
-			if !v.played || !v.p.Playing() {
+			if !v.played || !st.playing {
 				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
 					ui.Box().Style(style.Width(48), style.Height(48)).Style(style.Radius(24), style.Background(style.Hex("#000000").Alpha(0.45)), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
 						glyph(iconPlay, 18, style.Hex("#ffffff"))
 					})
 				})
 			}
-			if v.p.Buffering() || !v.p.Ready() {
+			if st.buffering || !st.ready {
 				ui.Spinner().Style(style.Width(18), style.Height(18)).Style(style.Position(style.Absolute), style.Right(10), style.Top(10))
 			}
 		})
 		ui.Row().Key("video-keys").Style(style.Gap(8), style.Align(style.Center), style.Width(pw), style.MaxWidth(style.Percent(100))).Children(func() {
-			playing := v.played && v.p.Playing()
+			playing := v.played && st.playing
 			name, tip := "播放", "播放"
 			if playing {
 				name, tip = "暂停", "暂停"
@@ -269,9 +319,11 @@ func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
 					glyph(iconPlay, 11, style.Palette.Text)
 				}
 			})
-			pos, all := v.p.Position(), v.p.Duration()
-			ui.Text(videoTime(pos)).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true), style.NoShrink(true))
-			at := ui.NewSignal(pos.Seconds())
+			all := st.length
+			// Where it is follows the player of itself, as it plays.
+			ui.Text(func() string { return videoTime(v.p.Position()) }).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true), style.NoShrink(true))
+			at := ui.NewSignal(0.0)
+			ui.Watch(func() float64 { return v.p.Position().Seconds() }, func(x, _ float64) { at.Set(x) })
 			ui.Slider(at, 0, max(all.Seconds(), 0.001)).Key("video-seek").Label("播放位置").Style(style.Grow(1), style.Shrink(1), style.MinWidth(40)).OnChange(func() {
 				defer touch()
 				v.played = true // a drag is the user's: the picture is no more held

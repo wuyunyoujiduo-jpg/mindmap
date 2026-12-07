@@ -125,3 +125,27 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   while the pointer is held or an input method composes, as the app's,
   and runs one frame more after each input, for what it posted
   (`testkit_test.go`). A second window of one test is `anotherTester`.
+- A focus moved by the making itself asks for no making: a window made
+  anew over a field takes the focus, the one it replaced gave it back,
+  and `keepFocus` made the views anew for each, frame after frame, till
+  the memory ran out (the tour over 今天, `TestPhoneAudit`). In a build
+  (`building`) it records the focus and leaves the views be.
+- A layer over the window (`ui.Dialog`, `ui.Popover`, `mobile.Sheet`) is
+  not inside the window's root, whose `ObserveInput` makes the views anew
+  after a click: each has its own (`observed`), or a click in it that
+  calls no `touch` (the tour's 下一步) is not seen till the next input.
+- A flag a sheet is shown by is read before it is set: `sheet` set it
+  each making, and a sheet put away by back or a finger opened again at
+  once. What it said is read at the top, as `windowFlag`'s.
+- The last `ui.Shortcut` of a key made is the one that takes it, and an
+  overlay's (`OverlayShortcut`, a sheet's Escape) before any: what a
+  window's Escape must do is said where it is made, not by two.
+- `ObserveInput` sees what comes to the element or one inside it: the
+  canvas saw a double click of the keys over its corner as its own, and
+  made a topic under 层级 (`boxOf("canvas-bar")`).
+- `mygo vet` reads what a view calls: a signal read in a view is read
+  once on purpose (`readOnce`, which makes the views anew when it
+  changes; `ui.Untrack`), and what follows a player as it plays is a
+  `Watch` or a text of a function (`video.go`'s `vidState`, its time and
+  slider), not the views made anew at each picture. A signal is set in
+  a handler or a `Watch`'s apply, not in a view nor an `Effect`.

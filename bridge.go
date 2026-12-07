@@ -164,19 +164,7 @@ func bridged(view func()) func() {
 		})
 		windows++
 		win := strconv.Itoa(windows)
-		ui.Box().Style(fillBox).ObserveInput(func(ev ui.InputEvent) {
-			redrawCtx.Store(c)
-			switch ev.Kind {
-			case ui.InputPointerDown:
-				pointerDown, pressAt = true, time.Now()
-			case ui.InputPointerUp:
-				pointerDown = false
-				pressDeferred = false
-				touch()
-			case ui.InputKeyDown, ui.InputCommand:
-				touch()
-			}
-		}).Children(func() {
+		observed(ui.Box().Style(fillBox)).Children(func() {
 			ui.Dynamic(func() {
 				redraw.Get()
 				c.Size().Get() // and as the window is resized
@@ -192,6 +180,43 @@ func bridged(view func()) func() {
 			})
 		})
 	}
+}
+
+// readOnce is r's value for the views being made, which are made anew
+// when it changes (the title bar's room, as the window goes full screen):
+// read in a view, a signal is read once, as the views are made, and not
+// followed (mygo vet).
+func readOnce[T comparable](r ui.Reader[T]) T {
+	v := r.Peek()
+	ui.Watch(r.Get, func(now, _ T) {
+		if now != v {
+			v = now
+			touch()
+		}
+	})
+	return v
+}
+
+// observed has what el is given (a press, a key) make the views anew
+// once the handlers have run, as 0.11's frame after each input did. The
+// window's root has it; a layer over the window (a dialog, a sheet) is
+// not inside the root, and has it of its own: the tour's 下一步 was not
+// seen till the next input.
+func observed(el ui.Element) ui.Element {
+	c := ui.Current()
+	return el.ObserveInput(func(ev ui.InputEvent) {
+		redrawCtx.Store(c)
+		switch ev.Kind {
+		case ui.InputPointerDown:
+			pointerDown, pressAt = true, time.Now()
+		case ui.InputPointerUp:
+			pointerDown = false
+			pressDeferred = false
+			touch()
+		case ui.InputKeyDown, ui.InputCommand:
+			touch()
+		}
+	})
 }
 
 // siteCount counts the calls of each place in the code as a view is made,

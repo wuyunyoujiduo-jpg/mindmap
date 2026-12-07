@@ -219,7 +219,7 @@ func (a *app) outlineDrag() {
 		return
 	}
 	a.outlineDragFrom, a.outlineLetGo = "", false
-	outlineLive.Set(outlineSpan{})
+	a.later(func() { outlineLive.Set(outlineSpan{}) }) // not in the making: after it
 	if a.outlineBlock {
 		a.outlineFocus = outlineBlockFocus // the drag ended: the lines take the keys
 	}

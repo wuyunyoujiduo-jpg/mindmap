@@ -202,7 +202,7 @@ func (a *app) pageView() {
 				// From the foot, over the canvas, which a finger pulls away (phone.go).
 				if a.panelShown() {
 					mobile.Sheet(bind(&a.panelSheet), mobile.SheetOptions{Detents: []float32{0.6, 0.92}, Label: "主题面板"}, func() {
-						col := ui.Column().Key("panel-sheet").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false)
+						col := observed(ui.Column().Key("panel-sheet").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false))
 						keepFocus(col, "panel-sheet")
 						col.Children(func() { a.panel() })
 					})

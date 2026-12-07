@@ -211,7 +211,7 @@ func (a *app) drawerFoot() {
 			})
 			row.Children(func() {
 				glyph(iconCloud, 18, ink)
-				ui.Text("GitHub "+a.syncLabel()).Style(s.FontSize(textSmall), s.TextColor(ink)).PassThrough(true)
+				ui.Text(a.syncWhere()+" "+a.syncLabel()).Style(s.FontSize(textSmall), s.TextColor(ink)).PassThrough(true)
 			})
 		}
 		sideRow("settings", "设置", "", false, sideIcon("settings")).OnClick(func() {

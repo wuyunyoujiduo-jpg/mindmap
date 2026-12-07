@@ -56,7 +56,8 @@ func (a *app) structurePicker(room float32) {
 		}
 		chevron(style.Palette.TextMuted)
 	})
-	ui.Popover(btn, bind(&a.structureOpen), func(ui.Element) {
+	ui.Popover(btn, bind(&a.structureOpen), func(panel ui.Element) {
+		observed(panel)
 		sectionHeader("结构").Style(style.Margin(4, 6, 2))
 		ui.Box().Style(style.Columns(style.Repeat(3, style.Fr(1))), style.Gap(8), style.Padding(4)).Children(func() {
 			for _, st := range model.Structures {

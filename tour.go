@@ -61,7 +61,7 @@ var phoneTourCards = []tourCard{
 	{"✦", "让 AI 跟上你的项目", []string{
 		"右上角的 ✦：打开 AI 助手，问导图里的内容，让 AI 拆任务、补备注、写周报；修改要你确认才生效。",
 		"AI 回答时会检索你收集的资料，并说明依据的是哪几条。",
-		"在 设置 → 同步 填上和电脑一样的 GitHub 仓库和令牌，手机和电脑上就是同一份导图和收集。",
+		"在 设置 → 同步 填上和电脑一样的坚果云账号（或 GitHub 仓库），手机和电脑上就是同一份导图和收集。",
 	}, "设置 AI 助手", func(a *app) {
 		a.aiOpen, a.ai.settings = true, true
 		a.loadKeyDrafts()

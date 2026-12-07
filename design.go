@@ -1054,7 +1054,7 @@ func modal(key string, open *bool, fn func()) {
 	}
 	t := c.Theme()
 	ui.Dialog(bind(open), func(panel ui.Element) { // over the dimmed window, its edge drawn
-		lifted(panel.Key(key).Style(s.Radius(radiusCard+2), ui.Animate(nil)), t)
+		lifted(observed(panel.Key(key).Style(s.Radius(radiusCard+2), ui.Animate(nil))), t)
 		fn()
 	})
 }
@@ -1124,19 +1124,25 @@ func sheet(key string, width float32, close func(), body func()) {
 		open := sheetsOpen[key]
 		if open == nil {
 			open = new(bool)
+			*open = true
 			sheetsOpen[key] = open
 		}
-		*open = true
+		if !*open {
+			// Put away (back, a finger pulling it down): what it shows is
+			// let go, and the flag set for the next it shows. Set before
+			// it was read, it opened the sheet again at once (0.115).
+			*open = true
+			close()
+			touch()
+			return
+		}
 		mobile.Sheet(bind(open), mobile.SheetOptions{Detents: []float32{0.92}, Label: "详情"}, func() {
 			// The focus a sheet moves into it lands on it, not on its first
 			// field, which would bring the keyboard up over what is read.
-			col := ui.Column().Key(key).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false)
+			col := observed(ui.Column().Key(key).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false))
 			keepFocus(col, "sheet:"+key)
 			col.Children(body)
 		})
-		if !*open {
-			close()
-		}
 		return
 	}
 	if narrowLayout {

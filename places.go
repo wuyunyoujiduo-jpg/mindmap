@@ -68,7 +68,7 @@ func (a *app) sideWidth() float32 {
 // settings. It is the window's title bar, and drags it.
 func (a *app) topBar() {
 	c := ui.Current()
-	bar := c.TitleBar().Get()
+	bar := readOnce(c.TitleBar())
 	now := a.place()
 	ui.Row().Key("top-bar").Style(s.Height(toolbarHeight), s.Padding(0, max(10, bar.Right), 0, max(12, bar.Left+6)), s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill), s.ZIndex(20)).DragWindow().Children(func() {
 		side := "收起侧栏"

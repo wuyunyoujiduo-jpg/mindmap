@@ -43,6 +43,14 @@ func keepFocus(el ui.Element, id string) bool {
 		if redraw.Peek() != gen {
 			return // the element left as it was made anew
 		}
+		if building {
+			// Moved by the making itself: a window made anew over it
+			// takes the focus, and the one it replaced gave it back. Made
+			// anew for that, the views would move it again, frame after
+			// frame (the tour over 今天's field, 0.115).
+			focusIn[id] = in
+			return
+		}
 		if focusIn[id] != in {
 			focusIn[id] = in
 			touch()

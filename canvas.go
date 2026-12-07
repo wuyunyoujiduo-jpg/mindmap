@@ -711,7 +711,11 @@ func (a *app) canvasEvents(cv ui.Element, shown *model.Document) {
 		if a.relFrom == "" { // a relation line near the pointer is selected
 			a.selRel = a.relationAt(ev.X, ev.Y)
 		}
-		if clicksOf("canvas", ev.Clicks, ui.Point{X: ev.X, Y: ev.Y}) == 2 && shown == a.doc && !a.overNode() && !a.overLensRow() {
+		// The keys over its corner are inside it: a double click of 层级
+		// or 放大 is theirs, not a topic's where they are (0.115).
+		cb := cv.Bounds()
+		onBar := boxOf("canvas-bar").Contains(ui.Point{X: cb.X + ev.X, Y: cb.Y + ev.Y})
+		if clicksOf("canvas", ev.Clicks, ui.Point{X: ev.X, Y: ev.Y}) == 2 && shown == a.doc && !onBar && !a.overNode() && !a.overLensRow() {
 			x, y := ev.X, ev.Y
 			a.later(func() { // a floating topic where it was double-clicked
 				a.addFloatingAt(x, y)

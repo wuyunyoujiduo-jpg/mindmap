@@ -436,7 +436,7 @@ func (a *app) taskCircle(it taskItem, size float32) {
 		delete(circleTicked, it.key())
 	}
 	fillA := ui.NewAnimated(from, ui.Animation{Duration: motionFast, Ease: easeDetent, NonMotion: true})
-	fillA.Set(target)
+	ui.Watch(func() float32 { return target }, func(to, _ float32) { fillA.Set(to) })
 	over := ui.NewSignal(false)
 	box.OnHover(func(in bool) { over.Set(in) })
 	hintA := ui.AnimateTo(func() float32 { return b2f(over.Get() && !done) }, ui.Animation{Duration: motionQuick, NonMotion: true})
