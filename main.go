@@ -526,6 +526,7 @@ func main() {
 	plat := &desktop{}
 	cfg := loadConfig()
 	a := newApp(plat, cfg)
+	logStart("读好设置和导图")
 	plat.app = a
 	if !a.cfg.TourDone {
 		a.tourStep = 1 // the first run
@@ -553,6 +554,7 @@ func main() {
 		})
 	})
 	mygo.App.WhenReady(func() {
+		logStart("系统就绪")
 		opts := mygo.WindowOptions{
 			Title:     "MyMind",
 			Width:     1280,

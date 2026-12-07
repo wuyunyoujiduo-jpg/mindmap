@@ -1081,6 +1081,7 @@ const saveRetry = 4 * time.Second
 // tick saves after a pause in editing and reloads the file when another
 // program, as an AI agent, changed it. It runs every frame.
 func (a *app) tick() {
+	logStart("第一帧")
 	c := ui.Current()
 	now := a.now()
 	if !a.dirty {

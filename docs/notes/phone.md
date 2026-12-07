@@ -62,3 +62,22 @@ Code: `phone.go`, `phonesettings.go`, `apkupdate.go`, `resume.go`, `internal/apk
   not taken for the app's without the same on a phone. The script keeps
   the whole crash (`crash.txt`), the freezes' lines (`fatal.txt`) and the
   ANR files' names; no `adb root`, which hung the run.
+
+- The widget on the home screen (0.116.0, `homeboard.go`,
+  `internal/homewidget`): a native module whose Kotlin holds an
+  `AppWidgetProvider` (`TodayWidget`) and its own manifest and `res/`,
+  which Gradle merges into the app's, the module being a library of the
+  app's build. The system draws a widget when the app is not running, so
+  what the app gives (`Board.Show`, a head and lines) is kept in the
+  app's SharedPreferences (`mymind_home_widget`) and the provider draws
+  from them. The app gives today's words (`boardText`: `dueToday`, late
+  first, six lines and a count) at the tick's two seconds, only when they
+  changed (`TestHomeBoardShowsToday`); a tap opens mymind://today, its ＋
+  mymind://note, as the icon's shortcuts. A day that turns while the app
+  is away is shown as the app left it, till it is opened. The device
+  check prints the provider as `dumpsys appwidget` lists it.
+
+- A start is said in the log by its steps (0.116.0, `logStart`: 读好设置和导图,
+  系统就绪, 第一帧, each with the milliseconds since the process began), so
+  that a slow start on a phone is told by 导出诊断信息 where it goes: the
+  emulator's took some twenty seconds, which a phone has not been seen to.

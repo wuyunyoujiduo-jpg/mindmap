@@ -132,8 +132,9 @@ away) is passed over. In 前往's menu and the palette.
   `segmented` stands in for it everywhere (in a column, inside a row: it
   grows on a basis of 0). A strip under the head of 今天 took the room the
   week's and the month's grids need (`TestHoursMakeTasks`): those views
-  say their figures on the head's line. `liveDot` loops, so a page with
-  one draws every frame while it shows; it is still when motion is off.
+  say their figures on the head's line. `liveDot` breathes three times
+  and is still (0.116.0): it looped, and 今天 with one drew every frame
+  while it showed, some sixty a second idle (`TestLiveDotRests`).
 - A window's head is `modalHead` (0.115.1): its name at `textWindow` (17,
   bold; the windows had 16 to 18, each its own), the keys that act on the
   whole after it, its ✕ at the end (`modalClose`), none on one answered

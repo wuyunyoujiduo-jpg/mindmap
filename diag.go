@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
@@ -179,4 +180,28 @@ func (a *app) diagnostics() string {
 		text = strings.ReplaceAll(text, home, "~")
 	}
 	return text
+}
+
+// started is when the process began, about: the start is said in the log
+// by its steps (logStart), for 导出诊断信息 to tell where a slow start
+// goes, the phone's above all (an emulator's took twenty seconds).
+var started = time.Now()
+
+// startSaid holds the steps of the start already said; a test's apps
+// tick side by side.
+var (
+	startSaid   = map[string]bool{}
+	startSaidMu sync.Mutex
+)
+
+// logStart says once in the log how long the start took to a step.
+func logStart(step string) {
+	startSaidMu.Lock()
+	said := startSaid[step]
+	startSaid[step] = true
+	startSaidMu.Unlock()
+	if said {
+		return
+	}
+	log.Printf("启动：%s，%d ms", step, time.Since(started).Milliseconds())
 }

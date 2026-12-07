@@ -74,6 +74,6 @@ Code: `sync.go`, `internal/ghsync`, `mergeask.go`; `internal/atomicfile`, `inter
   the sync's memory and the skills left, the folder of before backed up
   first, which 撤销 puts back.
 - A round also as the app is come back to, and as a phone's is put away
-  (`syncOnTurn`, 0.115.2), at most one a minute (`syncTurnGap`): written
+  (`syncOnTurn`, 0.116.0), at most one a minute (`syncTurnGap`): written
   on the Mac, the phone opened showed it only at its next round, up to
   five minutes on. Still no round after each change (the user's, 0.101.3).
