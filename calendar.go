@@ -61,7 +61,11 @@ func (a *app) calendarEvents(from, to time.Time) []syscal.Event {
 			cal.loading = false
 			cal.at = a.now()
 			if err != nil {
-				return // said nothing: the hours show the tasks as ever
+				// Said nothing: the hours show the tasks as ever. The days are
+				// taken as read till calendarStale, or each frame asked again
+				// (a permission taken back asked the calendar in a loop).
+				cal.from, cal.to = lo, hi
+				return
 			}
 			cal.events, _ = v.([]syscal.Event)
 			cal.from, cal.to = lo, hi

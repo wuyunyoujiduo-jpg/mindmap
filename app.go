@@ -522,7 +522,8 @@ type app struct {
 	async        asyncRunner
 	post         func(fn func()) // runs fn on the main thread, from any
 
-	tasks tasksState // the tasks of all the maps (taskspage.go)
+	tasks        tasksState // the tasks of all the maps (taskspage.go)
+	waitingShown int        // how many of 等着归位's cards show, past the first (today.go)
 	// The Android app's updates (apkupdate.go): the system's installer,
 	// nil where there is none, and how the package downloads.
 	apk       apkState
@@ -568,7 +569,7 @@ type app struct {
 	// IDs (sortout.go); clipPlacing while it is asked.
 	clipPlaces    map[string]taskPlace
 	nearPlaces    map[string]*taskPlace // where what waits would go by its words alone (nearPlace)
-	nearEdits     int
+	nearOf        tasksOf
 	clipPlacing   bool
 	clipPlaceErr  string
 	tagFilter     string

@@ -48,7 +48,7 @@ func (a *app) weekReview(c *ui.Context, all []taskItem) {
 	}
 
 	last := to.AddDate(0, 0, -1)
-	which := "这一周"
+	which := "这周"
 	switch {
 	case back == 1:
 		which = "上一周"
@@ -73,7 +73,7 @@ func (a *app) weekReview(c *ui.Context, all []taskItem) {
 	})
 	figures(c, figure{len(done), "件做完"}, figure{len(late), "件拖着"}, figure{len(kept), "条随记"}, figure{waiting, "条等着归位"})
 	if len(done)+len(late)+len(kept) == 0 {
-		emptyState(c, "review", "history", "这周还没有可以回顾的", "做完的任务、逾期没做的任务和这周记下的随记，会汇总在这里。", nil)
+		emptyState(c, "review", "history", which+"没有可以回顾的", "做完的任务、逾期没做的任务和"+which+"记下的随记，会汇总在这里。", nil)
 		return
 	}
 	part := func(key, title string, n int, right func(), body func()) {
@@ -85,7 +85,7 @@ func (a *app) weekReview(c *ui.Context, all []taskItem) {
 			body()
 		})
 	}
-	part("review-done", "这周做完的", len(done), nil, func() {
+	part("review-done", which+"做完的", len(done), nil, func() {
 		listCard(c, "rows").Children(func() {
 			for _, it := range done {
 				a.doneRow(c, it)
@@ -104,7 +104,7 @@ func (a *app) weekReview(c *ui.Context, all []taskItem) {
 			}
 		})
 	})
-	part("review-kept", "这周记下的随记", len(kept), nil, func() {
+	part("review-kept", which+"记下的随记", len(kept), nil, func() {
 		for i, cl := range kept {
 			if i == 12 {
 				ui.Text(c, fmt.Sprintf("还有 %d 条，在收集里", len(kept)-i)).FontSize(textCaption).TextColor(faint(t)).Margin(6, 8, 0)

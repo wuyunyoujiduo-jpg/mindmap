@@ -319,14 +319,16 @@ func (a *app) setTaskDone(it taskItem, done bool) {
 	})
 }
 
-// setTaskDay dates a task: its due day, or none; a start after it goes.
+// setTaskDay dates a task: its due day, a start after it going; or none,
+// its start with it (left, the task stayed on that day, and late, though
+// 已清除日期 was said, 0.114.1).
 func (a *app) setTaskDay(it taskItem, day *time.Time) bool {
 	return a.editTask(it, "改任务日期", func(n *model.Node) {
 		if n.Task == nil {
 			n.SetStatus(model.StatusTodo, a.now())
 		}
 		n.Task.Due = day
-		if day != nil && n.Task.Start != nil && n.Task.Start.After(*day) {
+		if day == nil || n.Task.Start != nil && n.Task.Start.After(*day) {
 			n.Task.Start = nil
 		}
 	})
@@ -338,8 +340,8 @@ func (a *app) setTaskDay(it taskItem, day *time.Time) bool {
 // these changed a day and said nothing, or said it with no way back.)
 func (a *app) moveTaskDay(it taskItem, day *time.Time) {
 	due := it.due()
-	if day == nil && due == nil || day != nil && due != nil && sameDay(*due, *day) {
-		return // its day already
+	if day == nil && it.date() == nil || day != nil && due != nil && sameDay(*due, *day) {
+		return // its day already (none: neither due nor started)
 	}
 	was := whenOf(it.node.Task)
 	if !a.setTaskDay(it, day) {

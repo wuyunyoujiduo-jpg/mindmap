@@ -335,10 +335,7 @@ func (a *app) todaySide(c *ui.Context) {
 				if a.tasks.onMap == path {
 					a.tasks.onMap = ""
 				} else {
-					a.tasks.onMap = path
-					if a.tasks.view == tasksWaiting || a.tasks.view == tasksInbox || a.tasks.view == tasksReview || a.tasks.view == tasksLate {
-						a.tasks.view = tasksAll
-					}
+					a.chooseMap(path)
 				}
 			}
 		}
@@ -614,4 +611,14 @@ type kindsCounted struct {
 	lib     *library.Library
 	version int
 	n       map[int]int
+}
+
+// chooseMap shows the tasks of one map: on a list that is of every map
+// (what waits, the inbox, the review, what is late) on all of its tasks
+// instead, as the left column and the menu over the list both do.
+func (a *app) chooseMap(path string) {
+	a.tasks.onMap = path
+	if a.tasks.view == tasksWaiting || a.tasks.view == tasksInbox || a.tasks.view == tasksReview || a.tasks.view == tasksLate {
+		a.tasks.view = tasksAll
+	}
 }

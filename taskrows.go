@@ -478,7 +478,7 @@ func (a *app) taskMenu(m *ui.Menu, it taskItem) {
 	if m.Item("下周一").Chosen() {
 		set(at(weekStart(day).AddDate(0, 0, 7)))
 	}
-	if m.Item("清除日期").Disabled(it.node.Task.Due == nil).Chosen() {
+	if m.Item("清除日期").Disabled(it.date() == nil).Chosen() {
 		set(nil)
 	}
 	m.Separator()

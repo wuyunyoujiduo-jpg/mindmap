@@ -169,6 +169,28 @@ func (a *app) takePlace(it taskItem) {
 // moveTaskUndoably moves a task under a topic of a map and says so, with
 // the way to take it back: under the topic it was under before.
 func (a *app) moveTaskUndoably(it taskItem, toPath, toID, label string) {
+	back, err := a.moveTaskBack(it, toPath, toID)
+	if err != nil {
+		a.tell("没有移过去：" + err.Error())
+		return
+	}
+	// Chosen, it is no longer where it was chosen: the page was laid out
+	// for details that showed no more, and Escape could not put them away.
+	if a.tasks.sel == it.key() {
+		a.tasks.sel, a.tasks.draftOf = "", ""
+	}
+	said := "已放到「" + label + "」下"
+	if back == nil {
+		a.tell(said)
+		return
+	}
+	a.tellUndo(said, back)
+}
+
+// moveTaskBack moves a task under a topic of a map, and gives the way to
+// take it back, under the topic it was under before and where among the
+// others (nil if it was under none).
+func (a *app) moveTaskBack(it taskItem, toPath, toID string) (func(), error) {
 	was, at := "", -1
 	src := a.file
 	if it.path != a.path {
@@ -183,21 +205,13 @@ func (a *app) moveTaskUndoably(it taskItem, toPath, toID, label string) {
 		}
 	}
 	if err := a.moveNodeAcross(it.path, it.node.ID, toPath, toID); err != nil {
-		a.tell("没有移过去：" + err.Error())
-		return
+		return nil, err
 	}
-	// Chosen, it is no longer where it was chosen: the page was laid out
-	// for details that showed no more, and Escape could not put them away.
-	if a.tasks.sel == it.key() {
-		a.tasks.sel, a.tasks.draftOf = "", ""
-	}
-	said := "已放到「" + label + "」下"
 	if was == "" {
-		a.tell(said)
-		return
+		return nil, nil
 	}
 	from, id := it.path, it.node.ID
-	a.tellUndo(said, func() {
+	return func() {
 		if err := a.moveNodeAcross(toPath, id, from, was); err != nil {
 			a.tell("没有放回去：" + err.Error())
 			return
@@ -217,22 +231,58 @@ func (a *app) moveTaskUndoably(it taskItem, toPath, toID, label string) {
 			parent.Children = slices.Insert(slices.Delete(parent.Children, i, i+1), at, n)
 			return nil
 		})
-	})
+	}, nil
 }
 
-// takeAllPlaces moves every task with a suggestion.
-func (a *app) takeAllPlaces() {
+// undoAll takes back, last first, what a batch did: one 撤销 for all.
+func undoAll(backs []func()) func() {
+	return func() {
+		for i := len(backs) - 1; i >= 0; i-- {
+			backs[i]()
+		}
+	}
+}
+
+// takeAllPlaces takes every place the AI offered, of tasks and of clips,
+// and says so with one 撤销 for all of them.
+func (a *app) takeAllPlaces() { a.takePlaces(true, true) }
+
+// takePlaces takes the places the AI offered, of tasks, of clips or both.
+func (a *app) takePlaces(tasks, clips bool) {
 	n := 0
+	var backs []func()
 	for _, it := range a.taskItems() {
+		if !tasks {
+			break
+		}
 		if p, ok := a.tasks.places[it.node.ID]; ok {
-			if a.moveNodeAcross(it.path, it.node.ID, p.path, p.node) == nil {
+			if back, err := a.moveTaskBack(it, p.path, p.node); err == nil {
 				n++
+				if back != nil {
+					backs = append(backs, back)
+				}
 			}
 		}
 	}
-	a.tasks.places = nil
-	a.tasks.read = a.tasks.read.AddDate(-1, 0, 0)
-	a.tell(fmt.Sprintf("已归位 %d 个任务", n))
+	if tasks {
+		a.tasks.places = nil
+		a.tasks.read = a.tasks.read.AddDate(-1, 0, 0)
+	}
+	for id := range a.clipPlaces {
+		if !clips {
+			break
+		}
+		if cl := a.lib.Find(id); cl != nil {
+			if back, err := a.placeClip(cl); err == nil {
+				n++
+				backs = append(backs, back)
+			}
+		}
+	}
+	if clips {
+		a.clipPlaces = nil
+	}
+	a.tellUndo(fmt.Sprintf("已归位 %d 条", n), undoAll(backs))
 }
 
 // moveNodeAcross moves a node, with what is below it, under a node of
@@ -327,7 +377,7 @@ func (a *app) placeBar(c *ui.Context, open int) {
 		case len(a.tasks.places) > 0:
 			ui.Text(c, fmt.Sprintf("AI 建议了 %d 个任务的去处，逐个确认，或", len(a.tasks.places))).FontSize(textSmall).TextColor(t.TextMuted)
 			if ghostButton(c, "全部放过去", "按建议把这些任务移到对应的主题下").Clicked() {
-				a.later(a.takeAllPlaces)
+				a.later(func() { a.takePlaces(true, false) })
 			}
 			if addButton(c, "不用了", "不采纳这些建议").Clicked() {
 				a.tasks.places = nil
@@ -452,6 +502,20 @@ func (a *app) takeClipPlace(cl *library.Clip) bool {
 	if !ok {
 		return false
 	}
+	back, err := a.placeClip(cl)
+	if err != nil {
+		a.tell("没有放过去：" + err.Error())
+		return false
+	}
+	a.tellUndo("已放到「"+p.label+"」下", back)
+	return true
+}
+
+// placeClip adds a topic linked to a clip under the topic the AI offered
+// for it, and gives the way to take it back: the topic made goes; the clip
+// was never moved.
+func (a *app) placeClip(cl *library.Clip) (func(), error) {
+	p := a.clipPlaces[cl.ID]
 	delete(a.clipPlaces, cl.ID)
 	n := model.NewNode(firstSentence(cl.Label()))
 	var note []string
@@ -479,12 +543,10 @@ func (a *app) takeClipPlace(cl *library.Clip) bool {
 		return nil
 	})
 	if err != nil {
-		a.tell("没有放过去：" + err.Error())
-		return false
+		return nil, err
 	}
-	// The way back: the topic made goes; the clip was never moved.
 	path, id := p.path, n.ID
-	a.tellUndo("已放到「"+p.label+"」下", func() {
+	return func() {
 		err := a.editMapAt(path, "撤销放进的资料", func(f *model.File) error {
 			d := f.SheetOf(id)
 			if d == nil {
@@ -496,8 +558,7 @@ func (a *app) takeClipPlace(cl *library.Clip) bool {
 		if err != nil {
 			a.tell("没有撤销：" + err.Error())
 		}
-	})
-	return true
+	}, nil
 }
 
 // clipPlaceBar is the line of the AI's suggestions over a list of clips:
@@ -518,14 +579,7 @@ func (a *app) clipPlaceBar(c *ui.Context) {
 			ui.Text(c, fmt.Sprintf("AI 建议了 %d 条的去处，逐条确认，或", len(a.clipPlaces))).FontSize(textSmall).TextColor(t.TextMuted)
 			if ghostButton(c, "全部放过去", "按建议在对应的主题下各加一个主题，链接到它").Clicked() {
 				a.later(func() {
-					n := 0
-					for id := range a.clipPlaces {
-						if cl := a.lib.Find(id); cl != nil && a.takeClipPlace(cl) {
-							n++
-						}
-					}
-					a.clipPlaces = nil
-					a.tell(fmt.Sprintf("已归位 %d 条", n))
+					a.takePlaces(false, true)
 				})
 			}
 			if addButton(c, "不用了", "不采纳这些建议").Clicked() {

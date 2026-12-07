@@ -107,7 +107,11 @@ func (a *app) taskDetail(c *ui.Context, it taskItem) {
 						st := slices.Index(model.Statuses, task.Status)
 						if n := segmented(c, "task-status", "状态", []string{"想法", "待做", "进行中", "完成"}, st); n != st {
 							s := model.Statuses[n]
-							a.later(func() { a.editTask(it, "改状态", func(n *model.Node) { n.SetStatus(s, a.now()) }) })
+							if s == model.StatusDone { // ticked off as its circle does: a repeat's next day, 撤销
+								a.later(func() { a.setTaskDone(it, true) })
+							} else {
+								a.later(func() { a.editTask(it, "改状态", func(n *model.Node) { n.SetStatus(s, a.now()) }) })
+							}
 						}
 					})
 					propRow(c, "优先级", func() {
@@ -117,7 +121,7 @@ func (a *app) taskDetail(c *ui.Context, it taskItem) {
 							a.later(func() { a.editTask(it, "改优先级", func(n *model.Node) { n.Task.Priority = pr }) })
 						}
 					})
-					a.dateProp(c, "日期", "截止日期", task.Due, a.now(), func(d *time.Time) { a.later(func() { a.setTaskDay(it, d) }) })
+					a.dateProp(c, "日期", "截止日期", task.Due, a.now(), func(d *time.Time) { a.later(func() { a.moveTaskDay(it, d) }) }) // said, with 撤销
 					a.timeProp(c, it)
 					a.repeatProp(c, it)
 					a.remindProp(c, it)

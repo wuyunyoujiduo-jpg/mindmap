@@ -496,7 +496,7 @@ func TestSmallWaysIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.tasks.reviewBack != 1 || !tt.HasText("这周还没有可以回顾的") {
+	if a.tasks.reviewBack != 1 || !tt.HasText("上一周没有可以回顾的") {
 		t.Fatalf("back %d: %q", a.tasks.reviewBack, tt.Texts())
 	}
 

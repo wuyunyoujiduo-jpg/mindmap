@@ -442,7 +442,7 @@ func (a *app) taskMapMenu(c *ui.Context, items []taskItem) {
 			if n := open[fi.Path]; n > 0 || a.tasks.onMap == fi.Path {
 				path := fi.Path
 				if m.Item(fmt.Sprintf("%s  %d", mapName(path), n)).Checked(a.tasks.onMap == path).Chosen() {
-					a.tasks.onMap = path
+					a.chooseMap(path)
 				}
 			}
 		}
@@ -849,7 +849,9 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 			for _, it := range done {
 				listed[it.key()] = true
 			}
-			if len(listed) > 0 && a.tasks.view != tasksToday { // today's figures head it
+			// Today's figures head it, and a project's: two counts of 做完
+			// that differed, the head's of all and the foot's of the list.
+			if len(listed) > 0 && a.tasks.view != tasksToday && a.tasks.onMap == "" {
 				foot := fmt.Sprintf("共 %d 件", len(listed))
 				if len(done) > 0 {
 					foot += fmt.Sprintf(" · 做完 %d 件", len(done))

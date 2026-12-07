@@ -209,8 +209,10 @@ func shortPlace(p taskPlace) string {
 	return parts[0] + " › " + parts[len(parts)-1]
 }
 
-// homeWaitingCount is how many waiting things the list 等着归位 shows.
-const homeWaitingCount = 6
+// homeWaitingCount is how many waiting things the list 等着归位 shows at
+// first, and how many more each 再显示 shows: it is where each is placed,
+// and showed six, the rest out of reach (0.114.1).
+const homeWaitingCount = 20
 
 // homeWaiting is 刚记下的: what was written down lately, each a card with
 // where the AI would put it, to take or to choose another. Only the
@@ -229,17 +231,7 @@ func (a *app) homeWaiting(c *ui.Context) {
 			case a.tasks.placing || a.clipPlacing: // said under the heading, by its steps
 			case suggested > 0:
 				if ghostButton(c, "全部归位", "按 AI 的建议都放过去").Clicked() {
-					a.later(func() {
-						if len(a.tasks.places) > 0 {
-							a.takeAllPlaces()
-						}
-						for id := range a.clipPlaces {
-							if cl := a.lib.Find(id); cl != nil {
-								a.takeClipPlace(cl)
-							}
-						}
-						a.clipPlaces = nil
-					})
+					a.later(a.takeAllPlaces)
 				}
 			case len(items) > 0:
 				if sparkKey(c, "AI 归位", "让 AI 建议每条该放到哪张导图的哪个主题下，你确认后才放").Clicked() {
@@ -276,16 +268,19 @@ func (a *app) homeWaiting(c *ui.Context) {
 		}
 		// Each thing a card of its own on the white page, as 收集's wall.
 		ui.Column(c.Key("home-lately")).Gap(10).FillWidth().Children(func() {
+			shown := max(a.waitingShown, homeWaitingCount)
 			for i, w := range items {
-				if i == homeWaitingCount {
+				if i == shown {
 					break
 				}
 				a.waitingCard(c, w, i)
 			}
+			if rest := len(items) - shown; rest > 0 {
+				if textKey(c, fmt.Sprintf("再显示 %d 条", min(rest, homeWaitingCount)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").Clicked() {
+					a.waitingShown = shown + homeWaitingCount
+				}
+			}
 		})
-		if more := len(items) - homeWaitingCount; more > 0 {
-			ui.Text(c, fmt.Sprintf("还有 %d 条，在任务的收件箱和收集里", more)).FontSize(textSmall).TextColor(t.TextMuted).Margin(8, 10, 4)
-		}
 	})
 }
 
@@ -638,7 +633,6 @@ func (a *app) waitingCard(c *ui.Context, w waitingItem, i int) {
 								}
 								a.clipPlaces[w.clip.ID] = place
 							}
-							delete(a.nearPlaces, key)
 						}
 						if w.task != nil {
 							a.takePlace(*w.task)
@@ -803,9 +797,13 @@ func sparkKeyBusy(c *ui.Context, text, tip string, busy bool) ui.Element {
 // with no AI: the topic of the maps most about it, not of the inbox. It
 // is looked for once, and again when a map changes.
 func (a *app) nearPlace(key string, cl *library.Clip) (taskPlace, bool) {
-	if a.nearPlaces == nil || a.nearEdits != a.edits {
-		a.nearPlaces, a.nearEdits = map[string]*taskPlace{}, a.edits
+	// Of the maps as they stand, the open one and those read (a place taken
+	// in a map not open was offered still); of the words as they are.
+	of := tasksOf{a.memo.maps, a.memo.scans, a.edits, a.path}
+	if a.nearPlaces == nil || a.nearOf != of {
+		a.nearPlaces, a.nearOf = map[string]*taskPlace{}, of
 	}
+	key += "\x00" + clipQuery(cl)
 	p, ok := a.nearPlaces[key]
 	if !ok {
 		for _, f := range a.placesFor(cl, 4) {

@@ -62,19 +62,23 @@ func (a *app) wrapStep(choice string) {
 	ok := true
 	switch choice {
 	case "done":
-		ok = a.editTask(it, "收工：完成", func(n *model.Node) { n.SetStatus(model.StatusDone, a.now()) })
-		w.done++
+		if ok = a.editTask(it, "收工：完成", func(n *model.Node) { n.SetStatus(model.StatusDone, a.now()) }); ok {
+			w.done++
+		}
 	case "tomorrow":
 		d := day.AddDate(0, 0, 1)
-		ok = a.editTask(it, "收工：改到明天", setDay(&d))
-		w.moved++
+		if ok = a.editTask(it, "收工：改到明天", setDay(&d)); ok {
+			w.moved++
+		}
 	case "monday":
 		d := weekStart(day).AddDate(0, 0, 7)
-		ok = a.editTask(it, "收工：改到下周一", setDay(&d))
-		w.moved++
+		if ok = a.editTask(it, "收工：改到下周一", setDay(&d)); ok {
+			w.moved++
+		}
 	case "undated":
-		ok = a.editTask(it, "收工：放回项目", setDay(nil))
-		w.moved++
+		if ok = a.editTask(it, "收工：放回项目", setDay(nil)); ok {
+			w.moved++
+		}
 	case "drop":
 		back, err := a.removeTask(it)
 		if ok = err == nil; ok {

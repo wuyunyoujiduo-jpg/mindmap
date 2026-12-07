@@ -304,14 +304,9 @@ func (a *app) taskCard(c *ui.Context, tn model.TaskNode, showStatus bool) {
 	})
 }
 
+// priorityColor is a priority's color, one palette on every page.
 func priorityColor(c *ui.Context, p model.Priority) ui.Color {
-	switch p {
-	case model.PriorityHigh:
-		return c.Theme().Danger
-	case model.PriorityMedium:
-		return ui.Hex("#d97706")
-	}
-	return c.Theme().TextMuted
+	return taskPriorityColor(c.Theme(), p)
 }
 
 func dateRange(task *model.Task) string {

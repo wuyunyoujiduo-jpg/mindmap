@@ -94,16 +94,9 @@ func (a *app) taskToMemo(it taskItem, keep bool) {
 		a.tell("已存为随记，任务上有它的链接")
 		return
 	}
-	err := a.editMapAt(it.path, "任务改成随记", func(f *model.File) error {
-		// From wherever it is on its canvas: a floating topic, which is a
-		// task of the lists as any other, and a summary's, are not under
-		// the central topic's children.
-		if d := f.SheetOf(it.node.ID); d != nil {
-			_, err := d.Delete(it.node.ID)
-			return err
-		}
-		return nil
-	})
+	// Taken away as a task deleted is, with the way back (0.114.1: it went
+	// for good): the thought stays in 收集 either way.
+	back, err := a.removeTask(it)
 	if err != nil {
 		a.tell("随记存下了，任务没有去掉：" + err.Error())
 		return
@@ -112,7 +105,7 @@ func (a *app) taskToMemo(it taskItem, keep bool) {
 		a.tasks.sel, a.tasks.draftOf = "", ""
 	}
 	a.tasks.read = time.Time{}
-	a.tell("已改成随记，在收集里")
+	a.tellUndo("已改成随记，在收集里", back)
 }
 
 // tagInTitle is a tag written in a thought's words.
