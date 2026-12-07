@@ -1,0 +1,75 @@
+name: Device check
+
+# The app run as a person runs it, on GitHub's Mac and on an Android
+# emulator, for what the tests in memory cannot reach: the system's
+# shortcuts, the clipboard, the menu bar, notifications, the login item,
+# updates. tools/device's scripts drive the released app (or one built
+# from the ref) and keep screenshots and logs, which are looked at after
+# (the user has no Mac at hand to try each release on, 2026-12).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to try (empty for the latest)
+        required: false
+      only:
+        description: mac, android, or both
+        required: false
+        default: both
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    if: inputs.only != 'android'
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Try the app on a Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: bash tools/device/mac.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: device-mac
+          path: device-out
+          if-no-files-found: warn
+
+  android:
+    if: inputs.only != 'mac'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Get the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          v=${VERSION:-$(gh release view --json tagName -q .tagName | sed 's/^v//')}
+          gh release download "v$v" -p '*.apk' -D apk
+          ls apk
+      - name: Try the app on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash tools/device/android.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: device-android
+          path: device-out
+          if-no-files-found: warn
