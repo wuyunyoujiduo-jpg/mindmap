@@ -163,3 +163,7 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   its limit to the window less 40 (`TestWindowHoldsWhatItShows`).
 - A press beside the one bar puts it away, a right click's too (0.11
   kept it open under a row's menu): `home-kept`'s picture differs so.
+- `segmented` grows on a basis of 0, which in a column (a `Box`) is its
+  height: the sync's 坚果云 | GitHub fell to a line. It is put in a `Row`.
+- A key in a test is found as `keyLabel` writes it: a Mac writes ⌃⌥V,
+  and the settings' test failed on CI's Mac only (0.115.0's first run).
