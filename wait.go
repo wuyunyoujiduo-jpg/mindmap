@@ -87,16 +87,16 @@ func busyKey(text, tip string, busy, enabled, primary bool) ui.Element {
 	case primary && (enabled || busy):
 		b.Style(style.Background(style.Palette.Accent))
 		ink = style.Palette.AccentText
-		if b.Hovered() && !busy {
-			b.Style(style.Background(style.Palette.AccentHover))
+		if !busy {
+			b.Style(style.Hover(style.Background(style.Palette.AccentHover)))
 		}
 	case primary:
 		b.Style(style.Background(style.Palette.Accent.Alpha(0.32)))
 		ink = style.Palette.AccentText
 	default:
 		b.Style(style.Background(style.Palette.Text.Alpha(0.06)))
-		if b.Hovered() && enabled && !busy {
-			b.Style(style.Background(style.Palette.Text.Alpha(0.1)))
+		if enabled && !busy {
+			b.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.1))))
 		}
 		if !enabled && !busy {
 			ink = faint(t)
@@ -121,9 +121,14 @@ func busyKey(text, tip string, busy, enabled, primary bool) ui.Element {
 	return b
 }
 
-// busyClicked tells whether a busyKey was pressed and may act.
-func busyClicked(b ui.Element, busy, enabled bool) bool {
-	return enabled && !busy && b.Clicked()
+// busyClick runs fn as a busyKey is clicked, when it may act.
+func busyClick(b ui.Element, busy, enabled bool, fn func()) ui.Element {
+	return b.OnClick(func() {
+		if enabled && !busy {
+			fn()
+			touch()
+		}
+	})
 }
 
 // A jobCard is long work shown at the window's foot on the right: what it is, how
@@ -193,14 +198,13 @@ func (a *app) jobsView() {
 	}
 	ui.Column().Key("jobs").Style(style.Position(style.Absolute), style.Bottom(foot), style.Right(right), style.Width(min(332, w-28)), style.Gap(8), style.ZIndex(24)).Children(func() {
 		for _, j := range cards {
-			card := lifted(ui.Row().Key("job:"+j.key).Style(style.Padding(12, 14, 12, 12), style.Gap(12), style.Radius(16), style.Align(style.Center), style.Width(style.Fill), style.Background(cardColor(t))).Label(j.title), t).
-				Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 24, Scale: 0.96},
-					Exit: &ui.Motion{Scale: 0.96}, ExitDuration: motionQuick})
-			hover := card.Hovered()
+			card := lifted(ui.Row().Key("job:"+j.key).Style(style.Padding(12, 14, 12, 12), style.Gap(12), style.Radius(16), style.Align(style.Center), style.Width(style.Fill), style.Background(cardColor(t))).Label(j.title), t)
+			hover := hovered(card)
 			if j.open != nil {
 				card.Style(style.Cursor(style.CursorPointer))
 				card.OnClick(func() {
 					a.later(j.open)
+					touch()
 				})
 			}
 			card.Children(func() {
@@ -237,6 +241,7 @@ func (a *app) jobsView() {
 				if end != nil && (hover || j.done) {
 					iconButton(iconClose, tip+" "+j.title, tip, 24, true).OnClick(func() {
 						a.later(end)
+						touch()
 					})
 				}
 			})
@@ -363,15 +368,13 @@ func (a *app) copying(name string) (done func()) {
 func toastLook() {
 	c := ui.Current()
 	t := c.Theme()
-	ui.ToastViewportBase(func(viewport ui.Element, toasts []ui.Toast) {
-		viewport.Style(style.Padding(0, 16, 22)).Style(style.Align(style.Center)).Style(style.Gap(8))
-		for _, one := range toasts {
-			// TODO(mygo 1.0): ui.ToastBase is gone: ToastViewportBase's toast function gets each toast's ToastParts, and c.AddToast adds one
-			toast := ui.ToastBase(one)
-			lifted(toast.Root.Row().Style(style.Gap(10)).Style(style.Padding(7, 14, 7, 8)).Style(style.Radius(14)).Style(style.Align(style.Center)).Style(style.Background(cardColor(t))), t)
-			toast.Root.Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 10, Scale: 0.97},
-				Exit: &ui.Motion{Scale: 0.97}, ExitDuration: motionMedium})
-			toast.Root.Children(func() {
+	ui.ToastViewportBase(func(viewport ui.Element) {
+		viewport.Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, 16, 22), style.Align(style.Center), style.Gap(8))
+	}, func(toast ui.ToastParts) {
+		one := toast.Toast
+		{
+			lifted(toast.Root.Style(style.Direction(style.Horizontal), style.Gap(10), style.Padding(7, 14, 7, 8), style.Radius(14), style.Align(style.Center), style.Background(cardColor(t))), t)
+			{
 				tile := ui.Box().Style(style.Width(24), style.Height(24)).Style(style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true))
 				if one.Type == "error" {
 					tile.Style(style.Background(style.Palette.Danger.Alpha(0.14))).Children(func() { glyph(iconClose, 12, style.Palette.Danger) })
@@ -388,7 +391,7 @@ func toastLook() {
 						ui.Text(one.Action).Style(style.FontSize(textSmall), style.FontWeight(700), style.TextColor(style.Palette.Accent), style.NoWrap(true))
 					})
 				}
-			})
+			}
 		}
 	})
 }

@@ -191,7 +191,7 @@ func (a *app) tasksHead(all []taskItem) {
 	// What is at its end stands level with the day's name, as in the draft
 	// (0.114): under it the strip of figures takes the page's width.
 	var under func() // the strip of figures, under the whole head (0.114)
-	head := line(c.Key("tasks-head")).Style(style.MinHeight(64)).Style(style.Padding(16, 0, 12)).Style(style.Gap(10)).Style(style.Align(style.Start)).Style(style.NoShrink(true)).Style(style.Width(style.Fill)).DragWindow()
+	head := line().Key("tasks-head").Style(style.MinHeight(64)).Style(style.Padding(16, 0, 12)).Style(style.Gap(10)).Style(style.Align(style.Start)).Style(style.NoShrink(true)).Style(style.Width(style.Fill)).DragWindow()
 	if narrowLayout {
 		head.Style(style.Align(style.Stretch)).Style(style.MinHeight(0)).Style(style.Padding(2, 0, 8))
 	}
@@ -394,11 +394,13 @@ func (a *app) tasksAdd(now time.Time) {
 				pill(tl.prio.Label(), style.Palette.Background, taskPriorityColor(t, tl.prio))
 			}
 		}
-		if in.Submitted() && strings.TrimSpace(a.tasks.add) != "" {
-			line := a.tasks.add
-			a.tasks.add = ""
-			a.later(func() { a.addTask(line, day) })
-		}
+		fieldEnds(in, nil, func() {
+			if strings.TrimSpace(a.tasks.add) != "" {
+				line := a.tasks.add
+				a.tasks.add = ""
+				a.addTask(line, day)
+			}
+		}, nil)
 	})
 }
 

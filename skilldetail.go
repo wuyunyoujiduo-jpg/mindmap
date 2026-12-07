@@ -99,13 +99,17 @@ func (a *app) skillDetail(e *skills.Entry) {
 						a.plat.ShowInFolder(e.Dir)
 					})
 				}
-				if mark, ok := skillMarkOffer(e); ok && textKey(mark, mark+" "+e.Name, "").Clicked() {
-					a.later(func() { a.skillMarkOwn(e, e.Scope != skills.Bundled) })
+				if mark, ok := skillMarkOffer(e); ok {
+					textKey(mark, mark+" "+e.Name, "").OnClick(func() {
+						a.later(func() { a.skillMarkOwn(e, e.Scope != skills.Bundled) })
+					})
 				}
 				if e.Scope == skills.Plugin {
-					if tl, ok := r.Tool(firstTool(e)); ok && textKey("复制成自己的", "复制成自己的", "复制到 MyMind，作为全局技能链接到 "+tl.Name).Clicked() {
-						a.later(func() {
-							a.skillDo("已复制成自己的 "+e.Name, func() (skills.Undo, error) { return skills.CopyOwn(env, e, tl) })
+					if tl, ok := r.Tool(firstTool(e)); ok {
+						textKey("复制成自己的", "复制成自己的", "复制到 MyMind，作为全局技能链接到 "+tl.Name).OnClick(func() {
+							a.later(func() {
+								a.skillDo("已复制成自己的 "+e.Name, func() (skills.Undo, error) { return skills.CopyOwn(env, e, tl) })
+							})
 						})
 					}
 				}
@@ -341,12 +345,12 @@ func (a *app) skillCopies(e *skills.Entry) {
 					if !e.Stored || e.ReadOnly() || (cp != nil && cp.State != skills.Linked) {
 						return
 					}
-					on := cp != nil
-					was := on
-					// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-					// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-					ui.Switch(&on).Key("sw:" + tl.ID).Style(s.NoShrink(true)).Label("链接到 " + tl.Name)
-					if on != was {
+					was := cp != nil
+					on := ui.NewSignal(was)
+					ui.SwitchBase(on).Key("sw:" + tl.ID).Style(s.NoShrink(true)).Label("链接到 " + tl.Name).OnChange(func() {
+						if on.Peek() == was {
+							return
+						}
 						a.later(func() {
 							if was {
 								a.skillDo("已拿掉 "+tl.Name+" 里的链接，MyMind 里的还在", func() (skills.Undo, error) { return skills.Unlink(env, e, tl.ID) })
@@ -354,7 +358,7 @@ func (a *app) skillCopies(e *skills.Entry) {
 								a.skillDo("已链接到 "+tl.Name+"，新开的会话生效", func() (skills.Undo, error) { return skills.Link(env, e, tl) })
 							}
 						})
-					}
+					})
 				})
 			}
 		})

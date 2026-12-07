@@ -101,3 +101,15 @@ func areaFace(in ui.Element) ui.Element {
 	hoverLook(in)
 	return in.Style(style.Hover(style.BorderColor(style.Palette.Text.Alpha(0.24))), style.Focused(style.Background(cardColor(t)), style.BorderWidth(1.5), style.BorderColor(t.Accent)))
 }
+
+// hoverPaint follows the pointer over el for what el draws itself
+// (Draw): the function it returns tells whether the pointer is over el,
+// which is painted again as it comes and goes, and nothing made anew.
+func hoverPaint(el ui.Element) func() bool {
+	over := false
+	el.OnHover(func(in bool) {
+		over = in
+		el.Repaint()
+	})
+	return func() bool { return over }
+}

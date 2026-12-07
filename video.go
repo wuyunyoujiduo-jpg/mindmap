@@ -271,12 +271,11 @@ func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
 			})
 			pos, all := v.p.Position(), v.p.Duration()
 			ui.Text(videoTime(pos)).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true), style.NoShrink(true))
-			at := pos.Seconds()
-			// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep at in a *ui.Signal and pass it
-			ui.Slider(&at, 0, max(all.Seconds(), 0.001)).Key("video-seek").Label("播放位置").Style(style.Grow(1), style.Shrink(1), style.MinWidth(40)).OnChange(func() {
+			at := ui.NewSignal(pos.Seconds())
+			ui.Slider(at, 0, max(all.Seconds(), 0.001)).Key("video-seek").Label("播放位置").Style(style.Grow(1), style.Shrink(1), style.MinWidth(40)).OnChange(func() {
 				defer touch()
 				v.played = true // a drag is the user's: the picture is no more held
-				v.p.Seek(time.Duration(at * float64(time.Second)))
+				v.p.Seek(time.Duration(at.Peek() * float64(time.Second)))
 			})
 			ui.Text(videoTime(all)).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true), style.NoShrink(true))
 			word, tip := "静音", "关掉声音"
@@ -310,9 +309,11 @@ func (a *app) videoBigView() {
 	w, h := winSize(c)
 	shade := ui.Box().Key("video-big").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(style.RGBA(0, 0, 0, 0.82)), style.Align(style.Center), style.Justify(style.Center)).
 		Focusable().FocusRing(false).AutoFocus().Label("放大播放")
-	if shade.Clicked() || shade.Shortcut(0, ui.KeyEscape) || shade.OverlayShortcut(0, ui.KeyEscape) {
+	shut := func() {
 		a.videoBig = ""
+		touch()
 	}
+	shade.OnClick(shut).OnShortcut(0, ui.KeyEscape, shut).OverlayShortcut(0, ui.KeyEscape, shut)
 	shade.Children(func() {
 		ui.Column().Key("video-big-room").Style(style.Padding(16), style.Radius(14), style.Background(style.Palette.Background)).Children(func() {
 			a.videoPlayer(clip, min(w-120, 1280), min(h-160, 760), true)
@@ -429,8 +430,7 @@ func (a *app) grabbingForAI() bool {
 // window's frames while it shows.
 func (a *app) stepGrab() {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.WindowHidden() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
-	if len(a.grabs) == 0 || c.WindowHidden() {
+	if len(a.grabs) == 0 || c.WindowHidden().Peek() {
 		return
 	}
 	g := a.grabs[0]
@@ -488,7 +488,7 @@ func (a *app) stepGrab() {
 		g.shots.dur = g.p.Duration()
 		if vw, vh := g.p.Size(); vw > 0 && vh > 0 {
 			k := min(1, 512/float64(max(vw, vh)))
-			g.tt.SetSize(max(int(float64(vw)*k), 16), max(int(float64(vh)*k), 16))
+			g.tt.Resize(float32(max(int(float64(vw)*k), 16)), float32(max(int(float64(vh)*k), 16)))
 		}
 		if g.forAI {
 			for k := range grabShots {

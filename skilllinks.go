@@ -139,12 +139,9 @@ func (a *app) skillUses(e *skills.Entry) {
 				row.OnClick(func() {
 					a.later(func() { a.goToBacklink(b) })
 				})
+				row.Group()
 				row.Children(func() {
-					ink := s.Palette.Text
-					if row.Hovered() {
-						ink = s.Palette.Accent
-					}
-					ui.Text(title).Style(s.FontSize(textSmall), s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).PassThrough(true)
+					ui.Text(title).Style(s.FontSize(textSmall), s.TextColor(s.Palette.Text), s.GroupHover(s.TextColor(s.Palette.Accent)), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).PassThrough(true)
 					ui.Text(where).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.MaxWidth(130), s.NoShrink(true)).PassThrough(true)
 				})
 			}

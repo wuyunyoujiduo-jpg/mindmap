@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -22,14 +21,10 @@ import (
 // in: of the node, and of the note as it was read or last written, so
 // that a note changed elsewhere (undo, the AI) is read again.
 type noteDoc struct {
-	id, src string
-	doc     *richtext.Document
-	waiting bool // some of its pictures were still being read when it was made
-	// pressed, lastPress and lastCaret make a double click of two presses.
-	pressed   bool
-	lastPress time.Time
-	lastCaret int
-	caretPick // what a [[ before the caret offers (richOffers)
+	id, src   string
+	doc       *richtext.Document
+	waiting   bool // some of its pictures were still being read when it was made
+	caretPick      // what a [[ before the caret offers (richOffers)
 }
 
 // tableLine is a Markdown table's divider: the editor has no tables (it
@@ -45,11 +40,12 @@ func richNote(note string) bool { return !tableLine.MatchString(note) }
 func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder string) ui.Element {
 	c := ui.Current()
 	if !richNote(n.Note) {
-		note := n.Note
-		in := area(&note).Lines(4, 16).Label("备注内容").Placeholder(placeholder)
+		note := stableStr("note:"+place, n.Note)
+		in := areaOf(note, func(t *ui.TextAreaElement) { t.Lines(4, 16).Placeholder(placeholder) }).Label("备注内容")
 		in.OnChange(func() {
 			defer touch()
-			a.mutate("note:"+n.ID, func() { n.Note = note })
+			typed := typedText(note)
+			a.mutate("note:"+n.ID, func() { n.Note = typed })
 		})
 		return in
 	}
@@ -78,56 +74,49 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 			}, func() { a.saveNoteDoc(d, n) })
 		})
 	}
-	ed := richtext.Editor(c.Key(place+"-rich"), d.doc, richtext.EditorOptions{
-		Label: "备注内容", Placeholder: placeholder, Font: ui.Font{Size: size},
+	ed := richtext.Editor(d.doc, richtext.EditorOptions{
+		Label: "备注内容", Placeholder: placeholder, FontSize: size,
 		// A link of the note goes where the app's links go: to a topic, a
 		// map, a clip, as to a page of the web.
 		OnLink: func(url string) { a.later(func() { a.openLink(url) }) },
 		OnKey:  func(k ui.Key, m ui.Modifiers) bool { return d.key(k, m, take) },
-	}).Style(s.Overflow(s.Clip)).Style(s.Height(noteHeight(d.doc.Text(), size)))
+		OnChange: func() {
+			a.saveNoteDoc(d, n)
+			touch()
+		},
+	}).Key(place + "-rich").Style(s.Overflow(s.Clip)).Style(s.Height(noteHeight(d.doc.Text(), size)))
 	// In the app's look, as area: a pale shade, white with the accent's
 	// line and halo while written in.
 	th := c.Theme()
 	ed.Style(s.Radius(radiusRow + 2)).Style(easeLook)
 	fieldFace(ed, th)
-	if ed.Focused() {
-		focusHalo(ed.Style(s.Background(cardColor(th))), th)
-	}
+	ed.Style(s.FocusWithin(s.Background(cardColor(th)), s.BorderWidth(1.5), s.BorderColor(th.Accent)))
 	// A picture file dropped on the note goes into it.
-	for _, f := range ed.DroppedFiles() {
-		if isImageFile(f) {
-			if data, err := os.ReadFile(f); err == nil {
-				a.insertNotePicture(place, n, data, strings.ToLower(filepath.Ext(f)))
-			}
-		}
-	}
-	ed.OnChange(func() {
-		defer touch()
-		a.saveNoteDoc(d, n)
-	})
-	d.focused = ed.Focused()
-	if r, ok := d.doc.CaretRect(); ok && d.focused && d.offerOf != "" {
-		a.offerList(place, &d.caretPick, func(list ui.Element) ui.Element {
-			return list.AttachTo(ed, s.AnchorTopLeft, s.AnchorTopLeft).Style(s.Left(r.X)).Style(s.Top(r.Y + r.H + 6))
-		}, take)
-	}
-	// A double click on a picture (the caret by it) shows it large.
-	// The editor takes the pointer itself (no click comes): a second press
-	// soon after the first, by the same place, is the double click.
-	if pressed := ed.Pressed(); pressed != d.pressed {
-		d.pressed = pressed
-		if pressed {
-			_, caret := d.doc.Selection()
-			now := a.now()
-			// Near the first: a double click selects a word, the caret moving.
-			if now.Sub(d.lastPress) < 400*time.Millisecond && max(caret-d.lastCaret, d.lastCaret-caret) <= 2 {
-				if img := pictureAtCaret(d.doc); img != nil {
-					a.notePic, a.lightbox = img, "note:"+n.ID
+	ed.OnFileDrop(func(files []string) {
+		for _, f := range files {
+			if isImageFile(f) {
+				if data, err := os.ReadFile(f); err == nil {
+					a.insertNotePicture(place, n, data, strings.ToLower(filepath.Ext(f)))
 				}
 			}
-			d.lastPress, d.lastCaret = now, caret
 		}
+		touch()
+	})
+	d.focused = keepFocus(ed, "note:"+place)
+	if d.focused && d.offerOf != "" {
+		// Under the note: MyGo 1.0 places a panel by an element, and the
+		// editor holds no element at its caret.
+		a.offerList(place, &d.caretPick, ed, ui.Placement{Offset: 6}, take)
 	}
+	// A double click on a picture (the caret by it, put there by the
+	// first click) shows it large.
+	ed.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Clicks == 2 {
+			if img := pictureAtCaret(d.doc); img != nil {
+				a.notePic, a.lightbox = img, "note:"+n.ID
+			}
+		}
+	})
 	return ed
 }
 
@@ -186,7 +175,8 @@ func (a *app) notePictureButton(place string, n *model.Node) {
 	if !richNote(n.Note) || strings.TrimSpace(n.Note) == "" {
 		return
 	}
-	if ghostButton("插入图片", "插入剪贴板里的图片；没有就选择图片文件。也可以把图片文件拖进备注").Clicked() {
+	ghostButton("插入图片", "插入剪贴板里的图片；没有就选择图片文件。也可以把图片文件拖进备注").OnClick(func() {
+		defer touch()
 		if data := a.plat.ClipboardImage(); len(data) > 0 {
 			a.insertNotePicture(place, n, data, ".png")
 			return
@@ -200,8 +190,9 @@ func (a *app) notePictureButton(place string, n *model.Node) {
 			if data, err := os.ReadFile(path); err == nil {
 				a.insertNotePicture(place, node, data, strings.ToLower(filepath.Ext(path)))
 			}
+			touch()
 		})
-	}
+	})
 }
 
 // A note's picture is written as Markdown's image, of the file in the

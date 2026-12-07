@@ -62,3 +62,54 @@ func pointedAt(el ui.Element) *pointer {
 	})
 	return pt
 }
+
+// fieldOf is the bridge's state of the field in, made by textInput or the
+// like: its element, whether it has the focus, and, when it has, its
+// selection as the view was made anew. Nil for another element.
+func fieldOf(in ui.Element) *fieldState {
+	id := in.ID()
+	for _, st := range fields {
+		switch el := st.el.(type) {
+		case *ui.TextInputElement:
+			if el.ID() == id {
+				return st
+			}
+		case *ui.TextAreaElement:
+			if el.ID() == id {
+				return st
+			}
+		}
+	}
+	return nil
+}
+
+// fieldSelection is the selection of the field in, as runes from start
+// to end: as it was before the view was made anew, while the new field
+// is given it back.
+func fieldSelection(in ui.Element) (int, int) {
+	st := fieldOf(in)
+	switch {
+	case st == nil:
+		return 0, 0
+	case st.focused:
+		return st.from, st.to
+	case st.el.Valid():
+		return st.el.TextSelection()
+	}
+	return 0, 0
+}
+
+// setTextRanges gives the field in its ranges of text in a look of their
+// own (TextRanges, of the field's own type).
+func setTextRanges(in ui.Element, rs []ui.TextRange) {
+	st := fieldOf(in)
+	if st == nil {
+		return
+	}
+	switch el := st.el.(type) {
+	case *ui.TextInputElement:
+		el.TextRanges(rs)
+	case *ui.TextAreaElement:
+		el.TextRanges(rs)
+	}
+}

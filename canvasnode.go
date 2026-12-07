@@ -235,27 +235,33 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 			// of the node.
 			// The ground reaches past the title by its padding (the margins
 			// pull it back), so the text keeps the title's whole width.
-			in := textAreaBase(&a.editText).
-				Placeholder("新主题").Key("edit").Style(style.FontSize(size), style.FontWeight(style.Weight(fontWeight(n, depth))), style.Font(drawnFont(a.doc.Style.Font)), style.Width((tw+6)*z), style.Height((th+4)*z), style.Background(style.Palette.
+			ta := textAreaBase(&a.editText).Placeholder("新主题")
+			// A picture pasted, not text, goes on the node, as on the canvas.
+			ta.OnPaste(func(text string) bool { return text == "" && a.pasteImage() })
+			// The node makes room for an input method's text, as its
+			// composing begins and ends (no view is made anew while it
+			// composes: the room comes as it ends).
+			ui.Effect(func() {
+				if c := ta.Composing(); c != a.editComposing {
+					a.editComposing = c
+					touch()
+				}
+			})
+			in := ta.Key("edit").Style(style.FontSize(size), style.FontWeight(style.Weight(fontWeight(n, depth))), style.Font(drawnFont(a.doc.Style.Font)), style.Width((tw+6)*z), style.Height((th+4)*z), style.Background(style.Palette.
 				Background), style.TextColor(style.Palette.
 				Text), style.Radius(4*z), style.Margin(-2*z, -3*z), style.Padding(2*z, 3*z)).AutoFocus()
-
-			if c := in.Composing(); c != a.editComposing {
-				a.editComposing = c // the node makes room, from the next frame
-			}
-			// A picture pasted, not text, goes on the node, as on the canvas.
-			in.OnPaste(func(text string) bool { return text == "" && a.pasteImage() })
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			in.HandleInput(func(ev ui.InputEvent) bool {
-				if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyTab && ev.Mods == 0 && a.editing == n.ID {
+			id := n.ID
+			in.OnKey(func(ev ui.KeyEvent) bool {
+				defer touch()
+				if ev.Key == ui.KeyTab && ev.Mods == 0 && a.editing == id {
 					// A #word begun: Tab makes it the first tag offered.
-					if part, tag, ok := a.titleTagTab("canvas:"+n.ID, a.editText); ok {
+					if part, tag, ok := a.titleTagTab("canvas:"+id, a.editText); ok {
 						a.takeTitleTag(n, part, tag)
 						return true
 					}
 					return false
 				}
-				if ev.Kind != ui.InputKeyDown || ev.Key != ui.KeyEnter || ev.Mods&^ui.Shift != 0 || a.editing != n.ID {
+				if ev.Key != ui.KeyEnter || ev.Mods&^ui.Shift != 0 || a.editing != id {
 					return false
 				}
 				a.commitEdit()
@@ -265,34 +271,43 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 			// tag, a click or Tab making it one; not chosen, it stays words of
 			// the title. Every #word a tag was a rule the user could not see,
 			// nor say no to (0.98.1).
-			offering := a.tagOfferShown("canvas:"+n.ID, a.editText) // as the frame began: Escape below puts it away
+			offering := a.tagOfferShown("canvas:"+n.ID, a.editText) // as the view was made: Escape below puts it away
 			a.titleTagOffer(in, "canvas:"+n.ID, a.editText, func(part, tag string) { a.takeTitleTag(n, part, tag) })
 			if strings.ContainsAny(a.editText, "\r\n\t") { // pasted lines join
 				a.editText = strings.Join(strings.Fields(strings.ReplaceAll(a.editText, "\r", "\n")), " ")
 			}
-			in.OnChange(func() {
+			ta.OnChange(func() {
 				defer touch()
 				a.reveal = true // the node grows as it is typed in: keep it in view
 			})
-			if in.Shortcut(0, ui.KeyEscape) {
+			in.OnShortcut(0, ui.KeyEscape, func() {
+				defer touch()
 				if offering {
 					// The offer of a tag put away, the edit going on: its hint
 					// says Esc 收起, and Esc ended the edit, the words lost.
-					a.dismissTagOffer("canvas:"+n.ID, a.editText)
+					a.dismissTagOffer("canvas:"+id, a.editText)
 				} else {
 					a.cancelEdit()
 				}
-			} else if in.Focused() {
-				if !a.editFocus {
+			})
+			gen := redraw.Peek()
+			in.OnFocus(func(focused bool) {
+				if redraw.Peek() != gen {
+					return // the field left as the view was made anew
+				}
+				switch {
+				case focused && !a.editFocus:
 					// The caret at the end: a selection replaced by an input
 					// method's text puts its candidates at the screen's corner.
 					n := utf8.RuneCountInString(a.editText)
-					in.SetTextSelection(n, n)
+					ta.SetTextSelection(n, n)
+					a.editFocus = true
+				case focused:
+				case a.editFocus && a.editing == id:
+					a.commitEdit() // the focus went elsewhere
+					touch()
 				}
-				a.editFocus = true
-			} else if a.editFocus {
-				a.commitEdit() // the focus went elsewhere
-			}
+			})
 			// Its tags show as it is edited, where they stand, each taken
 			// off by a click: they went with the title, and could not be seen
 			// nor changed while it was written.
@@ -391,18 +406,17 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 			// One link opens; several are listed. Their names are worked
 			// out under the pointer only, as each looks up a clip or a map.
 			mark := ui.Box().Key("links").Style(style.Cursor(style.CursorPointer)).Label("打开链接")
-			if mark.Hovered() {
+			mark.Tooltip(func() string {
 				var tips []string
 				for _, l := range links {
 					_, label := a.linkLabel(l)
 					tips = append(tips, label)
 				}
 				if len(links) == 1 {
-					mark.Tooltip("点击打开：" + tips[0])
-				} else {
-					mark.Tooltip(fmt.Sprintf("%d 个链接：%s", len(links), strings.Join(tips, "、")))
+					return "点击打开：" + tips[0]
 				}
-			}
+				return fmt.Sprintf("%d 个链接：%s", len(links), strings.Join(tips, "、"))
+			})
 			if len(links) == 1 {
 				mark.OnClick(func() {
 					link := links[0]
@@ -582,9 +596,11 @@ func (a *app) nodeMenu(m *ui.Menu, n *model.Node, depth int) {
 				defer touch()
 				a.lightbox = n.ID
 			})
-			if img := n.Image; m.Item("复制图片").Chosen() {
+			img := n.Image
+			m.Item("复制图片").OnClick(func() {
+				defer touch()
 				a.copyImage(img)
-			}
+			})
 			m.Item("删除图片").OnClick(func() {
 				defer touch()
 				a.later(func() { a.removeImage(n) })

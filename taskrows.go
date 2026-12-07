@@ -111,7 +111,6 @@ func (a *app) doneRow(it taskItem) { a.taskRowAs(it, false, !it.done()) }
 // to tick it off, to the left to put it on tomorrow or delete it, each
 // said with its 撤销.
 func (a *app) taskRowAs(it taskItem, overdue, once bool) {
-	c := ui.Current()
 	if !narrowLayout || once {
 		a.taskRowBody(it, overdue, once)
 		return

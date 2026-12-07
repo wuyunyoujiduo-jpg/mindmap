@@ -89,29 +89,37 @@ func (a *app) sheetTab(d *model.Document) {
 	}
 	if a.renamingSheet == d.ID {
 		tab.Children(func() {
-			in := textInputBase(&a.sheetTitle).Key("rename").Style(s.Width(120)).AutoFocus()
-			switch {
-			case in.Shortcut(0, ui.KeyEscape):
-				a.renamingSheet = ""
-			case in.Submitted():
-				a.renameSheet(d.ID, a.sheetTitle)
-				a.renamingSheet = ""
-			case in.PressedOutside():
-				a.renameSheet(d.ID, a.sheetTitle)
-				a.renamingSheet = ""
+			id := d.ID
+			done := func() {
+				if a.renamingSheet == id {
+					a.renameSheet(id, a.sheetTitle)
+					a.renamingSheet = ""
+				}
+				touch()
 			}
+			in := textInputBase(&a.sheetTitle).OnSubmit(done).Key("rename").Style(s.Width(120)).AutoFocus()
+			in.OnShortcut(0, ui.KeyEscape, func() {
+				a.renamingSheet = ""
+				touch()
+			})
+			in.OnPressOutside(done)
 		})
 		return
 	}
-	if tab.Pressed() && !active {
-		a.showSheet(d.ID)
-	}
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	if tab.DoubleClicked() {
-		a.renamingSheet, a.sheetTitle = d.ID, d.Name()
-	}
 	_, i := a.file.Sheet(d.ID)
 	id := d.ID
+	tab.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind != ui.PointerPress || ev.Button != 0 {
+			return
+		}
+		if !active {
+			a.showSheet(id)
+		}
+		if ev.Clicks == 2 {
+			a.renamingSheet, a.sheetTitle = id, a.sheetName(id)
+		}
+		touch()
+	})
 	if !narrowLayout {
 		// A phone's finger held on a tab drags whatever drags before it
 		// opens a menu: there the menu (and its 左移, 右移) is the way.
@@ -165,22 +173,33 @@ type sheetDrag struct{ id string }
 // so beforehand; the tab dragged is faint where it was, and the move is
 // said with its 撤销.
 func (a *app) sheetTabDrag(tab ui.Element, accent s.Color, id string, at int) {
-	tab.Drag(sheetDrag{id})
-	if tab.Dragging() {
-		tab.Style(ui.LiveOpacity(0.4))
-	}
-	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	if d, over := ui.DragOver[sheetDrag](tab); over && d.id != id {
-		if _, from := a.file.Sheet(d.id); from > at {
-			tab.Style(s.Shadow(s.BoxShadow{X: 2, Y: 0, Blur: 0, Spread: 0, Color: accent, Inset: true})) // goes before it
-		} else {
-			tab.Style(s.Shadow(s.BoxShadow{X: -2, Y: 0, Blur: 0, Spread: 0, Color: accent, Inset: true})) // goes after it
+	dragged := ui.NewSignal(false)
+	tab.Drag(sheetDrag{id}).OnDragging(dragged.Set)
+	tab.Style(ui.LiveOpacity(func() float32 {
+		if dragged.Get() {
+			return 0.4
 		}
-	}
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	if d, ok := ui.Drop[sheetDrag](tab); ok && d.id != id {
-		a.later(func() { a.dropSheet(d.id, id) })
-	}
+		return 1
+	}))
+	line := ui.NewSignal(s.BoxShadow{})
+	tab.Style(s.Shadow(func() s.BoxShadow { return line.Get() }))
+	tab.OnDragOver(func(d sheetDrag, over bool) {
+		switch _, from := a.file.Sheet(d.id); {
+		case !over || d.id == id:
+			line.Set(s.BoxShadow{})
+		case from > at:
+			line.Set(s.BoxShadow{X: 2, Color: accent, Inset: true}) // goes before it
+		default:
+			line.Set(s.BoxShadow{X: -2, Color: accent, Inset: true}) // goes after it
+		}
+	})
+	tab.OnDrop(func(d sheetDrag, _ ui.Point) {
+		line.Set(s.BoxShadow{})
+		if d.id != id {
+			a.dropSheet(d.id, id)
+			touch()
+		}
+	})
 }
 
 // dropSheet puts the canvas dragged in the place of the one it was let go

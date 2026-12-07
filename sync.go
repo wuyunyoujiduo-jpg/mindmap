@@ -529,20 +529,16 @@ func (a *app) syncSettings() {
 			ui.Link("新建仓库", "").Style(s.FontSize(textSmall)).OnClick(func() {
 				a.plat.OpenURL("https://github.com/new")
 			})
-			in := textInput(&a.syncDrafts[0]).Placeholder("用户名/仓库名").Key("sync-repo").Label("同步仓库").Style(s.Width(240))
-			if in.Submitted() || in.PressedOutside() {
-				saveDrafts()
-			}
+			textInput(&a.syncDrafts[0]).Placeholder("用户名/仓库名").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-repo").Label("同步仓库").Style(s.Width(240)).
+				OnPressOutside(func() { saveDrafts(); touch() })
 		})
 		setLine()
 		setRowSays("授权令牌", "只存在这台电脑上", syncTokenWrong(a.syncDrafts[1]), func() {
 			ui.Link("创建令牌", "").Style(s.FontSize(textSmall)).OnClick(func() {
 				a.plat.OpenURL("https://github.com/settings/personal-access-tokens/new")
 			})
-			in := textInput(&a.syncDrafts[1]).Password(true).Placeholder("github_pat_…").Key("sync-token").Label("同步令牌").Style(s.Width(240))
-			if in.Submitted() || in.PressedOutside() {
-				saveDrafts()
-			}
+			textInput(&a.syncDrafts[1]).Password(true).Placeholder("github_pat_…").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-token").Label("同步令牌").Style(s.Width(240)).
+				OnPressOutside(func() { saveDrafts(); touch() })
 		})
 	})
 	rowsField("同步", "", func() {

@@ -560,11 +560,13 @@ func (a *app) canvasArea() {
 		if exporting {
 			view = ui.Rect{} // all of it
 		}
+		pan := canvasPan.Peek() // the middle being dragged: where the topics show (livePose)
+		ox, oy := rect.X+cam.X+pan.X, rect.Y+cam.Y+pan.Y
 		lines := func() {
-			a.drawBoundaries(p, r, shown, rect.X+cam.X, rect.Y+cam.Y, z, color)
-			drawEdges(p, r, a.drawnStructure(), rect.X+cam.X, rect.Y+cam.Y, z, lk.line, view, color) // the lines in their branch's color
-			a.drawSummaries(p, r, shown, rect.X+cam.X, rect.Y+cam.Y, z, color)
-			a.drawRelations(p, r, rect.X+cam.X, rect.Y+cam.Y, z, relations)
+			a.drawBoundaries(p, r, shown, ox, oy, z, color)
+			drawEdges(p, r, a.drawnStructure(), ox, oy, z, lk.line, view, color) // the lines in their branch's color
+			a.drawSummaries(p, r, shown, ox, oy, z, color)
+			a.drawRelations(p, r, ox, oy, z, relations)
 		}
 		if s := a.layerS; s != 0 { // a pinch: the lines drawn as they were, scaled with the topics
 			drawn := lines

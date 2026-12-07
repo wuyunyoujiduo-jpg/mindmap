@@ -254,9 +254,10 @@ func (a *app) canvasPanel() {
 			names[i] = f.name
 		}
 		ui.Field("全局字体", func() {
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep font in a *ui.Signal and pass it
-			ui.Select(&font, names).Label("全局字体").OnChange(func() {
+			fontS := ui.NewSignal(font)
+			ui.Select(fontS, names).Label("全局字体").OnChange(func() {
 				defer touch()
+				font = fontS.Peek()
 				for _, f := range offered {
 					if f.name == font {
 						family := f.family
@@ -275,9 +276,10 @@ func (a *app) canvasPanel() {
 			}
 		}
 		ui.Field("分支线粗细", func() {
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep line in a *ui.Signal and pass it
-			ui.Select(&line, lineNames).Label("分支线粗细").OnChange(func() {
+			lineS := ui.NewSignal(line)
+			ui.Select(lineS, lineNames).Label("分支线粗细").OnChange(func() {
 				defer touch()
+				line = lineS.Peek()
 				for _, w := range lines {
 					if w.name == line {
 						id := w.id
@@ -299,9 +301,7 @@ func (a *app) canvasPanel() {
 		})
 		row.Children(func() {
 			ui.Text("彩虹分支").Style(mygostyle.Grow(1))
-			// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep rainbow in a *ui.Signal and pass it
-			// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-			ui.Switch(&rainbow).Label("彩虹分支开关").OnChange(func() {
+			ui.SwitchBase(ui.NewSignal(rainbow)).Label("彩虹分支开关").OnChange(func() {
 				defer touch()
 				toggle()
 			})
@@ -401,9 +401,10 @@ func (a *app) nodeStylePanel() {
 				if value != "" {
 					col = mygostyle.Hex(value)
 				}
-				// TODO(mygo 1.0): ui.ColorWell takes a signal in 1.0, not a pointer: keep col in a *ui.Signal and pass it
-				ui.ColorWell(&col).Label(label).OnChange(func() {
+				colS := ui.NewSignal(col)
+				ui.ColorWell(colS).Label(label).OnChange(func() {
 					defer touch()
+					col = colS.Peek()
 					hex := hexOf(col)
 					a.setNodeStyle(n, key, func(s *model.NodeStyle) { set(s, hex) })
 				})
@@ -419,9 +420,10 @@ func (a *app) nodeStylePanel() {
 			bw := float64(max(st.BorderWidth, 1))
 			ui.Row().Style(mygostyle.Gap(8), mygostyle.Align(mygostyle.Center)).Children(func() {
 				ui.Text("边框粗细").Style(mygostyle.Grow(1))
-				// TODO(mygo 1.0): ui.Stepper takes a signal in 1.0, not a pointer: keep bw in a *ui.Signal and pass it
-				ui.Stepper(&bw, 1, 6, 1).Label("边框粗细").OnChange(func() {
+				bwS := ui.NewSignal(bw)
+				ui.Stepper(bwS, 1, 6, 1).Label("边框粗细").OnChange(func() {
 					defer touch()
+					bw = bwS.Peek()
 					a.setNodeStyle(n, "border-width", func(s *model.NodeStyle) { s.BorderWidth = float32(bw) })
 				})
 				ui.Textf("%.0f px", bw).Style(mygostyle.FontSize(12), mygostyle.TextColor(mygostyle.Palette.TextMuted))
@@ -440,9 +442,10 @@ func (a *app) nodeStylePanel() {
 				})
 				return
 			}
-			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep width in a *ui.Signal and pass it
-			ui.NumberInput(&width, 40, 600, 10).Key(n.ID).Label("宽度").Style(mygostyle.Width(120)).OnChange(func() {
+			widthS := ui.NewSignal(width)
+			ui.NumberInput(widthS, 40, 600, 10).Key(n.ID).Label("宽度").Style(mygostyle.Width(120)).OnChange(func() {
 				defer touch()
+				width = widthS.Peek()
 				a.setNodeStyle(n, "width", func(s *model.NodeStyle) { s.Width = float32(width) })
 			})
 			button("适应").OnClick(func() {
@@ -459,9 +462,10 @@ func (a *app) nodeStylePanel() {
 		}
 		ui.Row().Style(mygostyle.Gap(8), mygostyle.Align(mygostyle.Center)).Children(func() {
 			ui.Text("字号").Style(mygostyle.Grow(1))
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep size in a *ui.Signal and pass it
-			ui.Select(&size, sizes).Label("字号").Style(mygostyle.Width(100)).OnChange(func() {
+			sizeS := ui.NewSignal(size)
+			ui.Select(sizeS, sizes).Label("字号").Style(mygostyle.Width(100)).OnChange(func() {
 				defer touch()
+				size = sizeS.Peek()
 				v, _ := strconv.ParseFloat(size, 32)
 				a.setNodeStyle(n, "font-size", func(s *model.NodeStyle) { s.FontSize = float32(v) })
 			})
@@ -469,13 +473,14 @@ func (a *app) nodeStylePanel() {
 		ui.Row().Style(mygostyle.Gap(4)).Children(func() {
 			toggle := func(label, key string, on bool, set func(s *model.NodeStyle, on bool)) {
 				v := on
-				// TODO(mygo 1.0): ui.Toggle takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-				tg := ui.Toggle(&v, label).Key(key).Style(mygostyle.Grow(1))
+				vS := ui.NewSignal(v)
+				tg := ui.Toggle(vS, label).Key(key).Style(mygostyle.Grow(1))
 				if key == "bold" {
 					tg.Style(mygostyle.FontWeight(mygostyle.Bold))
 				}
 				tg.OnChange(func() {
 					defer touch()
+					v = vS.Peek()
 					a.setNodeStyle(n, key, func(s *model.NodeStyle) { set(s, v) })
 				})
 			}
@@ -516,7 +521,6 @@ func drawShapeIcon(p *ui.Painter, r ui.Rect, sh model.Shape, col mygostyle.Color
 	case model.ShapeNone:
 		p.StrokeDashed(box, col, 3, 1)
 	}
-	label := ui.Span{Text: sh.Label(), Style: mygostyle.Of(mygostyle.FontSize(10), mygostyle.TextColor(col))}
-	w, _ := p.MeasureText(0, label)
-	p.RichText(r.X+(r.W-w)/2, box.Y+box.H+3, 0, label)
+	label := p.ShapeText(sh.Label(), mygostyle.FontSize(10), 0)
+	p.Text(label, r.X+(r.W-label.Width)/2, box.Y+box.H+3, col)
 }

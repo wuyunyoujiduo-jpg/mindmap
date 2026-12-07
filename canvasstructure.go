@@ -56,8 +56,7 @@ func (a *app) structurePicker(room float32) {
 		}
 		chevron(style.Palette.TextMuted)
 	})
-	// TODO(mygo 1.0): ui.Popover takes a signal in 1.0, not a pointer: keep a.structureOpen in a *ui.Signal and pass it
-	ui.Popover(btn, &a.structureOpen, func() {
+	ui.Popover(btn, bind(&a.structureOpen), func(ui.Element) {
 		sectionHeader("结构").Style(style.Margin(4, 6, 2))
 		ui.Box().Style(style.Columns(style.Repeat(3, style.Fr(1))), style.Gap(8), style.Padding(4)).Children(func() {
 			for _, st := range model.Structures {
@@ -69,6 +68,7 @@ func (a *app) structurePicker(room float32) {
 					card.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 				}
 				card.OnClick(func() {
+					defer touch()
 					a.structureOpen = false
 					a.setStructure(st)
 				})
@@ -108,10 +108,12 @@ func (a *app) structurePicker(room float32) {
 		})
 		ui.Row().Style(style.Gap(4)).Style(style.Padding(6, 4, 2)).Children(func() {
 			ghostButton("画布", "分支线、字体、背景等更多画布设置").OnClick(func() {
+				defer touch()
 				a.structureOpen = false
 				a.panelOn(tabCanvas)
 			})
 			ghostButton("演说", "演说模式的幻灯片和讲稿").OnClick(func() {
+				defer touch()
 				a.structureOpen = false
 				a.panelOn(tabPresent)
 			})

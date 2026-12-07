@@ -140,17 +140,17 @@ func inlineSpans(text string, size float32, color, accent, codeBg style.Color, b
 		if s == "" {
 			return
 		}
-		sp := ui.Span{Text: s, Style: style.Of(style.FontSize(size), style.TextColor(color), style.Italic(st.italic), style.Strikethrough(st.strike))}
+		look := style.Of(style.FontSize(size), style.TextColor(color), style.Italic(st.italic), style.Strikethrough(st.strike))
 		if st.bold {
-			sp.Weight = 700
+			look = style.Of(look, style.FontWeight(700))
 		}
 		if st.code {
-			sp.Font, sp.Size, sp.Background = "monospace", size-1, codeBg
+			look = style.Of(look, style.Font("monospace"), style.FontSize(size-1), style.Background(codeBg))
 		}
 		if st.link {
-			sp.Color, sp.Underline = accent, true
+			look = style.Of(look, style.TextColor(accent), style.Underline(true))
 		}
-		spans = append(spans, sp)
+		spans = append(spans, ui.Span{Text: s, Style: look})
 	}
 	last := 0
 	for _, m := range mdInline.FindAllStringIndex(text, -1) {
@@ -209,47 +209,45 @@ func markdownIn(src string, size float32, col mdColors) {
 	}
 	ui.Column().Style(style.Gap(6*u), style.Width(style.Fill)).Children(func() {
 		for i, b := range parseMarkdown(src) {
-			c := c.Key(i)
 			switch b.kind {
 			case "h":
 				hs := size + max(0, float32(4-b.level))*u
-				line(c, b.text, hs, col.text, true).Style(style.Margin(4*u, 0, 0))
+				line(b.text, hs, col.text, true).Key(i).Style(style.Margin(4*u, 0, 0))
 			case "li", "ol":
 				mark := "•"
 				if b.kind == "ol" {
 					mark = b.mark
 				}
-				ui.Row(c).Style(style.Gap(6*u), style.Padding(0, 0, 0, float32(b.level)*14*u)).Children(func() {
-					ui.Text(c, mark).Style(style.FontSize(size), style.TextColor(col.muted), style.NoShrink(true))
-					line(c, b.text, size, col.text, false).Style(style.Grow(1))
+				ui.Row().Key(i).Style(style.Gap(6*u), style.Padding(0, 0, 0, float32(b.level)*14*u)).Children(func() {
+					ui.Text(mark).Style(style.FontSize(size), style.TextColor(col.muted), style.NoShrink(true))
+					line(b.text, size, col.text, false).Style(style.Grow(1))
 				})
 			case "quote":
-				ui.Box(c).Style(style.Padding(2*u, 0, 2*u, 10*u), style.BorderColor(col.line), style.Width(style.Fill), style.BorderWidth(0, 0, 0, 3*u)).Children(func() {
-					line(c, b.text, size, col.muted, false)
+				ui.Box().Key(i).Style(style.Padding(2*u, 0, 2*u, 10*u), style.BorderColor(col.line), style.Width(style.Fill), style.BorderWidth(0, 0, 0, 3*u)).Children(func() {
+					line(b.text, size, col.muted, false)
 				})
 			case "code":
-				ui.Box(c).Style(style.Padding(8*u, 10*u), style.Radius(6*u), style.Background(col.code), style.Width(style.Fill)).Children(func() {
-					// TODO(mygo 1.0): ui.RichText(func() { … }) is made of the elements inside it in 1.0: give runs as data with ui.Spans(spans)
-					ui.RichText(c, highlight(b.text, b.mark, size-1, t)...).Style(style.Font("monospace"), style.Wrap(true)).Selectable()
+				ui.Box().Key(i).Style(style.Padding(8*u, 10*u), style.Radius(6*u), style.Background(col.code), style.Width(style.Fill)).Children(func() {
+					ui.Spans(highlight(b.text, b.mark, size-1, t)).Style(style.Font("monospace"), style.Wrap(true)).Selectable()
 				})
 			case "hr":
-				ui.Divider(c)
+				ui.Divider().Key(i)
 			case "table":
-				ui.Column(c).Style(style.Radius(6*u), style.BorderWidth(1), style.BorderColor(col.line), style.Width(style.Fill)).Children(func() {
+				ui.Column().Key(i).Style(style.Radius(6*u), style.BorderWidth(1), style.BorderColor(col.line), style.Width(style.Fill)).Children(func() {
 					for r, row := range b.rows {
-						rr := ui.Row(c.Key(r)).Style(style.Padding(4*u, 8*u), style.Gap(8*u))
+						rr := ui.Row().Key(r).Style(style.Padding(4*u, 8*u), style.Gap(8*u))
 						if r == 0 {
 							rr.Style(style.Background(col.code))
 						}
 						rr.Children(func() {
 							for k, cell := range row {
-								line(c.Key(k), cell, size-1, col.text, r == 0).Style(style.Grow(1)).Style(style.Basis(0))
+								line(cell, size-1, col.text, r == 0).Key(k).Style(style.Grow(1)).Style(style.Basis(0))
 							}
 						})
 					}
 				})
 			default:
-				line(c, b.text, size, col.text, false)
+				line(b.text, size, col.text, false).Key(i)
 			}
 		}
 	})

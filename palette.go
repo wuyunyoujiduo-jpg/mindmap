@@ -734,14 +734,18 @@ func (a *app) paletteView() {
 					a.later(items[i].run)
 				}
 			}
-			switch {
-			case in.Shortcut(0, ui.KeyDown):
+			in.OnShortcut(0, ui.KeyDown, func() {
 				a.paletteIndex = min(a.paletteIndex+1, len(items)-1)
-			case in.Shortcut(0, ui.KeyUp):
+				touch()
+			})
+			in.OnShortcut(0, ui.KeyUp, func() {
 				a.paletteIndex = max(a.paletteIndex-1, 0)
-			case in.Submitted():
+				touch()
+			})
+			in.OnShortcut(0, ui.KeyEnter, func() {
 				run(a.paletteIndex)
-			}
+				touch()
+			})
 			scrollView().Key("palette-list").Style(style.MaxHeight(tall)).Children(func() {
 				ui.Column().Style(style.Gap(1)).Children(func() {
 					for i, it := range items {
@@ -749,8 +753,7 @@ func (a *app) paletteView() {
 						if i == a.paletteIndex {
 							row.Style(style.Background(style.Palette.Accent.Alpha(0.14)))
 							if a.paletteShown != i { // moved to by the keys
-								// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-								row.ScrollIntoView()
+								reveal(row, ui.ScrollIntoViewOptions{})
 								a.paletteShown = i
 							}
 						} else {
@@ -758,6 +761,7 @@ func (a *app) paletteView() {
 						}
 						row.OnClick(func() {
 							run(i)
+							touch()
 						})
 						row.Children(func() {
 							ui.Text(it.kind).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Width(30), style.NoShrink(true))

@@ -285,15 +285,15 @@ var fieldParts = map[string]library.Part{"title": library.PartTitle, "desc": lib
 func (a *app) lineField(t *ui.Theme, clip *library.Clip, field, stored string, input func(text *string) ui.Element, keep func(full string)) ui.Element {
 	text, write := a.fieldText(clip, field, stored)
 	f := a.secretField(text)
-	text = f.shown
-	in := input(&text)
+	shown := stableStr("line\x00"+clip.ID+"\x00"+field, f.shown) // the field's, kept as the view is made anew
+	in := input(shown)
 	if !write {
 		return in
 	}
 	in.OnChange(func() {
 		defer touch()
-		_, caret := in.TextSelection()
-		full := f.typed(text, caret)
+		_, caret := selectionOf(shown)
+		full := f.typed(typedText(shown), caret)
 		keep(full)
 		f = a.secretField(full)
 	})
@@ -610,13 +610,12 @@ func (a *app) vaultView() {
 				ui.Text(s).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.5))
 			}
 			pass := func(key string, v *string, hint string, focus bool) ui.Element {
-				in := textInput(v).Password(true).Placeholder(hint).Key(key).Label(hint).Style(style.Width(style.Fill))
+				in := textInput(v).Password(true).Placeholder(hint).OnSubmit(func() {
+					a.later(a.vaultSubmit)
+				}).Key(key).Label(hint).Style(style.Width(style.Fill))
 				if focus {
 					in.AutoFocus()
 				}
-				in.OnSubmit(func() {
-					a.later(a.vaultSubmit)
-				})
 				return in
 			}
 			wrong := func() {
@@ -630,12 +629,16 @@ func (a *app) vaultView() {
 						left()
 					}
 					ui.Spacer()
-					if softButton("取消", "").Clicked() && !k.busy {
-						a.later(a.closeVaultAsk)
-					}
-					if busyKey(act, "", k.busy, enabled, true).Clicked() && enabled {
-						a.later(a.vaultSubmit)
-					}
+					softButton("取消", "").OnClick(func() {
+						if !k.busy {
+							a.later(a.closeVaultAsk)
+						}
+					})
+					busyKey(act, "", k.busy, enabled, true).OnClick(func() {
+						if enabled {
+							a.later(a.vaultSubmit)
+						}
+					})
 				})
 			}
 			switch k.mode {
@@ -667,10 +670,9 @@ func (a *app) vaultView() {
 			case askChange:
 				title("修改二次密码")
 				if k.byCode {
-					in := textInput(&k.old).Placeholder("恢复码").Key("vault-code").Label("恢复码").Style(style.Font("monospace"), style.Width(style.Fill)).AutoFocus()
-					in.OnSubmit(func() {
+					textInput(&k.old).Placeholder("恢复码").OnSubmit(func() {
 						a.later(a.vaultSubmit)
-					})
+					}).Key("vault-code").Label("恢复码").Style(style.Font("monospace"), style.Width(style.Fill)).AutoFocus()
 				} else {
 					pass("vault-old", &k.old, "现在的密码", true)
 				}
@@ -692,8 +694,7 @@ func (a *app) vaultView() {
 				raise(ui.Column().Key("code").Style(style.Padding(14), style.Radius(radiusCard), style.Width(style.Fill), style.Align(style.Center)), t).Children(func() {
 					ui.Text(k.code).Style(style.Font("monospace"), style.FontSize(17), style.FontWeight(700), style.LetterSpacing(0.5)).Selectable()
 				})
-				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep k.saved in a *ui.Signal and pass it
-				ui.Checkbox(&k.saved, "我已经存好了")
+				ui.Checkbox(bind(&k.saved), "我已经存好了")
 				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Style(style.Margin(4, 0, 0)).Children(func() {
 					softButton("复制", "复制恢复码").OnClick(func() {
 						a.plat.CopyText(k.code)
@@ -883,11 +884,15 @@ func (a *app) secretField(full string) secretField {
 // for a text as it stands and not at every frame it shows (same).
 func (a *app) styleSecrets(in ui.Element, field string, f secretField, t *ui.Theme) {
 	found, _ := a.same("found:"+field, f.shown, func() any { return library.Found(f.shown) }).([][2]int)
+	var rs []ui.TextRange
 	for _, p := range found {
-		in.TextRanges(ui.TextRange{Start: p[0], End: p[1], Color: t.Accent, Weight: 700})
+		rs = append(rs, ui.TextRange{Start: p[0], End: p[1], Color: t.Accent, Weight: 700})
 	}
 	for _, p := range f.parts {
-		in.TextRanges(ui.TextRange{Start: p[0], End: p[1], Color: t.Accent, Weight: 700})
+		rs = append(rs, ui.TextRange{Start: p[0], End: p[1], Color: t.Accent, Weight: 700})
+	}
+	if len(rs) > 0 {
+		setTextRanges(in, rs)
 	}
 }
 
@@ -957,7 +962,7 @@ func moveParts(parts [][2]int, was, now []rune, caret int) [][2]int {
 // password is set; the field shows it in dots at once, which is what was
 // asked for.
 func (a *app) markKey(clip *library.Clip, field string, in ui.Element, f secretField, set func(full string)) {
-	from, to := in.TextSelection()
+	from, to := fieldSelection(in)
 	from, to = min(from, to), max(from, to)
 	chosen := mark{id: clip.ID, field: field, from: from, to: to}
 	for _, p := range f.parts { // in a part marked, or over one: the way back
@@ -967,7 +972,7 @@ func (a *app) markKey(clip *library.Clip, field string, in ui.Element, f secretF
 	}
 	// The part chosen stays the one to mark when the field is left for
 	// the key: a click on the key takes the field's focus first.
-	if in.Focused() {
+	if st := fieldOf(in); st != nil && st.focused {
 		a.marking = mark{}
 		if from != to || chosen.un {
 			a.marking = chosen

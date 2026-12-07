@@ -18,10 +18,7 @@ import (
 func (a *app) libraryView() {
 	l := a.lib
 	root := ui.Column().Key("library").Style(style.Grow(1)).Label("收集")
-	// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
-	if files := root.DroppedFiles(); len(files) > 0 {
-		a.later(func() { a.dropClips(files) })
-	}
+	root.OnFileDrop(func(files []string) { a.later(func() { a.dropClips(files) }) })
 	sel := l.Find(a.libSel)
 	if wide := l.Find(a.collect.wide); wide != nil && wide == sel && !narrowLayout && wideKind(wide) {
 		// The clip written in a wide column, in the place of the wall.
@@ -219,19 +216,12 @@ func (a *app) clipWall(hits []library.Hit) {
 	// The arrows go where they point on the wall: up and down its column,
 	// left and right to the card beside, the one whose top is nearest; the
 	// details follow. Not while something is written in.
-	if !a.barOpen && !c.FocusTakesText() && shown > 0 {
-		dx, dy := 0, 0
-		switch {
-		case c.Shortcut(0, ui.KeyDown):
-			dy = 1
-		case c.Shortcut(0, ui.KeyUp):
-			dy = -1
-		case c.Shortcut(0, ui.KeyRight):
-			dx = 1
-		case c.Shortcut(0, ui.KeyLeft):
-			dx = -1
+	move := func(dx, dy int) {
+		if c.FocusTakesText() {
+			return
 		}
-		if dx != 0 || dy != 0 {
+		defer touch()
+		{
 			col, row := -1, -1
 			for k := range in {
 				for r, cl := range in[k] {
@@ -265,6 +255,12 @@ func (a *app) clipWall(hits []library.Hit) {
 				a.libReveal = a.libSel
 			}
 		}
+	}
+	if !a.barOpen && shown > 0 {
+		ui.Shortcut(0, ui.KeyDown, func() { move(0, 1) })
+		ui.Shortcut(0, ui.KeyUp, func() { move(0, -1) })
+		ui.Shortcut(0, ui.KeyRight, func() { move(1, 0) })
+		ui.Shortcut(0, ui.KeyLeft, func() { move(-1, 0) })
 	}
 	scrollView().Key(fmt.Sprint("clips:", cols)).Style(style.Grow(1), style.Basis(0)).Children(func() {
 		// The cards stand apart on the page, each told by a hairline: with
@@ -341,12 +337,12 @@ func (a *app) libraryDialogs() {
 		a.deleteClipUndoably(a.libSel)
 		return
 	}
-	// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep a.libConfirm in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.AlertDialog returns nothing in 1.0: each button is a ui.AlertButton{Label, Destructive, OnClick} that runs what it does; Escape closes the alert, running none
-	switch ui.AlertDialog(&a.libConfirm, "删除这条资料？", gone, "取消", "删除") {
-	case 1:
-		a.deleteClipUndoably(a.libSel)
-	}
+	ui.AlertDialog(bind(&a.libConfirm), "删除这条资料？", gone,
+		ui.AlertButton{Label: "取消", OnClick: touch},
+		ui.AlertButton{Label: "删除", Destructive: true, OnClick: func() {
+			a.deleteClipUndoably(a.libSel)
+			touch()
+		}})
 }
 
 // deleteClipUndoably deletes a clip and says so, with the way to take it

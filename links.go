@@ -316,11 +316,13 @@ func (a *app) linksSection(n *model.Node) {
 					})
 				})
 			}
-			in := textInput(&a.linkDraft).Placeholder("粘贴网址或文件路径").Key("new-link").Tooltip("网址、文件或文件夹的路径（可带 :行号），回车添加").Style(s.FontSize(12)).Label("添加链接")
-			if in.Submitted() && strings.TrimSpace(a.linkDraft) != "" {
-				a.addLink(n, a.linkDraft)
-				a.linkDraft = ""
-			}
+			textInput(&a.linkDraft).Placeholder("粘贴网址或文件路径").OnSubmit(func() {
+				defer touch()
+				if draft := typedText(&a.linkDraft); strings.TrimSpace(draft) != "" {
+					a.addLink(n, draft)
+					a.linkDraft = ""
+				}
+			}).Key("new-link").Tooltip("网址、文件或文件夹的路径（可带 :行号），回车添加").Style(s.FontSize(12)).Label("添加链接")
 			ui.Row().Style(s.Margin(0, 0, 0, -8), s.Gap(2), s.Wrap(true)).Children(func() {
 				ghostButton("选择文件…", "链接到一个文件").OnClick(func() {
 					id := n.ID

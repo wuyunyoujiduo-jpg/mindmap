@@ -327,7 +327,6 @@ func (a *app) afterPutBack() {
 // restoreRows lists the backups of the folder of backups, each put back
 // by its key, asked first.
 func (a *app) restoreRows() {
-	c := ui.Current()
 	dir := a.backupDir()
 	if dir == "" {
 		dir = defaultBackupDir()

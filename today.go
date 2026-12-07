@@ -27,8 +27,7 @@ func softTag(text string) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
 	bg, ink := s.Palette.Accent.Alpha(0.1), t.Accent.MixOklab(t.Text, 0.25)
-	return ui.Box().Key("tag:"+text).Style(s.Height(24), s.Padding(0, 8), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.Background(bg), s.NoShrink(true)).
-		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Scale: 0.85}}).Children(func() {
+	return ui.Box().Key("tag:"+text).Style(s.Height(24), s.Padding(0, 8), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.Background(bg), s.NoShrink(true)).Children(func() {
 		ui.Text(text).Style(s.FontSize(textSmall), s.TextColor(ink), s.NoWrap(true))
 	})
 }
@@ -310,8 +309,7 @@ func (a *app) keptLastRow() {
 	if cl == nil || cl.ToPlace {
 		return
 	}
-	ui.Row().Key("kept-last").Style(s.MinHeight(36), s.Padding(4, 12, 4, 20), s.Gap(8), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Background(blockFill(t))).Style(s.Margin(0, 0, 8)).
-		Transition(rowMotion).Children(func() {
+	ui.Row().Key("kept-last").Style(s.MinHeight(36), s.Padding(4, 12, 4, 20), s.Gap(8), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Background(blockFill(t))).Style(s.Margin(0, 0, 8)).Style(rowMotion).Children(func() {
 		ui.Text("不用归位了，它还在收集里：").Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
 		ui.Text(refName(cl)).Style(s.FontSize(textSmall), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 		ghostButton("撤销", "放回「等着归位」").OnClick(func() {
@@ -366,12 +364,15 @@ func (a *app) waitingHead(n int) {
 		// (busyKey): its words and its width stay, a spinner over them, a
 		// second press does nothing. A bare spinner stood in its place.
 		busy := a.tasks.placing || a.clipPlacing
-		if sparkKeyBusy("AI 归位", "让 AI 建议每条该放到哪张导图的哪个主题下；到「等着归位」里逐条确认后才放", busy).Clicked() && !busy {
+		sparkKeyBusy("AI 归位", "让 AI 建议每条该放到哪张导图的哪个主题下；到「等着归位」里逐条确认后才放", busy).OnClick(func() {
+			if busy {
+				return
+			}
 			a.later(func() {
 				a.askAllPlaces()
 				all()
 			})
-		}
+		})
 		textLink("去整理 ›", "去整理").Tooltip("每条该放到哪张导图：在「等着归位」里一条条放").OnClick(func() {
 			a.later(all)
 		})
@@ -565,7 +566,7 @@ func (a *app) waitingCard(w waitingItem, i int) {
 	// A card each, as a note is: when over the words, what can be done
 	// with it under the pointer, where the AI would put it under the words.
 	card := wallCard(ui.Column().Key("waiting:"+key).Style(s.Padding(14, 14, 18, 20), s.Gap(6), s.Radius(radiusCard), s.Width(s.Fill)).Label("记下的 "+text), t).
-		Transition(rowMotion).Style(s.Cursor(s.CursorPointer))
+		Style(rowMotion).Style(s.Cursor(s.CursorPointer))
 	card.ContextMenu(func(m *ui.Menu) { a.waitingMenu(m, w, has) })
 	card.OnClick(func() {
 		a.later(func() { a.openWaiting(w) })
@@ -582,12 +583,15 @@ func (a *app) waitingCard(w waitingItem, i int) {
 				Text.Alpha(0))).Label("操作 " + text).Tooltip("转成任务、放到导图、留在收集…")
 
 			hoverLook(more)
-			ink := s.Palette.TextMuted.Alpha(0.7)
-			if more.Hovered() {
-				more.Style(s.Background(s.Palette.Text.Alpha(0.06)))
-				ink = s.Palette.Text
-			}
-			more.Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 15, iconMore, ink) })
+			more.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))))
+			over := hoverPaint(more)
+			more.Draw(func(p *ui.Painter, r ui.Rect) {
+				ink := s.Palette.TextMuted.Alpha(0.7)
+				if over() {
+					ink = s.Palette.Text
+				}
+				drawIcon(p, r, 15, iconMore, ink)
+			})
 			more.Menu(func(m *ui.Menu) { a.waitingMenu(m, w, has) })
 		})
 		words, site := titleAndSite(full)
@@ -611,8 +615,7 @@ func (a *app) waitingCard(w waitingItem, i int) {
 		}
 		a.noteText(words, 15, 4)
 		if has {
-			ui.Row().Key("sugg").Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Style(s.Padding(8, 0, 0)).
-				Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: -6}}).Children(func() {
+			ui.Row().Key("sugg").Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Style(s.Padding(8, 0, 0)).Children(func() {
 				// The place gives way, cut short, to the keys: a long one took
 				// the row and squeezed 放过去 into two lines, the user saw.
 				where := ui.Box().Key("where").Style(s.Height(24), s.Padding(0, 8), s.Radius(6), s.Align(s.Center), s.Background(s.Palette.Accent.Alpha(0.1)), s.Shrink(1), s.MinWidth(0)).Tooltip(place.label)
@@ -760,13 +763,10 @@ func textKey(text, label, tip string) ui.Element {
 		Text.Alpha(0))).Label(label).Tooltip(tip)
 
 	hoverLook(b)
-	ink := t.Text.MixOklab(t.TextMuted, 0.5)
-	if b.Hovered() { // a breath of the accent, the words in it (0.114)
-		b.Style(s.Background(s.Palette.Accent.Alpha(0.08)))
-		ink = s.Palette.Accent
-	}
+	// Under the pointer a breath of the accent, the words in it (0.114).
+	b.Style(s.TextColor(t.Text.MixOklab(t.TextMuted, 0.5)), s.Hover(s.Background(s.Palette.Accent.Alpha(0.08)), s.TextColor(s.Palette.Accent)))
 	b.Children(func() {
-		ui.Text(text).Style(s.FontSize(textSmall), s.TextColor(ink), s.NoWrap(true)).PassThrough(true)
+		ui.Text(text).Style(s.FontSize(textSmall), s.NoWrap(true)).PassThrough(true)
 	})
 	return press(b, 0.96)
 }

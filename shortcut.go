@@ -156,11 +156,11 @@ func (a *app) shortcutField(name, value, def string, set func(acc string) error,
 		if recording { // as a field written in: white, in the accent's line
 			box.Style(s.Background(s.Palette.Background)).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1.5, Color: s.Palette.Accent, Inset: true}))
 		}
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		box.HandleInput(func(ev ui.InputEvent) bool {
-			if a.recordingKey != name || ev.Kind != ui.InputKeyDown {
+		box.OnKey(func(ev ui.KeyEvent) bool {
+			if a.recordingKey != name {
 				return false
 			}
+			defer touch()
 			if ev.Key == ui.KeyEscape && ev.Mods == 0 {
 				a.stopRecording(set, value)
 				return true
@@ -181,12 +181,15 @@ func (a *app) shortcutField(name, value, def string, set func(acc string) error,
 			}
 			return true
 		})
-		if box.Clicked() && !recording {
-			a.recordingKey = name
-			delete(a.keyErr, name)
-			pause()
-		}
-		if recording && !box.Focused() {
+		if !recording {
+			box.OnClick(func() {
+				a.recordingKey = name
+				delete(a.keyErr, name)
+				pause()
+				touch()
+			})
+		} else {
+			box.AutoFocus() // the keys come to it
 			box.OnPressOutside(func() {
 				defer touch()
 				a.stopRecording(set, value) // clicked elsewhere

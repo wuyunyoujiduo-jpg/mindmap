@@ -130,7 +130,10 @@ func (a *app) timelineView() {
 			ui.Text("没有任务。在主题详情里用「＋ 任务」把它设为任务并设置日期后，会显示在这里。").Style(style.TextColor(style.Palette.TextMuted), style.Margin(24))
 			return
 		}
-		scrollView().Style(style.Overflow(style.ScrollBoth), style.Grow(1)).Key("timeline").TrackScroll(&a.tlScroll).Children(func() {
+		if a.tlScroll == nil {
+			a.tlScroll = ui.NewScrollState()
+		}
+		ui.ScrollView().TrackScroll(a.tlScroll).Style(style.Overflow(style.ScrollBoth), style.Grow(1)).Key("timeline").Children(func() {
 			grid := ui.Column().Style(style.Width(width), style.Height(tlHeadH+float32(len(rows))*tlRowH+8))
 			grid.Draw(func(p *ui.Painter, r ui.Rect) {
 				// Weekends, iterations, the days' heads and today.
@@ -145,7 +148,7 @@ func (a *app) timelineView() {
 						if d.Day() == 1 || i == 0 || a.tlWeeks {
 							label = d.Format("1/2")
 						}
-						p.Text(dx+3, r.Y+tlHeadH-18, label, 11, style.Palette.TextMuted)
+						p.Text(p.ShapeText(label, style.FontSize(11), 0), dx+3, r.Y+tlHeadH-18, style.Palette.TextMuted)
 						p.Line(dx, r.Y+tlHeadH-4, dx, r.Y+tlHeadH, 1, style.Palette.Border)
 					}
 				}
@@ -155,15 +158,18 @@ func (a *app) timelineView() {
 			})
 			grid.Children(func() {
 				ui.Box().Style(style.Height(tlHeadH))
-				// Only the rows in view, and the room of the others.
+				// Only the rows in view, and the room of the others: made
+				// anew, these alone, as it scrolls.
 				_, h := winSize(c)
-				from := max(0, int((a.tlScroll.Y-tlHeadH)/tlRowH)-5)
-				to := min(len(rows), from+int(h/tlRowH)+10)
-				from = min(from, to)
-				ui.Box().Style(style.Height(float32(from) * tlRowH))
-				for i := from; i < to; i++ {
-					a.timelineRow(rows[i], first, dayW, width)
-				}
+				ui.Dynamic(func() {
+					from := max(0, int((a.tlScroll.Y()-tlHeadH)/tlRowH)-5)
+					to := min(len(rows), from+int(h/tlRowH)+10)
+					from = min(from, to)
+					ui.Box().Style(style.Height(float32(from) * tlRowH))
+					for i := from; i < to; i++ {
+						a.timelineRow(rows[i], first, dayW, width)
+					}
+				})
 			})
 			if len(unplanned) > 0 {
 				ui.Column().Style(style.Padding(12), style.Gap(6)).Children(func() {
@@ -229,13 +235,6 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 	from, to, _ := span(task)
 	left := tlLabelW() + float32(daysBetween(first, from))*dayW
 	w := float32(daysBetween(from, to)+1) * dayW
-	if d := a.tlDrag; d.id == n.ID {
-		if d.edge {
-			w = max(w+d.dx, dayW)
-		} else {
-			left += d.dx
-		}
-	}
 	line := ui.Row().Style(style.Height(tlRowH), style.Width(width))
 	if n.ID == a.selected {
 		line.Style(style.Background(style.Palette.Accent.Alpha(0.07)))
@@ -244,12 +243,12 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 		label := ui.Row().Style(style.Width(tlLabelW()), style.Height(tlRowH), style.Padding(0, 8, 0, 24), style.Gap(6), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(n.Title)
 		label.OnClick(func() {
 			a.selectTask(row.task)
+			touch()
 		})
-		// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-		if label.DoubleClicked() {
+		onDouble(label, func() {
 			a.showView(viewMap)
 			a.selectNode(n.ID)
-		}
+		})
 		label.Children(func() {
 			title := ui.Text(n.Title).Style(style.FontSize(12), style.MaxLines(1))
 			if task.Status == model.StatusDone {
@@ -258,7 +257,12 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 		})
 		col := statusColor(task.Status)
 		milestone := task.Start == nil && task.Due != nil
-		bar := ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(left), style.Top(6), style.Height(tlRowH-12), style.Width(w), style.Radius(4), style.Background(col.Alpha(0.85)), style.Cursor(style.CursorGrab)).Tooltip(n.Title + " · " + dateRange(task)).Label("条 " + n.Title)
+		// Dragged, the bar moves (shift) or its end does (grow) by signals
+		// of their own: nothing is made anew while the pointer is held.
+		shift, grow := ui.NewSignal(float32(0)), ui.NewSignal(float32(0))
+		var startX float32
+		edge := false
+		bar := ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(left), style.X(func() float32 { return shift.Get() }), style.Top(6), style.Height(tlRowH-12), style.Width(func() float32 { return max(w+grow.Get(), dayW) }), style.Radius(4), style.Background(col.Alpha(0.85)), style.Cursor(style.CursorGrab)).Tooltip(n.Title + " · " + dateRange(task)).Label("条 " + n.Title)
 		if milestone {
 			const m = 13 // a diamond on the due day
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
@@ -267,19 +271,26 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 		if task.Overdue(a.now()) {
 			bar.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Danger))
 		}
-		if bar.Pressed() {
-			a.selectTask(row.task)
-		}
-		// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-		if dx, _, ok := bar.Dragged(); ok {
-			if a.tlDrag.id != n.ID {
-				a.tlDrag = tlDrag{id: n.ID}
+		days := func(dx float32) int { return int(math.Round(float64(dx / dayW))) }
+		bar.OnPointer(func(ev ui.PointerEvent) {
+			if edge {
+				return // its end's (below)
 			}
-			a.tlDrag.dx += dx
-		} else if a.tlDrag.id == n.ID && !a.tlDrag.edge {
-			a.moveDates(n, int(math.Round(float64(a.tlDrag.dx/dayW))), false)
-			a.tlDrag = tlDrag{}
-		}
+			switch ev.Kind {
+			case ui.PointerPress:
+				startX = ev.Window.X
+				a.selectTask(row.task)
+				touch()
+			case ui.PointerMove:
+				shift.Set(ev.Window.X - startX)
+			case ui.PointerRelease, ui.PointerCancel:
+				if by := days(shift.Peek()); by != 0 && ev.Kind == ui.PointerRelease {
+					a.moveDates(n, by, false)
+				}
+				shift.Set(0)
+				touch()
+			}
+		})
 		if !milestone {
 			bar.Children(func() {
 				if w > 70 {
@@ -287,15 +298,21 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 				}
 				end := ui.Box().Key("end").Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Width(6), style.Cursor(style.CursorResizeEW)).
 					Label("调整截止 " + n.Title)
-				if dx, _, ok := end.Dragged(); ok {
-					if a.tlDrag.id != n.ID {
-						a.tlDrag = tlDrag{id: n.ID, edge: true}
+				end.OnPointer(func(ev ui.PointerEvent) {
+					switch ev.Kind {
+					case ui.PointerPress:
+						startX, edge = ev.Window.X, true
+					case ui.PointerMove:
+						grow.Set(ev.Window.X - startX)
+					case ui.PointerRelease, ui.PointerCancel:
+						if by := days(grow.Peek()); by != 0 && ev.Kind == ui.PointerRelease {
+							a.moveDates(n, by, true)
+						}
+						grow.Set(0)
+						edge = false
+						touch()
 					}
-					a.tlDrag.dx += dx
-				} else if a.tlDrag.id == n.ID && a.tlDrag.edge {
-					a.moveDates(n, int(math.Round(float64(a.tlDrag.dx/dayW))), true)
-					a.tlDrag = tlDrag{}
-				}
+				})
 			})
 		}
 	})
