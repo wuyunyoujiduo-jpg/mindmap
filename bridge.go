@@ -98,6 +98,7 @@ func bridged(view func()) func() {
 		}).Children(func() {
 			ui.Dynamic(func() {
 				redraw.Get()
+				c.Size().Get() // and as the window is resized
 				clear(siteCount)
 				siteWin = win
 				building = true
@@ -420,12 +421,56 @@ func resetBridge() {
 		func() { clear(siteCount) }, func() { clear(scrolls) }, func() { clear(fields) },
 		func() { clear(hoverIn) }, func() { clear(binds) }, func() { clear(boxes) },
 		func() { clear(focusIn) }, func() { clear(stableText) }, func() { clear(picks) },
-		func() { clear(themesSet) },
+		func() { clear(themesSet) }, func() { clear(chains) },
 	} {
 		m()
 	}
 	focusField = nil
+	// The signals the windows share, which hold what reads them: an old
+	// test's views would last as long as they.
+	redraw = ui.NewSignal(0)
+	canvasPan, floatLive = ui.NewSignal(ui.Point{}), ui.NewSignal(floatShift{})
+	carryLive, panelLive = ui.NewSignal(0), ui.NewSignal(float32(300))
+	outlineLive = ui.NewSignal(outlineSpan{})
 	redrawCtx.Store(nil)
 	redrawPosted.Store(false)
 	pointerDown, pressDeferred = false, false
+}
+
+// A double click is counted here, by what is clicked: MyGo counts the
+// presses of one element, and the first click, making the views anew,
+// gives the second a new one, which it counts from one again. Each key
+// its own count: a press goes to a topic and to the canvas under it.
+type clickChain struct {
+	at time.Time
+	p  ui.Point
+	n  int
+}
+
+var chains = map[string]clickChain{}
+
+// doubleClickTime is how soon a second press makes a double click.
+const doubleClickTime = 500 * time.Millisecond
+
+// clicksOf is the count of a press on what key names, at p (in any one
+// frame of reference), MyGo counting clicks: 2 for the second of a double
+// click. Called once a press.
+func clicksOf(key string, clicks int, p ui.Point) int {
+	now := time.Now()
+	c := chains[key]
+	dx, dy := p.X-c.p.X, p.Y-c.p.Y
+	switch {
+	case clicks >= 2:
+		c.n = clicks
+	case c.n > 0 && now.Sub(c.at) < doubleClickTime && dx*dx+dy*dy < 36:
+		c.n++
+	default:
+		c.n = 1
+	}
+	c.at, c.p = now, p
+	if len(chains) > 256 {
+		clear(chains)
+	}
+	chains[key] = c
+	return c.n
 }

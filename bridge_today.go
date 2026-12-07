@@ -28,8 +28,9 @@ func onDrop[T any](el ui.Element, fn func(v T, at ui.Point)) ui.Element {
 
 // onDouble runs fn as el is clicked twice with the primary button.
 func onDouble(el ui.Element, fn func()) ui.Element {
+	key := "double:" + siteID() // the same from build to build
 	return el.OnPointer(func(ev ui.PointerEvent) {
-		if ev.Kind == ui.PointerPress && ev.Clicks == 2 && ev.Button == 0 {
+		if ev.Kind == ui.PointerPress && ev.Button == 0 && clicksOf(key, ev.Clicks, ev.Window) == 2 {
 			fn()
 			touch()
 		}

@@ -81,9 +81,7 @@ func (a *app) diaGraph(f *diaFile, g *diagram.Graph, flow bool) {
 	fit := float32(1)
 	if room := boxOf("dia-body").W - 2*pad; room > 0 {
 		fit = max(min(room/l.Width, 1), 0.72) // no smaller than reads
-	} else {
-		touch() // once more, with the page's width
-	}
+	} // else not laid out yet: keepBox makes the view anew with the page's width
 	z := fit
 	if a.diaZoom > 0 {
 		z = a.diaZoom

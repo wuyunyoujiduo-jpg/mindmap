@@ -1114,7 +1114,9 @@ func sheet(key string, width float32, close func(), body func()) {
 		mobile.Sheet(bind(open), mobile.SheetOptions{Detents: []float32{0.92}, Label: "详情"}, func() {
 			// The focus a sheet moves into it lands on it, not on its first
 			// field, which would bring the keyboard up over what is read.
-			ui.Column().Key(key).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false).Children(body)
+			col := ui.Column().Key(key).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false)
+			keepFocus(col, "sheet:"+key)
+			col.Children(body)
 		})
 		if !*open {
 			close()

@@ -512,6 +512,7 @@ func (a *app) canvasArea() {
 		cv.Style(style.Width(style.Fill), style.Height(style.Fill))
 	} else {
 		cv.Focusable().FocusRing(false)
+		keepFocus(cv, "canvas") // the keys stay the canvas's as it is made anew
 		a.canvas = cv
 		keepBox("canvas", cv)
 	}
@@ -710,7 +711,7 @@ func (a *app) canvasEvents(cv ui.Element, shown *model.Document) {
 		if a.relFrom == "" { // a relation line near the pointer is selected
 			a.selRel = a.relationAt(ev.X, ev.Y)
 		}
-		if ev.Clicks == 2 && shown == a.doc && !a.overNode() && !a.overLensRow() {
+		if clicksOf("canvas", ev.Clicks, ui.Point{X: ev.X, Y: ev.Y}) == 2 && shown == a.doc && !a.overNode() && !a.overLensRow() {
 			x, y := ev.X, ev.Y
 			a.later(func() { // a floating topic where it was double-clicked
 				a.addFloatingAt(x, y)
@@ -966,6 +967,6 @@ func (a *app) wheelGlide(cam *camera) {
 	cam.Y += step[1]
 	a.wheelLeft = [2]float32{left[0] - step[0], left[1] - step[1]}
 	if a.wheelLeft != [2]float32{} {
-		touch()
+		wake(ui.Current(), 16*time.Millisecond) // the next frame's step: a touch here made the views anew at once, again and again
 	}
 }

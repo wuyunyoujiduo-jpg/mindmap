@@ -9,12 +9,30 @@ import (
 // tester is MyGo's Tester of a view made through the bridge (bridge.go):
 // a frame makes the views anew first, as the frame of 0.11 made them, for
 // the tests change the app's fields between frames as its handlers do.
-type tester struct{ *ui.Tester }
+type tester struct {
+	*ui.Tester
+	// The presses counted as one click of several, as 0.11's tester and a
+	// system count them: at one place, with no wait of a double click's
+	// time between (Advance). 1.0's counts none.
+	lastAt  ui.Point
+	presses int
+}
+
+// count is the clicks a press at p makes, it among them.
+func (t *tester) count(p ui.Point) int {
+	if t.presses > 0 && abs32(p.X-t.lastAt.X) <= 4 && abs32(p.Y-t.lastAt.Y) <= 4 {
+		t.presses++
+	} else {
+		t.presses = 1
+	}
+	t.lastAt = p
+	return t.presses
+}
 
 // newTester is ui.NewTester of view, bridged.
 func newTester(view func(), w, h float32) *tester {
 	resetBridge()
-	return &tester{ui.NewTester(bridged(view), w, h)}
+	return &tester{Tester: ui.NewTester(bridged(view), w, h)}
 }
 
 // Frame makes the views anew, then lays out and paints them.
@@ -54,6 +72,12 @@ func (t *tester) settle() {
 // The inputs of ui.Tester, each settled.
 
 func (t *tester) Click(s string) error {
+	r, ok := t.Find(s)
+	if ok && t.count(r.Center()) > 1 {
+		t.Tester.ClickCount(r.Center(), t.presses)
+		t.settle()
+		return nil
+	}
 	err := t.Tester.Click(s)
 	t.settle()
 	return err
@@ -71,13 +95,27 @@ func (t *tester) ChooseMenuItem(path ...string) error {
 	return err
 }
 
-func (t *tester) ClickAt(p ui.Point)               { t.Tester.ClickAt(p); t.settle() }
-func (t *tester) ClickCount(p ui.Point, n int)     { t.Tester.ClickCount(p, n); t.settle() }
-func (t *tester) RightClickAt(p ui.Point)          { t.Tester.RightClickAt(p); t.settle() }
-func (t *tester) Press(p ui.Point, m ui.Modifiers) { t.Tester.Press(p, m); t.settle() }
-func (t *tester) Release(p ui.Point)               { t.Tester.Release(p); t.settle() }
-func (t *tester) MoveTo(p ui.Point)                { t.Tester.MoveTo(p); t.settle() }
-func (t *tester) Drag(from, to ui.Point)           { t.Tester.Drag(from, to); t.settle() }
+func (t *tester) ClickAt(p ui.Point) {
+	if n := t.count(p); n > 1 {
+		t.Tester.ClickCount(p, n)
+	} else {
+		t.Tester.ClickAt(p)
+	}
+	t.settle()
+}
+func (t *tester) ClickCount(p ui.Point, n int) { t.Tester.ClickCount(p, n); t.settle() }
+func (t *tester) RightClickAt(p ui.Point)      { t.presses = 0; t.Tester.RightClickAt(p); t.settle() }
+func (t *tester) Press(p ui.Point, m ui.Modifiers) {
+	if n := t.count(p); n > 1 && m == 0 {
+		t.Tester.PressButton(p, 0, n)
+	} else {
+		t.Tester.Press(p, m)
+	}
+	t.settle()
+}
+func (t *tester) Release(p ui.Point)     { t.Tester.Release(p); t.settle() }
+func (t *tester) MoveTo(p ui.Point)      { t.Tester.MoveTo(p); t.settle() }
+func (t *tester) Drag(from, to ui.Point) { t.Tester.Drag(from, to); t.settle() }
 func (t *tester) Scroll(p ui.Point, dx, dy float32) {
 	t.Tester.Scroll(p, dx, dy)
 	t.settle()
@@ -94,7 +132,13 @@ func (t *tester) Command(name string) bool {
 	t.settle()
 	return ok
 }
-func (t *tester) Advance(d time.Duration) { t.Tester.Advance(d); t.settle() }
+func (t *tester) Advance(d time.Duration) {
+	if d >= 500*time.Millisecond {
+		t.presses = 0
+	}
+	t.Tester.Advance(d)
+	t.settle()
+}
 func (t *tester) Hover(s string) error {
 	err := t.Tester.Hover(s)
 	t.settle()

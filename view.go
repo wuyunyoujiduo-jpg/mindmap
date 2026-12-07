@@ -44,6 +44,7 @@ func (a *app) view() {
 	}
 	t := quietThemes(c)
 	a.lastTheme = t
+	a.winW, a.winH = winSize(c)
 	if a.second { // a map's own window: what is not of the map goes to the main window
 		a.secondKeep()
 		if a.settingsOpen || a.mcpOpen {
@@ -201,7 +202,9 @@ func (a *app) pageView() {
 				// From the foot, over the canvas, which a finger pulls away (phone.go).
 				if a.panelShown() {
 					mobile.Sheet(bind(&a.panelSheet), mobile.SheetOptions{Detents: []float32{0.6, 0.92}, Label: "主题面板"}, func() {
-						ui.Column().Key("panel-sheet").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false).Children(func() { a.panel() })
+						col := ui.Column().Key("panel-sheet").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false)
+						keepFocus(col, "panel-sheet")
+						col.Children(func() { a.panel() })
 					})
 				}
 			} else if a.panelShown() {
@@ -670,11 +673,10 @@ const panelMinCanvas = 420
 // panelShown tells whether the right panel shows: not turned off (⌥⌘I),
 // and with room for the map, unless the AI is asked.
 func (a *app) panelShown() bool {
-	c := ui.Current()
 	if narrowLayout { // over the canvas, when asked for (phone.go)
 		return a.panelSheet && !a.libOpen && a.doc != nil
 	}
-	w, _ := winSize(c)
+	w := a.winW
 	if a.mode == viewDiagram && !a.libOpen && a.doc != nil && a.diaOf(a.dia.node) != nil {
 		// A diagram says in it where what is chosen comes from: it shows
 		// though put away, while there is room.

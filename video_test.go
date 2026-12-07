@@ -132,7 +132,7 @@ func TestVideoSeenByTheAI(t *testing.T) {
 		// answering on a run loop go test may not turn) says nothing of the
 		// app; one that does, and gave none, does.
 		probe := ui.NewTester(func() { ui.Video(p).Style(style.Width(style.Fill), style.Height(style.Fill)) }, 160, 90)
-		ready := framesTill(&tester{probe}, 10*time.Second, p.Ready)
+		ready := framesTill(&tester{Tester: probe}, 10*time.Second, p.Ready)
 		p.Close()
 		if !ready {
 			t.Skip("the system's player has no picture in a test here")

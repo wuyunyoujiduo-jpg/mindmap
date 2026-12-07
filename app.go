@@ -261,6 +261,7 @@ type app struct {
 	settingsOpen   bool
 	cardOpen       bool       // the window of a clip's card
 	cardHandle     ui.Element // the card drawn small on a phone, for its height
+	winW, winH     float32    // the window's size, as the view was last made
 	cardFor        string
 	cardOpts       cardOpts
 	cardShowDate   bool

@@ -115,7 +115,7 @@ func (a *app) sheetTab(d *model.Document) {
 		if !active {
 			a.showSheet(id)
 		}
-		if ev.Clicks == 2 {
+		if clicksOf("sheet:"+id, ev.Clicks, ev.Window) == 2 {
 			a.renamingSheet, a.sheetTitle = id, a.sheetName(id)
 		}
 		touch()

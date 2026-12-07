@@ -19,7 +19,46 @@ import java.io.File
 // queue is a file, so that what is shared while the app is not running
 // waits for it.
 
-fun makeInbox(): Inbox = QueueInbox()
+fun makeInbox(): Inbox {
+    Shortcuts.set(Native.context)
+    return QueueInbox()
+}
+
+// The app's icon held on the home screen lists what is done most away
+// from a computer (0.115): 记一条, 说一条 and 今天, each a mymind://
+// address the app opens (share.go's openURL). Set as the app starts, as
+// Android keeps them; a launcher that has none ignores them.
+internal object Shortcuts {
+    private val all = listOf(
+        Triple("note", "记一条", "记一条随记或任务"),
+        Triple("voice", "说一条", "说一句，记成随记"),
+        Triple("today", "今天", "看今天的任务"),
+    )
+
+    fun set(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 25) return
+        try {
+            val sm = ctx.getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
+            val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.component ?: return
+            val icon = android.graphics.drawable.Icon.createWithResource(ctx, ctx.applicationInfo.icon)
+            val list = all.mapIndexed { i, (id, short, long) ->
+                val open = Intent(Intent.ACTION_VIEW, Uri.parse("mymind://$id"))
+                    .setComponent(launch)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                android.content.pm.ShortcutInfo.Builder(ctx, id)
+                    .setShortLabel(short)
+                    .setLongLabel(long)
+                    .setIcon(icon)
+                    .setRank(i)
+                    .setIntent(open)
+                    .build()
+            }
+            sm.dynamicShortcuts = list
+        } catch (e: Exception) {
+            // No shortcuts: the app works as before.
+        }
+    }
+}
 
 private class QueueInbox : Inbox {
     override fun take(): List<Shared> = Queue.take(Native.context)

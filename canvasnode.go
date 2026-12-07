@@ -720,7 +720,7 @@ func (a *app) nodeEvents(el ui.Element, n *model.Node, depth int, box layout.Rec
 				a.commitEditIfAny()
 				a.selected, a.multi = id, nil
 			}
-			if ev.Clicks == 2 {
+			if clicksOf("node:"+id, ev.Clicks, ev.Window) == 2 {
 				a.startEdit(id)
 			}
 			touch()

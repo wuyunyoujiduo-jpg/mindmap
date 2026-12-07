@@ -120,6 +120,7 @@ func (a *app) diagramView() {
 		a.dia.kind, a.dia.pick, a.dia.way = f.Kinds()[0], "", diaRead
 	}
 	stage := ui.Column().Key("diagram").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Focusable().FocusRing(false).Label("图解")
+	keepFocus(stage, "diagram")
 	a.diaStage = stage
 	handleInput(stage, a.diaKey)
 	if a.diaFocus {

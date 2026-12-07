@@ -111,7 +111,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 	// A double click on a picture (the caret by it, put there by the
 	// first click) shows it large.
 	ed.OnPointer(func(ev ui.PointerEvent) {
-		if ev.Kind == ui.PointerPress && ev.Clicks == 2 {
+		if ev.Kind == ui.PointerPress && ev.Button == 0 && clicksOf("note:"+n.ID, ev.Clicks, ev.Window) == 2 {
 			if img := pictureAtCaret(d.doc); img != nil {
 				a.notePic, a.lightbox = img, "note:"+n.ID
 			}
