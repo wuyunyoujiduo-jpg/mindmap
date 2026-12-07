@@ -291,7 +291,7 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 				}
 			})
 			gen := redraw.Peek()
-			in.OnFocus(func(focused bool) {
+			onFocus(in, func(focused bool) {
 				if redraw.Peek() != gen {
 					return // the field left as the view was made anew
 				}

@@ -126,17 +126,20 @@ func (a *app) nodePanel() {
 		ui.Column().Key(n.ID).Style(style.Padding(16), style.Gap(14)).Children(func() {
 			a.breadcrumbs(n)
 
-			title := n.Title
-			in := inlineInput(&title, textHeadline, true, "无标题", "标题").Style(style.Margin(0, -6))
+			// Kept by the topic, as the field focused is (keepField): a
+			// string of this making alone, it lost the focus as it was made anew.
+			tp := stableStr("panel-title:"+n.ID, n.Title)
+			title := *tp
+			in := inlineInput(tp, textHeadline, true, "无标题", "标题").Style(style.Margin(0, -6))
 			in.OnChange(func() {
 				defer touch()
-				a.mutate("title:"+n.ID, func() { n.Title = title })
+				a.mutate("title:"+n.ID, func() { n.Title = *tp })
 			})
 			a.fieldTitleTags(in, "panel:"+n.ID, n, title, true)
 			if fact := a.lensFact(n.ID); fact != "" { // what the lens on the canvas tells of it
 				ui.Text(fact).Key("lens-fact").Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted)).Style(style.Margin(-8, 0, 0))
 			}
-			if in.Focused() {
+			if heldFocus(in) {
 				a.titleTagOffer(in, "panel:"+n.ID, title, func(part, tag string) { a.takeFieldTag(n, part, tag) })
 			}
 

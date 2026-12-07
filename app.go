@@ -643,6 +643,7 @@ type app struct {
 	folds          map[string]bool          // the folded parts opened (foldKey)
 	vidShots       map[string]vidShots      // the pictures taken of the videos, by clip
 	tagOffered     bool                     // the tags offered under a title being written show
+	tagOfferAt     string                   // the field|word whose offer the views last showed
 	tagCaret       string                   // the topic whose title field has its caret put back at its end, a tag taken
 	tagCaretTTL    int                      // frames left for tagCaret to find its field
 	tagDismissed   string                   // the #word whose offer was put away: field|word

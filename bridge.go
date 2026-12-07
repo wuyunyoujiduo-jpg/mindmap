@@ -95,7 +95,30 @@ func touch() {
 }
 
 // redrawNow makes the views anew at once (a test's frame, a posted touch).
-func redrawNow() { redraw.Update(func(n int) int { return n + 1 }) }
+func redrawNow() {
+	focusFns = map[ui.Element]*[]func(bool){}
+	redraw.Update(func(n int) int { return n + 1 })
+}
+
+// An element has one OnFocus in 1.0, the last given: onFocus gives it
+// each, as 0.11 ran them all (a field followed for its caret and for the
+// line it is, focusAs). focusFns holds those of the elements of the views
+// being made, each element's own kept by its handler.
+var focusFns = map[ui.Element]*[]func(bool){}
+
+func onFocus(el ui.Element, fn func(bool)) {
+	fns := focusFns[el]
+	if fns == nil {
+		fns = new([]func(bool))
+		focusFns[el] = fns
+		el.OnFocus(func(in bool) {
+			for _, f := range *fns {
+				f(in)
+			}
+		})
+	}
+	*fns = append(*fns, fn)
+}
 
 // building is true while a view is being made: what is asked then of
 // the app (later) waits till it is made.
@@ -328,7 +351,7 @@ func keepField(v *string, el textEl, base ui.Element) {
 		}
 	}
 	gen := redraw.Peek()
-	base.OnFocus(func(in bool) {
+	onFocus(base, func(in bool) {
 		if redraw.Peek() != gen {
 			return // the field left as it was made anew
 		}
@@ -343,9 +366,11 @@ func keepField(v *string, el textEl, base ui.Element) {
 	if st.focused && focusField == v {
 		base.AutoFocus()
 		from, to := st.from, st.to
+		was := sig.Peek()
 		if c := redrawCtx.Load(); c != nil {
 			c.Post(func() {
-				if el.Valid() {
+				// Not over what was typed since: its caret is the one.
+				if el.Valid() && sig.Peek() == was {
 					setSel(from, to)
 				}
 			})

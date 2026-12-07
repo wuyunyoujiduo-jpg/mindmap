@@ -70,7 +70,7 @@ func livePose(id string) style.Transform {
 func focusAs(el ui.Element, v *string, value string) ui.Element {
 	el.Focusable()
 	gen := redraw.Peek()
-	el.OnFocus(func(in bool) {
+	onFocus(el, func(in bool) {
 		if redraw.Peek() != gen {
 			return // it left as the views were made anew
 		}

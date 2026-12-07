@@ -363,16 +363,26 @@ func (a *app) titleTagOffer(in ui.Element, key, text string, take func(part, tag
 		if strings.HasPrefix(a.tagDismissed, key+"|") {
 			a.tagDismissed = "" // the word ended: the next one is offered
 		}
+		if strings.HasPrefix(a.tagOfferAt, key+"|") {
+			a.tagOfferAt = ""
+		}
 		return
 	}
 	// Put away (Escape, a click beside it), it stays away for this word:
 	// "not chosen" is a choice, and it came back a frame later before.
-	if a.tagDismissed == key+"|"+part {
+	// The popover closed sets tagOffered after its handlers (bind): it is
+	// read here, as the views are made after, not after the popover is
+	// made below, which sets it again.
+	at := key + "|" + part
+	if a.tagOfferAt == at && !a.tagOffered {
+		a.tagDismissed, a.tagOfferAt = at, ""
+	}
+	if a.tagDismissed == at {
 		return
 	}
 
 	offers := a.titleTagOffers(part)
-	a.tagOffered = true
+	a.tagOffered, a.tagOfferAt = true, at
 	ui.Popover(in, bind(&a.tagOffered), func(ui.Element) {
 		ui.Column().Key("tag-offers").Style(style.Gap(6), style.Padding(8, 10), style.MaxWidth(420)).KeepFocus().Children(func() {
 			ui.Row().Style(style.Gap(6), style.Wrap(true), style.GapY(6), style.Align(style.Center)).Children(func() {
@@ -397,9 +407,6 @@ func (a *app) titleTagOffer(in ui.Element, key, text string, take func(part, tag
 			ui.Text(say).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 		})
 	})
-	if !a.tagOffered {
-		a.tagDismissed = key + "|" + part
-	}
 }
 
 // tagOfferShown tells whether the field key shows an offer for the #word

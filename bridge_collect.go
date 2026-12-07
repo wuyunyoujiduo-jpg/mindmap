@@ -39,7 +39,7 @@ var focusIn = map[string]bool{}
 // tells whether it has the focus.
 func keepFocus(el ui.Element, id string) bool {
 	gen := redraw.Peek()
-	el.OnFocus(func(in bool) {
+	onFocus(el, func(in bool) {
 		if redraw.Peek() != gen {
 			return // the element left as it was made anew
 		}

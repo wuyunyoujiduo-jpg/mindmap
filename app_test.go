@@ -4227,7 +4227,7 @@ func TestTagsWrittenInATitle(t *testing.T) {
 	}
 	tt.Frame()
 	tt.Frame()
-	if a.panelOff || !tt.HasText("新标签") {
+	if _, ok := tt.Find("新标签"); a.panelOff || !ok { // its label: 1.0's HasText reads no placeholder
 		t.Fatalf("no field of a new tag: off %v", a.panelOff)
 	}
 	tt.Type("要评审")
@@ -4302,6 +4302,9 @@ func TestTagsInPanelAndOutline(t *testing.T) {
 	if !other.HasTag("架构") || strings.Contains(other.Title, "#") || len(a.doc.Path(other.ID)) != depth {
 		t.Fatalf("the outline: title %q, tags %v, depth %d (was %d)", other.Title, other.Tags, len(a.doc.Path(other.ID)), depth)
 	}
+	// Its line is the outline's last, under the window's foot: in sight.
+	tt.Resize(1280, 1000)
+	tt.Frame()
 	if err := tt.Click("去掉「导出 PNG #v2」的标签 性能"); err != nil {
 		t.Fatal(err)
 	}

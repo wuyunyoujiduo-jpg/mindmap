@@ -546,7 +546,9 @@ func (a *app) repeatProp(it taskItem) {
 	day := func(key, text, label string, on bool) ui.Element {
 		return chip(key, text, label, on).Style(style.Padding(0)).Style(style.Width(30))
 	}
-	chosen := -1
+	// What a kind chosen does: run by the click, as the view was made
+	// before it (1.0 makes it anew after).
+	var apply func(chosen int)
 	// The three most used are a key each, one click; the others are under
 	// one key that opens them: six chips in two rows were too heavy, and
 	// all six in a menu a click more for the common ones.
@@ -554,7 +556,7 @@ func (a *app) repeatProp(it taskItem) {
 		for _, i := range []int{kindNone, kindDay, kindWeek} {
 			chip("repeat:"+kinds[i], kinds[i], "重复 "+kinds[i], i == kind).OnClick(func() {
 				defer touch()
-				chosen = i
+				apply(i)
 			})
 		}
 		more := "更多"
@@ -574,13 +576,12 @@ func (a *app) repeatProp(it taskItem) {
 				}
 				m.Item(name).Checked(i == kind).OnClick(func() {
 					defer touch()
-					chosen = i
+					apply(i)
 				})
 			}
 		})
-		if chosen < 0 {
-			return
-		}
+	})
+	apply = func(chosen int) {
 		a.tasks.repeatOwn = ""
 		// What it ends by and counts from stays as the kind changes.
 		keep := func(r *model.Repeat) *model.Repeat {
@@ -610,7 +611,7 @@ func (a *app) repeatProp(it taskItem) {
 				set(&model.Repeat{Unit: model.RepeatWeek, Days: []int{wd}})
 			}
 		}
-	})
+	}
 	if rep == nil {
 		return
 	}
