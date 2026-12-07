@@ -48,7 +48,9 @@ func (a *app) skillsTable(shown []*skills.Entry) {
 	add("插件带的", "由插件管理，这里只能看", func(e *skills.Entry) bool { return e.Scope == skills.Plugin })
 	add("工具自带的", "装工具时带的，由工具自己更新，这里只能看", func(e *skills.Entry) bool { return e.Scope == skills.Bundled })
 	add("别的电脑上的", "随导图同步过来，这台还没链接", elsewhere)
-	marksW := float32(len(r.Tools))*28 + 4
+	// As wide as its marks, and as its heading: with one tool the heading
+	// ran into 30 天用过's.
+	marksW := max(float32(len(r.Tools))*28+4, 64)
 	// In a narrow room the count of uses goes, before the names do.
 	w, _ := winSize(c)
 	room := w

@@ -673,9 +673,9 @@ func (a *app) vaultView() {
 				pass("vault-pass", &k.pass, "二次密码，至少 8 位", true)
 				pass("vault-again", &k.again, "再输一遍", false)
 				wrong()
-				if a.cfg.SyncRepo != "" && a.secretCount() > 0 {
+				if (a.cfg.SyncRepo != "" || a.syncReady()) && a.secretCount() > 0 { // a WebDAV folder keeps what it was sent too (its objects)
 					ui.Row().Key("history").Style(style.Padding(8, 10), style.Radius(8), style.Background(style.Palette.Warning.Alpha(0.12))).Children(func() {
-						ui.Text("以前同步到 GitHub 的历史记录里还留着原文。重要的密钥建议换成新的。").Style(style.FontSize(textSmall), style.LineHeight(1.5), style.Grow(1), style.Basis(0))
+						ui.Text("以前同步到 "+a.syncWhere()+" 的历史记录里还留着原文。重要的密钥建议换成新的。").Style(style.FontSize(textSmall), style.LineHeight(1.5), style.Grow(1), style.Basis(0))
 					})
 				}
 				foot("下一步", k.pass != "" && k.again != "", nil)
