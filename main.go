@@ -613,6 +613,7 @@ func main() {
 		// A phone's updates (apkupdate.go): a look once a day, and the
 		// installer once the app may install, come back to from the system.
 		a.installer = apkInstaller()
+		a.board = homeBoard() // the widget on the home screen
 		a.apkDue()
 		mygo.App.OnActivate(func(bool) { winUpdate(win, a.apkActive) })
 		a.windowUp = true

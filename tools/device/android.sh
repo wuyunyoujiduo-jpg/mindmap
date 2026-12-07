@@ -38,6 +38,11 @@ for to in note today; do
   adb shell input keyevent KEYCODE_BACK
   sleep 2
 done
+# The widget on the home screen (internal/homewidget): its provider known
+# to the system, and what the app last gave it.
+log "widget"
+timeout 60 adb shell dumpsys appwidget 2>/dev/null | grep -i -B2 -A6 "TodayWidget" | head -40 | tee -a "$out/steps.txt"
+timeout 30 adb shell run-as "$pkg" cat shared_prefs/mymind_home_widget.xml 2>&1 | head -20 | tee -a "$out/steps.txt"
 adb logcat -d | grep -i -E "mymind|mygo|FATAL|AndroidRuntime|DEBUG|libc|panic|goroutine" | tail -400 >"$out/logcat.txt"
 # A crash whole, from its head (0.115.0's was cut to its tail), the app's
 # own lines, and what the system kept of a freeze (ANR).

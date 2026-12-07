@@ -14,6 +14,7 @@ import (
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/alarms"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/apkinstall"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/ghsync"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/homewidget"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -532,6 +533,10 @@ type app struct {
 	apk       apkState
 	apkGet    apkGetter
 	installer apkinstall.Installer
+	// board is the phone's widget on the home screen, and what it was last
+	// given (homeboard.go).
+	board                homewidget.Board
+	boardHead, boardBody string
 	// What the share sheet gives the app, on Android (share.go).
 	inbox sharein.Inbox
 	// What reads a picture's words, on a Mac (ocr.go).
@@ -1120,6 +1125,7 @@ func (a *app) tick() {
 			a.embedLibrary()
 			a.autoBackup()
 			a.syncDue()
+			a.boardTick(now)
 			a.autoAnalyzeMaps()
 			a.keysBack()
 		}
