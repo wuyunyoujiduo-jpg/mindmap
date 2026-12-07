@@ -1,0 +1,86 @@
+name: Device check
+
+# The app run as a person runs it, on GitHub's Mac and on an Android
+# emulator, for what the tests in memory cannot reach: the system's
+# shortcuts, the clipboard, the menu bar, notifications, the login item,
+# updates. tools/device's scripts drive the released app (or one built
+# from the ref) and keep screenshots and logs, which are looked at after
+# (the user has no Mac at hand to try each release on, 2026-12).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to try on the Mac (empty for the latest); Android's is built from the ref
+        required: false
+      only:
+        description: mac, android, or both
+        required: false
+        default: both
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    if: inputs.only != 'android'
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Try the app on a Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        timeout-minutes: 15
+        run: bash tools/device/mac.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: device-mac
+          path: device-out
+          if-no-files-found: warn
+
+  android:
+    if: inputs.only != 'mac'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The emulator is x86_64: a release's package is for arm64 alone, which
+      # the emulator's translation of ARM ran into SIGILL at start (0.114.1),
+      # so the package tried here is built for x86_64 from the ref.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-36 ndk;27.1.12297006 cmake;3.22.1
+      - name: Build the package for the emulator
+        run: |
+          go tool mygo build -platform android/amd64
+          mkdir -p apk && cp build/android/*.apk apk/
+          ls -l apk
+      - name: Try the app on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash tools/device/android.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: device-android
+          path: device-out
+          if-no-files-found: warn
