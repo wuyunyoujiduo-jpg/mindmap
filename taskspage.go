@@ -263,7 +263,7 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 				}
 				return
 			}
-			if a.tasks.view == tasksReview || a.tasks.view == tasksAgents { // its own figures, of the week, head its page
+			if !a.tasks.ofDay() { // the day's figures are the day's lists' and the calendars', not another list's (0.114.1)
 				return
 			}
 			// The day in figures, one strip, and under it a meter of what
@@ -280,9 +280,6 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 			if lateN > 0 {
 				cells = append(cells, figureCell{figure{lateN, "逾期"}, toneLate})
 			}
-			if !narrowLayout || lateN == 0 { // a phone has room for three
-				cells = append(cells, figureCell{figure{len(a.waiting()), "等着归位"}, toneInk})
-			}
 			var tail func()
 			// The day's end: what is left of it gone through (wrapup.go).
 			if a.tasks.view == tasksToday && len(due) > 0 && !narrowLayout {
@@ -292,7 +289,10 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 					}
 				}
 			}
-			said := fmt.Sprintf("%d 件要做，做完 %d 件，%d 条等着归位", len(due), doneN, len(a.waiting()))
+			// What waits for a place is counted where it is gone to (the
+			// left column's row, the band at the list's foot), not a third
+			// time here (0.114.1).
+			said := fmt.Sprintf("%d 件要做，做完 %d 件", len(due), doneN)
 			if a.tasks.view == tasksWeek || a.tasks.view == tasksMonth || a.tasks.view == tasksDay {
 				// The calendars keep their room for the hours: the figures
 				// in a line, as before the strip.
@@ -334,6 +334,9 @@ func (a *app) tasksHead(c *ui.Context, all []taskItem) {
 		if a.tasks.view == tasksWeek || a.tasks.view == tasksMonth || a.tasks.view == tasksDay {
 			a.calendarNav(c)
 		}
+		if !a.tasks.ofDay() { // how today shows: on another list it would say 列表 chosen of a list it is not
+			return
+		}
 		mode := 0
 		switch a.tasks.view {
 		case tasksDay:
@@ -367,7 +370,7 @@ func (a *app) tasksAdd(c *ui.Context, now time.Time) {
 		ph := "添加任务，如「明天 写周报 !高」"
 		switch a.tasks.view {
 		case tasksDay, tasksWeek:
-			ph = "添加任务，不写日期就记在" + dayLabel(*day, now) + "；也可以在下面空白的时间格直接新建"
+			ph = "添加任务，不写日期就记在" + dayLabel(*day, now) + "，时间格里也能直接新建"
 		case tasksMonth:
 			ph = "添加任务，不写日期就记在" + dayLabel(*day, now)
 		}
@@ -846,7 +849,7 @@ func (a *app) taskList(c *ui.Context, items []taskItem) {
 			for _, it := range done {
 				listed[it.key()] = true
 			}
-			if len(listed) > 0 {
+			if len(listed) > 0 && a.tasks.view != tasksToday { // today's figures head it
 				foot := fmt.Sprintf("共 %d 件", len(listed))
 				if len(done) > 0 {
 					foot += fmt.Sprintf(" · 做完 %d 件", len(done))
@@ -877,4 +880,14 @@ func init() {
 			a.tasks.sel = follow(a.tasks.sel[:i]) + a.tasks.sel[i:]
 		}
 	})
+}
+
+// ofDay is whether the page is of the day: its list or a calendar, which
+// the day's figures head and the tabs of how it shows go between.
+func (t *tasksState) ofDay() bool {
+	switch t.view {
+	case tasksToday, tasksDay, tasksWeek, tasksMonth:
+		return true
+	}
+	return false
 }

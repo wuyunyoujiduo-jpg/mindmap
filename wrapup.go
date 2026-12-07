@@ -184,8 +184,7 @@ func (a *app) wrapView(c *ui.Context) {
 				step("不做了", "从导图里删掉（收工结束时可以撤销）", "drop")
 			})
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "什么都不选就留在今天").FontSize(textCaption).TextColor(t.TextMuted)
-				ui.Spacer(c)
+				ui.Spacer(c) // 先留着 says what it does: no caption to say it again
 				if ghostButton(c, "先留着", "这件不动，看下一件").Clicked() {
 					a.later(func() { a.wrapStep("skip") })
 				}

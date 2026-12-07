@@ -132,19 +132,16 @@ func (a *app) taskClips(n *model.Node) []*library.Clip {
 }
 
 // taskThoughts shows, in a task's details, the thoughts it links to, each
-// read there and opened in 收集 by a click; and the key that keeps the
-// task as one.
+// read there and opened in 收集 by a click. With none, nothing: to keep the
+// task as one, or to make it one, is in the task's menu (taskMenu), not a
+// section saying there is none with two keys under it (0.114.1).
 func (a *app) taskThoughts(c *ui.Context, it taskItem) {
 	t := c.Theme()
 	clips := a.taskClips(it.node)
-	section(c, iconPencil, "随记", func() {
-		if len(clips) == 0 && ghostButton(c, "存为随记", "把任务名和备注存成收集里的一条随记，任务留着并链接过去").Clicked() {
-			a.later(func() { a.taskToMemo(it, true) })
-		}
-	}, func() {
-		if len(clips) == 0 {
-			ui.Text(c, "这个任务还没有连着的随记。").FontSize(textSmall).TextColor(t.TextMuted)
-		}
+	if len(clips) == 0 {
+		return
+	}
+	section(c, iconPencil, "随记", nil, func() {
 		for _, cl := range clips {
 			card := paper(ui.Column(c.Key("thought:"+cl.ID)).Padding(10, 12).Gap(4).Radius(radiusRow).FillWidth().
 				Cursor(ui.CursorPointer).Label("打开随记 "+refName(cl)).Tooltip("在收集里打开"), t)
@@ -162,13 +159,6 @@ func (a *app) taskThoughts(c *ui.Context, it taskItem) {
 				}
 				a.noteText(c, body, textSmall+1, 6)
 			})
-		}
-		label, tip := "改成随记", "存成随记，并把这个任务去掉：它不再是要做的事"
-		if len(clips) > 0 {
-			label, tip = "不做了，只留随记", "把这个任务去掉，随记留在收集里"
-		}
-		if ghostButton(c, label, tip).Margin(0, 0, 0, -8).Clicked() {
-			a.later(func() { a.taskToMemo(it, false) })
 		}
 	})
 }

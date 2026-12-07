@@ -270,8 +270,8 @@ func (a *app) taskRowBody(c *ui.Context, it taskItem, overdue, once bool) {
 				sub += " · " + w
 			}
 			if table { // its map has a column of its own: here only where in it
-				if it.where != "" && it.where != it.mapName && a.tasks.onMap == "" {
-					ui.Text(c, it.where).FontSize(textCaption).TextColor(t.TextMuted).SingleLine()
+				if w := it.placeIn(); w != "" && a.tasks.onMap == "" {
+					ui.Text(c, w).FontSize(textCaption).TextColor(t.TextMuted).SingleLine()
 				}
 				return
 			}
@@ -285,7 +285,7 @@ func (a *app) taskRowBody(c *ui.Context, it taskItem, overdue, once bool) {
 			// page, where in the map.
 			ui.Row(c).Width(taskColProject).Shrink(0).Gap(7).AlignItems(ui.Center).PassThrough().Children(func() {
 				if a.tasks.onMap != "" {
-					ui.Text(c, it.where).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0)
+					ui.Text(c, it.placeIn()).FontSize(textSmall).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0)
 					return
 				}
 				mapDot(c, a.mapColor(it.path), 7)

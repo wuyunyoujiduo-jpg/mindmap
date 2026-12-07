@@ -498,12 +498,11 @@ func (a *app) taskListCounts(items []taskItem) map[int]string {
 	return out
 }
 
-// placeIn is where in its map a task is, without the map's central topic
-// when that is the map's name: 「ergora · ergora › 架构」 said it twice.
+// placeIn is where in its map a task is, without the map's central
+// topic: beside the map's name it says little, as on the map's own list
+// of tasks (0.114.1; 「ergora · ergora › 架构」 had said it twice, and
+// 「使用指南 · 我的项目 › 功能」 said the map two ways).
 func (it taskItem) placeIn() string {
-	w := strings.TrimPrefix(it.where, it.mapName+" › ")
-	if w == it.mapName {
-		return ""
-	}
+	_, w, _ := strings.Cut(it.where, " › ")
 	return w
 }

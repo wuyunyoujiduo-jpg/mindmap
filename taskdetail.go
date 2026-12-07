@@ -92,6 +92,9 @@ func (a *app) taskDetail(c *ui.Context, it taskItem) {
 			if in.Submitted() || !in.Focused() && (strings.TrimSpace(a.tasks.title) != strings.TrimSpace(a.tasks.titleWas) || it.node.Title != a.tasks.titleWas) {
 				a.later(a.saveTaskDrafts)
 			}
+			// All that can be done with it, as its row's menu (0.114.1): what
+			// was keys in its sections stood there for one task in a hundred.
+			iconButton(c, iconMore, "任务菜单", "改日期、优先级、移到导图、存为随记…", 26, true).Menu(func(m *ui.Menu) { a.taskMenu(m, it) })
 			if iconButton(c, iconClose, "关闭详情", "关闭", 26, true).Clicked() {
 				a.saveTaskDrafts()
 				a.tasks.sel, a.tasks.draftOf = "", ""
