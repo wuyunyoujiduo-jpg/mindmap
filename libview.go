@@ -1251,7 +1251,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 				clip.Category = strings.TrimSpace(typedText(&st.catText))
 				a.clipTyped(clip, "cat")
 			})
-			a.typedLeft(clip, "cat", in)
+			a.typedLeft(clip, "cat", fieldFocused(&st.catText))
 		})
 		propRow("标签", func() {
 			for _, tag := range clip.Tags {

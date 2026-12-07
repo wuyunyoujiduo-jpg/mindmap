@@ -136,8 +136,13 @@ func (a *app) wrapView() {
 	}
 	t := c.Theme()
 	w := &a.wrap
-	open := true
-	modal("wrap-up", &open, func() {
+	open := windowFlag("wrap-up")
+	if !*open { // closed midway: what was done stays, said with its 撤销
+		*open = true
+		a.later(a.wrapEnd)
+		return
+	}
+	modal("wrap-up", open, func() {
 		ui.Column().Style(style.Width(modalRoom("wrap-up", 460)), style.Gap(16)).Children(func() {
 			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 				ui.Text("收工").Style(style.FontSize(textTitle), style.FontWeight(700))
@@ -145,7 +150,7 @@ func (a *app) wrapView() {
 					ui.Textf("%d / %d", w.at+1, len(w.items)).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.FontFeatures("tnum"))
 				}
 				ui.Spacer()
-				modalClose(&open)
+				modalClose(open)
 			})
 			if w.at >= len(w.items) {
 				ui.Text("今天的都安排好了。").Style(style.FontSize(textBody))
@@ -206,7 +211,4 @@ func (a *app) wrapView() {
 			})
 		})
 	})
-	if !open { // closed midway: what was done stays, said with its 撤销
-		a.later(a.wrapEnd)
-	}
 }

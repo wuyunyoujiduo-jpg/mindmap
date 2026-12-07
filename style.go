@@ -301,7 +301,7 @@ func (a *app) canvasPanel() {
 		})
 		row.Children(func() {
 			ui.Text("彩虹分支").Style(mygostyle.Grow(1))
-			ui.SwitchBase(ui.NewSignal(rainbow)).Label("彩虹分支开关").OnChange(func() {
+			ui.Switch(ui.NewSignal(rainbow), "").Label("彩虹分支开关").OnChange(func() {
 				defer touch()
 				toggle()
 			})

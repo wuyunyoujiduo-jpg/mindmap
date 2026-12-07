@@ -369,7 +369,7 @@ func toastLook() {
 	c := ui.Current()
 	t := c.Theme()
 	ui.ToastViewportBase(func(viewport ui.Element) {
-		viewport.Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, 16, 22), style.Align(style.Center), style.Gap(8))
+		viewport.Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, 16, 22), style.Align(style.Center), style.Gap(8)).PassThrough(true) // the toasts take the pointer, not the band they stand in
 	}, func(toast ui.ToastParts) {
 		one := toast.Toast
 		lifted(toast.Root.Style(style.Direction(style.Horizontal), style.Gap(10), style.Padding(7, 14, 7, 8), style.Radius(14), style.Align(style.Center), style.Background(cardColor(t))), t)

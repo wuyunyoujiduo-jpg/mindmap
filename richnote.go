@@ -74,6 +74,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 			}, func() { a.saveNoteDoc(d, n) })
 		})
 	}
+	followDoc(d.doc)
 	ed := richtext.Editor(d.doc, richtext.EditorOptions{
 		Label: "备注内容", Placeholder: placeholder, FontSize: size,
 		// A link of the note goes where the app's links go: to a topic, a

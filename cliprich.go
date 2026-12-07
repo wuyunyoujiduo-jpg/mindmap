@@ -170,7 +170,7 @@ func (a *app) clipWords(clip *library.Clip, w wordsField) (ui.Element, bool) {
 		a.fieldTyped(clip, w.field, full, clipField(clip, w.field))
 		f = a.secretField(full)
 	})
-	a.typedLeft(clip, w.field, in)
+	a.typedLeft(clip, w.field, heldFocus(in))
 	a.styleSecrets(in, w.field, f, t)
 	a.markKey(clip, w.field, in, f, func(full string) {
 		w.set(full)
@@ -253,6 +253,9 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 		wrap.Style(style.Grow(1)).Style(style.Margin(0))
 	}
 	wrap.Children(func() {
+		followDoc(d.doc)
+		caretAt, caretOK := d.doc.CaretRect()
+		contentH, contentOK := d.doc.ContentHeight()
 		ed = richtext.Editor(d.doc, richtext.EditorOptions{
 			Label: w.label, Placeholder: w.hint, FontSize: w.size, LineHeight: 1.5,
 			// A link goes where the app's links go: a topic, a map, a clip,
@@ -281,7 +284,7 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 			ed.Style(style.Grow(1)).Style(style.Basis(0)).Style(style.MinHeight(160)).Style(style.Background(style.Palette.Text.Alpha(0))).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0)))
 		} else {
 			line := w.size * 1.5
-			h, ok := d.doc.ContentHeight()
+			h, ok := contentH, contentOK
 			if !ok { // its first frame: a line a paragraph, as it will about be
 				h = 16
 				for range d.doc.Text().Paragraphs() {
@@ -290,13 +293,14 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 			}
 			ed.Style(style.Height(min(max(h, line*float32(w.minLines)+16), line*float32(w.maxLines)+16)))
 		}
-		// The caret, for what shows by it.
-		if r, ok := d.doc.CaretRect(); ok {
+		// The caret, for what shows by it: where the editor shown till now
+		// had it, as the new one is laid out only after this.
+		if r, ok := caretAt, caretOK; ok {
 			at = ui.Box().Key(w.key+"-caret").Style(style.Position(style.Absolute), style.Left(r.X), style.Top(r.Y)).Style(style.Width(1), style.Height(r.H)).PassThrough(true)
 		}
 	})
 	d.save()
-	a.typedLeft(clip, w.field, ed)
+	a.typedLeft(clip, w.field, d.focused)
 	if !d.focused {
 		d.offerOf = ""
 		if !d.typing {

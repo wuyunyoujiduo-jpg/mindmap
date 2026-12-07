@@ -237,7 +237,7 @@ func TestSyncMergeKeptAndAskedAgain(t *testing.T) {
 	b2 := newApp(&fakePlatform{}, a.cfg)
 	b2.noLocalModel, b2.noMotion = true, true
 	b2.cfg.SyncOff = true // asked again as the app opens, with no sync run
-	tb := newTester(b2.view, 1280, 800)
+	tb := anotherTester(b2.view, 1280, 800)
 	tb.Frame()
 	if len(b2.merges) != 1 || !b2.mergeOpen || !tb.HasText("另一台的名字") || !tb.HasText("另一台电脑 · Office-Mac") {
 		t.Fatalf("the question did not wait through a restart: %d, %q", len(b2.merges), tb.Texts())

@@ -82,12 +82,17 @@ func (a *app) tourView() {
 		return
 	}
 
-	open := true
+	open := windowFlag("tour")
+	if !*open { // closed with Esc or a click outside
+		*open = true
+		a.endTour()
+		return
+	}
 	cards := tourCards
 	if narrowLayout {
 		cards = phoneTourCards
 	}
-	modal("tour", &open, func() {
+	modal("tour", open, func() {
 		card := cards[a.tourStep-1]
 		w, _ := winSize(c)
 		room := min(520, w-80)
@@ -144,9 +149,6 @@ func (a *app) tourView() {
 			})
 		})
 	})
-	if !open { // closed with Esc or a click outside
-		a.endTour()
-	}
 }
 
 func (a *app) endTour() {

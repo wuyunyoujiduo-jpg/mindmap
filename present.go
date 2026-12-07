@@ -429,7 +429,7 @@ func (a *app) presentPanel() {
 		ui.Row().Style(style.Align(style.Center)).Children(func() {
 			ui.Text("逐条出现").Style(style.Grow(1))
 			revealS := ui.NewSignal(reveal)
-			ui.SwitchBase(revealS).Label("逐条出现").OnChange(func() {
+			ui.Switch(revealS, "").Label("逐条出现").OnChange(func() {
 				defer touch()
 				v := revealS.Peek()
 				set("reveal", func(p *model.Present) { p.Reveal = v })

@@ -83,6 +83,13 @@ func fieldOf(in ui.Element) *fieldState {
 	return nil
 }
 
+// heldFocus tells whether the field in has the focus as the bridge keeps
+// it: given back to a field made anew only after the view is made.
+func heldFocus(in ui.Element) bool {
+	st := fieldOf(in)
+	return st != nil && st.focused
+}
+
 // fieldSelection is the selection of the field in, as runes from start
 // to end: as it was before the view was made anew, while the new field
 // is given it back.

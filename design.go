@@ -1059,6 +1059,22 @@ func modal(key string, open *bool, fn func()) {
 	})
 }
 
+// windowFlag is the flag a window is open by, for a window open while
+// the app's state says so (the tour's step): the same from build to
+// build, so that the window put away (Escape, a press beside it) is seen
+// as the view is made anew, which it asks; set again once seen.
+func windowFlag(key string) *bool {
+	f := windowFlags[key]
+	if f == nil {
+		f = new(bool)
+		*f = true
+		windowFlags[key] = f
+	}
+	return f
+}
+
+var windowFlags = map[string]*bool{}
+
 // smallModals are the windows that stay windows on a phone: a few lines
 // and keys, which fit one there. The others are pages (phonePage).
 var smallModals = map[string]bool{"tour": true, "apk-update": true, "merge": true}

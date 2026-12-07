@@ -3,6 +3,7 @@ package main
 import (
 	"runtime"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -23,8 +24,25 @@ var redraw = ui.NewSignal(0)
 
 var (
 	redrawPosted atomic.Bool
-	redrawCtx    atomic.Pointer[ui.Context] // a window's, to post the change on its thread
+	redrawCtx    atomic.Pointer[ui.Context] // the window of the last input, or the last made
+	// The windows open, each of which is asked to make the views anew: the
+	// first that comes to it does, for all. One window alone (the last
+	// made, as it was) may be hidden, as the quick capture's, or closed,
+	// and never come to it.
+	windowsMu   sync.Mutex
+	windowsLive = map[*ui.Context]bool{}
 )
+
+// liveWindows are the windows open.
+func liveWindows() []*ui.Context {
+	windowsMu.Lock()
+	defer windowsMu.Unlock()
+	out := make([]*ui.Context, 0, len(windowsLive))
+	for c := range windowsLive {
+		out = append(out, c)
+	}
+	return out
+}
 
 // While the pointer is held down, nothing is made anew: the element
 // pressed would go, and with it the click, or the drag it began. What asks
@@ -45,25 +63,30 @@ func touch() {
 		pressDeferred = true
 		return
 	}
-	c := redrawCtx.Load()
-	if c == nil {
+	cs := liveWindows()
+	if len(cs) == 0 {
 		redrawNow()
 		return
 	}
 	if redrawPosted.Swap(true) {
 		return
 	}
-	c.Post(func() {
-		if fieldsBefore() { // not while an input method composes: again soon
-			c.After(60*time.Millisecond, func() {
-				redrawPosted.Store(false)
-				touch()
-			})
-			return
-		}
-		redrawPosted.Store(false)
-		redrawNow()
-	})
+	for _, c := range cs {
+		c.Post(func() {
+			if !redrawPosted.Load() {
+				return // another window made them
+			}
+			if fieldsBefore() { // not while an input method composes: again soon
+				c.After(60*time.Millisecond, func() {
+					redrawPosted.Store(false)
+					touch()
+				})
+				return
+			}
+			redrawPosted.Store(false)
+			redrawNow()
+		})
+	}
 }
 
 // redrawNow makes the views anew at once (a test's frame, a posted touch).
@@ -82,9 +105,19 @@ func bridged(view func()) func() {
 	return func() {
 		c := ui.Current()
 		redrawCtx.Store(c)
+		windowsMu.Lock()
+		windowsLive[c] = true
+		windowsMu.Unlock()
+		ui.OnCleanup(func() {
+			windowsMu.Lock()
+			delete(windowsLive, c)
+			windowsMu.Unlock()
+			redrawCtx.CompareAndSwap(c, nil)
+		})
 		windows++
 		win := strconv.Itoa(windows)
 		ui.Box().Style(fillBox).ObserveInput(func(ev ui.InputEvent) {
+			redrawCtx.Store(c)
 			switch ev.Kind {
 			case ui.InputPointerDown:
 				pointerDown, pressAt = true, time.Now()
@@ -153,6 +186,11 @@ func keptScroll(el ui.Element) ui.Element {
 }
 
 // scrollView is ui.ScrollView, where it was scrolled kept (keptScroll).
+// A ScrollState hears where its container is only as the frame is shown:
+// a view made anew in the frame the wheel turned in (a hover's, a
+// click's) would put the new container where the state last was, and
+// that turn is lost. So what the wheel asks of it is counted here too,
+// and asked of the new one (scrollPends).
 func scrollView() ui.Element {
 	id := siteID()
 	st := scrolls[id]
@@ -160,7 +198,57 @@ func scrollView() ui.Element {
 		st = ui.NewScrollState()
 		scrolls[id] = st
 	}
-	return ui.ScrollView().TrackScroll(st)
+	if p, ok := scrollPends[id]; ok {
+		delete(scrollPends, id)
+		if time.Since(p.at) < 250*time.Millisecond && st.X() == p.x0 && st.Y() == p.y0 {
+			st.ScrollTo(p.x, p.y)
+		}
+	}
+	el := ui.ScrollView()
+	el.OnScroll(func(ev ui.ScrollEvent) bool {
+		wheelTurned(id, st, ev)
+		return false // the container scrolls
+	})
+	return el.TrackScroll(st)
+}
+
+// scrollPend is where a turn of the wheel asks a scroll container to go,
+// from where its state last was.
+type scrollPend struct {
+	at           time.Time
+	x0, y0, x, y float32
+}
+
+var (
+	scrollPends = map[string]scrollPend{}
+	// wheelTaken is the turn a container around another already counted
+	// as its own: the innermost that can move takes it.
+	wheelTaken struct {
+		at     time.Time
+		dx, dy float32
+	}
+)
+
+func wheelTurned(id string, st *ui.ScrollState, ev ui.ScrollEvent) {
+	now := time.Now()
+	if wheelTaken.dx == ev.DX && wheelTaken.dy == ev.DY && now.Sub(wheelTaken.at) < 5*time.Millisecond {
+		return
+	}
+	dx, dy := ev.DX, ev.DY
+	if ev.Mods&ui.Shift != 0 && dx == 0 {
+		dx, dy = dy, 0
+	}
+	p, ok := scrollPends[id]
+	if !ok || now.Sub(p.at) > 250*time.Millisecond || st.X() != p.x0 || st.Y() != p.y0 {
+		p = scrollPend{x0: st.X(), y0: st.Y(), x: st.X(), y: st.Y()}
+	}
+	x, y := min(max(p.x+dx, 0), st.MaxX()), min(max(p.y+dy, 0), st.MaxY())
+	if x == p.x && y == p.y {
+		return // it cannot move this way: the one around it may
+	}
+	p.at, p.x, p.y = now, x, y
+	scrollPends[id] = p
+	wheelTaken.at, wheelTaken.dx, wheelTaken.dy = now, ev.DX, ev.DY
 }
 
 // A field's words are the app's *string, as before 1.0: bound gives the
@@ -421,7 +509,7 @@ func resetBridge() {
 		func() { clear(siteCount) }, func() { clear(scrolls) }, func() { clear(fields) },
 		func() { clear(hoverIn) }, func() { clear(binds) }, func() { clear(boxes) },
 		func() { clear(focusIn) }, func() { clear(stableText) }, func() { clear(picks) },
-		func() { clear(themesSet) }, func() { clear(chains) },
+		func() { clear(themesSet) }, func() { clear(chains) }, func() { clear(scrollPends) }, func() { clear(windowFlags) },
 	} {
 		m()
 	}
@@ -433,6 +521,9 @@ func resetBridge() {
 	carryLive, panelLive = ui.NewSignal(0), ui.NewSignal(float32(300))
 	outlineLive = ui.NewSignal(outlineSpan{})
 	redrawCtx.Store(nil)
+	windowsMu.Lock()
+	clear(windowsLive)
+	windowsMu.Unlock()
 	redrawPosted.Store(false)
 	pointerDown, pressDeferred = false, false
 }

@@ -347,7 +347,7 @@ func (a *app) skillCopies(e *skills.Entry) {
 					}
 					was := cp != nil
 					on := ui.NewSignal(was)
-					ui.SwitchBase(on).Key("sw:" + tl.ID).Style(s.NoShrink(true)).Label("链接到 " + tl.Name).OnChange(func() {
+					ui.Switch(on, "").Key("sw:" + tl.ID).Style(s.NoShrink(true)).Label("链接到 " + tl.Name).OnChange(func() {
 						if on.Peek() == was {
 							return
 						}

@@ -60,6 +60,7 @@ type vaultAsk struct {
 	sealed int    // how many clips were sealed as it was
 	then   func() // what was asked for, done once unlocked
 	back   bool   // the settings were open, and show again after
+	shown  bool   // the window was built: open false then is its putting away
 }
 
 // A draft is a part of a clip as it was typed, while what is kept of it
@@ -297,7 +298,7 @@ func (a *app) lineField(t *ui.Theme, clip *library.Clip, field, stored string, i
 		keep(full)
 		f = a.secretField(full)
 	})
-	a.typedLeft(clip, field, in)
+	a.typedLeft(clip, field, heldFocus(in))
 	a.styleSecrets(in, field, f, t)
 	return in
 }
@@ -599,9 +600,20 @@ func (a *app) vaultSubmit() {
 func (a *app) vaultView() {
 	c := ui.Current()
 	k := &a.vaultAsk
+	if !k.open && k.shown {
+		// Put away by a click beside it or Escape. The code is shown once:
+		// it stays till it is said to be written down; and a password
+		// being set is not left half set, its code never shown.
+		if k.busy || k.mode == askCode && !k.saved {
+			k.open = true
+		} else {
+			a.closeVaultAsk()
+		}
+	}
 	if !k.open {
 		return
 	}
+	k.shown = true
 	t := c.Theme()
 	modal("vault", &k.open, func() {
 		ui.Column().Style(style.Gap(12), style.Width(modalRoom("vault", 400))).Children(func() {
@@ -713,16 +725,6 @@ func (a *app) vaultView() {
 			}
 		})
 	})
-	if !k.open {
-		// Put away by a click beside it or Escape. The code is shown once:
-		// it stays till it is said to be written down; and a password
-		// being set is not left half set, its code never shown.
-		if k.busy || k.mode == askCode && !k.saved {
-			k.open = true
-			return
-		}
-		a.closeVaultAsk()
-	}
 }
 
 // vaultSettings is the settings' page of the vault.

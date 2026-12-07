@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -35,6 +36,12 @@ func newTester(view func(), w, h float32) *tester {
 	return &tester{Tester: ui.NewTester(bridged(view), w, h)}
 }
 
+// anotherTester is a tester of another window of the same test: the
+// bridge's state is the app's, which both windows share.
+func anotherTester(view func(), w, h float32) *tester {
+	return &tester{Tester: ui.NewTester(bridged(view), w, h)}
+}
+
 // Frame makes the views anew, then lays out and paints them.
 func (t *tester) Frame() {
 	redrawNow()
@@ -56,6 +63,13 @@ func clickWith(t *tester, mods ui.Modifiers, s string) error {
 type errNoText string
 
 func (e errNoText) Error() string { return "no text " + string(e) }
+
+// isField tells whether s names a field of text: a rich text's editor,
+// whose paragraphs inside it take the press for it.
+func (t *tester) isField(s string) bool {
+	_, ok := t.AccessByRole(ui.RoleTextField, s)
+	return ok
+}
 
 // Resize is ui.Tester's, in whole DIPs as the tests give them.
 func (t *tester) Resize(w, h int) { t.Tester.Resize(float32(w), float32(h)) }
@@ -79,6 +93,12 @@ func (t *tester) Click(s string) error {
 		return nil
 	}
 	err := t.Tester.Click(s)
+	if err != nil && ok && strings.Contains(err.Error(), "takes a click at its middle") && t.isField(s) {
+		// What is inside it takes the press, as a rich text's paragraph
+		// in its editor: a click at its middle, as a hand gives it.
+		t.Tester.ClickAt(r.Center())
+		err = nil
+	}
 	t.settle()
 	return err
 }

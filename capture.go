@@ -901,7 +901,7 @@ func switchRow(on *bool, label, text string, changed func()) {
 				ui.Text(text).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.45))
 			}
 		})
-		ui.SwitchBase(bind(on)).Style(style.NoShrink(true)).PassThrough(true)
+		ui.Switch(bind(on), "").Style(style.NoShrink(true)).PassThrough(true)
 	})
 }
 

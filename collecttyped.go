@@ -50,9 +50,11 @@ func (a *app) clipTyped(clip *library.Clip, field string) {
 }
 
 // typedLeft keeps what was typed in a field of a clip's details once the
-// field is left, for another or for none.
-func (a *app) typedLeft(clip *library.Clip, field string, in ui.Element) {
-	if t := &a.collect.typed; t.ids[clip.ID] && t.field == field && !in.Focused() {
+// field is left, for another or for none: focused is whether it has the
+// focus as the bridge keeps it, a field made anew having it given back
+// only after the view is made.
+func (a *app) typedLeft(clip *library.Clip, field string, focused bool) {
+	if t := &a.collect.typed; t.ids[clip.ID] && t.field == field && !focused {
 		a.later(a.keepTyped)
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/richtext"
 )
 
 // areaOf is area with what a text area's own type sets (its lines, its
@@ -88,4 +89,21 @@ func typedText(v *string) string {
 		*v = st.sig.Peek()
 	}
 	return *v
+}
+
+// followDoc makes the views anew as a rich text's words or its selection
+// change, which its editor changes itself: what shows by them (the keys
+// of a selection, what is offered at the caret) follows, as each frame
+// made it before 1.0.
+func followDoc(d *richtext.Document) {
+	v := d.Version()
+	from, to := d.Selection()
+	ui.Effect(func() {
+		nv := d.Version()
+		nf, nt := d.Selection()
+		if nv != v || nf != from || nt != to {
+			v, from, to = nv, nf, nt
+			touch()
+		}
+	})
 }

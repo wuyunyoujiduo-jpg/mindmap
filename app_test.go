@@ -2548,7 +2548,7 @@ func TestQuickCaptureAndInbox(t *testing.T) {
 	fp := a.plat.(*fakePlatform)
 	guide := a.path
 	// The capture window, a window of its own.
-	ct := newTester(a.captureView, 560, 240)
+	ct := anotherTester(a.captureView, 560, 240)
 	fp.capture = true
 	ct.Frame()
 	snapshot(t, ct, "capture")
