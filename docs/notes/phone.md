@@ -51,3 +51,14 @@ Code: `phone.go`, `phonesettings.go`, `apkupdate.go`, `resume.go`, `internal/apk
   icon held on the home screen lists 记一条, 说一条 and 今天 (sharein's
   `Shortcuts`, dynamic shortcuts set as the inbox is made), each a
   mymind:// address `openURL` takes (`TestPhoneShortcuts`).
+
+- The emulator's device check (0.115.0, `tools/device/android.sh`) found
+  the app "not responding" after taps and on a shortcut: the emulator's
+  own load (one minute's load 35, the CPU 89% in the kernel, mostly its
+  graphics composer and allocator), the system, Google's services and its
+  input dispatcher not responding with it; the app's main thread at 0%,
+  waiting on its picture shown. In a Tester the app draws no frame idle,
+  the tour open or closed by a tap (0 frames in 5 s). A freeze there is
+  not taken for the app's without the same on a phone. The script keeps
+  the whole crash (`crash.txt`), the freezes' lines (`fatal.txt`) and the
+  ANR files' names; no `adb root`, which hung the run.
