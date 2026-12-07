@@ -98,15 +98,14 @@ func (a *app) loadMeasured() {
 // checkMeasured measures again the few texts kept that loadMeasured
 // chose, and drops what was kept if any is not as it was.
 func (a *app) checkMeasured() {
-	c := ui.Current()
 	if len(a.measureCheck) == 0 {
 		return
 	}
 	check := a.measureCheck
 	a.measureCheck = nil
 	for _, e := range check {
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		w, h := c.MeasureText(e.Wrap, ui.Span{Text: e.Text, Style: s.Of(s.Font(e.Font), s.FontSize(e.Size), s.FontWeight(s.Weight(e.Weight)), s.Italic(e.Italic))})
+		l := ui.ShapeText(e.Text, s.Of(s.Font(e.Font), s.FontSize(e.Size), s.FontWeight(s.Weight(e.Weight)), s.Italic(e.Italic)), e.Wrap)
+		w, h := l.Width, l.Height
 		if abs32(w-e.W) > 0.5 || abs32(h-e.H) > 0.5 {
 			a.measured, a.measuredKept = nil, 0 // measured anew, and kept so
 			a.measureSaved = time.Time{}

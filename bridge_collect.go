@@ -80,3 +80,12 @@ func selectionOf(v *string) (int, int) {
 	}
 	return 0, 0
 }
+
+// typedText is what the field of *v holds as the user types, set in *v
+// too: in a field's OnChange, *v may not have followed it yet.
+func typedText(v *string) string {
+	if st := fields[v]; st != nil {
+		*v = st.sig.Peek()
+	}
+	return *v
+}

@@ -75,8 +75,9 @@ func kubaiIcon(name string, size float32, on bool) ui.Element {
 func kubaiIconOf(name string, size float32, on, quiet bool) ui.Element {
 	c := ui.Current()
 	box := ui.Box().Key("kubai:"+name).Style(s.Width(size), s.Height(size)).Style(s.NoShrink(true)).PassThrough(true)
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	k := box.AnimateTo("on", b2f(on), ui.Animation{Duration: motionFast, Ease: easeDetent, NonMotion: true})
+	// Lit or not at once: made anew with the view at each change
+	// (bridge.go), it has no frame before to cross-fade from.
+	k := b2f(on)
 	rest, lit := kubaiBitmap(name), kubaiBitmap(name+"-on")
 	dim := float32(1)
 	if quiet {
@@ -106,7 +107,7 @@ func kubaiKey(name, label, tip string, open, quiet bool) ui.Element {
 	b := ui.Box().Key("key:"+label).Style(s.Width(keyHeight), s.Height(keyHeight)).Style(s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 		Text.Alpha(0))).Label(label).Tooltip(tip)
 	hoverLook(b)
-	hot := b.Hovered()
+	hot := hovered(b)
 	switch {
 	case open:
 		b.Style(s.Background(s.Palette.Accent.Alpha(0.12)))

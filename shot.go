@@ -70,15 +70,11 @@ func (a *app) shotAlertView() {
 		return
 	}
 	if !a.shotAlertSettings {
-		// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep a.shotAlert in a *ui.Signal and pass it
-		ui.AlertDialog(&a.shotAlert, a.shotAlertTitle, a.shotAlertMsg, "好")
+		ui.AlertDialog(bind(&a.shotAlert), a.shotAlertTitle, a.shotAlertMsg, ui.AlertButton{Label: "好"})
 		return
 	}
-	// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep a.shotAlert in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.AlertDialog returns nothing in 1.0: each button is a ui.AlertButton{Label, Destructive, OnClick} that runs what it does; Escape closes the alert, running none
-	if ui.AlertDialog(&a.shotAlert, a.shotAlertTitle, a.shotAlertMsg, "以后再说", "打开系统设置") == 1 {
-		a.plat.OpenShotSettings()
-	}
+	ui.AlertDialog(bind(&a.shotAlert), a.shotAlertTitle, a.shotAlertMsg, ui.AlertButton{Label: "以后再说"},
+		ui.AlertButton{Label: "打开系统设置", OnClick: a.plat.OpenShotSettings})
 }
 
 // keepShot does what was chosen with a screenshot: into the library, where

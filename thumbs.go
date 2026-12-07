@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	_ "golang.org/x/image/bmp"
 	"golang.org/x/image/draw"
@@ -290,7 +289,7 @@ func upright(img image.Image, o, kind int) image.Image {
 	src := image.Rect(0, 0, scw, sch).Add(r.Min).Add(image.Pt((sw-scw)/2, (sh-sch)/2))
 	out := image.NewRGBA(image.Rect(0, 0, max(int(float64(scw)*k+0.5), 1), max(int(float64(sch)*k+0.5), 1)))
 	if k < 1 {
-		draw.ApproxBiLinear.Style(style.Scale(out, out.Bounds(), img, src, draw.Src, nil))
+		draw.ApproxBiLinear.Scale(out, out.Bounds(), img, src, draw.Src, nil)
 	} else {
 		draw.Draw(out, out.Bounds(), img, src.Min, draw.Src)
 	}

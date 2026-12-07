@@ -237,11 +237,10 @@ func cardImage(o cardOpts) (data []byte, err error) {
 	var box ui.Rect
 	tt := ui.NewTester(func() {
 		ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill)).Children(func() { cardView(o, &bound) })
-		box = bound.Bounds()
 	}, cardWidth, 4000)
 	tt.SetScale(exportScale)
 	tt.Frame()
-	tt.Frame()
+	box = bound.Bounds()
 	img := tt.Image()
 	if box.H <= 0 {
 		return nil, fmt.Errorf("卡片没有画出来")

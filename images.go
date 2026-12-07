@@ -186,10 +186,11 @@ func (a *app) thumbnail(n *model.Node, w, h float32) ui.Element {
 		a.selected, a.multi, a.selImage = n.ID, nil, n.ID
 		a.canvas.Focus()
 	})
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	if img.DoubleClicked() {
-		a.lightbox = n.ID
-	}
+	img.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Clicks == 2 {
+			a.lightbox = n.ID
+		}
+	})
 	if a.selImage == n.ID && a.selected == n.ID {
 		img.Style(s.BorderWidth(2.5), s.BorderColor(s.Palette.Accent))
 	}
@@ -219,9 +220,11 @@ func (a *app) lightboxView() {
 	k := min(w*0.9/iw, (h*0.9-40)/ih, 2)
 	overlay := ui.Box().Key("lightbox").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Background(s.RGBA(0, 0, 0, 0.85)), s.Align(s.Center), s.Justify(s.Center), s.Gap(12)).Focusable().FocusRing(false).AutoFocus().
 		Label("大图")
-	if overlay.Clicked() || overlay.Shortcut(0, ui.KeyEscape) || overlay.OverlayShortcut(0, ui.KeyEscape) {
+	shut := func() {
 		a.lightbox = ""
+		touch()
 	}
+	overlay.OnClick(shut).OnShortcut(0, ui.KeyEscape, shut).OverlayShortcut(0, ui.KeyEscape, shut)
 	overlay.Children(func() {
 		// Whole, once read; the small one of its node meanwhile.
 		b, _ := a.filePicture(a.imagePath(shown), false)

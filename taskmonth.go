@@ -47,11 +47,8 @@ func (a *app) monthView(items []taskItem) {
 						cell.Style(s.Background(restFill(t)))
 					}
 					a.dropTaskAt(cell, d, dropDayAlone)
-					// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-					if cell.DoubleClicked() {
-						day := d
-						a.later(func() { a.tasks.day, a.tasks.view = day, tasksDay })
-					}
+					day := d
+					onDouble(cell, func() { a.tasks.day, a.tasks.view = day, tasksDay })
 					list := laid.list[week*7+i]
 					cell.Children(func() {
 						ui.Row().Style(s.Padding(2, 4), s.Gap(6), s.Align(s.Baseline)).Children(func() {
@@ -189,19 +186,13 @@ func (a *app) taskChip(it taskItem, span bool) {
 	// its map.
 	chip := ui.Row().Key("chip:"+it.path+"#"+it.node.ID).Style(s.Padding(5, 8), s.Gap(6), s.Radius(radiusSmall), s.Align(s.Center), s.Width(s.Fill), s.MinWidth(0), s.Background(blockFill(t)), s.Cursor(s.CursorPointer)).Style(easeLook).
 		Label("任务 " + it.node.Title).Tooltip(it.mapName + " · " + it.node.Title).Drag(taskDrag{it.path, it.node.ID})
-	switch {
-	case a.tasks.sel == it.key():
+	if a.tasks.sel == it.key() {
 		chosenCard(chip, t)
-	case chip.Hovered():
-		chip.Style(s.Background(s.Palette.Text.Alpha(0.08)))
+	} else {
+		chip.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.08))))
 	}
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	switch {
-	case chip.DoubleClicked():
-		a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
-	case chip.Clicked():
-		a.later(func() { a.showTask(it) })
-	}
+	onDouble(chip, func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
+	chip.OnClick(func() { a.showTask(it) })
 	chip.ContextMenu(func(m *ui.Menu) { a.taskMenu(m, it) })
 	when := ""
 	if it.node.Task.Due != nil {

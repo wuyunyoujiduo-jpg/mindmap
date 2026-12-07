@@ -346,10 +346,10 @@ func (a *app) restoreRows() {
 			if b.before {
 				name = b.day.Format("2006-01-02 15:04") + " · 恢复前"
 			}
-			k := c.Key(b.path)
-			setRow(k, name, sizeWord(b.size), func() {
-				button(k, "恢复…").Tooltip("把导图文件夹换回这份备份的样子").OnClick(func() {
+			setRow(name, sizeWord(b.size), func() {
+				button("恢复…").Tooltip("把导图文件夹换回这份备份的样子").OnClick(func() {
 					a.restoreAsk = b.path
+					touch()
 				})
 			})
 		}
@@ -388,14 +388,17 @@ func (a *app) restoreConfirm() {
 	}
 	day := backupDay(a.restoreAsk)
 	says := "导图文件夹（含收集）会换回这份备份的样子，之后新建和改过的内容会先存进一份「恢复前」的备份，恢复后也可以撤销。"
-	// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.AlertDialog returns nothing in 1.0: each button is a ui.AlertButton{Label, Destructive, OnClick} that runs what it does; Escape closes the alert, running none
-	if ui.AlertDialog(&open, "恢复到 "+day+" 的备份？", says, "取消", "恢复") == 1 {
-		a.restoreBackup(a.restoreAsk, false)
-	}
-	if !open {
-		a.restoreAsk = ""
-	}
+	asking := ui.NewSignal(open)
+	ui.Effect(func() {
+		if !asking.Get() { // answered, or put away
+			a.restoreAsk = ""
+			touch()
+		}
+	})
+	ask := a.restoreAsk
+	ui.AlertDialog(asking, "恢复到 "+day+" 的备份？", says, ui.AlertButton{Label: "取消"}, ui.AlertButton{Label: "恢复", OnClick: func() {
+		a.restoreBackup(ask, false)
+	}})
 }
 
 // sizeWord says a size in bytes as 3.2 MB.

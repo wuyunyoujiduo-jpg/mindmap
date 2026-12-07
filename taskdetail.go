@@ -93,7 +93,8 @@ func (a *app) taskDetail(it taskItem) {
 		ui.Row().Key("task-detail-head").Style(style.Height(pageHeadHeight), style.Padding(16, 12, 0, 20), style.Gap(10), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 			a.taskCircle(it, 20)
 			in := inlineInput(&a.tasks.title, textTitle, true, "任务名", "任务名").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0))
-			if in.Submitted() || !in.Focused() && (strings.TrimSpace(a.tasks.title) != strings.TrimSpace(a.tasks.titleWas) || it.node.Title != a.tasks.titleWas) {
+			fieldEnds(in, nil, a.saveTaskDrafts, nil)
+			if !fieldFocused(&a.tasks.title) && (strings.TrimSpace(a.tasks.title) != strings.TrimSpace(a.tasks.titleWas) || it.node.Title != a.tasks.titleWas) {
 				a.later(a.saveTaskDrafts)
 			}
 			// All that can be done with it, as its row's menu (0.114.1): what
@@ -131,9 +132,8 @@ func (a *app) taskDetail(it taskItem) {
 					a.remindProp(it)
 				})
 				section(iconPencil, "备注", nil, func() {
-					in := area(&a.tasks.note).Lines(3, 14).Style(style.FontSize(textBody), style.Width(style.Fill)).
-						Placeholder("写点细节、链接、想法…").Label("任务备注")
-					if !in.Focused() && (a.tasks.note != a.tasks.noteWas || it.node.Note != a.tasks.noteWas) {
+					areaFace(textAreaBase(&a.tasks.note).Lines(3, 14).Placeholder("写点细节、链接、想法…").Element).Style(style.FontSize(textBody), style.Width(style.Fill)).Label("任务备注")
+					if !fieldFocused(&a.tasks.note) && (a.tasks.note != a.tasks.noteWas || it.node.Note != a.tasks.noteWas) {
 						a.later(a.saveTaskDrafts)
 					}
 				})
@@ -206,8 +206,11 @@ func (a *app) subtasks(it taskItem) {
 				}
 			})
 		}
-		in := textInputBase(&a.tasks.subtask).Placeholder("+ 添加子任务").Key("sub-add").Style(style.FontSize(textBody), style.Width(style.Fill)).Label("添加子任务")
-		if in.Submitted() && strings.TrimSpace(a.tasks.subtask) != "" {
+		textInputBase(&a.tasks.subtask).Placeholder("+ 添加子任务").OnSubmit(func() {
+			if strings.TrimSpace(a.tasks.subtask) == "" {
+				return
+			}
+			defer touch()
 			title := strings.TrimSpace(a.tasks.subtask)
 			a.tasks.subtask = ""
 			a.later(func() {
@@ -218,7 +221,7 @@ func (a *app) subtasks(it taskItem) {
 					n.Collapsed = false
 				})
 			})
-		}
+		}).Key("sub-add").Style(style.FontSize(textBody), style.Width(style.Fill)).Label("添加子任务")
 	})
 }
 
@@ -236,16 +239,15 @@ func (a *app) remindProp(it taskItem) {
 			ui.Text("先定个日期，再选几点提醒").Style(style.FontSize(textSmall), style.TextColor(faint(t)))
 			return
 		}
-		chip := func(key, text, label string, on bool) bool {
-			return propChip(key, text, label, on).Clicked()
+		chip := func(key, text, label string, on bool, fn func()) {
+			propChip(key, text, label, on).OnClick(func() {
+				fn()
+				touch()
+			})
 		}
-		if chip("remind:none", "不提醒", "提醒 不提醒", task.Remind == "") {
-			set("")
-		}
+		chip("remind:none", "不提醒", "提醒 不提醒", task.Remind == "", func() { set("") })
 		for _, r := range remindTimes[:3] {
-			if chip("remind:"+r, strings.TrimPrefix(r, "0"), "提醒 "+r, task.Remind == r) {
-				set(r)
-			}
+			chip("remind:"+r, strings.TrimPrefix(r, "0"), "提醒 "+r, task.Remind == r, func() { set(r) })
 		}
 		more := "更多"
 		if task.Remind != "" && !slices.Contains(remindTimes[:3], task.Remind) {
@@ -268,10 +270,12 @@ func (a *app) remindProp(it taskItem) {
 	// A time of one's own, written: 15:30, 下午3点半.
 	if a.tasks.remindOwn == it.key() && task.Due != nil {
 		ui.Row().Key("remind-own").Style(style.Padding(0, 0, 0, 52), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-			in := textInputBase(&a.tasks.remindText).Placeholder("如 15:30").Key("remind-text").Label("自定义提醒时间").AutoFocus().
+			field := textInputBase(&a.tasks.remindText).Placeholder("如 15:30")
+			in := field.Key("remind-text").Label("自定义提醒时间").AutoFocus().
 				Style(style.FontSize(textSmall), style.Width(96), style.Padding(5, 8), style.Radius(radiusSmall))
 			fieldFace(in, t)
-			in.OnSubmit(func() {
+			field.OnSubmit(func() {
+				defer touch()
 				if _, r := parseRemind(strings.TrimSpace(a.tasks.remindText)); r != "" {
 					set(r)
 					a.tasks.remindOwn = ""
@@ -422,10 +426,12 @@ func (a *app) timeProp(it taskItem) {
 	// A time of one's own, written: 9:00-10:30, 下午3点到5点.
 	if a.tasks.spanOwn == it.key() && task.Due != nil {
 		ui.Row().Key("span-own").Style(style.Padding(0, 0, 0, 52), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-			in := textInputBase(&a.tasks.spanText).Placeholder("如 9:00-10:30").Key("span-text").Label("自定义时间").AutoFocus().
+			field := textInputBase(&a.tasks.spanText).Placeholder("如 9:00-10:30")
+			in := field.Key("span-text").Label("自定义时间").AutoFocus().
 				Style(style.FontSize(textSmall), style.Width(132), style.Padding(5, 8), style.Radius(radiusSmall))
 			fieldFace(in, t)
-			in.OnSubmit(func() {
+			field.OnSubmit(func() {
+				defer touch()
 				if _, from, until := parseClock(strings.TrimSpace(a.tasks.spanText)); from != "" {
 					set(from, until)
 					a.tasks.spanOwn = ""
@@ -457,7 +463,7 @@ func propChip(key, text, label string, on bool) ui.Element {
 	if on { // chosen: the accent's breath and line (0.114)
 		b.Style(style.Background(style.Palette.Accent.Alpha(0.1))).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: style.Palette.Accent.Alpha(0.45), Inset: true}))
 	} else {
-		keyFace(b, t, b.Hovered(), b.Pressed())
+		keyFace(b, t, false)
 	}
 	press(b, 0.96)
 	b.Children(func() {
@@ -614,13 +620,19 @@ func (a *app) repeatProp(it taskItem) {
 	}
 	word := func(s string) { ui.Text(s).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted)) }
 	stepper := func(key, label string, n, least int, fn func(int)) {
-		if iconButton(iconMinus, label+" 减一", "少一", 24, true).Clicked() && n > least {
-			fn(n - 1)
-		}
+		iconButton(iconMinus, label+" 减一", "少一", 24, true).OnClick(func() {
+			if n > least {
+				fn(n - 1)
+				touch()
+			}
+		})
 		ui.Text(fmt.Sprint(n)).Style(style.FontSize(textSmall), style.FontWeight(700), style.FontFeatures("tnum"), style.MinWidth(16), style.TextAlign(style.Center))
-		if iconButton(iconPlus, label+" 加一", "多一", 24, true).Clicked() && n < 99 {
-			fn(n + 1)
-		}
+		iconButton(iconPlus, label+" 加一", "多一", 24, true).OnClick(func() {
+			if n < 99 {
+				fn(n + 1)
+				touch()
+			}
+		})
 	}
 	if kind == kindOwn {
 		sub("repeat-every", func() {
@@ -660,16 +672,23 @@ func (a *app) repeatProp(it taskItem) {
 		case model.RepeatMonth:
 			byWeekday := rep.Nth != 0
 			sub("repeat-month-by", func() {
-				if chip("month:dates", "按日期", "每月按日期", !byWeekday).Clicked() && byWeekday {
-					change(func(r *model.Repeat) { r.Nth, r.Days, r.MonthDays = 0, nil, []int{due.Day()} })
-				}
-				if chip("month:weekday", "按星期", "每月按星期", byWeekday).Clicked() && !byWeekday {
+				chip("month:dates", "按日期", "每月按日期", !byWeekday).OnClick(func() {
+					if byWeekday {
+						change(func(r *model.Repeat) { r.Nth, r.Days, r.MonthDays = 0, nil, []int{due.Day()} })
+						touch()
+					}
+				})
+				chip("month:weekday", "按星期", "每月按星期", byWeekday).OnClick(func() {
+					if byWeekday {
+						return
+					}
+					defer touch()
 					nth := (due.Day()-1)/7 + 1
 					if nth > 4 {
 						nth = -1
 					}
 					change(func(r *model.Repeat) { r.Nth, r.Days, r.MonthDays = nth, []int{wd}, nil })
-				}
+				})
 			})
 			if byWeekday {
 				sub("repeat-nth", func() {
@@ -723,13 +742,19 @@ func (a *app) repeatProp(it taskItem) {
 			defer touch()
 			change(func(r *model.Repeat) { r.Until, r.Count = nil, 0 })
 		})
-		if chip("end:day", "到某天", "重复到某天结束", rep.Until != nil).Clicked() && rep.Until == nil {
-			end := due.AddDate(0, 1, 0)
-			change(func(r *model.Repeat) { r.Until, r.Count = &end, 0 })
-		}
-		if chip("end:count", "按次数", "重复几次后结束", rep.Count > 0).Clicked() && rep.Count == 0 {
-			change(func(r *model.Repeat) { r.Until, r.Count = nil, max(task.Times+1, 10) })
-		}
+		chip("end:day", "到某天", "重复到某天结束", rep.Until != nil).OnClick(func() {
+			if rep.Until == nil {
+				end := due.AddDate(0, 1, 0)
+				change(func(r *model.Repeat) { r.Until, r.Count = &end, 0 })
+				touch()
+			}
+		})
+		chip("end:count", "按次数", "重复几次后结束", rep.Count > 0).OnClick(func() {
+			if rep.Count == 0 {
+				change(func(r *model.Repeat) { r.Until, r.Count = nil, max(task.Times+1, 10) })
+				touch()
+			}
+		})
 		switch {
 		case rep.Until != nil:
 			end := *rep.Until

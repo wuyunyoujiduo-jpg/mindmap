@@ -116,7 +116,19 @@ func (a *app) drawImage() (img *image.RGBA, scale float32, err error) {
 			err = fmt.Errorf("%v", r)
 		}
 	}()
-	tt := ui.NewTester(func() { a.canvasArea() }, 200, 200)
+	// The canvas made anew when the camera is set (the bridge's way, but
+	// of this picture alone: the windows are left as they are).
+	ver := ui.NewSignal(0)
+	tt := ui.NewTester(func() {
+		ui.Dynamic(func() {
+			ver.Get()
+			was := building
+			building = true
+			defer func() { building = was }()
+			a.canvasArea()
+		})
+	}, 200, 200)
+	tt.Frame()
 	// The bounds of every box laid out in the first frame, floating topics
 	// too, wherever they are, with a margin.
 	const margin = 40
@@ -134,12 +146,13 @@ func (a *app) drawImage() (img *image.RGBA, scale float32, err error) {
 		return nil, 0, fmt.Errorf("导图是空的")
 	}
 	a.exportCam.X, a.exportCam.Y = margin-minX, margin-minY
+	ver.Set(1)
 	w, h := maxX-minX+2*margin, maxY-minY+2*margin
 	// The scale before the size: each draws a frame, and the size first
 	// drew the whole map once at its own size for nothing.
 	scale = exportFit(w, h)
 	tt.SetScale(scale)
-	tt.SetSize(int(w+0.5), int(h+0.5))
+	tt.Resize(float32(int(w+0.5)), float32(int(h+0.5)))
 	tt.Frame()
 	return tt.Image(), scale, nil
 }

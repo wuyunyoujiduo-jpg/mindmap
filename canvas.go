@@ -254,13 +254,14 @@ func (a *app) titleOneLine(n *model.Node, depth int) bool {
 // edge they are on, or under it (0). Among its own siblings, it is mostly
 // moved: only n's middle third takes it under it. The root and floating
 // topics have no siblings.
-func (a *app) dropSide(el ui.Element, n *model.Node, box layout.Rect, id string) int {
+func (a *app) dropSide(el ui.Element, n *model.Node, box layout.Rect, id string, at ui.Point) int {
 	_, p := a.doc.Find(n.ID)
 	if p == nil {
 		return 0
 	}
 	_, from := a.doc.Find(id)
-	x, y, _ := el.PointerPosition()
+	b := el.LayoutBounds()
+	x, y := at.X-b.X, at.Y-b.Y
 	pos, size := y, box.H*a.cam().Zoom
 	if a.siblingsAcross(n) {
 		pos, size = x, box.W*a.cam().Zoom
@@ -683,7 +684,7 @@ func keepIn(pos, size, length float32) float32 {
 // canvasEvents has the canvas take the pointer, the wheel, the touchpad
 // and the keys: what 0.11 asked of it each frame (Pressed, Hovered,
 // PointerPosition) and its HandleInput.
-func (a *app) canvasEvents(cv ui.Element, shown *model.Canvas) {
+func (a *app) canvasEvents(cv ui.Element, shown *model.Document) {
 	if exportingNow(a) {
 		return
 	}
@@ -944,7 +945,6 @@ func (a *app) taskFilterKey() {
 // jumped the map some forty points at a time. A trackpad's scroll is
 // fine already and goes as it comes.
 func (a *app) wheelGlide(cam *camera) {
-	c := ui.Current()
 	left := a.wheelLeft
 	if left == [2]float32{} {
 		return

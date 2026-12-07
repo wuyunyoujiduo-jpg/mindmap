@@ -25,15 +25,15 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 	// what is chosen then, shows no ring: nothing is.
 	selected := a.isSelected(n.ID) && !(depth == 0 && a.lensQuiet)
 	editing := n.ID == a.editing
-	side := 0 // where a node dragged over it would go: -1 before it, 1 after
 
 	el := ui.Row().Style(style.Position(style.Absolute), style.Left(cam.X+box.X*z), style.Top(cam.Y+box.Y*z), style.Padding(0, nodePadX*z), style.Gap(nodeGap*z), style.Align(style.Center), style.Radius(8*z)).Style(style.Width(box.W*z), style.Height(box.H*z))
 
 	if sc := a.layerS; sc != 0 { // a pinch: as drawn when it began, scaled to the camera now (pinchLayer)
 		x, y := cam.X+box.X*z, cam.Y+box.Y*z
-		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-		// TODO(mygo 1.0): an element's transform is attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate, s.Skew…, or s.Pose(s.Transform{…}), or ui.Transforms([]s.Transform{…}) in the order given); painting takes a ui.Matrix (p.Transform)
-		el.Transform(ui.Scaling(sc, sc).Then(ui.Translation(a.layerO[0]+(sc-1)*x, a.layerO[1]+(sc-1)*y))).TransformOrigin(0, 0)
+		el.Style(style.Origin(0, 0), style.Pose(style.Transform{X: a.layerO[0] + (sc-1)*x, Y: a.layerO[1] + (sc-1)*y, Scale: sc}))
+	} else {
+		id := n.ID
+		el.Style(style.Pose(func() style.Transform { return livePose(id) }))
 	}
 	iw, ih := thumbSize(n.Image)
 	if iw > 0 { // the title's row goes below the picture
@@ -125,11 +125,10 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 			el.Style(style.BorderWidth(1), style.BorderColor(hairline(t)))
 		}
 		el.Style(style.TextColor(onFill))
-		if el.Hovered() {
-			el.Tooltip(a.lensFact(n.ID))
-		}
+		id := n.ID
+		el.Tooltip(func() string { return a.lensFact(id) })
 	}
-	el.Style(style.Font(drawnFont(style.Resolve(a.doc.Style).Font())))
+	el.Style(style.Font(drawnFont(a.doc.Style.Font)))
 	if selected {
 		el.Style(style.BorderWidth(2*z), style.BorderColor(style.Palette.Accent))
 	}
@@ -148,137 +147,20 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 	el.Label(label)
 
 	// Selecting, editing, dragging.
+	drop := ui.NewSignal(noDrop) // where a node dragged over it would go (side), while one is
 	if !editing {
-		adding := a.mods&(ui.Shift|ui.Cmd) != 0 // adds to the selection, or takes out
-		if a.relFrom != "" { // drawing a relation line: this node ends it
-			if el.Pressed() {
-				id := n.ID
-				a.later(func() { a.endRelation(id) })
-			}
-			el.Style(style.Cursor(style.CursorCrosshair))
-		} else if el.Pressed() && a.selRel != "" {
-			a.selRel = "" // a node pressed: the line is no longer selected
-			if !adding {
-				a.commitEditIfAny()
-				a.selected, a.multi = n.ID, nil
-			}
-		} else if el.Pressed() && !adding && (n.ID != a.selected || len(a.multi) > 0) {
-			a.commitEditIfAny()
-			a.selected, a.multi = n.ID, nil
-		}
-		if el.Clicked() && adding {
-			a.commitEditIfAny()
-			a.toggleSelect(n.ID)
-		}
-		// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-		if el.DoubleClicked() {
-			a.startEdit(n.ID)
-		}
-		if depth == 0 {
-			el.OnClick(func() {
-				defer touch()
-				a.lensRoot = true // chosen by hand: under a lens its page shows, not the lens's
-			})
-		}
-		if depth == 0 {
-			// The central node carries the whole map: dragging it moves
-			// the canvas.
-			// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-			if dx, dy, ok := el.Dragged(); ok {
-				cam.X += dx
-				cam.Y += dy
-			}
-			if el.Pressed() {
-				el.Style(style.Cursor(style.CursorGrabbing))
-			} else {
-				el.Style(style.Cursor(style.CursorGrab))
-			}
-		} else if n.Pos != nil && a.doc.IsFloating(n.ID) {
-			// A floating topic goes where it is dragged, and let go over
-			// a topic it goes under it: that topic shows it would take it.
-			// The pointer is told from the box as it was laid out last,
-			// before what the last frame moved it by.
-			if dx, dy, ok := el.Dragged(); ok {
-				if a.floatDrag != n.ID && (dx != 0 || dy != 0) {
-					a.floatDrag, a.floatMoved = n.ID, [2]float32{}
-				}
-				if a.floatDrag == n.ID { // moved: a press alone shows nothing
-					// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-					x, y, _ := el.PointerPosition()
-					a.floatOver = a.nodeAt(box.X-a.floatMoved[0]+x/z, box.Y-a.floatMoved[1]+y/z, n)
-					a.floatMoved = [2]float32{dx / z, dy / z}
-				}
-				if dx != 0 || dy != 0 {
-					a.mutate("float:"+n.ID, func() { n.Pos.X += dx / z; n.Pos.Y += dy / z })
-				}
-			}
-			// TODO(mygo 1.0): DragEnded() is gone: use .OnDragging(func(bool) { … })
-			if _, _, ok := el.DragEnded(); ok && a.floatDrag == n.ID && a.floatOver != "" {
-				id, to := n.ID, a.floatOver
-				a.later(func() { a.joinFloating(id, to) })
-			}
-			// TODO(mygo 1.0): PressedButton is gone: read Button of .OnPointer's ui.PointerEvent
-			if _, held := el.PressedButton(); !held && a.floatDrag == n.ID {
-				a.floatDrag, a.floatOver = "", ""
-			}
-			el.Style(style.Cursor(style.CursorGrab))
-		} else {
-			// Other nodes are dropped on a node to move under it, and on
-			// the bare canvas to stand there, out of the tree. On a phone
-			// a finger held still takes one up (MyGo's long press), and one
-			// that moves at once pans the canvas, as on its blank.
-			if narrowLayout {
-				a.carryTopic(el, n, box, cam)
-			} else {
-				el.Drag(nodeDrag{n.ID}).Style(style.Cursor(style.CursorPointer))
-			}
-			// TODO(mygo 1.0): DragMissed() is gone: use .OnDragMissed(func(at ui.Point) { … })
-			if at, ok := el.DragMissed(); ok && !summary {
-				id := n.ID
-				a.later(func() { a.floatDropped(id, at.X, at.Y) })
-			}
-		}
-		// A node dropped on it moves under it, or, near the edge its
-		// siblings are on, before or after it; a document or a map from
-		// the sidebar is linked to it.
-		// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-		if d, over := ui.DragOver[canvasDrop](el); over {
-			if nd, ok := d.(nodeDrag); !ok || nd.ID != n.ID {
-				if !ok {
-					el.Style(style.BorderWidth(2*z), style.BorderColor(style.Palette.Accent)).BorderStyle(style.Dashed)
-				} else if side = a.dropSide(el, n, box, nd.ID); side == 0 {
-					el.Style(style.BorderWidth(2*z), style.BorderColor(style.Palette.Accent)).BorderStyle(style.Dashed)
-				}
-			}
-		}
-		if a.floatOver == n.ID || a.carryOver == n.ID && a.carry != "" {
-			el.Style(style.BorderWidth(2*z), style.BorderColor(style.Palette.Accent)).BorderStyle(style.Dashed)
+		a.nodeEvents(el, n, depth, box, summary, drop)
+		id := n.ID
+		dashed := []style.Attr{style.BorderWidth(2 * z), style.BorderColor(style.Palette.Accent), style.BorderStyle(style.Dashed)}
+		el.Style(style.When(func() bool { return drop.Get() == 0 || floatLive.Get().over == id }, dashed...))
+		if a.carryOver == n.ID && a.carry != "" {
+			el.Style(dashed...)
 		}
 		if a.carry == n.ID {
 			el.Style(ui.LiveOpacity(0.35)) // taken up: its ghost follows the finger (phoneCanvasFoot)
 		}
-		// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-		if d, ok := ui.Drop[canvasDrop](el); ok {
-			id := n.ID
-			switch d := d.(type) {
-			case nodeDrag:
-				if side := a.dropSide(el, n, box, d.ID); side != 0 {
-					a.later(func() { a.placeNode(d.ID, id, side > 0) })
-					break
-				}
-				a.later(func() { a.moveNode(d.ID, id) })
-			case fileDrag:
-				a.later(func() { a.dropMaterial(id, d) })
-			case clipDrag:
-				a.later(func() { a.dropClipOnNode(id, d.id) })
-			}
-		}
 		if !narrowLayout { // a phone's long press takes the topic up; its menu is the bar's ⋯
 			el.ContextMenu(func(m *ui.Menu) { a.nodeMenu(m, n, depth) })
-		}
-		// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
-		if files := el.DroppedFiles(); len(files) > 0 {
-			a.later(func() { a.dropFiles(n, files) })
 		}
 	}
 
@@ -293,8 +175,9 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 		linkCol = muted // a lens has one hue: the links' accent would be a second
 	}
 	el.Children(func() {
-		if side != 0 { // a bar on the edge the node dragged would go by
-			bar := ui.Box().Key("drop-bar").Style(style.Position(style.Absolute), style.Background(style.Palette.Accent), style.Radius(2*z)).PassThrough(true)
+		for _, side := range []int{-1, 1} { // a bar on the edge the node dragged would go by
+			bar := ui.Box().Key(fmt.Sprint("drop-bar", side)).Style(style.Position(style.Absolute), style.Background(style.Palette.Accent), style.Radius(2*z)).PassThrough(true).
+				Hidden(func() bool { return drop.Get() != side })
 			const thick, out = 4, 7
 			switch across := a.siblingsAcross(n); {
 			case across && side < 0:
@@ -353,7 +236,7 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 			// The ground reaches past the title by its padding (the margins
 			// pull it back), so the text keeps the title's whole width.
 			in := textAreaBase(&a.editText).
-				Placeholder("新主题").Key("edit").Style(style.FontSize(size), style.FontWeight(style.Weight(fontWeight(n, depth))), style.Font(drawnFont(style.Resolve(a.doc.Style).Font())), style.Width((tw+6)*z), style.Height((th+4)*z), style.Background(style.Palette.
+				Placeholder("新主题").Key("edit").Style(style.FontSize(size), style.FontWeight(style.Weight(fontWeight(n, depth))), style.Font(drawnFont(a.doc.Style.Font)), style.Width((tw+6)*z), style.Height((th+4)*z), style.Background(style.Palette.
 				Background), style.TextColor(style.Palette.
 				Text), style.Radius(4*z), style.Margin(-2*z, -3*z), style.Padding(2*z, 3*z)).AutoFocus()
 
@@ -780,4 +663,176 @@ func progressRing(pg [2]int, size float32, on, accent style.Color) {
 		}
 		p.FillPath(path.Close(), col)
 	})
+}
+
+// noDrop is a topic no topic is dragged over (nodeView's drop): else -1,
+// before it, 0 under it, 1 after it.
+const noDrop = -2
+
+// nodeEvents has a topic take the pointer: a press selects it (with ⇧ or
+// ⌘, a click adds it to the selection or takes it out), a double press
+// edits it; a press on it ends a relation line being drawn. The middle
+// dragged pans the canvas, a floating topic dragged goes where it is let
+// go, under the topic it is let go over, and another topic is dragged
+// onto a topic, or onto the bare canvas to float there. What is dropped
+// on it goes under it, or by it (drop: where, as it is dragged over).
+func (a *app) nodeEvents(el ui.Element, n *model.Node, depth int, box layout.Rect, summary bool, drop *ui.Signal[int]) {
+	id := n.ID
+	if a.relFrom != "" { // drawing a relation line: this node ends it
+		el.Style(style.Cursor(style.CursorCrosshair))
+	}
+	var from ui.Point // where a press began, in the window
+	dragging := false
+	el.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Button != 0 {
+			return
+		}
+		switch ev.Kind {
+		case ui.PointerPress:
+			from, dragging = ev.Window, false
+			adding := ev.Mods&(ui.Shift|ui.Cmd) != 0 // adds to the selection, or takes out
+			switch {
+			case a.relFrom != "":
+				a.endRelation(id)
+			case a.selRel != "":
+				a.selRel = "" // a node pressed: the line is no longer selected
+				if !adding {
+					a.commitEditIfAny()
+					a.selected, a.multi = id, nil
+				}
+			case !adding && (id != a.selected || len(a.multi) > 0):
+				a.commitEditIfAny()
+				a.selected, a.multi = id, nil
+			}
+			if ev.Clicks == 2 {
+				a.startEdit(id)
+			}
+			touch()
+		case ui.PointerMove:
+			dx, dy := ev.Window.X-from.X, ev.Window.Y-from.Y
+			switch {
+			case depth == 0: // the central node carries the whole map
+				dragging = true
+				canvasPan.Set(ui.Point{X: dx, Y: dy})
+				a.repaintCanvas()
+			case n.Pos != nil && a.doc.IsFloating(id):
+				if !dragging && dx == 0 && dy == 0 {
+					return // a press alone shows nothing
+				}
+				dragging = true
+				z := a.cam().Zoom
+				// The topic under the pointer, told from the box as laid out.
+				over := a.nodeAt(box.X+(from.X-el.LayoutBounds().X+dx)/z, box.Y+(from.Y-el.LayoutBounds().Y+dy)/z, n)
+				floatLive.Set(floatShift{id: id, over: over, dx: dx, dy: dy})
+				a.repaintCanvas()
+			}
+		case ui.PointerRelease, ui.PointerCancel:
+			if !dragging {
+				return
+			}
+			dragging = false
+			switch {
+			case depth == 0:
+				d := canvasPan.Peek()
+				cam := a.cam()
+				cam.X += d.X
+				cam.Y += d.Y
+				canvasPan.Set(ui.Point{})
+			default:
+				f := floatLive.Peek()
+				z := a.cam().Zoom
+				a.mutate("float:"+id, func() { n.Pos.X += f.dx / z; n.Pos.Y += f.dy / z })
+				floatLive.Set(floatShift{})
+				if f.over != "" && ev.Kind == ui.PointerRelease {
+					a.joinFloating(id, f.over)
+				}
+			}
+			redrawNow() // with what was moved, in the same frame as the pose let go
+		}
+	})
+	el.OnClick(func() {
+		defer touch()
+		if ui.Current().Modifiers()&(ui.Shift|ui.Cmd) != 0 {
+			a.commitEditIfAny()
+			a.toggleSelect(id)
+		}
+		if depth == 0 {
+			a.lensRoot = true // chosen by hand: under a lens its page shows, not the lens's
+		}
+	})
+	switch {
+	case depth == 0:
+		el.Style(style.Cursor(style.CursorGrab), style.Pressed(style.Cursor(style.CursorGrabbing)))
+	case n.Pos != nil && a.doc.IsFloating(id):
+		el.Style(style.Cursor(style.CursorGrab))
+	default:
+		// Other nodes are dropped on a node to move under it, and on
+		// the bare canvas to stand there, out of the tree. On a phone
+		// a finger held still takes one up (MyGo's long press), and one
+		// that moves at once pans the canvas, as on its blank.
+		if narrowLayout {
+			a.carryTopic(el, n, box, a.cam())
+		} else {
+			el.Drag(nodeDrag{id}).Style(style.Cursor(style.CursorPointer))
+		}
+		if !summary {
+			el.OnDragMissed(func(at ui.Point) {
+				a.floatDropped(id, at.X, at.Y)
+				touch()
+			})
+		}
+	}
+	if a.relFrom != "" {
+		el.Style(style.Cursor(style.CursorCrosshair))
+	}
+	// A node dropped on it moves under it, or, near the edge its siblings
+	// are on, before or after it; a document or a map from the sidebar is
+	// linked to it.
+	el.OnDragMove(func(d canvasDrop, at ui.Point) {
+		side := 0
+		if nd, ok := d.(nodeDrag); ok {
+			if nd.ID == id {
+				side = noDrop
+			} else {
+				side = a.dropSide(el, n, box, nd.ID, at)
+			}
+		}
+		drop.Set(side)
+	})
+	el.OnDragOver(func(d canvasDrop, over bool) {
+		if !over {
+			drop.Set(noDrop)
+		}
+	})
+	el.OnDrop(func(d canvasDrop, at ui.Point) {
+		drop.Set(noDrop)
+		defer touch()
+		switch d := d.(type) {
+		case nodeDrag:
+			if d.ID == id {
+				return
+			}
+			if side := a.dropSide(el, n, box, d.ID, at); side != 0 {
+				a.placeNode(d.ID, id, side > 0)
+				return
+			}
+			a.moveNode(d.ID, id)
+		case fileDrag:
+			a.dropMaterial(id, d)
+		case clipDrag:
+			a.dropClipOnNode(id, d.id)
+		}
+	})
+	el.OnFileDrop(func(files []string) {
+		a.dropFiles(n, files)
+		touch()
+	})
+}
+
+// repaintCanvas paints the canvas again, its lines where what is dragged
+// is now.
+func (a *app) repaintCanvas() {
+	if a.canvas.Valid() {
+		a.canvas.Repaint()
+	}
 }

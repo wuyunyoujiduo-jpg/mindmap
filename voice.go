@@ -126,8 +126,7 @@ func (a *app) listeningLine() {
 		return
 	}
 
-	ui.Row().Key("listening").Style(s.Gap(8), s.Align(s.Center), s.Padding(0, 4), s.Width(s.Fill)).
-		Transition(ui.ElementTransition{Animation: &springMove, Enter: &ui.Motion{Y: 8}}).Children(func() {
+	ui.Row().Key("listening").Style(s.Gap(8), s.Align(s.Center), s.Padding(0, 4), s.Width(s.Fill)).Children(func() {
 		ui.Box().Style(s.Width(8), s.Height(8)).Style(s.Radius(4), s.Background(s.Palette.Accent), s.NoShrink(true))
 		ui.Text(cmpOr(a.voice.heard, "正在听…")).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 	})

@@ -197,9 +197,13 @@ func (a *app) mergeView() {
 		return
 	}
 
+	if !a.mergeOpen { // closed by Escape or a press outside: this computer's stays, said so
+		a.mergeOpen = true
+		a.later(func() { a.mergeDone(false) })
+		return
+	}
 	m := a.merges[0]
-	// TODO(mygo 1.0): Dismissed() is gone: overlays close by their open signal
-	if modal("merge", &a.mergeOpen, func() {
+	modal("merge", &a.mergeOpen, func() {
 		_, h := winSize(c)
 		ui.Column().Style(style.Gap(12), style.Width(modalRoom("merge", 600))).Children(func() {
 			ui.Text("合并「"+mapName(m.path)+"」").Style(style.FontSize(17), style.FontWeight(style.Bold))
@@ -236,10 +240,7 @@ func (a *app) mergeView() {
 				})
 			})
 		})
-	}).Dismissed() {
-		a.mergeOpen = true // closed: this computer's stays, said so
-		a.later(func() { a.mergeDone(false) })
-	}
+	})
 }
 
 // clashRow is one place both changed: what it is, and the two versions.

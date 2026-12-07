@@ -156,15 +156,15 @@ func (a *app) clipWords(clip *library.Clip, w wordsField) (ui.Element, bool) {
 	// Written in without the marks of its secrets, which show in a look of
 	// their own (secretField).
 	f := a.secretField(text)
-	text = f.shown
-	in := inlineArea(&text, w.size, w.minLines, w.maxLines, w.hint, w.label).Style(style.Margin(0, -8))
+	shown := stableStr(w.key, f.shown)
+	in := inlineArea(shown, w.size, w.minLines, w.maxLines, w.hint, w.label).Style(style.Margin(0, -8))
 	if w.wide {
 		in.Style(style.Grow(1)).Style(style.Margin(0))
 	}
 	in.OnChange(func() {
 		defer touch()
-		_, caret := in.TextSelection()
-		full := f.typed(text, caret)
+		_, caret := selectionOf(shown)
+		full := f.typed(typedText(shown), caret)
 		w.set(full)
 		a.clipTyped(clip, w.field)
 		a.fieldTyped(clip, w.field, full, clipField(clip, w.field))
@@ -209,7 +209,6 @@ func (a *app) refLabel(link string) string {
 // clipRich edits a clip's words as rich text, and reports false where
 // they are not to be (richFits).
 func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Element, bool) {
-	c := ui.Current()
 	if a.clipDocs == nil {
 		a.clipDocs = map[string]*clipDoc{}
 	}
@@ -254,12 +253,12 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 		wrap.Style(style.Grow(1)).Style(style.Margin(0))
 	}
 	wrap.Children(func() {
-		ed = richtext.Editor(c.Key(w.key), d.doc, richtext.EditorOptions{
-			Label: w.label, Placeholder: w.hint, Font: ui.Font{Size: w.size, LineHeight: 1.5},
+		ed = richtext.Editor(d.doc, richtext.EditorOptions{
+			Label: w.label, Placeholder: w.hint, FontSize: w.size, LineHeight: 1.5,
 			// A link goes where the app's links go: a topic, a map, a clip,
 			// a page of the web.
 			OnLink:   func(url string) { a.later(func() { a.openLink(url) }) },
-			TagStyle: func(_ string, s *ui.Span) { s.Color = style.Palette.Accent },
+			TagStyle: func(string) style.Attr { return style.TextColor(style.Palette.Accent) },
 			OnKey:    func(k ui.Key, m ui.Modifiers) bool { return a.caretKey(d, k, m) },
 			Theme:    &richtext.Theme{Link: style.Palette.Accent},
 			// A #tag typed shows as one at once, as one chosen does: the
@@ -272,17 +271,12 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 				}
 				return tagSpans(spans, style.Palette.Accent)
 			},
-			SpansVersion: 1,
-		}).Style(style.Width(style.Fill))
+		}).Key(w.key).Style(style.Width(style.Fill))
 		// In inlineArea's look: nothing round the words until the pointer
 		// is over them, white in the accent's line while written in.
 		ed.Style(style.Radius(radiusRow)).Style(style.MinHeight(0)).Style(style.Background(style.Palette.Text.Alpha(0))).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0))).Style(easeLook)
-		switch {
-		case ed.Focused():
-			ed.Style(style.Background(style.Palette.Background)).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.6)))
-		case ed.Hovered():
-			ed.Style(style.Background(style.Palette.Text.Alpha(0.05)))
-		}
+		ed.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))), style.FocusWithin(style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.6))))
+		d.focused = keepFocus(ed, "rich:"+w.key)
 		if w.wide {
 			ed.Style(style.Grow(1)).Style(style.Basis(0)).Style(style.MinHeight(160)).Style(style.Background(style.Palette.Text.Alpha(0))).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0)))
 		} else {
@@ -302,7 +296,6 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 		}
 	})
 	d.save()
-	d.focused = ed.Focused()
 	a.typedLeft(clip, w.field, ed)
 	if !d.focused {
 		d.offerOf = ""
@@ -316,16 +309,14 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 			a.caretOfferList(w.key, d, at)
 		case !w.wide:
 			if anchor, caret := d.doc.Selection(); anchor != caret || d.linking {
-				ui.Overlay(func() {
-					bar := a.formatBar(w.key+"-fmt", d, func() { a.markRich(clip, w, d) })
-					// Away from what is selected: over it selected upward,
-					// under it selected down.
-					if caret > anchor {
-						// TODO(mygo 1.0): .AttachTo is not in 1.0: see docs/ui/migration.md
-						bar.AttachTo(at, style.AnchorBottomLeft, style.AnchorTopLeft).Style(style.Margin(8, 0))
-					} else {
-						bar.AttachTo(at, style.AnchorTopLeft, style.AnchorBottomLeft).Style(style.Margin(8, 0))
-					}
+				// Away from what is selected: over it selected upward,
+				// under it selected down.
+				pl := ui.Placement{Side: ui.SideTop, Offset: 8}
+				if caret > anchor {
+					pl.Side = ui.SideBottom
+				}
+				ui.AttachTo(at, pl, func(ui.Element) {
+					a.formatBar(w.key+"-fmt", d, func() { a.markRich(clip, w, d) })
 				})
 			}
 		}
@@ -659,21 +650,20 @@ func (a *app) formatBar(key string, d *clipDoc, mark func()) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
 	f := d.doc.Formatting()
-	bar := lifted(ui.Row().Key(key).Style(style.Height(34), style.Padding(3), style.Gap(1), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))).KeepFocus().
-		Transition(ui.ElementTransition{Enter: &ui.Motion{Y: 4, Scale: 0.98}, Animation: &springMove}), t)
+	bar := lifted(ui.Row().Key(key).Style(style.Height(34), style.Padding(3), style.Gap(1), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))).KeepFocus(), t)
 	bar.Children(func() {
 		if d.linking {
-			in := textInputBase(&d.address).Placeholder("粘贴链接地址，回车确定").Key("address").Label("链接地址").
-				Style(style.FontSize(textSmall), style.Width(240), style.Height(28), style.Padding(0, 8), style.Radius(radiusSmall)).AutoFocus()
-			fieldFace(in, t)
-			d.typing = in.Focused()
-			in.OnSubmit(func() {
-				if u := strings.TrimSpace(d.address); u != "" {
+			in := textInputBase(&d.address).Placeholder("粘贴链接地址，回车确定").OnSubmit(func() {
+				defer touch()
+				if u := strings.TrimSpace(typedText(&d.address)); u != "" {
 					d.doc.SetLink(u)
 					d.save()
 				}
 				d.linking, d.address, d.typing = false, "", false
-			})
+			}).Key("address").Label("链接地址").
+				Style(style.FontSize(textSmall), style.Width(240), style.Height(28), style.Padding(0, 8), style.Radius(radiusSmall)).AutoFocus()
+			fieldFace(in, t)
+			d.typing = focusField == &d.address
 			formatKey(iconClose, "取消", false).OnClick(func() {
 				d.linking, d.address, d.typing = false, "", false
 			})
@@ -730,14 +720,11 @@ func formatKey(ic icon, name string, on bool) ui.Element {
 		KeepFocus()
 	hoverLook(b)
 	col := style.Palette.Text.Alpha(0.78)
-	switch {
-	case on:
+	if on {
 		b.Style(style.Background(style.Palette.Accent.Alpha(0.12)))
 		col = style.Palette.Accent
-	case b.Pressed():
-		b.Style(style.Background(style.Palette.Text.Alpha(0.1)))
-	case b.Hovered():
-		b.Style(style.Background(style.Palette.Text.Alpha(0.06)))
+	} else {
+		b.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.06))), style.Pressed(style.Background(style.Palette.Text.Alpha(0.1))))
 	}
 	press(b, 0.92)
 	b.Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 15, ic, col) })
@@ -808,14 +795,21 @@ func (a *app) clipWide(clip *library.Clip) {
 				glyph(iconCollapse, 15, style.Palette.TextMuted)
 				ui.Text("收起").Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted)).PassThrough(true)
 			})
-			esc := !a.richOffering() && c.Shortcut(0, ui.KeyEscape) // the offers at the caret go first
-			if esc && c.FocusTakesText() {                          // out of the words first; the next closes
-				esc, a.escLeave = false, true
+			if !a.richOffering() { // the offers at the caret go first
+				ui.Shortcut(0, ui.KeyEscape, func() {
+					defer touch()
+					if c.FocusTakesText() { // out of the words first; the next closes
+						a.escLeave = true
+						return
+					}
+					shut()
+				})
 			}
 			a.escRest()
-			if out.Clicked() || esc {
+			out.OnClick(func() {
+				defer touch()
 				shut()
-			}
+			})
 		})
 		ui.Box().Style(style.Height(1), style.NoShrink(true), style.Background(style.Palette.Text.Alpha(0.06)))
 		ui.Row().Key("wide-body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Justify(style.Center), style.Align(style.Stretch)).Style(style.Padding(32, 24, 76)).Children(func() {

@@ -17,20 +17,22 @@ import (
 // chosen. Not while something is written in.
 func (a *app) taskKeys(shown func(yield func(taskItem) bool)) {
 	c := ui.Current()
-	if a.barOpen || c.FocusTakesText() {
-		return
+	key := func(step int, tick bool) func() {
+		return func() {
+			if a.barOpen || c.FocusTakesText() {
+				return
+			}
+			a.taskKey(shown, step, tick)
+			touch()
+		}
 	}
-	step := 0
-	switch {
-	case c.Shortcut(0, ui.KeyDown):
-		step = 1
-	case c.Shortcut(0, ui.KeyUp):
-		step = -1
-	}
-	tick := c.Shortcut(0, ui.KeySpace)
-	if step == 0 && !tick {
-		return
-	}
+	ui.Shortcut(0, ui.KeyDown, key(1, false))
+	ui.Shortcut(0, ui.KeyUp, key(-1, false))
+	ui.Shortcut(0, ui.KeySpace, key(0, true))
+}
+
+// taskKey goes step from the task chosen in the list, or ticks it off.
+func (a *app) taskKey(shown func(yield func(taskItem) bool), step int, tick bool) {
 	var list []taskItem
 	at := -1
 	for it := range shown {
@@ -121,8 +123,8 @@ func (a *app) taskRowAs(it taskItem, overdue, once bool) {
 		tick = "未完成"
 	}
 	green := style.Palette.Success
-	mobile.SwipeRow(c.Key("swipe:"+it.key()), nil, mobile.SwipeOptions{
-		Leading: []mobile.SwipeAction{{Label: tick, Color: &green, OnTap: func() { a.later(func() { a.setTaskDone(it, !done) }) }}},
+	mobile.SwipeRow(nil, mobile.SwipeOptions{
+		Leading: []mobile.SwipeAction{{Label: tick, Color: green, OnTap: func() { a.later(func() { a.setTaskDone(it, !done) }) }}},
 		Trailing: []mobile.SwipeAction{
 			{Label: "明天", OnTap: func() { a.later(func() { a.moveTaskDay(it, &tomorrow) }) }},
 			{Label: "删除", Destructive: true, OnTap: func() { a.later(func() { a.deleteTask(it) }) }},
@@ -206,7 +208,7 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 	row := ui.Row().Key(key+it.path+"#"+it.node.ID).Style(style.MinHeight(54), style.Padding(8, 6), style.Gap(12), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer), style.BorderColor(style.Palette.
 		Border.Alpha(0.55)), style.Background(style.Palette.
 		Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label(label + it.node.Title).
-		Transition(rowMotion)
+		Style(rowMotion)
 	if !once {
 		row.Drag(taskDrag{it.path, it.node.ID})
 	}
@@ -214,19 +216,16 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 		row.Style(style.MinHeight(60)).Style(style.Background(cardColor(t)))
 	}
 	row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	switch {
-	case row.DoubleClicked():
-		a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
-	case row.Clicked():
-		a.later(func() {
-			if !once && a.pickClick(it) {
-				return
-			}
-			a.unpick()
-			a.showTask(it)
-		})
-	}
+	onDouble(row, func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
+	row.OnClick(func() {
+		defer touch()
+		a.mods = ui.Current().Modifiers() // the click's (taskpick.go)
+		if !once && a.pickClick(it) {
+			return
+		}
+		a.unpick()
+		a.showTask(it)
+	})
 	if !once {
 		a.tasks.rowsNow = append(a.tasks.rowsNow, it.key())
 	}
@@ -238,8 +237,11 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 		// line under goes, keeping its room.
 		row.Style(style.Background(chosen(t))).Style(style.Radius(radiusRow)).Style(style.BorderColor(style.Palette.Text.Alpha(0))).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: chosenLine(t), Inset: true}))
 		if a.tasks.reveal == it.key() { // gone to by the keyboard, it is brought into view
-			// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-			row.ScrollIntoView()
+			c.Post(func() { // once it is laid out
+				if row.Valid() {
+					row.ScrollIntoView(ui.ScrollIntoViewOptions{})
+				}
+			})
 			a.tasks.reveal = ""
 		}
 	}
@@ -425,12 +427,29 @@ func (a *app) taskCircle(it taskItem, size float32) {
 	if done {
 		target = 1
 	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	fill := box.AnimateTo("done", target, ui.Animation{Duration: motionFast, Ease: easeDetent, NonMotion: true})
-	hint := box.AnimateTo("hover", b2f(box.Hovered() && !done), ui.Animation{Duration: motionQuick, NonMotion: true})
+	// The box is made anew as it is ticked (bridge.go): the fill starts
+	// from how it was if it was ticked a moment ago.
+	from := target
+	if at, ok := circleTicked[it.key()]; ok {
+		if time.Since(at) < time.Second {
+			from = 1 - target
+		}
+		delete(circleTicked, it.key())
+	}
+	fillA := ui.NewAnimated(from, ui.Animation{Duration: motionFast, Ease: easeDetent, NonMotion: true})
+	fillA.Set(target)
+	over := ui.NewSignal(false)
+	box.OnHover(func(in bool) { over.Set(in) })
+	hintA := ui.AnimateTo(func() float32 { return b2f(over.Get() && !done) }, ui.Animation{Duration: motionQuick, NonMotion: true})
+	ui.Effect(func() {
+		fillA.Get()
+		hintA.Get()
+		box.Repaint()
+	})
 	// A small square of round corners (0.114's look; a circle before),
 	// filled with the accent as it is ticked.
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
+		fill, hint := fillA.Peek(), hintA.Peek()
 		rr := ui.Rect{X: r.X + 1.5, Y: r.Y + 1.5, W: r.W - 3, H: r.H - 3}
 		corner := rr.W * 0.3
 		if hint > 0 {
@@ -448,9 +467,14 @@ func (a *app) taskCircle(it taskItem, size float32) {
 	})
 	press(box, 0.88)
 	box.OnClick(func() {
+		circleTicked[it.key()] = time.Now()
 		a.later(func() { a.setTaskDone(it, !done) })
 	})
 }
+
+// circleTicked is when each task's circle was clicked, for its fill to
+// go on from where it was as the circle is made anew (taskCircle).
+var circleTicked = map[string]time.Time{}
 
 func b2f(b bool) float32 {
 	if b {

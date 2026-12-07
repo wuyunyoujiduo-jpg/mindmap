@@ -360,21 +360,22 @@ func iconButton(ic icon, label, tip string, size float32, enabled bool) ui.Eleme
 
 	hoverLook(b)
 	col := style.Palette.Text
-	switch {
-	case !enabled:
+	var pt *pointer
+	if !enabled {
 		col = style.Palette.Text.Alpha(0.3)
-	case b.Pressed():
-		b.Style(style.Background(style.Palette.Accent.Alpha(0.16)))
-		col = style.Palette.Accent
-	case b.Hovered(): // a breath of the accent, the icon in it (0.114)
-		b.Style(style.Background(style.Palette.Accent.Alpha(0.09)))
-		col = style.Palette.Accent
-	}
-	if enabled {
+	} else { // a breath of the accent, the icon in it (0.114)
+		b.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.09))), style.Pressed(style.Background(style.Palette.Accent.Alpha(0.16))))
+		pt = pointedAt(b)
 		b.Style(style.Cursor(style.CursorPointer))
 		press(b, 0.92)
 	}
-	b.Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, size*0.5, ic, col) })
+	b.Draw(func(p *ui.Painter, r ui.Rect) {
+		ink := col
+		if pt != nil && (pt.hot || pt.down) {
+			ink = style.Palette.Accent
+		}
+		drawIcon(p, r, size*0.5, ic, ink)
+	})
 	return b
 }
 
@@ -401,7 +402,7 @@ func (a *app) taskCheck(n *model.Node, size float32) ui.Element {
 		// central one's as dark: the panel says the state there.
 		b.Tooltip(tip)
 	}
-	hover := b.Hovered()
+	pt := pointedAt(b)
 	b.OnClick(func() {
 		id := n.ID
 		a.later(func() {
@@ -419,7 +420,7 @@ func (a *app) taskCheck(n *model.Node, size float32) ui.Element {
 		// The status's progress marker, as the markers draw it.
 		p.Fill(r, style.Palette.Background, r.W/2)
 		drawMarker(p, r, statusMarker(task.Status))
-		if hover && task.Status != model.StatusDone { // a hint of the check a click makes
+		if pt.hot && task.Status != model.StatusDone { // a hint of the check a click makes
 			drawIcon(p, r, size*0.7, iconCheck, style.Hex("#4FA374").Alpha(0.6))
 		}
 	})
@@ -460,10 +461,8 @@ func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
 	c := ui.Current()
 	t := c.Theme()
 	mark := ui.Box().Key("note-mark").Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true), style.Radius(4), style.Cursor(style.CursorPointer)).Label("编辑备注")
-	hover := mark.Hovered()
-	if hover {
-		mark.Style(style.Background(col.Alpha(0.15)))
-	}
+	hover := hovered(mark)
+	mark.Style(style.Hover(style.Background(col.Alpha(0.15))))
 	// A few lines, lightly: it says there is a note, no more.
 	mark.Draw(func(p *ui.Painter, r ui.Rect) {
 		ink, w := col.Alpha(0.7), max(size/11, 1)
@@ -474,12 +473,11 @@ func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
 	})
 	mark.OnClick(func() {
 		a.noteEditing = n.ID
+		touch()
 	})
-	peek := hover && a.noteEditing != n.ID
-	if peek {
-		// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep peek in a *ui.Signal and pass it
-		ui.PopoverBase(mark, &peek, func(panel ui.Element) {
-			lifted(panel.Style(style.Padding(14, 16)).Style(style.Radius(14)).Style(style.Background(cardColor(t))), t).
+	if hover && a.noteEditing != n.ID {
+		ui.PopoverBase(mark, ui.NewSignal(true), func(panel ui.Element) {
+			lifted(panel.Key("note-peek").Style(style.Padding(14, 16)).Style(style.Radius(14)).Style(style.Background(cardColor(t))), t).
 				Style(style.Width(320)).PassThrough(true).Children(func() {
 				ui.Text("备注").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 				note := notePictureMark.ReplaceAllString(n.Note, "🖼")
@@ -488,7 +486,7 @@ func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
 				}
 				markdownView(note, 13)
 			})
-		}).Key("note-peek")
+		})
 
 	}
 }
@@ -498,10 +496,15 @@ func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
 func (a *app) notePopover(anchor ui.Element, n *model.Node) {
 	c := ui.Current()
 	t := c.Theme()
-	open := true
-	// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	ui.PopoverBase(anchor, &open, func(panel ui.Element) {
-		lifted(panel.Style(style.Padding(14)).Style(style.Radius(14)).Style(style.Background(cardColor(t))), t).
+	open := ui.NewSignal(true)
+	ui.Effect(func() {
+		if !open.Get() {
+			a.noteEditing = ""
+			touch()
+		}
+	})
+	ui.PopoverBase(anchor, open, func(panel ui.Element) {
+		lifted(panel.Key("note-edit").Style(style.Padding(14)).Style(style.Radius(14)).Style(style.Background(cardColor(t))), t).
 			Style(style.Width(380), style.Gap(8)).Children(func() {
 			ui.Row().Style(style.Align(style.Center)).Children(func() {
 				ui.Text("备注 · "+n.Title).Style(style.FontSize(12), style.FontWeight(style.Bold), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0))
@@ -509,21 +512,16 @@ func (a *app) notePopover(anchor ui.Element, n *model.Node) {
 				a.notePictureButton("popover", n)
 			})
 			in := a.noteEditor("popover", n, 14, "实现要点、决策、注意事项…").AutoFocus().Style(style.MinHeight(90), style.MaxHeight(360))
-			if in.Shortcut(0, ui.KeyEscape) || in.Shortcut(ui.Cmd, ui.KeyEnter) {
-				open = false
-			}
+			in.OnShortcut(0, ui.KeyEscape, func() { open.Set(false) })
+			in.OnShortcut(ui.Cmd, ui.KeyEnter, func() { open.Set(false) })
 			ui.Row().Children(func() {
 				ui.Spacer()
 				inkButton("完成", true).OnClick(func() {
-					open = false
+					open.Set(false)
 				})
 			})
 		})
-	}).Key("note-edit")
-
-	if !open {
-		a.noteEditing = ""
-	}
+	})
 }
 
 // drawRailMap draws a map's icon in the square of side s centered in r,

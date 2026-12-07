@@ -280,7 +280,7 @@ func (a *app) historyView() {
 				ui.Text(a.historyTitle()).Style(s.FontSize(13), s.FontWeight(s.Bold))
 				scrollView().Key("changes").Style(s.Grow(1)).Children(func() {
 					ui.Column().Style(s.Gap(4)).Children(func() {
-						for i, ch := range a.historyDiff {
+						for _, ch := range a.historyDiff {
 							a.changeRow(ch)
 						}
 					})

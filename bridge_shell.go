@@ -42,3 +42,23 @@ func reveal(el ui.Element, o ui.ScrollIntoViewOptions) {
 		}
 	})
 }
+
+// pointer is whether the pointer is over an element and presses it, for
+// what its Draw paints so: kept by the element's OnHover and OnPress,
+// which repaint it, and make nothing anew. Not with hovered on the same
+// element, which takes its OnHover.
+type pointer struct{ hot, down bool }
+
+// pointedAt follows the pointer over el and pressing it.
+func pointedAt(el ui.Element) *pointer {
+	pt := &pointer{}
+	el.OnHover(func(in bool) {
+		pt.hot = in
+		el.Repaint()
+	})
+	el.OnPress(func(down bool) {
+		pt.down = down
+		el.Repaint()
+	})
+	return pt
+}
