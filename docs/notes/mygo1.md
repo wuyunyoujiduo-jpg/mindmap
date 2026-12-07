@@ -167,3 +167,14 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   height: the sync's 坚果云 | GitHub fell to a line. It is put in a `Row`.
 - A key in a test is found as `keyLabel` writes it: a Mac writes ⌃⌥V,
   and the settings' test failed on CI's Mac only (0.115.0's first run).
+- A video's pictures for the AI and its poster are read with
+  `video.Reader` (1.0), off the main thread through `a.async`
+  (`videoread.go`): the player's way, a `Tester` framed inside the
+  window's frame, took none on Windows nor on Linux's GStreamer on 1.0
+  (0.115.0's CI). The player's way is kept for where there is no Reader
+  (Android). While it reads, the window does not draw a frame each frame:
+  the reading's end draws. A test holds `a.async` to see it under way.
+  GStreamer here: `apt-get install gstreamer1.0-plugins-base
+  gstreamer1.0-plugins-good gstreamer1.0-libav`.
+- Windows' runner draws on the CPU, slower on 1.0: the wall's five
+  frames are given a second there (`TestWallWorkedOutOnce`).

@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -93,7 +94,13 @@ func TestWallWorkedOutOnce(t *testing.T) {
 	for range 5 {
 		tt.Frame()
 	}
-	if took := time.Since(start); took > 500*time.Millisecond {
+	// Windows' runner draws on the CPU, and on MyGo 1.0 took 710 ms
+	// (0.115.0's CI): the fault this is for took over a second.
+	limit := 500 * time.Millisecond
+	if runtime.GOOS == "windows" {
+		limit = time.Second
+	}
+	if took := time.Since(start); took > limit {
 		t.Fatalf("five frames of the wall took %v", took)
 	}
 }

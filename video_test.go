@@ -218,6 +218,12 @@ func TestVideoPosterGrabGivesWay(t *testing.T) {
 	}
 	a, tt := newTestApp(t)
 	fake := &fakeClaude{replies: []string{claudeText(`{"title": "彩条", "category": "资源", "tags": [], "keywords": [], "synonyms": [], "text": "彩条"}`)}}
+	// The poster's reading is held till the AI has asked: the Reader is
+	// done within a frame.
+	var held []func()
+	a.async = func(work func() (any, error), done func(any, error)) {
+		held = append(held, func() { done(work()) })
+	}
 	a.sendAI = fake.send
 	a.cfg.AIKey = "sk-ant-test"
 	a.cfg.LibraryManual = true
@@ -226,17 +232,30 @@ func TestVideoPosterGrabGivesWay(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.showLibrary()
-	// The wall asks for its poster; frames till that grab has its times.
-	if !framesTill(tt, 20*time.Second, func() bool { return len(a.grabs) > 0 && a.grabs[0].at != nil }) {
+	// The wall asks for its poster; frames till that grab is under way:
+	// read by the Reader, or, where there is none, the player's times had.
+	if !framesTill(tt, 20*time.Second, func() bool {
+		for len(held) > 0 && (len(a.grabs) == 0 || a.grabs[0].readAt.IsZero()) {
+			f := held[0] // the poster's look, before its grab
+			held = held[1:]
+			f()
+		}
+		return len(a.grabs) > 0 && (!a.grabs[0].readAt.IsZero() || a.grabs[0].at != nil)
+	}) {
 		t.Skip("the system's player had no length in 20 s here")
 	}
-	if len(a.grabs) == 0 || a.grabs[0].forAI || len(a.grabs[0].at) != 1 {
+	if g := a.grabs[0]; g.forAI || (g.readAt.IsZero() && len(g.at) != 1) {
 		t.Fatalf("no poster's grab under way: %d", len(a.grabs))
 	}
 	a.organizeClip(clip.ID)
 	a.organizeClip(clip.ID) // asked again meanwhile: one job
 	if a.orgTotal != 1 {
 		t.Fatalf("the job counted %d times", a.orgTotal)
+	}
+	// What waited runs now, and what comes after it at once.
+	a.async = func(work func() (any, error), done func(any, error)) { done(work()) }
+	for _, f := range held {
+		f()
 	}
 	framesTill(tt, 40*time.Second, func() bool { return clip.Organized != nil })
 	if clip.Organized == nil {

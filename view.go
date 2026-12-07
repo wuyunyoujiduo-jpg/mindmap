@@ -146,7 +146,10 @@ func (a *app) view() {
 	}
 	if len(a.grabs) > 0 { // a video's pictures being taken: a step a frame
 		a.stepGrab()
-		touch()
+		// Not while they are read: the reading's end draws again.
+		if len(a.grabs) > 0 && a.grabs[0].readAt.IsZero() {
+			touch()
+		}
 	}
 }
 

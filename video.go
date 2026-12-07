@@ -374,7 +374,8 @@ func (a *app) videoBigView() {
 }
 
 // The pictures of a video are taken away from the clip's job, in a queue
-// of their own (a.grabs), a step at each of the window's frames: a player
+// of their own (a.grabs), a step at each of the window's frames: read by
+// a Reader where the system has one (videoread.go), else with a player
 // of its own shown in a window that is not on the screen (a Tester, which
 // draws on the CPU what the system decoded), opened, its first picture
 // waited for, then each time gone to and what shows kept once it changed.
@@ -403,7 +404,10 @@ func (s vidShots) say() string {
 // frameGrab is the taking of a video's pictures, a step a frame.
 type frameGrab struct {
 	id     string
-	forAI  bool // the clip's organizing waits for it, and goes on once done
+	forAI  bool      // the clip's organizing waits for it, and goes on once done
+	reads  int       // the Reader's readings asked, the last the one waited for (videoread.go)
+	readAt time.Time // when the one waited for was asked: zero when none is
+	played bool      // the Reader read nothing: the player's way
 	p      *ui.VideoPlayer
 	tt     *ui.Tester
 	at     []time.Duration
@@ -433,7 +437,7 @@ func (a *app) queueGrab(id string, forAI bool) {
 			// 0.99.1: it waited behind the posters).
 			g.forAI = true
 			g.at, g.i, g.steps, g.shots.pics, g.spent = nil, 0, 0, nil, 0
-			if g.p == nil {
+			if g.p == nil && g.readAt.IsZero() {
 				a.grabs = slices.Delete(a.grabs, k, k+1)
 				a.grabs = slices.Insert(a.grabs, a.aiGrabAt(), g)
 			}
@@ -452,7 +456,7 @@ func (a *app) queueGrab(id string, forAI bool) {
 // the AI, and after the one being stepped.
 func (a *app) aiGrabAt() int {
 	at := 0
-	for at < len(a.grabs) && (a.grabs[at].forAI || a.grabs[at].p != nil) {
+	for at < len(a.grabs) && (a.grabs[at].forAI || a.grabs[at].p != nil || !a.grabs[at].readAt.IsZero()) {
 		at++
 	}
 	return at
@@ -478,6 +482,31 @@ func (a *app) grabbingForAI() bool {
 	return false
 }
 
+// grabDone ends a grab: its poster kept, and the organizing that waited
+// for its pictures goes on.
+func (a *app) grabDone(g *frameGrab) {
+	if g.p != nil {
+		g.p.Close()
+	}
+	if k := slices.Index(a.grabs, g); k >= 0 {
+		a.grabs = slices.Delete(a.grabs, k, k+1)
+	}
+	cl := a.lib.Find(g.id)
+	if cl != nil && len(g.shots.pics) > 0 {
+		a.savePoster(cl, g.shots.pics[0], g.shots.dur)
+	}
+	if !g.forAI {
+		return
+	}
+	if a.vidShots == nil {
+		a.vidShots = map[string]vidShots{}
+	}
+	a.vidShots[g.id] = g.shots // used once when empty: tried again after
+	// Its organizing, which waited, goes on first.
+	a.libQueue = append([]clipJob{{g.id, true}}, a.libQueue...)
+	a.nextClipJob()
+}
+
 // stepGrab takes a step of the pictures being taken: at each of the
 // window's frames while it shows.
 func (a *app) stepGrab() {
@@ -486,31 +515,16 @@ func (a *app) stepGrab() {
 		return
 	}
 	g := a.grabs[0]
-	done := func() {
-		if g.p != nil {
-			g.p.Close()
-		}
-		a.grabs = a.grabs[1:]
-		cl := a.lib.Find(g.id)
-		if cl != nil && len(g.shots.pics) > 0 {
-			a.savePoster(cl, g.shots.pics[0], g.shots.dur)
-		}
-		if !g.forAI {
-			return
-		}
-		if a.vidShots == nil {
-			a.vidShots = map[string]vidShots{}
-		}
-		a.vidShots[g.id] = g.shots // used once when empty: tried again after
-		// Its organizing, which waited, goes on first.
-		a.libQueue = append([]clipJob{{g.id, true}}, a.libQueue...)
-		a.nextClipJob()
-	}
+	done := func() { a.grabDone(g) }
 	now := time.Now()
 	if !g.lastAt.IsZero() {
 		g.spent += min(now.Sub(g.lastAt), 100*time.Millisecond) // a gap is time not shown
 	}
 	g.lastAt = now
+	if g.p == nil && !g.played {
+		a.readGrab(g)
+		return
+	}
 	if g.p == nil {
 		cl := a.lib.Find(g.id)
 		if cl == nil {
@@ -535,20 +549,12 @@ func (a *app) stepGrab() {
 		return
 	}
 	if g.at == nil {
-		// The times: the middles of the parts, so that neither the black
-		// of its start nor its end is taken; the poster alone, at a tenth.
 		g.shots.dur = g.p.Duration()
 		if vw, vh := g.p.Size(); vw > 0 && vh > 0 {
 			k := min(1, 512/float64(max(vw, vh)))
 			g.tt.Resize(float32(max(int(float64(vw)*k), 16)), float32(max(int(float64(vh)*k), 16)))
 		}
-		if g.forAI {
-			for k := range grabShots {
-				g.at = append(g.at, time.Duration(float64(g.shots.dur)*(float64(k)+0.5)/grabShots))
-			}
-		} else {
-			g.at = []time.Duration{g.shots.dur / 10}
-		}
+		g.at = shotTimes(g.shots.dur, g.forAI)
 		g.p.Pause()
 		g.tt.Frame()
 		g.last = pictureSum(g.tt.Image()) // what shows before the seek
