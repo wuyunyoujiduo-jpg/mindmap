@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The release to try (empty for the latest)
+        description: The release to try on the Mac (empty for the latest); Android's is built from the ref
         required: false
       only:
         description: mac, android, or both
@@ -50,14 +50,24 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Get the package
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
+      # The emulator is x86_64: a release's package is for arm64 alone, which
+      # the emulator's translation of ARM ran into SIGILL at start (0.114.1),
+      # so the package tried here is built for x86_64 from the ref.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-36 ndk;27.1.12297006 cmake;3.22.1
+      - name: Build the package for the emulator
         run: |
-          v=${VERSION:-$(gh release view --json tagName -q .tagName | sed 's/^v//')}
-          gh release download "v$v" -p '*.apk' -D apk
-          ls apk
+          go tool mygo build -platform android/amd64
+          mkdir -p apk && cp build/android/*.apk apk/
+          ls -l apk
       - name: Try the app on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:

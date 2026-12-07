@@ -1,5 +1,5 @@
 #!/bin/bash
-# android.sh tries the released MyMind on an Android emulator (device.yml):
+# android.sh tries MyMind, built for x86_64 from the ref, on an Android emulator (device.yml):
 # installs the package, opens it, taps through its pages, and keeps a
 # screenshot of each in device-out.
 set -u
@@ -26,7 +26,7 @@ done
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 shot 03-back
-adb logcat -d | grep -i -E "mymind|mygo|FATAL|AndroidRuntime" | tail -300 >"$out/logcat.txt"
+adb logcat -d | grep -i -E "mymind|mygo|FATAL|AndroidRuntime|DEBUG|libc|panic|goroutine" | tail -400 >"$out/logcat.txt"
 log "done"
 
 # What was kept, into the log as well: the artifacts' downloads are out of
