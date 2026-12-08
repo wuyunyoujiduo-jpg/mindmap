@@ -126,6 +126,7 @@ func TestSyncSwitch(t *testing.T) {
 // and in the settings, and is taken to the place it went to: a merge.
 func TestSyncMovedHere(t *testing.T) {
 	a, tt := newTestApp(t)
+	tt.Resize(1280, 1200) // the card over the settings: the move's key within the window on any font (CI's are taller)
 	a.cfg.SyncKind, a.cfg.SyncDAV, a.cfg.SyncDAVUser, a.cfg.SyncDAVPassword = syncDAV, "https://dav.example.com/MyMind", "u", "p"
 	var runs []ghsync.Config
 	a.syncRun = func(_ context.Context, _ string, cfg ghsync.Config, _ func(string)) (ghsync.Result, error) {
