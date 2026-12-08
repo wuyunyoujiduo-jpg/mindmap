@@ -215,3 +215,14 @@ hairline (`vaultFoot`): the way aside at its left (忘了密码？用恢复码, 
 checkbox 我已经存好了), the keys at its right. The code is one line of the
 mono in a hairline's box, 复制 at its end: at 16 with its spacing it ran to
 two lines in 400.
+
+连接 AI 编程工具 (0.117.11, draft https://claude.ai/artifact/JJqJ2vSbcP5w1VqnN3ZkW8):
+the head (its name, MCP in the faint mono) over a hairline; what an agent
+connected does as four cells in figures (`mcpSteps`; on a phone four lines:
+the cells one under another stood far taller than their words); the tools
+of a terminal as rows in one hairline's box, 复制命令 and 装上 at each end;
+the other tools' two ways under quiet tabs (`mcpTab`), one block to copy,
+its 复制 at its corner. The block is as tall on either tab (`MinHeight`):
+the window, centred, moved its tabs as the block's lines changed. The
+maps' folder is the foot. A phone reaches it from 智能体's empty page, and
+`TestPhoneAudit` has it now.

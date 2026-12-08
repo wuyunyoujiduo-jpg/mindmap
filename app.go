@@ -255,6 +255,7 @@ type app struct {
 	// The window of past versions.
 	historyOpen    bool
 	mcpOpen        bool // the window on connecting AI agents
+	mcpTab         int  // of its other tools' ways, the one shown: the config, the rules
 	linkDraft      string
 	captureText    string
 	captureWhere   int

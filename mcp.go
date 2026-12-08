@@ -252,7 +252,9 @@ func executable() string {
 }
 
 // mcpView explains how to connect an AI coding agent to the maps, with
-// what to paste where.
+// what to paste where; after its draft (0.117.11): the four things an
+// agent does in figures, the tools that run in a terminal as rows, the
+// others' two ways as quiet tabs over one block to copy.
 func (a *app) mcpView() {
 	c := ui.Current()
 	t := themeNow(c)
@@ -264,38 +266,41 @@ func (a *app) mcpView() {
 			"- 开始或完成任务时用 update_node 改状态；新想到的待办和发现的问题用 capture 记下，不要自己调整导图结构；\n" +
 			"- 在几个方案里做了取舍，用 log_decision 记下决定、原因和没选的方案；\n" +
 			"- 结束前用 log_session 用一两句话记下这次做了什么，留下的事放进 todos。"
-		ui.Column().Style(style.Gap(14), style.Width(modalRoom("mcp", 680))).Children(func() {
-			modalHead("连接 AI 编程工具（MCP）", &a.mcpOpen, nil)
-			ui.Text("让 Claude Code、Codex、Grok Build、Cursor 等 AI 编程工具把做了什么记到 MyMind：一个项目一张导图，按它所在的代码仓库自动对上，没有就新建。动手前读简报，过程中改任务状态、记下待办和决策，收工记一笔。AI 记下的待办放在导图的「待整理」下，结构由你来定；每次修改都存进历史版本，可以对比和恢复。").
-				Style(style.FontSize(13))
-			step := func(title, body, copyLabel string) {
-				ui.Column().Key(title).Style(style.Gap(6)).Children(func() {
-					// Its name, and at the row's end the key that copies what is under it.
-					ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-						ui.Text(title).Style(style.FontSize(textSmall), style.FontWeight(700), style.Grow(1), style.Shrink(1), style.MinWidth(0))
-						textKey(copyLabel, copyLabel, "复制到剪贴板").OnClick(func() {
-							a.plat.CopyText(body)
-							a.tell("已复制")
-						})
-					})
-					ui.Box().Style(style.Padding(10, 12), style.Radius(radiusRow), style.Background(blockFill(t)), style.Width(style.Fill)).Children(func() {
-						ui.Text(body).Style(style.Font("monospace"), style.FontSize(12), style.LineHeight(1.5)).Selectable()
-					})
+		ui.Column().Style(style.Width(modalRoom("mcp", 720))).Children(func() {
+			ui.Column().Style(style.Width(style.Fill)).Children(func() {
+				ui.Row().Style(style.Align(style.Center), style.Gap(10), style.Width(style.Fill), style.Padding(0, 0, 14)).Children(func() {
+					ui.Text("连接 AI 编程工具").Style(style.FontSize(textWindow), style.FontWeight(700), style.NoShrink(true))
+					mono(ui.Text("MCP").Style(style.FontSize(11), style.LetterSpacing(0.4), style.TextColor(faint(t)), style.Grow(1)))
+					modalClose(&a.mcpOpen)
 				})
-			}
+				ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(hairline(t)))
+			})
+			ui.Text("让 Claude Code、Codex、Cursor 等把做了什么记到 MyMind：一个项目一张导图，按代码仓库自动对上，没有就新建。AI 记下的待办放在「待整理」下，结构由你来定；每次修改都进历史版本，可以对比和恢复。").
+				Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.6), style.Margin(16, 0, 0))
+			mcpSteps(t)
 			// The agents that run in a terminal: a command that connects each,
 			// and the hooks, which make the record not depend on its memory.
-			rowsField("", "先在终端运行复制的命令，再点「装上」：之后每次会话开始，它自动读到项目简报；改了代码要收工时，自动记下做了什么和留下的待办。每台电脑各做一次。", func() {
+			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Margin(22, 0, 8), style.Width(style.Fill)).Children(func() {
+				partName("终端里的工具")
+				ui.Text("每台电脑一次：复制命令到终端运行，再点「装上」，会话开始自动读简报、收工自动记下").
+					Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))
+			})
+			ui.Column().Style(style.Width(style.Fill), style.Radius(10), style.BorderWidth(1), style.BorderColor(hairline(t))).Children(func() {
 				for i, tool := range agentTools(exe) {
+					row := ui.Row().Key("agent:"+tool.name).Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill), style.Padding(10, 12, 10, 16))
 					if i > 0 {
-						setLine()
+						row.Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(hairline(t)))
 					}
-					setRow(tool.name, tool.note, func() {
-						textKey("复制命令", "复制 "+tool.name+" 的命令", tool.cmd).OnClick(func() {
+					row.Children(func() {
+						ui.Column().Style(style.Gap(2), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+							ui.Text(tool.name).Style(style.FontSize(14), style.FontWeight(600))
+							ui.Text(tool.note).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
+						})
+						ghostButton("复制命令", "复制 "+tool.name+" 的命令："+tool.cmd).OnClick(func() {
 							a.plat.CopyText(tool.cmd)
 							a.tell("已复制，粘贴到终端运行")
 						})
-						button("装上").Label("给 " + tool.name + " 装上").Tooltip("加到 " + tool.hooksAt + " 里").OnClick(func() {
+						softButton("装上", "加到 "+tool.hooksAt+" 里").Label("给 " + tool.name + " 装上").OnClick(func() {
 							a.later(func() {
 								switch changed, err := installHooks(tool.hooks, exe); {
 								case err != nil:
@@ -310,9 +315,73 @@ func (a *app) mcpView() {
 					})
 				}
 			})
-			step("Cursor、Claude Desktop 等：加到它的 MCP 配置文件", json, "复制配置")
-			step("不能装上的工具：把这段加到项目的规则里（CLAUDE.md、AGENTS.md、Cursor 规则）", rule, "复制说明")
-			ui.Text("导图文件夹："+a.dir).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+			// The others: their config, or the words for a project's rules,
+			// one at a time under quiet tabs.
+			ways := []struct{ name, says, body, copied string }{
+				{"MCP 配置文件", "Cursor、Claude Desktop 等：加到它的 MCP 配置文件", json, "复制配置"},
+				{"项目规则", "不能装上的工具：加到项目的规则里（CLAUDE.md、AGENTS.md、Cursor 规则）", rule, "复制说明"},
+			}
+			way := ways[min(max(a.mcpTab, 0), len(ways)-1)]
+			ui.Row().Style(style.Gap(4), style.Align(style.Center), style.Margin(22, 0, 0), style.Width(style.Fill)).Children(func() {
+				partName("其他工具").Style(style.Margin(0, 8, 0, 0))
+				for i, w := range ways {
+					on := i == a.mcpTab
+					b := ui.Box().Key("mcp-way:"+w.name).Style(style.Height(28), style.Padding(0, 10), style.Radius(7), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).Label(w.name)
+					if on {
+						b.Style(style.Background(chosen(t)))
+					} else {
+						b.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
+					}
+					b.Children(func() {
+						tx := ui.Text(w.name).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted)).PassThrough(true)
+						if on {
+							tx.Style(style.TextColor(t.Accent), style.FontWeight(600))
+						}
+					})
+					b.OnClick(func() { a.mcpTab = i })
+				}
+			})
+			ui.Text(way.says).Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.Margin(6, 0, 8))
+			ui.Row().Key("mcp-body").Style(style.Gap(10), style.Align(style.Start), style.Width(style.Fill), style.MinHeight(176), // as tall on either tab: they jumped
+				style.Padding(12, 10, 12, 14), style.Radius(10), style.Background(blockFill(t))).Children(func() {
+				mono(ui.Text(way.body).Style(style.FontSize(12), style.LineHeight(1.55), style.TextColor(ink2(t)), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))).Selectable()
+				softButton("复制", way.copied).Label(way.copied).OnClick(func() {
+					a.plat.CopyText(way.body)
+					a.tell("已复制")
+				})
+			})
+			ui.Row().Style(style.Align(style.Center), style.Width(style.Fill), style.Margin(20, 0, 0), style.Padding(12, 0, 0), style.BorderWidth(1, 0, 0, 0), style.BorderColor(hairline(t))).Children(func() {
+				mono(ui.Text("导图文件夹 "+a.dir).Style(style.FontSize(11), style.TextColor(faint(t)), style.Shrink(1), style.MinWidth(0)))
+			})
 		})
+	})
+}
+
+// mcpSteps is what an agent connected does, in four: in figures, as the
+// draft has them; on a phone four lines.
+func mcpSteps(t *ui.Theme) {
+	steps := []string{"动手前读简报", "改任务状态", "记下待办和决策", "收工记一笔"}
+	if narrowLayout { // four lines: cells one under another stood far taller than their words
+		ui.Column().Key("mcp-steps").Style(style.Gap(6), style.Margin(14, 0, 0)).Children(func() {
+			for i, st := range steps {
+				ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+					mono(ui.Text(fmt.Sprintf("%02d", i+1)).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(t.Accent)))
+					ui.Text(st).Style(style.FontSize(textSmall))
+				})
+			}
+		})
+		return
+	}
+	ui.Row().Key("mcp-steps").Style(style.Width(style.Fill), style.Margin(14, 0, 0), style.Radius(10), style.BorderWidth(1), style.BorderColor(hairline(t))).Children(func() {
+		for i, st := range steps {
+			cell := ui.Column().Style(style.Gap(3), style.Padding(10, 12), style.Grow(1), style.Basis(0), style.MinWidth(0))
+			if i > 0 {
+				cell.Style(style.BorderWidth(0, 0, 0, 1), style.BorderColor(hairline(t)))
+			}
+			cell.Children(func() {
+				mono(ui.Text(fmt.Sprintf("%02d", i+1)).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(t.Accent)))
+				ui.Text(st).Style(style.FontSize(12.5))
+			})
+		}
 	})
 }

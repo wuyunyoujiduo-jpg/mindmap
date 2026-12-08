@@ -2489,10 +2489,18 @@ func TestLinks(t *testing.T) {
 	// The MCP window explains how to connect agents.
 	a.mcpOpen = true
 	tt.Frame()
-	if !tt.HasText("连接 AI 编程工具（MCP）") {
+	if !tt.HasText("连接 AI 编程工具") || !tt.HasText("终端里的工具") {
 		t.Fatal("no MCP window")
 	}
 	snapshot(t, tt, "mcp")
+	if err := tt.Click("项目规则"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("不能装上的工具：加到项目的规则里（CLAUDE.md、AGENTS.md、Cursor 规则）") {
+		t.Fatalf("the rules' tab not shown: %q", tt.Texts())
+	}
+	snapshot(t, tt, "mcp-rules")
 }
 
 func TestTimeline(t *testing.T) {
