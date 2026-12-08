@@ -776,7 +776,7 @@ func ghostButton(text, tip string) ui.Element {
 // with a magnifier, outlined while focused.
 func searchBox(key string, value *string, placeholder, label, tip string, width float32) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	box := ui.Row().Key(key+"-box").Style(s.Height(keyHeight), s.Width(width), s.Shrink(1), s.MinWidth(80), s.Padding(0, 12), s.Gap(7), s.Radius(radiusPill), s.Align(s.Center), s.Background(cardColor(t)), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Text.Alpha(0.13)))
 	hoverLook(box)

@@ -251,10 +251,14 @@ under the head on a phone) that keeps the lines whose words, keys or group
 have what is typed, "没有这样的快捷键" when none (`cheatGroups`). The
 groups are laid in three columns, each to the shortest so far
 (`cheatColumns`: a wrapped row had left holes under short groups); a group
-is its `partName` and count, then lines with a hairline over each, what it
-does at the left and its keys at the right, one mono cap each
-(`cheatParts` splits " / " and " 或 "); a gesture longer than eight
-characters is told in muted words, not in a cap. The list keeps one
+is its `partName` and count over a hairline, then its lines with no rule
+between them: what a line does in a few words in the ink, more of it (where,
+or a gesture's words) faint under it, the keys at the right in the muted
+mono on `blockFill`, one cap each (`cheatParts` splits " / " and " 或 "),
+with no outline. At 0.118.0 each key had a box and each line a rule, and
+the words ran long: the user found it crowded and messy, 0.118.1. A line's
+words are short (切换视图, 记下 / 换行) and the rest is the faint line
+(`shortcuts`' third field). The list keeps one
 height whatever the field keeps: it shrank and the window jumped, seen
 in the real app (`tools/drive.sh`).
 

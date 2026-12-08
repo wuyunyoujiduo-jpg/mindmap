@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -893,38 +892,43 @@ func paletteLines(it paletteItem, t *ui.Theme) {
 	})
 }
 
-// shortcuts are the keys the cheat sheet lists, by group.
+// shortcuts are the keys the cheat sheet lists, by group: the keys, what
+// they do in a few words, and a faint line under it that says more (where,
+// or the gesture of a line that has no keys).
 var shortcuts = []struct {
 	group string
-	keys  [][2]string
+	keys  [][3]string
 }{
-	{"全局", [][2]string{
+	{"全局", [][3]string{
 		{"⌘K", "命令面板"}, {"⌘P", "快速切换导图"}, {"⌘⇧F", "搜索所有导图"}, {"⌘N", "新建导图"},
-		{"⌘[ / ⌘]", "后退 / 前进：回到跳转前的导图、主题、资料或列表"},
-		{"⌘T", "新建画布"}, {"⌘1–6", "导图 / 大纲 / 看板 / 时间线 / 总览 / 图解"}, {"⌘↩", "开始演说"}, {"⌘?", "快捷键速查"},
-		{"⌘⌥I", "显示 / 收起主题面板"}, {"⌘⇧H", "历史版本"}, {"⌘F，然后 ↩", "在导图里搜索，跳到下一个"},
+		{"⌘[ / ⌘]", "后退 / 前进", "回到跳转前的导图、主题、资料或列表"},
+		{"⌘T", "新建画布"}, {"⌘1–6", "切换视图", "导图、大纲、看板、时间线、总览、图解"}, {"⌘↩", "开始演说"}, {"⌘?", "快捷键速查"},
+		{"⌘⌥I", "显示 / 收起主题面板"}, {"⌘⇧H", "历史版本"}, {"⌘F，然后 ↩", "在导图里搜索", "回车跳到下一个"},
 	}},
-	{"今天和收集", [][2]string{
-		{"⌥⌘1 / ⌥⌘2 / ⌥⌘3 / ⌥⌘4", "今天 / 项目 / 收集 / 技能"}, {"⌘J", "记一条随记或任务"}, {"[[", "写随记或主题备注时：链接到随记、资料、导图或主题"}, {"↑ ↓", "在任务或卡片间移动，详情跟着换"}, {"⌘ 点击 / ⇧ 点击", "今天的列表里选中多个任务，一起改日期、完成或删除"},
-		{"把收集的卡片拖到导图的主题上", "挂上链接（导图在单独的窗口里打开时）"},
-		{"← →", "收集里到旁边一栏的卡片"}, {"Space", "勾掉选中的任务"}, {"Esc", "关闭右侧的详情"},
-		{"↩ / ⇧↩", "输入条和添加任务的一行：记下 / 换行"}, {"⌘↩", "写随记的卡片和主题备注：记下 / 完成"},
-		{"双击周视图里某一天的表头", "只看这一天"}, {"在时间格上按住往下拖", "新建任务，拖过多长就是多长"},
+	{"今天和收集", [][3]string{
+		{"⌥⌘1–4", "今天 / 项目 / 收集 / 技能"}, {"⌘J", "记一条随记或任务"},
+		{"[[", "链接到随记、资料、导图或主题", "写随记或主题备注时"},
+		{"↑ / ↓", "在任务或卡片间移动", "详情跟着换"},
+		{"⌘ 点击 / ⇧ 点击", "选中多个任务", "在今天的列表里，一起改日期、完成或删除"},
+		{"", "挂上链接", "把收集的卡片拖到导图的主题上（导图在单独的窗口里打开时）"},
+		{"← / →", "到旁边一栏的卡片", "在收集里"}, {"Space", "勾掉选中的任务"}, {"Esc", "关闭右侧的详情"},
+		{"↩ / ⇧↩", "记下 / 换行", "输入条和添加任务的一行"}, {"⌘↩", "记下 / 完成", "写随记的卡片和主题备注"},
+		{"", "只看这一天", "双击周视图里某一天的表头"}, {"", "新建一段时间的任务", "在时间格上按住往下拖，拖过多长就是多长"},
 	}},
-	{"编辑主题", [][2]string{
+	{"编辑主题", [][3]string{
 		{"Tab", "添加子主题"}, {"↩ / ⇧↩", "在下方 / 上方添加同级主题"}, {"Space / F2", "编辑标题"}, {"Delete", "删除"},
-		{"⌘C / ⌘X / ⌘V", "复制 / 剪切 / 粘贴（可跨导图，也可粘贴文本大纲）"}, {"⌘Z / ⌘⇧Z", "撤销 / 重做"},
-		{"⌘↑ / ⌘↓", "上移 / 下移（也可拖到同级主题的上沿或下沿）"}, {"⌘⇧L", "关联线：连到另一个主题"}, {"⌘/", "折叠 / 展开"}, {"⇧ 或 ⌘ + 点击", "多选主题"},
+		{"⌘C / ⌘X / ⌘V", "复制 / 剪切 / 粘贴", "可跨导图，也可粘贴文本大纲"}, {"⌘Z / ⌘⇧Z", "撤销 / 重做"},
+		{"⌘↑ / ⌘↓", "上移 / 下移", "也可拖到同级主题的上沿或下沿"}, {"⌘⇧L", "关联线", "连到另一个主题"}, {"⌘/", "折叠 / 展开"}, {"⇧ 或 ⌘ + 点击", "多选主题"},
 	}},
-	{"浏览", [][2]string{
+	{"浏览", [][3]string{
 		{"← → ↑ ↓", "在主题间移动"}, {"⌥↩", "聚焦所选分支"}, {"Esc", "取消多选 / 退出聚焦"},
 		{"⌥1–9 / ⌥0", "展开到第 N 层 / 全部展开"}, {"⌘= / ⌘- / ⌘0", "放大 / 缩小 / 实际大小"}, {"⌘⇧0", "回到中心"},
-		{"双指捏合 / ⌘ + 滚轮", "缩放"},
+		{"⌘ + 滚轮", "缩放", "触控板上双指捏合"},
 	}},
-	{"图解", [][2]string{
-		{"← → ↑ ↓", "在方框、表格的行、名词之间移动；讲一遍时是上一步 / 下一步"}, {"Esc", "退出讲一遍、走例子或考我；再按取消选中；再按回到导图"},
+	{"图解", [][3]string{
+		{"← → ↑ ↓", "在方框、表格的行、名词之间移动", "讲一遍时是上一步 / 下一步"}, {"Esc", "退出讲一遍、走例子或考我", "再按取消选中，再按回到导图"},
 	}},
-	{"导入导出", [][2]string{
+	{"导入导出", [][3]string{
 		{"⌘⇧E", "导出为图片"}, {"⌘⇧C", "复制当前画布为 Markdown"}, {"⌘⇧I", "导入 XMind"},
 	}},
 }
@@ -936,7 +940,7 @@ func (a *app) cheatSheet() {
 	c := ui.Current()
 	t := themeNow(c)
 	modal("cheats", &a.cheatsOpen, func() {
-		const colW, gap = 320, 36
+		const colW, gap = 312, 48
 		room := modalRoom("cheats", 3*colW+2*gap)
 		cols := max(1, min(3, int((room+gap)/(colW+gap))))
 		width := float32(cols)*colW + float32(cols-1)*gap
@@ -974,9 +978,9 @@ func (a *app) cheatSheet() {
 					ui.Text("没有这样的快捷键").Style(style.FontSize(13), style.TextColor(faint(t)), style.Padding(18, 0))
 					return
 				}
-				ui.Row().Style(style.Gap(gap), style.Align(style.Start), style.Width(style.Fill), style.Padding(16, 0, 4)).Children(func() {
+				ui.Row().Style(style.Gap(gap), style.Align(style.Start), style.Width(style.Fill), style.Padding(20, 0, 4)).Children(func() {
 					for ci, col := range cheatColumns(groups, cols) {
-						ui.Column().Key(fmt.Sprint("col", ci)).Style(style.Gap(18), style.Width(width/float32(cols)-gap*float32(cols-1)/float32(cols)), style.MinWidth(0)).Children(func() {
+						ui.Column().Key(fmt.Sprint("col", ci)).Style(style.Gap(26), style.Width(width/float32(cols)-gap*float32(cols-1)/float32(cols)), style.MinWidth(0)).Children(func() {
 							for _, g := range col {
 								cheatGroup(t, g)
 							}
@@ -992,7 +996,7 @@ func (a *app) cheatSheet() {
 // field keeps.
 type cheatGroupOf struct {
 	group string
-	keys  [][2]string
+	keys  [][3]string
 }
 
 // cheatGroups are the groups whose lines have find in their words or keys,
@@ -1006,7 +1010,7 @@ func cheatGroups(find string) ([]cheatGroupOf, int) {
 		if find != "" && !strings.Contains(strings.ToLower(g.group), find) {
 			keys = nil
 			for _, k := range g.keys {
-				if strings.Contains(strings.ToLower(k[0]), find) || strings.Contains(strings.ToLower(k[1]), find) {
+				if strings.Contains(strings.ToLower(k[0]+" "+k[1]+" "+k[2]), find) {
 					keys = append(keys, k)
 				}
 			}
@@ -1033,30 +1037,43 @@ func cheatColumns(groups []cheatGroupOf, cols int) [][]cheatGroupOf {
 			}
 		}
 		out[at] = append(out[at], g)
-		lines[at] += len(g.keys) + 2
+		lines[at] += 2
+		for _, k := range g.keys {
+			lines[at] += 2
+			if k[2] != "" {
+				lines[at]++ // its faint line
+			}
+		}
 	}
 	return out
 }
 
-// cheatGroup is a group's name with how many lines, and its lines, each
-// what it does on the left and its keys at the right, a hairline over it.
+// cheatGroup is a group's name with how many lines over a hairline, and
+// its lines, with no line between them: what a line does in the ink, more
+// of it faint under it, its keys at the right on a pale ground, no outline
+// (a box round every key, and a rule under every line, read as crowded,
+// the user found, 0.118.1).
 func cheatGroup(t *ui.Theme, g cheatGroupOf) {
 	ui.Column().Key(g.group).Style(style.Width(style.Fill)).Children(func() {
-		ui.Row().Style(style.Gap(6), style.Align(style.Baseline), style.Padding(0, 0, 6)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Baseline), style.Padding(0, 0, 8), style.Margin(0, 0, 4), style.Width(style.Fill), style.BorderWidth(0, 0, 1, 0), style.BorderColor(hairline(t))).Children(func() {
 			partName(g.group)
 			mono(ui.Text(fmt.Sprint(len(g.keys))).Style(style.FontSize(11), style.TextColor(faint(t))))
 		})
 		for _, k := range g.keys {
-			ui.Row().Key(k[0]+k[1]).Style(style.Gap(12), style.Align(style.Start), style.Padding(5, 0), style.Width(style.Fill), style.BorderWidth(1, 0, 0, 0), style.BorderColor(hairline(t))).Children(func() {
-				ui.Text(k[1]).Style(style.FontSize(13), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))
-				ui.Row().Style(style.Gap(4), style.Wrap(true), style.Justify(style.End), style.MaxWidth(150), style.NoShrink(true)).Children(func() {
+			ui.Row().Key(k[0]+k[1]).Style(style.Gap(12), style.Align(style.Start), style.Padding(6, 0), style.Width(style.Fill)).Children(func() {
+				ui.Column().Style(style.Gap(2), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+					ui.Text(k[1]).Style(style.FontSize(13), style.LineHeight(1.4))
+					if k[2] != "" {
+						ui.Text(k[2]).Style(style.FontSize(textCaption), style.LineHeight(1.4), style.TextColor(faint(t)))
+					}
+				})
+				if k[0] == "" {
+					return
+				}
+				ui.Row().Style(style.Gap(4), style.NoShrink(true)).Children(func() {
 					for _, part := range cheatParts(k[0]) {
-						if utf8.RuneCountInString(part) > 8 { // a gesture, told in words
-							ui.Text(part).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.TextAlign(style.End))
-							continue
-						}
-						ui.Box().Style(style.Padding(1, 6), style.Radius(4), style.BorderWidth(1), style.BorderColor(hairline(t)), style.Background(cardColor(t))).Children(func() {
-							mono(ui.Text(part).Style(style.FontSize(11.5), style.TextColor(ink2(t)), style.NoWrap(true)))
+						ui.Box().Style(style.Padding(1, 6), style.Radius(4), style.Background(blockFill(t))).Children(func() {
+							mono(ui.Text(part).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.NoWrap(true)))
 						})
 					}
 				})
