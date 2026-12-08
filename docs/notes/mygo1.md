@@ -236,15 +236,19 @@ the dev build's own checks on its standard error.
   region being made anew as they change. `go tool mygo vet` had not
   seen the four.
 
-## The rewrite to 1.0's way (0.119, under way)
+## The rewrite to 1.0's way (0.119.0)
 
 The user found the app slow since 1.0: a click on a topic, a letter in
 its note, remade the whole window (`budget_test.go`, MINDMAP_BUDGET=1:
 some 350 elements made for a click, 1050 for a letter of a title, none
 reused). The bridge remakes all on `redraw`; 1.0 means what changes to
 be remade alone. Asked "按规范 全部推倒重来" and "一个版本发布": the
-parts are moved one by one on `main`, tests green at each, and released
-as one version once the bridge is gone.
+parts were moved one by one on `main`, tests green at each, and released
+as 0.119.0 (with 0.118.4's, never released) once every action the user
+does most was within its budget. The bridge is still there: what is left
+is 今天's lists keyed row by row (made again at each nudge as a whole,
+`placeKey`), undo (a copy of the map restored: all anew), and the
+bridge's own removal.
 
 - The window is a frame made once (`bridgedApp`): `a.pre` does what each
   frame did before the views (ticks, the theme, the layout's width),
