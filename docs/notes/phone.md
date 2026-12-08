@@ -97,3 +97,15 @@ Code: `phone.go`, `phonesettings.go`, `apkupdate.go`, `resume.go`, `internal/apk
   field where the two have no room together (0.117, OSS's 地址 and
   AccessKey ID; 坚果云's 应用密码 ran 4 past). `TestSyncWithOSS` checks
   the card's edge, which `TestPhoneAudit`'s screen edge does not.
+- The drawer took no tap (0.117.1, the user's: "android 点设置按钮没反应"):
+  `mobile.Drawer` is a layer over the window, outside the root's input,
+  and was not `observed` (bridge.go): a press in it was not seen held,
+  the views were made anew under the finger, and the row pressed was
+  gone at the release. A pointer's click, pressed and let go in one
+  frame, still worked, so the tests by `tt.Click` passed; a finger, or a
+  press held a few frames, did nothing. `TestPhoneDrawerTap` taps its
+  rows with a finger. `TestPhoneTaps` (MINDMAP_TAPS=1) had listed every
+  row of the drawer since 0.115 and was read as noise at 0.117.0: what it
+  lists of a place is looked at, not counted against the run before.
+  What it lists still: figures and the place shown (nothing to do), and a
+  row's swiped keys (完成, 明天), hidden under the row its tap hits.

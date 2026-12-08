@@ -148,3 +148,54 @@ func mapSteps(a *app) int {
 	}
 	return a.hist.Steps()
 }
+
+// TestPhoneDrawerTap: a finger's tap on the drawer's rows does what they
+// say. The drawer is a layer over the window, outside the root's input:
+// not observed, a press in it was not seen held, the views were made
+// anew under the finger, and the press lost its release: 设置 and every
+// row did nothing on the phone (0.117.1). A slow press is a finger's.
+func TestPhoneDrawerTap(t *testing.T) {
+	was := onPhone
+	onPhone = true
+	defer func() { onPhone = was }()
+	a, tt := newTestApp(t)
+	a.noMotion = false
+	tt.Resize(390, 844)
+	tt.SetInsets(47, 0, 34, 0)
+	phoneSeed(t, a)
+	step := func(n int) {
+		for range n {
+			tt.Advance(16 * time.Millisecond)
+			tt.Frame()
+		}
+	}
+	tap := func(name string) {
+		t.Helper()
+		for _, e := range tt.AccessAll() {
+			if e.Name == name && e.Bounds.X < drawerWidth && e.Bounds.W > 0 {
+				p := ui.Point{X: e.Bounds.X + e.Bounds.W/2, Y: e.Bounds.Y + e.Bounds.H/2}
+				tt.FingerDown(p)
+				step(10)
+				tt.FingerUp(p)
+				step(30)
+				return
+			}
+		}
+		t.Fatalf("no %q in the drawer: %q", name, tt.Texts())
+	}
+	a.drawer = true
+	step(30)
+	tap("设置")
+	if !a.settingsOpen || a.drawer {
+		t.Fatalf("设置 tapped: settings %v, drawer %v", a.settingsOpen, a.drawer)
+	}
+	a.settingsOpen = false
+	a.goToday()
+	a.tasks.view = tasksToday
+	a.drawer = true
+	step(30)
+	tap("最近 7 天")
+	if a.tasks.view == tasksToday || a.drawer {
+		t.Fatalf("最近 7 天 tapped: view %v, drawer %v", a.tasks.view, a.drawer)
+	}
+}

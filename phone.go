@@ -134,7 +134,11 @@ func (a *app) phoneDrawer() {
 		// It is drawn over the system's bars: what it holds is under them.
 		safe := c.SafeArea().Get()
 		top, bottom := safe.Top, safe.Bottom
-		ui.Column().Key("drawer").Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(cardColor(c.Theme()))).Style(s.Padding(top, 0, bottom)).Children(func() {
+		// A layer over the window, outside the root's input: it is observed
+		// of its own (bridge.go), else a press in it was not seen held, the
+		// views were made anew under the finger, and no row took a tap
+		// (0.117.1: 设置 did nothing on the phone).
+		observed(ui.Column().Key("drawer").Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(cardColor(c.Theme()))).Style(s.Padding(top, 0, bottom))).Children(func() {
 			ui.Column().Key("side").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Children(func() { a.sideColumn() })
 			a.drawerFoot()
 		})
