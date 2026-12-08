@@ -53,7 +53,10 @@ Code: `mcp.go`, `internal/mcp`, `hook.go`, `agents.go`; `skillsview.go`, `skillr
   还没换成链接) in place of `onlyLinks`: the next scan finds them alike
   (Same) and offers, and on opening does, the links
   (`TestAdoptSaysWhatItLeft`, `TestSkillsBatchSaysWhatWasLeft`;
-  `TestSkillsTakeAll` takes a folder left only where it was said). Since
+  `TestSkillsTakeAll` takes a folder left only where it was said, and
+  then presses 一键优化 again, a second apart, as the user would, till
+  the copy is a link: 0.117.10's CI held one, said it rightly, and the
+  test's later checks of a clean end failed on it). Since
   0.100.7 (the user's choice) the store is `~/.agents/skills`, the
   agents' common place (`skillsStore`), which Codex reads itself
   (`Env.Reads`, a copy `Native`: no link, which would have it read a

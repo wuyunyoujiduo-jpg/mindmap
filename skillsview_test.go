@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -273,7 +274,37 @@ func TestSkillsTakeAll(t *testing.T) {
 	if isLink(filepath.Join(tools[0], "keys")) {
 		t.Fatal("the one with a key taken in")
 	}
-	if a.notice != "一键优化做了 3 处：收进 3 个技能，各工具里只留一份链接" || slices.Contains(tt.Texts(), "一键优化") {
+	// A copy a Windows runner's scanner held stays a folder: said, and
+	// the way to make it a link is offered again (skills.Left).
+	// It is done again, as the user would, till the scanner lets go;
+	// each time's 撤销 kept, to be taken back last first.
+	undos := []func(){a.noticeUndo}
+	if strings.Contains(a.notice, "正被占用") {
+		if !strings.HasPrefix(a.notice, "一键优化做了 3 处：收进 3 个技能；") || !slices.Contains(tt.Texts(), "一键优化") {
+			t.Fatalf("after, a copy held: %q", tt.Texts())
+		}
+		for try := 0; slices.Contains(tt.Texts(), "一键优化") && try < 10; try++ {
+			time.Sleep(time.Second)
+			if err := tt.Click("一键优化"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			tt.Frame()
+			if a.noticeUndo != nil {
+				undos = append(undos, a.noticeUndo)
+			}
+		}
+		for _, dir := range tools[1:] { // ~/.codex reads ~/.agents/skills itself
+			for _, name := range []string{"pdf", "docx", "frontend-design"} {
+				if p := filepath.Join(dir, name); !strings.Contains(dir, ".codex") && !isLink(p) {
+					t.Fatalf("%s not a link after it was done again; said %q", p, a.notice)
+				}
+			}
+		}
+		if slices.Contains(tt.Texts(), "一键优化") {
+			t.Fatalf("still to do: %q", tt.Texts())
+		}
+	} else if a.notice != "一键优化做了 3 处：收进 3 个技能，各工具里只留一份链接" || slices.Contains(tt.Texts(), "一键优化") {
 		t.Fatalf("after: %q", tt.Texts())
 	}
 	// The left column holds one choice, a tool or a part, with its ✕
@@ -306,7 +337,9 @@ func TestSkillsTakeAll(t *testing.T) {
 	if a.skills.tool != "" || !tt.HasText("keys") || !tt.HasText("frontend-design") {
 		t.Fatalf("all: %q", tt.Texts())
 	}
-	a.noticeUndo()
+	for i := len(undos) - 1; i >= 0; i-- {
+		undos[i]()
+	}
 	tt.Frame()
 	for _, dir := range tools {
 		if isLink(filepath.Join(dir, "pdf")) {
