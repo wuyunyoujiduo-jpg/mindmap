@@ -19,8 +19,9 @@ import (
 // template is a map to start from.
 type template struct {
 	name, desc string
-	outline    string // the map as a Markdown outline, for built-in ones
-	path       string // the file, for the user's
+	outline    string   // the map as a Markdown outline, for built-in ones
+	path       string   // the file, for the user's
+	heads      []string // its first branches, drawn on its card; read as the list is (readTemplates)
 }
 
 var builtinTemplates = []template{
@@ -114,10 +115,23 @@ func (a *app) templates() []template {
 
 func (a *app) readTemplates() []template {
 	out := slices.Clone(builtinTemplates)
+	for i, tp := range out {
+		for _, l := range strings.Split(tp.outline, "\n") {
+			if h, ok := strings.CutPrefix(l, "## "); ok {
+				out[i].heads = append(out[i].heads, h)
+			}
+		}
+	}
 	if dir := templatesDir(); dir != "" {
 		if files, err := model.ListFiles(dir); err == nil {
 			for _, f := range files {
-				out = append(out, template{name: f.Name, desc: "我的模板", path: f.Path})
+				tp := template{name: f.Name, desc: "我的模板", path: f.Path}
+				if g, err := model.Load(f.Path); err == nil && len(g.Sheets) > 0 && g.Sheets[0].Root != nil {
+					for _, n := range g.Sheets[0].Root.Children {
+						tp.heads = append(tp.heads, n.Title)
+					}
+				}
+				out = append(out, tp)
 			}
 		}
 	}
@@ -233,48 +247,102 @@ func (a *app) templatesView() {
 	if !a.templatesOpen {
 		a.tplList = nil // read again as it opens: a template added outside the app
 	}
+	// Built to the draft of 0.117.6: the head as every window's, with how
+	// many there are; each template a card that shows its map, small, its
+	// center and first branches; a blank map last.
 	modal("templates", &a.templatesOpen, func() {
-		ui.Column().Style(s.Gap(14), s.Width(modalRoom("templates", 720))).Children(func() {
-			modalHead("从模板新建", &a.templatesOpen, func() {
+		tps := a.templates()
+		cols := 3
+		if narrowLayout || modalRoom("templates", 820) < 600 {
+			cols = 1
+		}
+		ui.Column().Style(s.Width(modalRoom("templates", 820))).Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(10), s.Width(s.Fill), s.Padding(0, 0, 14)).Children(func() {
+				ui.Text("从模板新建").Style(s.FontSize(textWindow), s.FontWeight(700), s.NoShrink(true))
+				mono(ui.Textf("%d 个模板", len(tps)).Style(s.FontSize(11), s.LetterSpacing(0.8), s.TextColor(faint(t)), s.Grow(1)))
 				if a.file != nil {
 					button("把当前导图存为模板").OnClick(func() {
 						defer touch()
 						a.saveAsTemplate()
 					})
 				}
+				modalClose(&a.templatesOpen)
 			})
-			ui.Box().Style(s.Columns(s.Repeat(2, s.Fr(1))), s.Gap(10)).Children(func() {
-				for _, tp := range a.templates() {
-					card := ui.Column().Key(tp.name+tp.path).Style(s.Padding(14, 16), s.Gap(6), s.Radius(radiusCard), s.Cursor(s.CursorPointer)).Label("模板 " + tp.name)
-					wallCard(card, t) // white, a hairline round it (0.114)
-					card.OnClick(func() {
-						tp := tp
-						a.templatesOpen = false
-						a.later(func() { a.newFromTemplate(tp) })
-					})
-					if tp.path != "" {
-						card.ContextMenu(func(m *ui.Menu) {
-							m.Item("删除模板").OnClick(func() {
-								defer touch()
-								a.deleteTemplate(tp)
-							})
+			ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(hairline(t)), s.Margin(0, 0, 18))
+			ui.Box().Style(s.Columns(s.Repeat(cols, s.Fr(1))), s.Gap(12)).Children(func() {
+				for _, tp := range tps {
+					a.templateCard(tp, t)
+				}
+				blank := ui.Column().Key("blank").Style(s.MinHeight(120), s.Gap(6), s.Radius(radiusCard), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.BorderWidth(1), s.BorderColor(hairline(t))).Label("空白导图")
+				hoverLook(blank)
+				blank.Style(s.Hover(s.BorderColor(s.Palette.Text.Alpha(0.24))))
+				blank.OnClick(func() {
+					a.templatesOpen = false
+					a.later(a.newMap)
+				})
+				blank.Children(func() {
+					glyph(iconPlus, 16, faint(t))
+					ui.Text("空白导图").Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted))
+				})
+			})
+		})
+	})
+}
+
+// templateCard is a template: its map drawn small on a pale strip (its
+// center, a stem, its first branches), then its name with how many
+// branches, and what it is for. A click makes a map of it; the user's own
+// have a menu to delete it, under the ⋯ and the other key.
+func (a *app) templateCard(tp template, t *ui.Theme) {
+	card := ui.Column().Key(tp.name+tp.path).Style(s.Radius(radiusCard), s.Cursor(s.CursorPointer), s.Overflow(s.Clip)).Label("模板 " + tp.name)
+	wallCard(card, t) // white, a hairline round it (0.114)
+	card.OnClick(func() {
+		tp := tp
+		a.templatesOpen = false
+		a.later(func() { a.newFromTemplate(tp) })
+	})
+	menu := func(m *ui.Menu) {
+		m.Item("删除模板").OnClick(func() {
+			defer touch()
+			a.deleteTemplate(tp)
+		})
+	}
+	if tp.path != "" {
+		card.ContextMenu(menu)
+	}
+	line := s.Palette.Text.Alpha(0.2)
+	card.Children(func() {
+		ui.Row().Key("map").Style(s.Height(116), s.Padding(0, 16), s.Align(s.Center), s.Background(blockFill(t)), s.BorderWidth(0, 0, 1, 0), s.BorderColor(hairline(t)), s.Overflow(s.Clip)).PassThrough(true).Children(func() {
+			ui.Box().Style(s.Padding(3, 7), s.Radius(5), s.Background(chosen(t)), s.NoShrink(true)).PassThrough(true).Children(func() {
+				ui.Text(tp.name).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(s.Palette.Accent), s.NoWrap(true))
+			})
+			heads := tp.heads[:min(len(tp.heads), 5)]
+			if len(heads) == 0 {
+				return
+			}
+			ui.Box().Style(s.Width(14), s.Height(1), s.Background(line), s.NoShrink(true)).PassThrough(true)
+			ui.Column().Style(s.Gap(3), s.Padding(2, 0), s.BorderWidth(0, 0, 0, 1), s.BorderColor(line), s.MinWidth(0)).PassThrough(true).Children(func() {
+				for _, h := range heads {
+					ui.Row().Style(s.Align(s.Center)).PassThrough(true).Children(func() {
+						ui.Box().Style(s.Width(10), s.Height(1), s.Background(line), s.NoShrink(true))
+						ui.Box().Style(s.Padding(1, 6), s.Radius(4), s.Background(cardColor(t)), s.BorderWidth(1), s.BorderColor(hairline(t)), s.MinWidth(0)).Children(func() {
+							ui.Text(h).Style(s.FontSize(10.5), s.TextColor(ink2(t)), s.SingleLine(true))
 						})
-					}
-					card.Children(func() {
-						ui.Text(tp.name).Style(s.FontSize(14), s.FontWeight(s.Bold))
-						ui.Text(tp.desc).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-						if tp.outline != "" {
-							var heads []string
-							for _, l := range strings.Split(tp.outline, "\n") {
-								if strings.HasPrefix(l, "## ") {
-									heads = append(heads, strings.TrimPrefix(l, "## "))
-								}
-							}
-							ui.Text(strings.Join(heads, " · ")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
-						}
 					})
 				}
 			})
+		})
+		ui.Column().Style(s.Padding(12, 14, 14), s.Gap(4)).PassThrough(true).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(tp.name).Style(s.FontSize(14), s.FontWeight(600), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true)).PassThrough(true)
+				if len(tp.heads) > 0 {
+					mono(ui.Textf("%d 个分支", len(tp.heads)).Style(s.FontSize(11), s.TextColor(faint(t)), s.NoWrap(true))).PassThrough(true)
+				}
+				if tp.path != "" {
+					withMenu(iconButton(iconMore, "模板菜单", "更多", 22, true), "template-menu:"+tp.path, menu)
+				}
+			})
+			ui.Text(tp.desc).Style(s.FontSize(textCaption+0.5), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.45), s.MaxLines(2)).PassThrough(true)
 		})
 	})
 }

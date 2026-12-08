@@ -187,3 +187,11 @@ a command's keys a `kbd`; the list is 340 high whatever it holds, so the
 window, which a dialog centers, does not move as words are typed; the keys
 at the foot as `kbd`s with the count at the right. A phone keeps
 `searchBox` and no foot.
+
+从模板新建 (0.117.7, draft https://claude.ai/artifact/35dWPQaDu22PvVuZCTwXad):
+a card shows what the template is, its map small on a pale strip (the
+center on the accent's tint, a stem, a bracket of its first five branches),
+read once as the list is read (`template.heads`, `readTemplates`: the
+user's own are loaded then, never in a frame); then its name, how many
+branches in the mono, what it is for. A blank map is the last card (a hairline
+round a +), a way in where a new map is looked for. The user's own templates have the ⋯ of every card (`withMenu`).
