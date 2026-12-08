@@ -340,8 +340,24 @@ as one version once the bridge is gone.
   first frame outside itself, which for a rich text is `richtext`'s own:
   to find the app's line, a copy of MyGo with `untrackedAt` printing the
   whole stack, by `go mod edit -replace`, for the while.
-- The real app's `--settle` can wait its 10 s on 今天 and 收集 with no
-  redraw asked (counted by each `ask`): so it did before 0.119 too.
+- The real app's `--settle` waited its 10 s on 今天 and its calendar
+  (so did 0.118.4): it drew without rest, though a redraw was asked only
+  every 2 s (counted by each `ask`). Three causes, found by a copy of
+  MyGo listing `e.moving` and where each frame loop was made: 进行中's
+  dots breathed anew at each making (`liveDot`, its breaths now counted
+  from the touch, `epoch`, on the window's clock `c.Now()`); a switch's
+  pill, its hairline given in a `Style` after `ui.Animate`'s, faded it in
+  as it was made anew (all of a look in one `Style`, with the
+  transition); and the week's `ui.ScrollState`, moving as it was made,
+  made the net find `tasks` changed at every nudge: all anew every 2 s
+  (a scroll's state is `heavy`, unprinted). `TestPagesRest` nudges each
+  page at rest, the motion on, and fails on what still moves or a nudge
+  that is a touch. `Tester.Animating` says that something moves, not
+  what: a `MovingDesc` patched into the copy said.
+- A transition matched to the element before it (`Match`) runs at every
+  making if any of what it animates differs, however little, from the
+  first style to the last: a look is given whole before the element is
+  shown, not in parts after.
 - A key taken (`handleInput`), Enter or Tab in a title, a topic dropped
   nudge: the net makes all anew only for a field no key follows. A child
   added by Tab made 511 anew, now 173; Enter kept 416, now 106; a drag,

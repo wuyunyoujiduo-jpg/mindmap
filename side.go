@@ -497,14 +497,29 @@ func (a *app) libSide() {
 // liveDot is a small dot of col that breathes: a thing in hand now (a
 // task 进行中). A ring grows from it and fades, three times, then the dot
 // is still; with the motion turned off it is still from the first.
+// liveBreath is a breath of liveDot's, and liveFrom when its breaths
+// began: at the touch they are counted from.
+const liveBreath = 1800 * time.Millisecond
+
+var liveFrom struct {
+	epoch int
+	at    time.Time
+}
+
 func liveDot(key string, col style.Color) {
 	dot := ui.Box().Key(key).Style(style.Width(9), style.Height(9)).Style(style.NoShrink(true)).PassThrough(true)
 	var loop *ui.Animated
-	if !motionOff {
-		// Three breaths, then still: a loop drew the whole window sixty
-		// times a second while 今天 lay open, idle (0.115.2,
-		// TestLiveDotRests). It breathes again once the page is drawn anew.
-		loop = ui.Keyframes([]ui.Keyframe{{At: 0, Value: 0}, {At: 1800 * time.Millisecond, Value: 1, Ease: ui.EaseOut}}, ui.KeyframeOptions{Repeat: 2})
+	// Three breaths, then still: a loop drew the whole window sixty times
+	// a second while 今天 lay open, idle (0.115.2, TestLiveDotRests). They
+	// are counted from the page drawn anew (a touch, epoch), not from the
+	// dot made: 今天 is made again at each nudge, the 2 s look's among
+	// them, and its dots breathed from the start each time, never still.
+	if liveFrom.epoch != epoch || liveFrom.at.IsZero() {
+		liveFrom.epoch, liveFrom.at = epoch, ui.Current().Now()
+	}
+	left := 3*liveBreath - ui.Current().Now().Sub(liveFrom.at)
+	if !motionOff && left > 0 {
+		loop = ui.Keyframes([]ui.Keyframe{{At: 0, Value: 0}, {At: liveBreath, Value: 1, Ease: ui.EaseOut}}, ui.KeyframeOptions{Repeat: int((left - 1) / liveBreath)})
 		ui.Effect(func() {
 			loop.Get()
 			dot.Repaint()

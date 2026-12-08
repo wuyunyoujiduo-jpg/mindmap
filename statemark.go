@@ -80,11 +80,15 @@ func (a *app) marks(into []uint64) []uint64 {
 }
 
 // heavy are what a print does not go into: the map's own tree (its
-// topics' rows tell its changes by their looks), and the history.
+// topics' rows tell its changes by their looks), the history, and a
+// list's scroll, which MyGo moves by itself: where it is changes as the
+// views are made (the week's hours, scrolled to the hour), and every
+// nudge of 今天's calendar was a touch, made all anew (TestPagesRest).
 var heavy = map[reflect.Type]bool{
 	reflect.TypeFor[model.Document](): true,
 	reflect.TypeFor[model.File]():     true,
 	reflect.TypeFor[model.Node]():     true,
+	reflect.TypeFor[ui.ScrollState](): true,
 }
 
 func printValue(h *maphash.Hash, v reflect.Value, depth int) {

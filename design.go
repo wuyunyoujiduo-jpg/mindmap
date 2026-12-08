@@ -335,13 +335,15 @@ type pillMatch struct{ group string }
 func slidePill(group string, radius float32) {
 	c := ui.Current()
 	t := themeNow(c)
-	pill := ui.Box().Key("pill").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(radius), s.ZIndex(-1), s.Background(pillColor(t)), ui.Animate(&ui.Transition{Animation: springMove, Position: true, Size: true, Colors: true, Shadow: true, Match: pillMatch{group}})).PassThrough(true)
-
+	// A hairline round it, no fall of shadow (0.114). Given with the
+	// rest, in one style: given after, the pill made anew (at each nudge
+	// of the page it is in) faded it in from none, half a second of
+	// frames every 2 s on 今天 at rest (TestLiveDotRests).
+	line := s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: s.RGBA(0, 0, 0, 0.09)}
 	if t.Dark {
-		pill.Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: s.RGBA(255, 255, 255, 0.08)}))
-	} else {
-		pill.Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: s.RGBA(0, 0, 0, 0.09)})) // a hairline round it, no fall of shadow (0.114)
+		line.Color = s.RGBA(255, 255, 255, 0.08)
 	}
+	ui.Box().Key("pill").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(radius), s.ZIndex(-1), s.Background(pillColor(t)), s.Shadow(line), ui.Animate(&ui.Transition{Animation: springMove, Position: true, Size: true, Colors: true, Shadow: true, Match: pillMatch{group}})).PassThrough(true)
 }
 
 // pillColor is the fill of the pill chosen: white, or, dark, a gray over

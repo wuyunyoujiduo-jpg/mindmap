@@ -580,10 +580,56 @@ func TestLiveDotRests(t *testing.T) {
 	if !tt.HasText("进行中") {
 		t.Fatal("no task 进行中 on 今天 to breathe")
 	}
-	tt.Tester.Advance(8 * time.Second) // three breaths of 1.8 s
+	// The app's look nudges every 2 s (lookIn), and 今天 is made again at
+	// each: its dots breathed anew, and the window was never still (the
+	// real app, 0.119.0).
+	look := func(d time.Duration) {
+		for range int(d / (2 * time.Second)) {
+			tt.Tester.Advance(2 * time.Second)
+			nudge()
+			tt.Frame()
+		}
+	}
+	look(8 * time.Second) // three breaths of 1.8 s
 	before := tt.Stats().Frames
-	tt.Tester.Advance(5 * time.Second)
+	look(6 * time.Second)
 	if n := tt.Stats().Frames - before; n > 15 {
-		t.Fatalf("今天 idle drew %d frames in 5 s", n)
+		t.Fatalf("今天 idle drew %d frames in 6 s", n)
+	}
+	if tt.Animating() {
+		t.Fatal("今天 idle still moves after its breaths")
+	}
+}
+
+// TestPagesRest: each place, open and idle with the motion on, comes to
+// rest though the app's look nudges it every 2 s (lookIn): a page made
+// again at a nudge must not set off what moves as it is first shown (the
+// pill of a switch faded its line in, 今天's dots breathed anew, 0.119.0);
+// nor is a nudge at rest a touch, all made anew (the week's scroll, which
+// moved as it was made, did so at every nudge of 今天's calendar).
+func TestPagesRest(t *testing.T) {
+	a, tt := budgetMap(t)
+	a.noMotion = false
+	for _, p := range []struct {
+		name string
+		go_  func()
+	}{{"导图", func() {}}, {"今天", a.goToday},
+		{"今天 日", func() { a.tasks.view = tasksDay }}, {"今天 周", func() { a.tasks.view = tasksWeek }}, {"今天 月", func() { a.tasks.view = tasksMonth }}, {"项目", a.showProjects}, {"收集", a.goCollect}, {"技能", a.showSkills}} {
+		p.go_()
+		touch()
+		tt.Frame()
+		tt.Tester.Advance(8 * time.Second) // what moves as it is shown: three breaths
+		for range 2 {
+			tt.Tester.Advance(2 * time.Second)
+			before := tt.Stats().Frames
+			markTrace = func(f []string) { t.Errorf("%s at rest: a nudge found %v changed, all made anew", p.name, f) }
+			nudge()
+			tt.Frame()
+			markTrace = nil
+			tt.Tester.Advance(2 * time.Second)
+			if n := tt.Stats().Frames - before; n > 6 || tt.Animating() {
+				t.Errorf("%s at rest, nudged: drew %d frames, still moving %v", p.name, n, tt.Animating())
+			}
+		}
 	}
 }
