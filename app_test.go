@@ -3382,7 +3382,7 @@ func TestHistoryShowsLatestChange(t *testing.T) {
 	if sum := model.Summary(a.historyDiff); sum != "删除 1" {
 		t.Fatalf("the newest version's changes %q", sum)
 	}
-	if !tt.HasText("和上一版比：删除 1") || tt.HasText("到现在的变化") {
+	if !tt.HasText("和上一版比") || !tt.HasText("1 删除") || tt.HasText("到现在的变化") {
 		t.Fatalf("texts %q", tt.Texts())
 	}
 	snapshot(t, tt, "history-latest")

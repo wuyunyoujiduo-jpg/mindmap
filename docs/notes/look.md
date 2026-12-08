@@ -154,3 +154,16 @@ away) is passed over. In 前往's menu and the palette.
   being 40 in from its sides with a padding of 20; the update's key ran
   past it at the screen less 48 (`windowHolds`, `TestApkUpdate`). The
   shortcuts are as wide as whole columns fill, not the window's width.
+
+Every page is drawn as a draft first, then built to it (the user, 0.117.4:
+「所有页面都设计草稿图优化 在实现……你先设计草稿图 会好看点」). The
+history window was the first of that round (draft
+https://claude.ai/artifact/DoJaN34oeG4decbVhvNRaG): the window's head
+holds its name, the map's dot and name, and how many are kept in the
+monospace at its end, a hairline under; a list at the left grouped by day
+(`historyDay`, mono heads), rows of `treeRowTall` with a mono time and why,
+the chosen one tinted with the accent's bar as the left column's; at the
+right when and why, the note, a `figureStrip` of 新增 / 删除 / 改动, the
+changes under `partName`, and the window's one key (`accentButton`) at the
+right of a foot under a hairline. A window's key that acts is at its foot's
+right, its note at the left.

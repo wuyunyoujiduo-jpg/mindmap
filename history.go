@@ -178,14 +178,6 @@ func (a *app) historyPick(i int) {
 	}
 }
 
-// historyTitle says what the changes shown are of.
-func (a *app) historyTitle() string {
-	if a.historySel == len(a.historyList)-1 {
-		return "最早的版本"
-	}
-	return "和上一版比：" + model.Summary(a.historyDiff)
-}
-
 // restoreVersion brings back a version, as a step that undo takes back,
 // keeping the map as it was as a version too.
 func (a *app) restoreVersion(f *model.File) {
@@ -216,107 +208,225 @@ func whenLabel(t, now time.Time) string {
 	return t.Format("2006-01-02 15:04")
 }
 
-// historyView is the window of versions: the list on the left, what changed
-// since the one chosen on the right.
+// historyView is the window of versions (0.117.4, built to the draft the
+// user asked for: 「这个历史页 也不好看呢」): its head with the map's name
+// and how many are kept; the versions by day in a column at the left, each
+// a row of its time and why it was kept; at the right the one chosen, what
+// it changed in figures, then each change; its key at the foot.
 func (a *app) historyView() {
 	c := ui.Current()
 	modal("history", &a.historyOpen, func() {
+		t := themeNow(c)
 		w, h := winSize(c)
 		if a.historyFile == nil && len(a.historyList) > 0 {
 			a.historyPick(a.historySel)
 		}
-		modalHead("历史版本 · "+mapName(a.path), &a.historyOpen, nil)
+		a.historyHead(t)
 		if len(a.historyList) == 0 {
-			ui.Text("还没有历史版本。编辑、或者其他程序修改这个导图后，这里会自动保留版本。").Style(s.TextColor(s.Palette.TextMuted))
+			ui.Text("还没有历史版本。编辑、或者其他程序修改这个导图后，这里会自动保留版本。").Style(s.TextColor(s.Palette.TextMuted), s.Margin(16, 0, 0))
 			return
 		}
 		// The versions beside what one was; on a phone over it.
-		line, room, tall := ui.Row, min(900, w-80), min(560, h-160)
+		line, room, tall := ui.Row, min(960, w-80), min(600, h-160)
 		if narrowLayout {
 			line, room, tall = ui.Column, w-2*pagePad(), h-150
 		}
-		line().Style(s.Gap(16)).Style(s.Width(room)).Style(s.Height(tall)).Style(s.Align(s.Stretch)).Children(func() {
+		line().Style(s.Width(room)).Style(s.Height(tall)).Style(s.Align(s.Stretch)).Children(func() {
 			list := scrollView().Key("versions").Style(s.NoShrink(true))
 			if narrowLayout {
-				list.Style(s.MaxHeight(min(200, tall/3))) // as tall as its versions: one stood over an empty third
+				list.Style(s.MaxHeight(min(220, tall/3))) // as tall as its versions: one stood over an empty third
+				list.Style(s.BorderWidth(0, 0, 1, 0)).Style(s.BorderColor(hairline(t)))
 			} else {
-				list.Style(s.Width(240))
+				list.Style(s.Width(268)).Style(s.BorderWidth(0, 1, 0, 0)).Style(s.BorderColor(hairline(t)))
 			}
 			list.Children(func() {
-				ui.Column().Style(s.Gap(2)).Children(func() {
-					for i, v := range a.historyList {
-						row := ui.Column().Key(fmt.Sprint("v", i)).Style(s.Padding(6, 10), s.Radius(6), s.Cursor(s.CursorPointer)).
-							Label(whenLabel(v.Time, a.now()))
-						if i == a.historySel {
-							row.Style(s.Background(chosen(themeNow(ui.Current()))))
-						} else {
-							row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
-						}
-						row.OnClick(func() {
-							a.historyPick(i)
-						})
-						row.Children(func() {
-							ui.Text(whenLabel(v.Time, a.now())).Style(s.FontSize(13))
-							label := versions.Label(v.Reason)
-							col := s.Palette.TextMuted
-							if v.Reason == versions.AI || v.Reason == versions.External {
-								col = s.Palette.Accent
-							}
-							ui.Text(label).Style(s.FontSize(11), s.TextColor(col))
-							if v.Note != "" {
-								ui.Text(v.Note).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
-							}
-						})
-					}
-				})
+				a.historyRows(t)
 			})
-			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(10)).Children(func() {
-				if a.historyFile == nil {
-					return
+			a.historyChosen(t)
+		})
+	})
+}
+
+// historyHead is the window's head: 历史版本, the map's dot and name, how
+// many versions are kept and for how long, the ✕; a hairline under.
+func (a *app) historyHead(t *ui.Theme) {
+	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true)).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(10), s.Width(s.Fill), s.Padding(0, 0, 14)).Children(func() {
+			ui.Text("历史版本").Style(s.FontSize(textWindow), s.FontWeight(700), s.NoShrink(true))
+			ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Grow(1), s.Shrink(1), s.MinWidth(0)).Children(func() {
+				mapDot(a.mapColor(a.path), 8)
+				ui.Text(mapName(a.path)).Style(s.FontSize(textSmall), s.TextColor(ink2(t)), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+			})
+			if n := len(a.historyList); n > 0 && !narrowLayout {
+				mono(ui.Text(fmt.Sprintf("%d 个版本 · 最多留 90 天", n)).Style(s.FontSize(11), s.TextColor(faint(t)), s.NoWrap(true)))
+			}
+			modalClose(&a.historyOpen)
+		})
+		ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(hairline(t)))
+	})
+}
+
+// historyDay is a day's head in the list of versions: 今天 · 12-08.
+func historyDay(t, now time.Time) string {
+	y1, m1, d1 := t.Date()
+	y2, m2, d2 := now.Date()
+	y3, m3, d3 := now.AddDate(0, 0, -1).Date()
+	switch {
+	case y1 == y2 && m1 == m2 && d1 == d2:
+		return "今天 · " + t.Format("01-02")
+	case y1 == y3 && m1 == m3 && d1 == d3:
+		return "昨天 · " + t.Format("01-02")
+	case y1 == y2:
+		return t.Format("01-02") + " · " + weekdayName(t)
+	}
+	return t.Format("2006-01-02")
+}
+
+// historyRows is the versions, newest first, under the head of each day.
+func (a *app) historyRows(t *ui.Theme) {
+	now := a.now()
+	pad := float32(10) // the column's hairline at the right; none on a phone
+	if narrowLayout {
+		pad = 0
+	}
+	ui.Column().Style(s.Gap(1), s.Padding(4, pad, 12, 0)).Children(func() {
+		day := ""
+		for i, v := range a.historyList {
+			if d := historyDay(v.Time, now); d != day {
+				day = d
+				mono(ui.Text(d).Style(s.FontSize(11), s.LetterSpacing(0.6), s.TextColor(s.Palette.TextMuted))).Style(s.Margin(12, 10, 4))
+			}
+			on := i == a.historySel
+			row := ui.Row().Key(fmt.Sprint("v", i)).Style(s.Height(treeRowTall), s.Padding(0, 10), s.Gap(10), s.Radius(radiusRow), s.Align(s.Center), s.Cursor(s.CursorPointer)).
+				Label(whenLabel(v.Time, now))
+			if on {
+				row.Style(s.Background(chosen(t)))
+			} else {
+				row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.04))))
+			}
+			row.OnClick(func() {
+				a.historyPick(i)
+			})
+			row.Children(func() {
+				if on {
+					ui.Box().Key("bar").Style(s.Position(s.Absolute), s.Left(0), s.Top(treeRowTall/2-7), s.Radius(2), s.Background(s.Palette.Accent), s.Width(3), s.Height(14)).PassThrough(true)
 				}
-				ui.Text(a.historyTitle()).Style(s.FontSize(13), s.FontWeight(s.Bold))
-				scrollView().Key("changes").Style(s.Grow(1)).Children(func() {
-					if len(a.historyDiff) == 0 { // the earliest, or one the same as the one before: said, not a blank
-						said := "和上一版一样，没有改动。"
-						if a.historySel == len(a.historyList)-1 {
-							said = "这是留下的第一个版本，没有更早的可以比较。恢复它，导图就回到那时的样子。"
-						}
-						ui.Text(said).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5))
-						return
-					}
-					ui.Column().Style(s.Gap(4)).Children(func() {
-						for _, ch := range a.historyDiff {
-							a.changeRow(ch)
-						}
-					})
-				})
-				ui.Row().Style(s.Gap(8)).Children(func() {
-					f := a.historyFile
-					button("恢复到这个版本").OnClick(func() {
-						a.later(func() { a.restoreVersion(f) })
-					})
-					ui.Text("恢复后可以撤销；恢复前的内容也会存为一个版本。").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-				})
+				tm := mono(ui.Text(v.Time.Format("15:04")).Style(s.FontSize(textSmall), s.NoShrink(true))).PassThrough(true)
+				if on {
+					tm.Style(s.FontWeight(600), s.TextColor(s.Palette.Accent))
+				} else {
+					tm.Style(s.TextColor(ink2(t)))
+				}
+				col := s.Palette.TextMuted
+				if v.Reason == versions.AI || v.Reason == versions.External {
+					col = s.Palette.Accent
+				}
+				ui.Text(versions.Label(v.Reason)).Style(s.FontSize(textCaption), s.TextColor(col), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
+			})
+		}
+	})
+}
+
+// historyCounts is what a version changed, in three figures: what is new,
+// what went, what changed else.
+func historyCounts(diff []model.Change) (added, removed, changed int) {
+	for _, ch := range diff {
+		switch ch.Kind {
+		case model.Added, model.SheetAdded:
+			added++
+		case model.Removed, model.SheetGone:
+			removed++
+		default:
+			changed++
+		}
+	}
+	return
+}
+
+// historyChosen is the version chosen: when and why, its note, what it
+// changed from the one before, and the key to bring it back.
+func (a *app) historyChosen(t *ui.Theme) {
+	col := ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(0), s.Gap(14), s.Padding(18, 0, 0, 24))
+	if narrowLayout {
+		col.Style(s.Padding(14, 0, 0))
+	}
+	col.Children(func() {
+		f := a.historyFile
+		if f == nil {
+			return
+		}
+		v := a.historyList[a.historySel]
+		first := a.historySel == len(a.historyList)-1
+		ui.Column().Style(s.Gap(6), s.NoShrink(true)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+				ui.Text(whenLabel(v.Time, a.now())).Style(s.FontSize(15), s.FontWeight(600), s.NoShrink(true))
+				reason := s.Palette.TextMuted
+				if v.Reason == versions.AI || v.Reason == versions.External {
+					reason = s.Palette.Accent
+				}
+				ui.Text(versions.Label(v.Reason)).Style(s.FontSize(textSmall), s.TextColor(reason), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true))
+				if !first {
+					ui.Text("和上一版比").Style(s.FontSize(textCaption), s.TextColor(faint(t)), s.NoShrink(true))
+				}
+			})
+			if v.Note != "" {
+				ui.Text(v.Note).Style(s.FontSize(textSmall), s.TextColor(ink2(t)), s.LineHeight(1.5), s.MaxLines(3))
+			}
+		})
+		if !first {
+			added, removed, changed := historyCounts(a.historyDiff)
+			figureStrip([]figureCell{{figure{added, "新增"}, toneDone}, {figure{removed, "删除"}, toneLate}, {figure{changed, "改动"}, toneInk}}, nil)
+		}
+		scrollView().Key("changes").Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
+			if len(a.historyDiff) == 0 { // the earliest, or one the same as the one before: said, not a blank
+				said := "和上一版一样，没有改动。"
+				if first {
+					said = "这是留下的第一个版本，没有更早的可以比较。恢复它，导图就回到那时的样子。"
+				}
+				ui.Text(said).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5))
+				return
+			}
+			ui.Column().Style(s.Gap(2)).Children(func() {
+				partName("改动").Style(s.Margin(0, 0, 6))
+				for i, ch := range a.historyDiff {
+					a.changeRow(fmt.Sprint("ch", i), ch, t)
+				}
+			})
+		})
+		ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Padding(14, 0, 0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(hairline(t)), s.NoShrink(true)).Children(func() {
+			ui.Text("恢复后可以撤销；恢复前的内容也会存为一个版本。").Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.Shrink(1), s.MinWidth(0))
+			accentButton("恢复到这个版本", "导图回到这个版本的样子").OnClick(func() {
+				a.later(func() { a.restoreVersion(f) })
 			})
 		})
 	})
 }
 
-// changeColors color the kinds of changes.
-var changeColors = map[model.ChangeKind]string{
-	model.Added: "#16a34a", model.SheetAdded: "#16a34a", model.Removed: "#dc2626", model.SheetGone: "#dc2626",
-	model.StatusSet: "#2563eb", model.TaskSet: "#2563eb",
+// changeColor is the color of a kind of change: what is new green, what
+// went red, a task's state the accent, the rest muted.
+func changeColor(k model.ChangeKind) s.Color {
+	switch k {
+	case model.Added, model.SheetAdded:
+		return s.Palette.Success
+	case model.Removed, model.SheetGone:
+		return s.Palette.Danger
+	case model.StatusSet, model.TaskSet:
+		return s.Palette.Accent
+	}
+	return s.Palette.TextMuted
 }
 
-func (a *app) changeRow(ch model.Change) {
-	col := s.Palette.TextMuted
-	if hex, ok := changeColors[ch.Kind]; ok {
-		col = s.Hex(hex)
-	}
-	row := ui.Row().Style(s.Padding(4, 8), s.Gap(8), s.Radius(6), s.Align(s.Start))
-	if ch.ID != "" && a.file.SheetOf(ch.ID) != nil { // still in the map: a click shows it
+// changeRow is a change: its kind in an outlined tag of its color, the
+// topic's title, where it is; a click on one still in the map goes there.
+func (a *app) changeRow(key string, ch model.Change, t *ui.Theme) {
+	col := changeColor(ch.Kind)
+	row := ui.Row().Key(key).Style(s.Padding(7, 8), s.Gap(10), s.Radius(radiusRow), s.Align(s.Start), s.Width(s.Fill))
+	live := ch.ID != "" && a.file.SheetOf(ch.ID) != nil
+	hov := false
+	if live { // still in the map: a click shows it
 		row.Style(s.Cursor(s.CursorPointer)).Tooltip("在导图中查看")
-		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
+		row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.04))))
+		hov = hovered(row)
 		row.OnClick(func() {
 			id := ch.ID
 			sheet := a.file.SheetOf(id).ID
@@ -326,15 +436,15 @@ func (a *app) changeRow(ch model.Change) {
 	}
 	row.Children(func() {
 		// The change's kind, outlined as every pill (0.116.2: it was filled).
-		ui.Box().Style(s.Padding(0, 5), s.Radius(4), s.BorderWidth(1), s.BorderColor(col.Alpha(0.45)), s.NoShrink(true)).Children(func() {
-			ui.Text(string(ch.Kind)).Style(s.FontSize(11), s.TextColor(col), s.NoWrap(true))
+		ui.Box().Style(s.MinWidth(40), s.Padding(1, 5), s.Radius(4), s.BorderWidth(1), s.BorderColor(col.Alpha(0.45)), s.NoShrink(true), s.Align(s.Center), s.Margin(1, 0, 0)).PassThrough(true).Children(func() {
+			mono(ui.Text(string(ch.Kind)).Style(s.FontSize(11), s.TextColor(col), s.NoWrap(true)))
 		})
-		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(3)).PassThrough(true).Children(func() {
 			title := ch.Title
 			if title == "" {
 				title = "（无标题）"
 			}
-			ui.Text(title).Style(s.FontSize(13))
+			ui.Text(title).Style(s.FontSize(14))
 			info := ch.Where
 			if ch.Detail != "" {
 				if info != "" {
@@ -343,8 +453,11 @@ func (a *app) changeRow(ch model.Change) {
 				info += ch.Detail
 			}
 			if info != "" {
-				ui.Text(info).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+				ui.Text(info).Style(s.FontSize(textCaption), s.TextColor(faint(t)))
 			}
 		})
+		if hov && !narrowLayout {
+			ui.Text("在导图中查看 ›").Style(s.FontSize(textCaption), s.TextColor(s.Palette.Accent), s.NoShrink(true), s.Margin(1, 0, 0)).PassThrough(true)
+		}
 	})
 }
