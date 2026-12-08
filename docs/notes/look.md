@@ -255,3 +255,12 @@ is its `partName` and count, then lines with a hairline over each, what it
 does at the left and its keys at the right, one mono cap each
 (`cheatParts` splits " / " and " 或 "); a gesture longer than eight
 characters is told in muted words, not in a cap.
+
+使用指南 (0.118, draft https://claude.ai/artifact/RVvnX1Apfn8bFakQS4EZZK):
+the head is the vault's (a 36 px tile on the accent's tint, the title,
+n / 3 in the faint mono, the ✕, which ends the tour as Esc does); under it
+`tourSteps`, 01 导图 — 02 收集 — 03 AI in the mono, the one shown in the
+accent. The points are lines with a hairline under each and a mono
+number, not bullets (a bullet stood at the middle of a wrapped point).
+The foot: 跳过 a `textKey`, what the card tries a `ghostButton`, 上一步
+soft, 下一步 the accent. A phone keeps its keys one over another.

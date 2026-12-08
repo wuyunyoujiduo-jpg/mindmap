@@ -94,42 +94,44 @@ func (a *app) tourView() {
 	}
 	modal("tour", open, func() {
 		card := cards[a.tourStep-1]
+		t := themeNow(ui.Current())
 		// The phone's was the screen less 72, 8 past the dialog's room.
-		ui.Column().Style(s.Gap(14), s.Width(modalRoom("tour", 520))).Children(func() {
-			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-				t := themeNow(ui.Current())
-				ui.Box().Style(s.Width(44), s.Height(44), s.Radius(10), s.BorderWidth(1), s.BorderColor(hairline(t)), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
-					glyph(card.ic, 22, s.Palette.Accent)
+		ui.Column().Style(s.Width(modalRoom("tour", 540))).Children(func() {
+			ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+				ui.Box().Style(s.Width(36), s.Height(36), s.Radius(10), s.Background(t.Accent.Alpha(0.09)), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+					glyph(card.ic, 18, t.Accent)
 				})
-				ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
-					ui.Textf("欢迎使用 MyMind · %d/%d", a.tourStep, len(tourCards)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-					ui.Text(card.title).Style(s.FontSize(18), s.FontWeight(s.Bold))
-				})
+				ui.Text(card.title).Style(s.FontSize(textWindow), s.FontWeight(700), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
+				mono(ui.Textf("%d / %d", a.tourStep, len(cards)).Style(s.FontSize(12), s.TextColor(faint(t)), s.NoShrink(true)))
+				modalClose(open)
 			})
-			ui.Column().Style(s.Gap(8)).Children(func() {
+			tourSteps(t, a.tourStep)
+			ui.Column().Style(s.Margin(14, 0, 0), s.Width(s.Fill), s.BorderWidth(1, 0, 0, 0), s.BorderColor(hairline(t))).Children(func() {
 				for i, p := range card.points {
-					ui.Row().Key(i).Style(s.Gap(8)).Children(func() {
-						ui.Text("•").Style(s.TextColor(s.Palette.Accent))
-						ui.Text(a.tourKeys(p)).Style(s.FontSize(13), s.Grow(1))
+					ui.Row().Key(i).Style(s.Gap(12), s.Align(s.Start), s.Padding(8, 0), s.Width(s.Fill), s.BorderWidth(0, 0, 1, 0), s.BorderColor(hairline(t))).Children(func() {
+						mono(ui.Textf("%02d", i+1).Style(s.FontSize(11), s.TextColor(faint(t)), s.Width(16), s.Margin(2, 0, 0), s.NoShrink(true)))
+						ui.Text(a.tourKeys(p)).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(ink2(t)), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
 					})
 				}
 			})
 			if narrowLayout { // its keys one over another, a finger's width each
-				a.tourKeysPhone(card, len(cards))
+				ui.Box().Style(s.Margin(16, 0, 0), s.Width(s.Fill)).Children(func() {
+					a.tourKeysPhone(card, len(cards))
+				})
 				return
 			}
-			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Link("跳过", "").Style(s.FontSize(12)).OnClick(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill), s.Margin(16, 0, 0)).Children(func() {
+				textKey("跳过", "跳过", "").OnClick(func() {
 					a.endTour()
 				})
 				ui.Spacer()
-				button(card.action).OnClick(func() {
+				ghostButton(card.action, "").OnClick(func() {
 					run := card.run
 					a.endTour()
 					a.later(func() { run(a) })
 				})
 				if a.tourStep > 1 {
-					button("上一步").OnClick(func() {
+					softButton("上一步", "").OnClick(func() {
 						defer touch()
 						a.tourStep--
 					})
@@ -138,7 +140,7 @@ func (a *app) tourView() {
 				if a.tourStep == len(tourCards) {
 					next = "开始使用"
 				}
-				inkButton(next, true).OnClick(func() {
+				accentButton(next, "").OnClick(func() {
 					if a.tourStep == len(tourCards) {
 						a.endTour()
 					} else {
@@ -147,6 +149,22 @@ func (a *app) tourView() {
 				})
 			})
 		})
+	})
+}
+
+// tourSteps is the tour's three parts in a line, in the mono: the one
+// shown in the accent, a hairline between each.
+func tourSteps(t *ui.Theme, step int) {
+	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill), s.Margin(14, 0, 0)).Children(func() {
+		for i, name := range []string{"01 导图", "02 收集", "03 AI"} {
+			if i > 0 {
+				ui.Box().Style(s.Height(1), s.Grow(1), s.Background(hairline(t)))
+			}
+			st := mono(ui.Text(name).Style(s.FontSize(11), s.LetterSpacing(0.6), s.TextColor(faint(t)), s.NoWrap(true)))
+			if i+1 == step {
+				st.Style(s.TextColor(t.Accent), s.FontWeight(600))
+			}
+		}
 	})
 }
 
