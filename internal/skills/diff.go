@@ -1,6 +1,9 @@
 package skills
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // A Line is a line of a difference: ' ' in both, '-' only in the first,
 // '+' only in the second.
@@ -63,7 +66,8 @@ func Diff(a, b string) []Line {
 }
 
 // Changed is the lines that differ, with ctx lines around each run of
-// them; a run left out is a Line of Kind '~'.
+// them; a run left out is a Line of Kind '~', its Text how many lines it
+// leaves out.
 func Changed(lines []Line, ctx int) []Line {
 	keep := make([]bool, len(lines))
 	for i, l := range lines {
@@ -74,15 +78,18 @@ func Changed(lines []Line, ctx int) []Line {
 		}
 	}
 	var out []Line
-	gap := false
+	gap := 0 // lines in the run left out so far
 	for i, l := range lines {
 		if keep[i] {
 			out = append(out, l)
-			gap = false
-		} else if !gap {
-			out = append(out, Line{'~', ""})
-			gap = true
+			gap = 0
+			continue
 		}
+		if gap == 0 {
+			out = append(out, Line{'~', ""})
+		}
+		gap++
+		out[len(out)-1].Text = strconv.Itoa(gap)
 	}
 	return out
 }

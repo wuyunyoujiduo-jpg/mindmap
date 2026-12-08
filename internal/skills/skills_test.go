@@ -400,7 +400,7 @@ func TestDiff(t *testing.T) {
 	if s.String() != " a|-b|+B| c|+d|" {
 		t.Fatal(s.String())
 	}
-	if got := Changed(Diff("1\n2\n3\n4\n5\n6", "1\n2\n3\n4\n5\nX"), 1); len(got) != 4 || got[0].Kind != '~' {
+	if got := Changed(Diff("1\n2\n3\n4\n5\n6", "1\n2\n3\n4\n5\nX"), 1); len(got) != 4 || got[0].Kind != '~' || got[0].Text != "4" {
 		t.Fatalf("%v", got)
 	}
 }

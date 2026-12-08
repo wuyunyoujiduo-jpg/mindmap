@@ -412,7 +412,10 @@ func (a *app) skillShowDiff(e *skills.Entry, tool string) {
 	a.skills.diffOn = true
 }
 
-// skillDiffView is a tool's copy beside MyMind's, and the choice of one.
+// skillDiffView is a tool's copy beside MyMind's, and the choice of one;
+// after its draft (0.118): how many lines each alone has in figures, the
+// lines in a hairline's box, the marks in a column of their own, what each
+// choice does said over the keys.
 func (a *app) skillDiffView(e *skills.Entry, d *skillDiff) {
 	c := ui.Current()
 	r := a.skills.report
@@ -424,50 +427,105 @@ func (a *app) skillDiffView(e *skills.Entry, d *skillDiff) {
 	}
 	modal("skill-diff", &a.skills.diffOn, func() {
 		t := themeNow(c)
-		w, _ := winSize(c)
-		ui.Column().Style(s.Gap(10), s.Width(min(640, w-80))).Children(func() {
-			modalHead(tl.Name+" 里的 "+e.Name+" 和 MyMind 的不一样", &a.skills.diffOn, nil)
-			ui.Text("可能是 "+tl.Name+" 重写了这个技能，或者收进来之前它就有自己的一份。红的行只在 MyMind 的那份里，蓝的只在 "+tl.Name+" 的这份里。").
-				Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5))
-			scrollView().Key("lines").Style(s.MaxHeight(360), s.Width(s.Fill)).Children(func() {
-				ui.Column().Style(s.Padding(8, 0), s.Radius(radiusRow), s.Background(blockFill(t)), s.Width(s.Fill)).Children(func() {
+		gone, came := 0, 0
+		for _, l := range d.lines {
+			switch l.Kind {
+			case '-':
+				gone++
+			case '+':
+				came++
+			}
+		}
+		ui.Column().Style(s.Width(modalRoom("skill-diff", 720))).Children(func() {
+			ui.Column().Style(s.Width(s.Fill)).Children(func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(10), s.Width(s.Fill), s.Padding(0, 0, 14)).Children(func() {
+					mono(ui.Text(e.Name).Style(s.FontSize(textWindow), s.FontWeight(700), s.Shrink(1), s.MinWidth(0), s.SingleLine(true)))
+					ui.Text("有两份不一样的").Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.NoWrap(true))
+					modalClose(&a.skills.diffOn)
+				})
+				ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(hairline(t)))
+			})
+			ui.Text(tl.Name+" 可能重写了这个技能，或者收进来之前它就有自己的一份。").
+				Style(s.FontSize(textSmall), s.TextColor(ink2(t)), s.LineHeight(1.6), s.Margin(14, 0, 0))
+			// How many lines each alone has: the red of MyMind's, the accent of the tool's.
+			ui.Row().Key("diff-counts").Style(s.Width(s.Fill), s.Margin(12, 0, 0), s.Radius(10), s.BorderWidth(1), s.BorderColor(hairline(t))).Children(func() {
+				for i, side := range []struct {
+					n    string
+					col  s.Color
+					says string
+				}{
+					{fmt.Sprintf("−%d", gone), s.Palette.Danger, "行只在 MyMind 的那份"},
+					{fmt.Sprintf("+%d", came), t.Accent, "行只在 " + tl.Name + " 的这份"},
+				} {
+					cell := ui.Row().Style(s.Gap(8), s.Align(s.Baseline), s.Padding(10, 14), s.Grow(1), s.Basis(0), s.MinWidth(0))
+					if i > 0 {
+						cell.Style(s.BorderWidth(0, 0, 0, 1), s.BorderColor(hairline(t)))
+					}
+					cell.Children(func() {
+						mono(ui.Text(side.n).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(side.col)))
+						ui.Text(side.says).Style(s.FontSize(12.5), s.TextColor(ink2(t)), s.Shrink(1), s.MinWidth(0))
+					})
+				}
+			})
+			partName("SKILL.md").Style(s.Margin(18, 0, 6))
+			scrollView().Key("lines").Style(s.MaxHeight(320), s.Width(s.Fill), s.Radius(10), s.BorderWidth(1), s.BorderColor(hairline(t))).Children(func() {
+				ui.Column().Style(s.Padding(8, 0), s.Width(s.Fill)).Children(func() {
 					if len(d.lines) == 0 {
-						ui.Text("SKILL.md 一样，别的文件有不同。").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(0, 12))
+						ui.Text("SKILL.md 一样，别的文件有不同。").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(0, 14))
 					}
 					for i, l := range d.lines {
-						bg, fg, mark := s.Palette.Text.Alpha(0), ink2(t), "  "
+						row := ui.Row().Key(i).Style(s.Width(s.Fill), s.Padding(0, 14, 0, 0))
+						fg, mark, text := ink2(t), "", l.Text
 						switch l.Kind {
 						case '-':
-							bg, fg, mark = s.Palette.Danger.Alpha(0.1), s.Palette.Danger, "- "
+							row.Style(s.Background(s.Palette.Danger.Alpha(0.08)))
+							fg, mark = s.Palette.Danger, "−"
 						case '+':
-							bg, fg, mark = s.Palette.Accent.Alpha(0.1), s.Palette.Accent, "+ "
+							row.Style(s.Background(t.Accent.Alpha(0.08)))
+							fg, mark = t.Accent, "+"
 						case '~':
-							fg, mark = faint(t), "⋯"
+							fg, mark, text = faint(t), "⋯", "中间 "+l.Text+" 行一样"
 						}
-						ui.Box().Key(i).Style(s.Padding(0, 12), s.Background(bg), s.Width(s.Fill)).Children(func() {
-							ui.Text(mark+l.Text).Style(s.Font("monospace"), s.FontSize(12), s.LineHeight(1.6), s.TextColor(fg))
+						row.Children(func() {
+							mono(ui.Text(mark).Style(s.Width(26), s.NoShrink(true), s.TextAlign(s.Center), s.FontSize(12), s.LineHeight(1.7), s.TextColor(fg)))
+							mono(ui.Text(text).Style(s.FontSize(12), s.LineHeight(1.7), s.TextColor(fg), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)))
 						})
 					}
 				})
 			})
-			ui.Row().Style(s.Gap(8), s.GapY(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
+			// What each choice does, over its key.
+			line := ui.Row
+			if narrowLayout {
+				line = ui.Column
+			}
+			line().Style(s.Gap(10), s.Width(s.Fill), s.Align(s.Start), s.Margin(16, 0, 0)).Children(func() {
+				for _, say := range [][2]string{
+					{"用这份", "：搬进 MyMind 替换原来那份，其他工具通过链接一起更新"},
+					{"丢掉这份", "：放进 MyMind 的回收，" + tl.Name + " 换回链接，用 MyMind 的"},
+				} {
+					ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
+						ui.Text(say[0]+say[1]).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.55))
+					})
+				}
+			})
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill), s.Margin(18, 0, 0), s.Padding(14, 0, 0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(hairline(t))).Children(func() {
+				textKey("先不管", "先不管", "").OnClick(func() {
+					a.skills.diffOn = false
+				})
+				ui.Spacer()
+				softButton("丢掉这份，换回链接", "放进 MyMind 的回收").Label("丢掉 " + tl.Name + " 的这份").OnClick(func() {
+					a.skills.diffOn = false
+					a.later(func() {
+						a.skillDo("已换回链接，那份复制放进了回收", func() (skills.Undo, error) { return skills.Resolve(env, e, d.tool, false) })
+					})
+				})
 				accentButton("用这份，换回链接", "用 "+tl.Name+" 的这份").OnClick(func() {
 					a.skills.diffOn = false
 					a.later(func() {
 						a.skillDo("已用这份，换回了链接，其他工具也更新了", func() (skills.Undo, error) { return skills.Resolve(env, e, d.tool, true) })
 					})
 				})
-				textKey("丢掉这份，换回链接", "丢掉 "+tl.Name+" 的这份", "放进 MyMind 的回收里").OnClick(func() {
-					a.skills.diffOn = false
-					a.later(func() {
-						a.skillDo("已换回链接，那份复制放进了回收", func() (skills.Undo, error) { return skills.Resolve(env, e, d.tool, false) })
-					})
-				})
-				textKey("先不管", "先不管", "").OnClick(func() {
-					a.skills.diffOn = false
-				})
 			})
-			ui.Text("用这份：它搬进 MyMind 替换原来那份，其他工具通过链接一起更新。").Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted))
 		})
 	})
 }

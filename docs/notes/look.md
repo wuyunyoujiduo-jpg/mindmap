@@ -226,3 +226,11 @@ its 复制 at its corner. The block is as tall on either tab (`MinHeight`):
 the window, centred, moved its tabs as the block's lines changed. The
 maps' folder is the foot. A phone reaches it from 智能体's empty page, and
 `TestPhoneAudit` has it now.
+
+技能对比 (0.118, draft https://claude.ai/artifact/ATbiguZ8C3hUDLmPhrQLBs): the
+skill's name in the mono is the head, "有两份不一样的" after it; how many
+lines each copy alone has in figures (−n in the danger, +n in the accent);
+the lines in a hairline's box, the marks in a column of their own, a run
+left out said with its count (`skills.Changed` gives it in the gap's Text);
+what 用这份 and 丢掉这份 each do said over the keys, the keys at the foot
+(先不管 at its left). Not on a phone: 技能 is the computers'.
