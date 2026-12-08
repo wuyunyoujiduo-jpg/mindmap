@@ -312,3 +312,17 @@ means something, a dot by the chosen (进行中 green, a priority its own).
 A task's tags in a list are their words in their color with no ring
 (`taskPills`), and a list's group titles are in the text's face, not the
 mono's (Chinese in it, spaced, set 接下来 7 天 apart).
+
+Color only where it means something (0.118.3, the user's yes to the
+redrawn 任务详情: "按这个方向把剩下的页面都改完"; draft of 收集, the
+topic's panel and the AI window
+https://claude.ai/artifact/2D7BZMy74W1GwaVcKegmPY). The leaf is ink and
+grays; a color stands for a thing (a kind, a tag, a priority, a state)
+and is then a dot, not its words nor a ring. The accent is where one is
+(the left column, the row chosen), the AI's spark and the one key to do
+at once. So: `ghostButton`'s words are quiet ink, the accent's under the
+pointer (thirty-five of them made blue words everywhere); a clip's kind
+is its dot and its word in ink2, on the card, in the details and the
+editor; `tagChip` is a pale gray pill with its dot, no ring, the chosen
+ink at 600 on a deeper gray; a topic's path in the panel is muted words
+with / between; 复制 and 重试 under an answer are `textKey`s.

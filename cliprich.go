@@ -784,7 +784,8 @@ func (a *app) clipWide(clip *library.Clip) {
 			if isMemo(clip) {
 				kind = "随记"
 			}
-			ui.Text(kind).Style(style.FontSize(textCaption), style.FontWeight(style.Bold), style.TextColor(clipColor(clip.Kind)), style.NoWrap(true))
+			mapDot(clipColor(clip.Kind), 6)
+			ui.Text(kind).Style(style.FontSize(textCaption), style.FontWeight(600), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 			kept := "已保存"
 			if a.waitsTyped(clip.ID) {
 				kept = "保存中…"

@@ -245,7 +245,7 @@ func (a *app) chatBubble(i int) {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 			ui.Text(m.text).Style(style.FontSize(12), style.TextColor(style.Palette.Danger), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 			if a.canRetryAI(i) {
-				button("重试").Style(style.FontSize(11), style.Padding(1, 8)).Tooltip("把上一个问题再问一遍").OnClick(func() {
+				textKey("重试", "重试", "把上一个问题再问一遍").OnClick(func() {
 					defer touch()
 					a.later(a.retryAI)
 				})
@@ -261,13 +261,15 @@ func (a *app) chatBubble(i int) {
 			if m.text != "" {
 				markdownView(m.text, 13)
 				text := m.text
-				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-					button("复制").Style(style.FontSize(11), style.Padding(1, 8)).Tooltip("复制这段回复（Markdown）").OnClick(func() {
+				// Quiet words under the answer, not keys with a face: what
+				// is done to it, now and then (0.118.3).
+				ui.Row().Style(style.Gap(0), style.Align(style.Center), style.Margin(-4, 0, 0, -12)).Children(func() {
+					textKey("复制", "复制", "复制这段回复（Markdown）").OnClick(func() {
 						a.plat.CopyText(text)
 						a.tell("已复制")
 					})
 					if a.canRetryAI(i) {
-						button("重试").Style(style.FontSize(11), style.Padding(1, 8)).Tooltip("把上一个问题再问一遍，换一个回答").OnClick(func() {
+						textKey("重试", "重试", "把上一个问题再问一遍，换一个回答").OnClick(func() {
 							defer touch()
 							a.later(a.retryAI)
 						})

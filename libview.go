@@ -749,13 +749,13 @@ func (a *app) clipRow(clip *library.Clip) {
 		}
 		a.clipPlaceLine(clip)
 		ui.Row().Style(style.Gap(6), style.Wrap(true), style.GapY(4), style.Align(style.Center)).Children(func() {
-			_, ink := tinted(t, kcol)
 			kind := clipKindLabel(clip)
 			if memo {
 				kind = "随记"
 			}
+			// The kind's color is its dot alone, the word ink2 (0.118.3).
 			mapDot(kcol, 6)
-			ui.Text(kind).Style(style.FontSize(textCaption), style.FontWeight(700), style.TextColor(ink), style.NoWrap(true))
+			ui.Text(kind).Style(style.FontSize(textCaption), style.FontWeight(600), style.TextColor(ink2(t)), style.NoWrap(true))
 			ui.Text(clip.Created.Format("1/2 15:04")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
 			for i, tag := range clip.Tags {
 				if i == 3 {
@@ -943,7 +943,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 		if isMemo(clip) {
 			kind = "随记" // as its card says
 		}
-		ui.Text(kind).Style(style.FontSize(textCaption), style.FontWeight(style.Bold), style.TextColor(clipColor(clip.Kind)), style.NoWrap(true), style.Margin(0, 0, 0, 4))
+		ui.Text(kind).Style(style.FontSize(textCaption), style.FontWeight(600), style.TextColor(ink2(t)), style.NoWrap(true), style.Margin(0, 0, 0, 4))
 		ui.Text(cmpOr(clip.Source, "手动")+" · "+clip.Created.Format("2006-01-02 15:04")).Style(style.FontSize(textCaption), style.TextColor(style.Palette.
 			TextMuted), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Margin(0, 0, 0, 4))
 		star := iconStar

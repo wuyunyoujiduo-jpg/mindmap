@@ -286,9 +286,13 @@ func (a *app) breadcrumbs(n *model.Node) {
 	ui.Row().Style(style.Wrap(true), style.Gap(4)).Children(func() {
 		for i, p := range path[:len(path)-1] {
 			if i > 0 {
-				ui.Text("›").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				ui.Text("/").Style(style.FontSize(12), style.TextColor(faint(themeNow(ui.Current()))))
 			}
-			ui.Link(p.Title, "").Style(style.FontSize(12)).OnClick(func() {
+			// Muted words, the accent's under the pointer (0.118.3: a path
+			// in links' blue read as what to click first).
+			l := ui.Box().Key("crumb:"+p.ID).Style(style.Cursor(style.CursorPointer), style.NoShrink(true), style.TextColor(style.Palette.TextMuted), style.Hover(style.TextColor(style.Palette.Accent))).Label(p.Title)
+			l.Children(func() { ui.Text(p.Title).Style(style.FontSize(12)).PassThrough(true) })
+			l.OnClick(func() {
 				a.selectNode(p.ID)
 			})
 		}

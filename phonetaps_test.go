@@ -200,6 +200,7 @@ var rightly = map[string]string{
 	"collect: 全部":         "the kind shown",
 	"task: 状态 待做":         "the status the task has",
 	"task: 优先级 无":         "the priority the task has",
+	"task: 时间 全天":         "the time the task has, a choice among its words since 0.118.3",
 	"map: ergora":         "the topic chosen, the root as a map opens",
 }
 

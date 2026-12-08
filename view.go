@@ -287,19 +287,30 @@ func (a *app) empty() {
 // tagChip draws a tag as a small pill, colored by its name.
 func tagChip(tag, label string, active bool, size float32) ui.Element {
 	// Quietly: a gray pill with a dot of the tag's color, which says which
-	// tag it is without a patch of color; the one chosen is tinted with it.
+	// tag it is without a patch of color.
 	c := ui.Current()
 	t := themeNow(c)
 	col := tagColor(tag)
-	// Small corners and a hairline of its color, no fill (0.114's look).
+	// A pale gray pill, no line round it, its color the dot alone; the
+	// one chosen ink at 600 on a deeper gray (0.118.3: a ring of its color
+	// round each set a row of tags in six colors).
 	chip := ui.Row().Style(s.Padding(size*0.15, size*0.6, size*0.15, size*0.5), s.Gap(size*0.35), s.Radius(4), s.Align(s.Center), s.Cursor(s.CursorPointer))
-	bg, ink := s.Palette.Text.Alpha(0), t.Text.MixOklab(t.TextMuted, 0.7)
-	if active {
-		bg, ink = col.Alpha(0.14), col.MixOklab(t.Text, 0.45)
+	bg, ink := t.Text.Alpha(0.045), t.Text.MixOklab(t.TextMuted, 0.6)
+	if t.Dark {
+		bg = t.Text.Alpha(0.07)
 	}
-	chip.Style(s.Background(bg)).Style(s.BorderWidth(1), s.BorderColor(col.Alpha(0.35))).Children(func() {
+	if active {
+		bg, ink = pickedFill(t), t.Text
+		if !t.Dark {
+			bg = t.Text.Alpha(0.085)
+		}
+	}
+	chip.Style(s.Background(bg)).Children(func() {
 		ui.Box().Style(s.Width(size*0.45), s.Height(size*0.45)).Style(s.Radius(999), s.Background(col), s.NoShrink(true)).PassThrough(true)
-		ui.Text(label).Style(s.FontSize(size), s.TextColor(ink), s.NoWrap(true)).PassThrough(true)
+		txt := ui.Text(label).Style(s.FontSize(size), s.TextColor(ink), s.NoWrap(true)).PassThrough(true)
+		if active {
+			txt.Style(s.FontWeight(600))
+		}
 	})
 	return chip
 }

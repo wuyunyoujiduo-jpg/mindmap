@@ -781,9 +781,13 @@ func ghostButton(text, tip string) ui.Element {
 
 	hoverLook(b)
 	press(b, 0.96)
-	b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))), s.Pressed(s.Background(s.Palette.Text.Alpha(0.1))))
+	// Its words quiet ink, the accent's only under the pointer (0.118.3:
+	// thirty-five of them in the accent made blue words everywhere, the
+	// color saying nothing).
+	t := themeNow(ui.Current())
+	b.Style(s.TextColor(t.Text.MixOklab(t.TextMuted, 0.5)), s.Hover(s.Background(s.Palette.Accent.Alpha(0.08)), s.TextColor(s.Palette.Accent)), s.Pressed(s.Background(s.Palette.Accent.Alpha(0.12))))
 	b.Children(func() {
-		ui.Text(text).Style(s.FontSize(textSmall), s.TextColor(s.Palette.Accent)).PassThrough(true)
+		ui.Text(text).Style(s.FontSize(textSmall)).PassThrough(true)
 	})
 	return b
 }
