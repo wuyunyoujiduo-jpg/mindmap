@@ -180,9 +180,9 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 			a.plat.ShowInFolder(path)
 		})
 	}
-	m.Item("移到" + trashWord() + "…").OnClick(func() {
+	m.Item("移到" + trashWord()).OnClick(func() {
 		defer touch()
-		a.deletePath, a.confirmDelete = path, true
+		a.later(func() { a.deleteMap(path) }) // at once, with 撤销 (trash.go)
 	})
 }
 

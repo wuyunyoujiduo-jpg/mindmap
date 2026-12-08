@@ -131,6 +131,7 @@ func (a *app) view() {
 		a.mcpView()
 		a.settingsView()
 		a.vaultView()
+		a.syncSwitchView()
 		a.fromTextView()
 		a.mergeView()
 		a.templatesView()

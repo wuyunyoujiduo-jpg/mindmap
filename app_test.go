@@ -109,6 +109,17 @@ func (f *fakePlatform) Trash(path string) error {
 	return os.RemoveAll(path)
 }
 
+// TrashKept moves path into a trash of the test's, as the system's.
+func (f *fakePlatform) TrashKept(path string) (string, error) {
+	f.trashed = append(f.trashed, path)
+	dir, err := os.MkdirTemp("", "trash")
+	if err != nil {
+		return "", err
+	}
+	at := filepath.Join(dir, filepath.Base(path))
+	return at, os.Rename(path, at)
+}
+
 var testNow = time.Date(2026, 10, 10, 9, 0, 0, 0, time.Local)
 
 // newTestApp opens an app on a fresh folder, which gets the guide map.
@@ -529,6 +540,40 @@ func TestNewMapAndDelete(t *testing.T) {
 	a.deleteMap(a.path)
 	if len(a.files) != 1 || mapName(a.path) != "使用指南" {
 		t.Fatalf("after delete: files %d, path %q", len(a.files), a.path)
+	}
+	// Said, with the way back: the map as it was, open again.
+	if a.notice != "已把「第二个项目」移到"+trashWord() || a.noticeUndo == nil {
+		t.Fatalf("told %q", a.notice)
+	}
+	a.noticeUndo()
+	if len(a.files) != 2 || mapName(a.path) != "第二个项目" || a.doc.Root.Title != "第二个项目" {
+		t.Fatalf("not put back: files %d, path %q", len(a.files), a.path)
+	}
+}
+
+// A map is put in the trash from the column's menu at once, no window
+// asking first (the user's "整个过程很慢呢", 0.118.4).
+func TestDeleteMapFromColumn(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.showProjects()
+	tt.Frame()
+	tt.Click("新建")
+	if err := tt.ChooseMenuItem("新建导图"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	path := a.path
+	if err := tt.RightClick("新导图"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("移到" + trashWord()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if a.confirmDelete || modTime(path).IsZero() == false || !strings.Contains(a.notice, "移到") {
+		t.Fatalf("asked %v, file there %v, told %q", a.confirmDelete, !modTime(path).IsZero(), a.notice)
 	}
 }
 

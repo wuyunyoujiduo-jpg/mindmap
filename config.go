@@ -128,6 +128,11 @@ type config struct {
 	SyncOSS         string `json:"syncOSS,omitempty"`
 	SyncOSSKey      string `json:"syncOSSKey,omitempty"`
 	SyncOSSSecret   string `json:"syncOSSSecret,omitempty"`
+	// SyncMoving is a move to the place SyncKind names not yet ended well
+	// (syncswitch.go): "latest", this device's files are the place's, or
+	// "join", they are merged into it. Kept through a restart, so that a
+	// first round that failed is the same round tried again.
+	SyncMoving string `json:"syncMoving,omitempty"`
 	// SyncStateOut is set once the sync's state of before 0.105.2, kept in
 	// the maps folder, was looked for and moved out of it (syncState): it
 	// is looked for that once, in the folder the app had then. Found

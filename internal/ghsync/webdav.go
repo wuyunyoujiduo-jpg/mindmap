@@ -149,36 +149,53 @@ func (e *DavError) Error() string {
 
 // do sends one request, and reads the answer's body when out is not nil.
 func (d *davStore) do(ctx context.Context, method, p string, body []byte, hdr map[string]string) (*http.Response, []byte, error) {
-	if d.bad != nil {
-		return nil, nil, d.bad
-	}
 	var r io.Reader
+	n := int64(-1)
 	if body != nil {
-		r = bytes.NewReader(body)
+		r, n = bytes.NewReader(body), int64(len(body))
 	}
-	req, err := http.NewRequestWithContext(ctx, method, d.root+p, r)
+	resp, err := d.send(ctx, method, p, r, n, hdr)
 	if err != nil {
 		return nil, nil, err
-	}
-	for k, v := range hdr {
-		req.Header.Set(k, v)
-	}
-	if body != nil {
-		req.ContentLength = int64(len(body))
-	}
-	d.auth(req, p)
-	resp, err := d.client.Do(req)
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, nil, ctx.Err()
-		}
-		return nil, nil, fmt.Errorf("连不上%s：%w", d.Name(), err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return resp, nil, err
 	}
+	return resp, data, d.refused(p, resp, data)
+}
+
+// send makes a request of the store with body, of length n (-1 for
+// none), its answer's body left to the caller: a file of a gigabyte goes
+// and comes a piece at a time (putFile, getFile).
+func (d *davStore) send(ctx context.Context, method, p string, body io.Reader, n int64, hdr map[string]string) (*http.Response, error) {
+	if d.bad != nil {
+		return nil, d.bad
+	}
+	req, err := http.NewRequestWithContext(ctx, method, d.root+p, body)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
+	if n >= 0 {
+		req.ContentLength = n
+	}
+	d.auth(req, p)
+	resp, err := d.client.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("连不上%s：%w", d.Name(), err)
+	}
+	return resp, nil
+}
+
+// refused is what the store's answer says it refused, or nil.
+func (d *davStore) refused(p string, resp *http.Response, data []byte) error {
 	switch {
 	case resp.StatusCode == 429 || resp.StatusCode == 503:
 		// 坚果云 counts a user's requests in half an hour (600, 1500 paid).
@@ -186,15 +203,15 @@ func (d *davStore) do(ctx context.Context, method, p string, body []byte, hdr ma
 		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 {
 			reset = time.Now().Add(time.Duration(s) * time.Second)
 		}
-		return resp, data, &LimitError{Reset: reset, By: d.Name()}
+		return &LimitError{Reset: reset, By: d.Name()}
 	case resp.StatusCode >= 300:
 		e := &DavError{Status: resp.StatusCode, Path: p, Store: d.Name()}
 		if d.objects {
 			e.Code = ossCode(data)
 		}
-		return resp, data, e
+		return e
 	}
-	return resp, data, nil
+	return nil
 }
 
 func (d *davStore) get(ctx context.Context, p string) ([]byte, error) {
@@ -355,7 +372,7 @@ func (d *davStore) tree(ctx context.Context, commit string) (map[string]string, 
 	}
 	files, exec := map[string]string{}, map[string]bool{}
 	for p, b := range t.Files {
-		if Included(p) {
+		if Included(p) || p == movedFile {
 			files[p] = b
 			if t.Exec[p] {
 				exec[p] = true

@@ -31,6 +31,7 @@ import (
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/atomicfile"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -92,6 +93,17 @@ type Config struct {
 	// Store, when not nil, is where the commits are kept in place of
 	// GitHub (WebDAV): Repo then only tells its state from another's.
 	Store Store
+	// Replace syncs this folder as the latest (a move to another place,
+	// switch.go): the place's files are taken as known, so that what
+	// differs here is sent and what is there alone is taken out. Never
+	// for a device joining a place, which merges.
+	Replace bool
+	// Lock, when not nil, is left in the commit of this sync: the place
+	// is left for Lock's, and the other devices stop syncing with it.
+	Lock *Moved
+	// Switching is a sync of a device moving to this place: a lock found
+	// is lifted, not obeyed (the device moves back to a place it left).
+	Switching bool
 	// meter is what GitHub says of the calls left, through one Sync.
 	meter *meter
 }
@@ -469,7 +481,7 @@ func blobSHA(data []byte) string {
 // scan finds the folder's files and their SHAs, and the mounted
 // folders', under their paths.
 // exec are those that may be run (none on Windows, which has no such bit).
-func scan(dir string, s *state, mounts map[string]string) (files map[string]string, skipped []string, held, exec map[string]bool, err error) {
+func scan(dir string, s *state, mounts map[string]string, largest int64) (files map[string]string, skipped []string, held, exec map[string]bool, err error) {
 	files, held, exec = map[string]string{}, map[string]bool{}, map[string]bool{}
 	hashes := map[string]cached{}
 	// What cannot be read is not gone: it is as it was when both sides
@@ -536,7 +548,7 @@ func scan(dir string, s *state, mounts map[string]string) (files map[string]stri
 				}
 				return nil
 			}
-			if info.Size() > MaxFile {
+			if info.Size() > largest {
 				skipped = append(skipped, rel)
 				return nil
 			}
@@ -547,14 +559,13 @@ func scan(dir string, s *state, mounts map[string]string) (files map[string]stri
 				files[rel], hashes[rel] = c.SHA, c
 				return nil
 			}
-			data, err := os.ReadFile(p)
+			sha, err := fileSHA(p, info.Size()) // a piece at a time: a video of a gigabyte
 			if err != nil {
 				if !errors.Is(err, fs.ErrNotExist) {
 					asBefore(rel, false)
 				}
 				return nil
 			}
-			sha := blobSHA(data)
 			files[rel], hashes[rel] = sha, cached{info.Size(), info.ModTime(), sha}
 			return nil
 		})
@@ -649,7 +660,7 @@ func syncOnce(ctx context.Context, dir string, cfg Config, progress func(string)
 	dir = filepath.Clean(dir)
 	s := loadState(dir, cfg)
 	progress("正在检查本地文件…")
-	local, skipped, held, lexec, err := scan(dir, s, cfg.Mounts)
+	local, skipped, held, lexec, err := scan(dir, s, cfg.Mounts, cfg.Largest())
 	if err != nil {
 		return res, err
 	}
@@ -719,6 +730,20 @@ func syncOnce(ctx context.Context, dir string, cfg Config, progress func(string)
 		if remote, rexec, tree, err = cfg.tree(ctx, head); err != nil {
 			return fail(err)
 		}
+	}
+	// The lock of a place left (switch.go): obeyed, or lifted by a device
+	// moving here. It is never a file of the folder.
+	lockSHA := remote[movedFile]
+	if lockSHA != "" {
+		remote = maps.Clone(remote)
+		delete(remote, movedFile)
+		if !cfg.Switching {
+			return fail(cfg.movedError(ctx, lockSHA))
+		}
+	}
+	// This folder the latest: the place's files as though both had them.
+	if cfg.Replace && head != s.Commit {
+		s.Base, s.Exec = maps.Clone(remote), maps.Clone(rexec)
 	}
 
 	// The merge.
@@ -1006,6 +1031,29 @@ func syncOnce(ctx context.Context, dir string, cfg Config, progress func(string)
 			unwritten(p)
 			return nil
 		}
+		mu.Lock()
+		_, got := fetched[remote[p]]
+		mu.Unlock()
+		if big, ok := cfg.streams(); ok && !got && !strings.HasSuffix(p, ".json") {
+			// What is not merged comes a piece at a time, a video too.
+			if !unchanged(full, local[p]) {
+				leave(p)
+				return nil
+			}
+			var local *localError
+			switch err := big.getFile(ctx, remote[p], full, rexec[p]); {
+			case errors.As(err, &local):
+				unwritten(p)
+				return nil
+			case err != nil:
+				return err
+			}
+			wrote(p)
+			mu.Lock()
+			pulled[p] = true
+			mu.Unlock()
+			return nil
+		}
 		data, err := blob(remote[p])
 		if err != nil {
 			return err
@@ -1168,9 +1216,10 @@ func syncOnce(ctx context.Context, dir string, cfg Config, progress func(string)
 			exec[p] = true
 		}
 	}
-	if len(push)+len(drop)+len(modes) > 0 {
+	extra := cfg.lockEntries(lockSHA)
+	if len(push)+len(drop)+len(modes)+len(extra) > 0 {
 		progress(fmt.Sprintf("正在上传 %d 个文件…", len(push)))
-		entries := []treeEntry{}
+		entries := slices.Clone(extra)
 		if s.Sent == nil {
 			s.Sent = map[string]bool{}
 		}
@@ -1182,7 +1231,33 @@ func syncOnce(ctx context.Context, dir string, cfg Config, progress func(string)
 			have[sha] = true
 		}
 		sentN := 0
+		big, streams := cfg.streams()
 		if err := cfg.each(ctx, push, func(p string) error {
+			// A large file goes a piece at a time, under the SHA it was
+			// scanned with; changed since, it waits for the next round.
+			if n := sizeOf(cfg.local(dir, p)); streams && n >= streamFrom && local[p] != "" {
+				sha := local[p]
+				run := lexec[p] || rexec[p]
+				mu.Lock()
+				sent := s.Sent[sha] || have[sha]
+				mu.Unlock()
+				if !sent {
+					switch err := big.putFile(ctx, sha, cfg.local(dir, p), n); {
+					case errors.Is(err, errChanged), errors.Is(err, fs.ErrNotExist):
+						leave(p)
+						return nil
+					case err != nil:
+						return err
+					}
+				}
+				mu.Lock()
+				s.Sent[sha] = true
+				entries = append(entries, treeEntry{Path: p, SHA: &sha, Exec: run})
+				merged[p], exec[p] = sha, run
+				sentN++
+				mu.Unlock()
+				return nil
+			}
 			data, err := os.ReadFile(cfg.local(dir, p))
 			if err != nil {
 				leave(p) // gone or not to be read since it was scanned: the next sync
@@ -1789,7 +1864,7 @@ func (cfg Config) tree(ctx context.Context, commit string) (files map[string]str
 	}
 	files, exec = map[string]string{}, map[string]bool{}
 	for _, e := range t.Tree {
-		if e.Type == "blob" && Included(e.Path) {
+		if e.Type == "blob" && (Included(e.Path) || e.Path == movedFile) {
 			files[e.Path] = e.SHA
 			if e.Mode == "100755" {
 				exec[e.Path] = true

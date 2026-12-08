@@ -449,6 +449,14 @@ func (d *desktop) ShowInFolder(path string) { mygo.Shell.ShowItemInFolder(path) 
 
 func (d *desktop) Trash(path string) error { return mygo.Shell.TrashItem(path) }
 
+func (d *desktop) TrashKept(path string) (string, error) {
+	at, err := mygo.Shell.TrashItemResult(path)
+	if errors.Is(err, errors.ErrUnsupported) { // moved all the same, where it cannot be found
+		return "", mygo.Shell.TrashItem(path)
+	}
+	return at, err
+}
+
 func (d *desktop) ClipboardImage() []byte { return mygo.Clipboard.ReadImage() }
 
 func (d *desktop) ClipboardFiles() []string {

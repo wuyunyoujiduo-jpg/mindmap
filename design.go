@@ -1102,7 +1102,7 @@ var windowFlags = map[string]*bool{}
 
 // smallModals are the windows that stay windows on a phone: a few lines
 // and keys, which fit one there. The others are pages (phonePage).
-var smallModals = map[string]bool{"tour": true, "apk-update": true, "merge": true}
+var smallModals = map[string]bool{"tour": true, "apk-update": true, "merge": true, "sync-switch": true}
 
 // modalRoom is how wide what a window holds is: at most most, 40 in from
 // the window's sides; on a phone a page's width (phonePage). A width of the window less 80 left a page cut short of

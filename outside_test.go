@@ -285,7 +285,7 @@ func TestFailedSyncReadsWhatCame(t *testing.T) {
 	a.syncNow()
 	a.openSyncSettings()
 	tt.Frame()
-	if !tt.HasText("1 个文件在这台电脑上写不了（文件名这个系统不接受，或文件夹不让写），先留在 GitHub 上，其余的照常同步：什么?.mindmap.json") {
+	if !tt.HasText("1 个文件在这台电脑上写不了（文件名这个系统不接受，或文件夹不让写），先留在GitHub上，其余的照常同步：什么?.mindmap.json") {
 		t.Fatalf("not said: %q", tt.Texts())
 	}
 }

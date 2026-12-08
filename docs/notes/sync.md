@@ -106,3 +106,38 @@ Code: `sync.go`, `internal/ghsync`, `mergeask.go`; `internal/atomicfile`, `inter
   (`syncOnTurn`, 0.116.0), at most one a minute (`syncTurnGap`): written
   on the Mac, the phone opened showed it only at its next round, up to
   five minutes on. Still no round after each change (the user's, 0.101.3).
+
+## Moving to another place (0.118.4)
+
+- A choice of where in the settings only shows that place's fields
+  (`syncView`); a move from a place synced with is asked for (换过去…)
+  and confirmed in a window (`syncswitch.go`) that says its steps and
+  what the new place holds (`ghsync.Peek`: its maps, its other files,
+  who synced last and when, and how many of its files this device has
+  not, which the move takes out). A place not yet set up is chosen at
+  once. The user's rule: "切换存储要保证当前是最新的，然后切换后以当前本地
+  为最新进行同步", and "其他节点最好有个锁，禁止同步".
+- So a move is two rounds. One with the place left, which leaves a lock
+  in its own commit (`Config.Lock`, the hidden `.mindmap-moved`: where
+  to, by which device and when, the address but never a key). Then one
+  with the new place with `Config.Replace`: the place's tree taken as
+  the base, so what differs here goes up and what is there alone is
+  taken out (still in the place's history). `config.SyncMoving` keeps
+  the second round's kind through a failure or a restart, so the round
+  tried again is the same one.
+- A device that finds the lock stops (`ghsync.MovedError`,
+  `a.syncMoved`): no round by itself, 同步暂停 at its foot, a card in the
+  settings with the place it went to, and 去换过去, its address filled
+  from the lock. Its move merges (`movingJoin`): the new place is the
+  latest already. So does a device never synced with the place it
+  leaves (`ghsync.Synced`), one setting up, and a move whose first round
+  failed and was told to go on (不先同步，直接合并). `Config.Switching`
+  lifts a lock found on a place moved back to.
+- Size (the user's "为啥大于50m不能同步呢"): 50 MB is GitHub's alone
+  now; WebDAV and OSS take up to 1 GB (`Config.Largest`, `StoreMax`), a
+  file of 8 MB and more sent and read a piece at a time, hashed on the
+  way (`putFile`, `getFile`, `fileSHA`), never whole in memory. A file
+  that changes while it is sent is taken off the place and waits for
+  the next round (`errChanged`); one that comes cut short is not
+  written, and stops the round as a blob does (`localError` tells the
+  disk's failure, a file left unwritten, from the network's).

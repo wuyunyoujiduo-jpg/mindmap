@@ -37,10 +37,24 @@ const (
 )
 
 func (a *app) syncConfig() ghsync.Config {
+	cfg := a.syncConfigFor(a.syncKind())
+	// A move not yet ended well: its round again (syncswitch.go).
+	switch a.cfg.SyncMoving {
+	case movingLatest:
+		cfg.Replace, cfg.Switching = true, true
+	case movingJoin:
+		cfg.Switching = true
+	}
+	return cfg
+}
+
+// syncConfigFor is the sync's to the place of kind, as the settings have
+// it: the one synced with, or one shown to move to.
+func (a *app) syncConfigFor(kind string) ghsync.Config {
 	cfg := ghsync.Config{Repo: ghsync.Clean(a.cfg.SyncRepo), Branch: a.cfg.SyncBranch, Token: ghsync.Clean(a.cfg.SyncToken), API: a.cfg.GitHubAPI}
 	// The state is told apart by the address: a sync to another place
 	// starts from what both have, nothing deleted (ghsync's state).
-	switch a.syncKind() {
+	switch kind {
 	case syncDAV:
 		url := strings.TrimRight(ghsync.Clean(a.cfg.SyncDAV), "/")
 		user, pw := ghsync.Clean(a.cfg.SyncDAVUser), strings.TrimSpace(a.cfg.SyncDAVPassword)
@@ -350,10 +364,12 @@ func writeFile(path string, data []byte) error {
 // syncReady tells whether where to sync is set: a repository and a
 // token, or a WebDAV folder with its account and password.
 func (a *app) syncReady() bool {
-	if a.dir == "" {
-		return false
-	}
-	switch a.syncKind() {
+	return a.dir != "" && a.syncReadyFor(a.syncKind())
+}
+
+// syncReadyFor tells whether the place of kind is set.
+func (a *app) syncReadyFor(kind string) bool {
+	switch kind {
 	case syncDAV:
 		return a.cfg.SyncDAV != "" && a.cfg.SyncDAVUser != "" && a.cfg.SyncDAVPassword != ""
 	case syncOSS:
@@ -389,8 +405,11 @@ func (a *app) onDAV() bool {
 }
 
 // syncWhere names where the sync keeps the files, for its words.
-func (a *app) syncWhere() string {
-	switch a.syncKind() {
+func (a *app) syncWhere() string { return a.placeName(a.syncKind()) }
+
+// placeName names the place of kind, for the words.
+func (a *app) placeName(kind string) string {
+	switch kind {
 	case syncDAV:
 		return ghsync.DAVName(a.cfg.SyncDAV)
 	case syncOSS:
@@ -406,7 +425,7 @@ func (a *app) syncDue() {
 		a.mergesOf = a.dir
 		a.loadMerges()
 	}
-	if !a.syncReady() || a.cfg.SyncOff || a.syncBusy || a.restoring {
+	if !a.syncReady() || a.cfg.SyncOff || a.syncBusy || a.restoring || a.syncMoved != nil {
 		return
 	}
 	now := a.now()
@@ -433,7 +452,7 @@ const syncTurnGap = time.Minute
 // at its next round, up to five minutes on (0.115.2). Not a round after
 // each change: the user's (0.101.3), for the calls each costs.
 func (a *app) syncOnTurn() {
-	if !a.syncReady() || a.cfg.SyncOff || a.syncBusy || a.restoring {
+	if !a.syncReady() || a.cfg.SyncOff || a.syncBusy || a.restoring || a.syncMoved != nil {
 		return
 	}
 	now := a.now()
@@ -445,7 +464,17 @@ func (a *app) syncOnTurn() {
 
 // syncNow syncs, in the background.
 func (a *app) syncNow() {
-	if !a.syncReady() || a.syncBusy || a.restoring { // never over a folder half put back
+	if !a.syncReady() {
+		return
+	}
+	a.syncRound(a.syncConfig(), nil)
+}
+
+// syncRound syncs with cfg's place, in the background, and calls after,
+// when not nil, with how it ended: a move's rounds (syncswitch.go) are
+// two, each told.
+func (a *app) syncRound(cfg ghsync.Config, after func(ghsync.Result, error)) {
+	if a.dir == "" || a.syncBusy || a.restoring { // never over a folder half put back
 		return
 	}
 	a.syncAdoptState()
@@ -456,7 +485,7 @@ func (a *app) syncNow() {
 	}
 	a.keepTyped() // and what was typed in a clip's details
 	a.syncBusy, a.syncTried, a.syncMsg = true, a.now(), "正在同步…"
-	dir, cfg, run, post := a.dir, a.syncConfig(), a.syncRun, a.post
+	dir, run, post := a.dir, a.syncRun, a.post
 	kept, now := a.versions, a.now()
 	var mu sync.Mutex
 	type found struct {
@@ -490,6 +519,19 @@ func (a *app) syncNow() {
 		byHand := a.syncByHand
 		a.syncByHand = false
 		res, _ := v.(ghsync.Result)
+		if after != nil {
+			defer after(res, err)
+		}
+		var moved *ghsync.MovedError
+		if errors.As(err, &moved) {
+			// The place was left for another: this device stops, and
+			// says where to (syncswitch.go).
+			a.syncMoved = &moved.Moved
+		}
+		if err == nil && cfg.Switching && a.cfg.SyncMoving != "" { // the move's round ended well
+			a.cfg.SyncMoving = ""
+			a.cfg.save()
+		}
 		if err != nil {
 			a.syncErr = err.Error() // stays said where the sync is, until it is mended
 			// GitHub's calls used up: not tried again till they are
@@ -546,6 +588,8 @@ func (a *app) syncLabel() string {
 	switch {
 	case a.syncBusy:
 		return "同步中…"
+	case a.syncMoved != nil:
+		return "同步暂停"
 	case a.syncErr != "":
 		return "同步失败"
 	case !a.syncAt.IsZero():
@@ -572,9 +616,9 @@ func (a *app) syncFoot() {
 	if !a.syncReady() {
 		return
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	col := s.Palette.TextMuted
-	if a.syncErr != "" {
+	if a.syncErr != "" && a.syncMoved == nil {
 		col = s.Palette.Danger
 	}
 	tip := a.syncErr
@@ -603,6 +647,8 @@ func (a *app) syncFoot() {
 		default:
 			dot := s.Palette.Success
 			switch {
+			case a.syncMoved != nil:
+				dot = faint(t)
 			case a.syncErr != "":
 				dot = s.Palette.Danger
 			case a.syncAt.IsZero():
@@ -620,7 +666,7 @@ func (a *app) syncFoot() {
 // 阿里云 OSS or a GitHub repository), how it is reached, and whether it
 // runs by itself.
 func (a *app) syncSettings() {
-	kind := a.syncKind()
+	kind, current := a.syncShown(), a.syncKind()
 	where := "一个 WebDAV 网盘（坚果云、群晖、Nextcloud 等）的文件夹"
 	switch kind {
 	case syncOSS:
@@ -628,7 +674,7 @@ func (a *app) syncSettings() {
 	case syncGitHub:
 		where = "你的一个私有 GitHub 仓库"
 	}
-	ui.Text("把导图和收集的资料同步到"+where+"：在这台设备上的修改会自动上传，其他电脑和手机的修改会自动下载。两边改了同一张导图时，会按主题自动合并。超过 50MB 的文件只留在本机。").
+	ui.Text("把导图和收集的资料同步到"+where+"：在这台设备上的修改会自动上传，其他电脑和手机的修改会自动下载。两边改了同一张导图时，会按主题自动合并。超过 "+ghsync.SizeWord(largestFor(kind))+" 的文件只留在本机。").
 		Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	saveDrafts := func() {
 		repo := strings.Trim(ghsync.Clean(a.syncDrafts[0]), "/")
@@ -649,16 +695,34 @@ func (a *app) syncSettings() {
 		c.save()
 		a.syncErr, a.syncCheck, a.syncTried = "", "", time.Time{}
 	}
+	a.syncMovedCard()
 	rowsField("同步到", "", func() {
-		setRowSays("存放在", "换一处时，两边的文件会合在一起，不删任何一边的", "", func() {
+		// A choice only shows the place: a move from a place synced with
+		// is asked for, and confirmed (syncswitch.go). One not yet set up
+		// is chosen at once.
+		says := "选一处，填好就开始同步"
+		if a.syncReady() {
+			says = spaced("现在同步到" + a.syncWhere() + "；点别的只是看，不会换")
+		}
+		setRowSays("存放在", says, "", func() {
 			kinds := []string{syncDAV, syncOSS, syncGitHub}
 			at := slices.Index(kinds, kind)
 			ui.Row().Style(s.Width(240)).Children(func() { // a row: segmented grows on a basis of 0 along it
 				if i := segmented("sync-kind", "同步存放在", []string{"WebDAV", "阿里云 OSS", "GitHub"}, at); i != at {
 					saveDrafts()
-					a.cfg.SyncKind = kinds[i]
-					a.cfg.save()
-					a.syncErr, a.syncCheck, a.syncTried = "", "", time.Time{}
+					a.syncCheck = ""
+					switch {
+					case a.syncReady():
+						a.syncView = kinds[i]
+						if kinds[i] == current {
+							a.syncView = ""
+						}
+					default:
+						a.syncView = ""
+						a.cfg.SyncKind = kinds[i]
+						a.cfg.save()
+						a.syncErr, a.syncTried = "", time.Time{}
+					}
 				}
 			})
 		})
@@ -735,52 +799,28 @@ func (a *app) syncSettings() {
 			})
 		})
 	}
+	can := a.syncDrafts[0] != "" && a.syncDrafts[1] != ""
+	tell := "看看仓库和令牌对不对"
+	switch kind {
+	case syncDAV:
+		can = a.syncDrafts[2] != "" && a.syncDrafts[3] != "" && a.syncDrafts[4] != ""
+		tell = "看看地址、账号和密码对不对"
+	case syncOSS:
+		can = a.syncDrafts[5] != "" && a.syncDrafts[6] != "" && a.syncDrafts[7] != ""
+		tell = "看看地址和 AccessKey 对不对"
+	}
+	if kind != current && a.syncReady() {
+		a.syncSwitchCard(kind, can, saveDrafts)
+		return
+	}
 	rowsField("同步", "", func() {
 		ui.Column().Style(s.Padding(12, 0, 10)).Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// Each shows its wait on itself, its words and width as they
 				// were; what comes of it stays said under them.
-				can := a.syncDrafts[0] != "" && a.syncDrafts[1] != ""
-				tell := "看看仓库和令牌对不对"
-				switch kind {
-				case syncDAV:
-					can = a.syncDrafts[2] != "" && a.syncDrafts[3] != "" && a.syncDrafts[4] != ""
-					tell = "看看地址、账号和密码对不对"
-				case syncOSS:
-					can = a.syncDrafts[5] != "" && a.syncDrafts[6] != "" && a.syncDrafts[7] != ""
-					tell = "看看地址和 AccessKey 对不对"
-				}
 				busyClick(busyKey("检查连接", tell, a.syncChecking, can, false), a.syncChecking, can, func() {
 					saveDrafts()
-					a.syncChecking, a.syncCheck = true, ""
-					cfg, check := a.syncConfig(), a.syncCheckRepo
-					if cfg.Store != nil {
-						st, name := cfg.Store, cfg.Store.Name()
-						a.async(func() (any, error) { return nil, ghsync.CheckStore(context.Background(), st) }, func(_ any, err error) {
-							a.syncChecking = false
-							if err != nil {
-								a.syncCheck = "✕ " + err.Error()
-							} else {
-								a.syncCheck = "✓ 已连接" + name + "，文件夹可以读写"
-								if name == ghsync.OSSName {
-									a.syncCheck = "✓ 已连接" + name + "，Bucket 可以读写"
-								}
-							}
-						})
-						return
-					}
-					a.async(func() (any, error) { return check(context.Background(), cfg) }, func(v any, err error) {
-						a.syncChecking = false
-						r, _ := v.(*ghsync.Repo)
-						switch {
-						case err != nil:
-							a.syncCheck = "✕ " + err.Error()
-						case !r.Private:
-							a.syncCheck = "⚠ 已连接，但这是公开仓库：任何人都能看到你的导图和资料，建议在 GitHub 里改成私有"
-						default:
-							a.syncCheck = "✓ 已连接私有仓库 " + r.FullName
-						}
-					})
+					a.checkSync(kind)
 				})
 				// By the fields as written, as 检查连接: it saves them first.
 				busyClick(busyKey("立即同步", "现在就和"+a.syncWhere()+"上的对一遍", a.syncBusy, can && a.dir != "", true), a.syncBusy, can && a.dir != "", func() {
@@ -789,18 +829,7 @@ func (a *app) syncSettings() {
 					a.syncNow()
 				})
 			})
-			if a.syncCheck != "" {
-				col := s.Palette.TextMuted
-				switch {
-				case strings.HasPrefix(a.syncCheck, "✓"):
-					col = s.Palette.Success
-				case strings.HasPrefix(a.syncCheck, "⚠"):
-					col = s.Palette.Warning
-				case strings.HasPrefix(a.syncCheck, "✕"):
-					col = s.Palette.Danger
-				}
-				ui.Text(a.syncCheck).Style(s.FontSize(12), s.TextColor(col))
-			}
+			a.syncCheckLine()
 			auto := !a.cfg.SyncOff
 			switchRow(&auto, "自动同步", "每 5 分钟一次：这段时间里的修改一起上传，其他电脑的修改一起下载。想马上同步就点「立即同步」", func() {
 				a.cfg.SyncOff = !auto
@@ -814,6 +843,7 @@ func (a *app) syncSettings() {
 						ui.Spinner()
 						ui.Text(a.syncMsg).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 					})
+				case a.syncMoved != nil: // said above, in its card
 				case a.syncErr != "":
 					ui.Text("同步失败："+a.syncErr).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
 				case !a.syncAt.IsZero():
@@ -827,11 +857,11 @@ func (a *app) syncSettings() {
 					ui.Text(msg).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 				}
 				if n := len(a.syncLast.Skipped); n > 0 {
-					ui.Textf("%d 个文件超过 50MB，没有同步：%s", n, strings.Join(a.syncLast.Skipped, "、")).
+					ui.Textf("%d 个文件超过 %s，没有同步：%s", n, ghsync.SizeWord(largestFor(current)), strings.Join(a.syncLast.Skipped, "、")).
 						Style(s.FontSize(12), s.TextColor(s.Palette.Warning))
 				}
 				if n := len(a.syncLast.Unwritten); n > 0 {
-					ui.Textf("%d 个文件在这台电脑上写不了（文件名这个系统不接受，或文件夹不让写），先留在 GitHub 上，其余的照常同步：%s", n, strings.Join(a.syncLast.Unwritten, "、")).
+					ui.Textf("%d 个文件在这台电脑上写不了（文件名这个系统不接受，或文件夹不让写），先留在%s上，其余的照常同步：%s", n, a.syncWhere(), strings.Join(a.syncLast.Unwritten, "、")).
 						Style(s.FontSize(12), s.TextColor(s.Palette.Warning))
 				}
 			})

@@ -133,3 +133,15 @@ Code: `canvas.go`, `canvasnode.go`, `canvasedges.go`, `canvassheets.go`, `canvas
   (`askAboutTopic`): the AI opens on the topic's subtree, its field
   focused, its empty state offering questions of that topic
   (`topicAsks`).
+
+## A map put in the trash (0.118.4)
+
+- From the left column (its menu, ⌫ on its row) a map goes at once and
+  the toast gives 撤销 (`deleteMap`, `trash.go`): the window that asked
+  first was found slow ("左侧点击删除 弹出确认框 整个过程很慢呢"), and the
+  app's rule is to say so and give the way back. 撤销 needs where the
+  system put it (`TrashKept`, MyGo's `TrashItemResult`), and puts back
+  the map, its pictures' folder and the app's own files of it (its
+  analysis, its sets of 图解), read aside before they go. A folder,
+  with its maps, is still asked. A phone has no trash: there it fails
+  as before.

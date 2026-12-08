@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -293,6 +294,11 @@ func (a *app) sideKeys(list ui.Element) {
 		defer touch()
 		if items[at] == a.inboxPath() {
 			a.tell("收件箱是兜底的导图，不能删：里面的任务归位后，它就空了")
+			return
+		}
+		if strings.HasSuffix(items[at], model.Ext) { // a map: at once, with 撤销 (trash.go)
+			path := items[at]
+			a.later(func() { a.deleteMap(path) })
 			return
 		}
 		a.deletePath, a.confirmDelete = items[at], true

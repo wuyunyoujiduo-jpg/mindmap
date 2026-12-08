@@ -95,6 +95,9 @@ type platform interface {
 	SetAppearance(look string)
 	ShowInFolder(path string)
 	Trash(path string) error
+	// TrashKept moves path to the trash and says where it landed there,
+	// to be put back (撤销); "" where the system does not say.
+	TrashKept(path string) (string, error)
 	SetFullScreen(on bool)
 	// ClipboardImage returns the picture on the clipboard as PNG, nil when
 	// there is none, and ClipboardFiles the files copied, as in Finder.
@@ -508,10 +511,14 @@ type app struct {
 	syncStore                   ghsync.Store // kept from round to round, with what it read (syncConfig)
 	syncStoreOf                 string       // where and how it reaches
 	syncRun                     func(context.Context, string, ghsync.Config, func(string)) (ghsync.Result, error)
+	syncView                    string        // the place the settings show, when not the one synced with (syncswitch.go)
+	syncMoved                   *ghsync.Moved // the place synced with was left for another: no round till this device moves too
+	syncSwitch                  switchAsk
 	merges                      []*mergeAsk // maps merged by the sync, whose clashes are asked
 	mergeOpen                   bool
 	mergesOf                    string // the folder whose questions kept were read (loadMerges)
 	syncCheckRepo               func(context.Context, ghsync.Config) (*ghsync.Repo, error)
+	syncPeek                    func(context.Context, string, ghsync.Config) (ghsync.Look, error)
 
 	// The presentation.
 	presenting bool
@@ -692,6 +699,7 @@ func newApp(plat platform, cfg config) *app {
 		keyErr:        map[string]string{},
 		syncRun:       ghsync.Sync,
 		syncCheckRepo: ghsync.Check,
+		syncPeek:      ghsync.Peek,
 		qvecs:         map[string][]float32{},
 		qPending:      map[string]bool{},
 		libStatus:     map[string]string{},
@@ -891,31 +899,45 @@ func (a *app) newMapIn(dir string) {
 	}
 }
 
-// deleteMap moves a map file to the trash.
+// deleteMap moves a map file to the trash, says so, and puts it back on
+// 撤销 (trash.go).
 func (a *app) deleteMap(path string) {
 	if path == a.inboxPath() {
 		a.tell("收件箱是兜底的导图，不能删：里面的任务归位后，它就空了")
 		return
 	}
 	if path == a.path {
-		a.dirty = false // nothing to save of a map being deleted
+		a.flush() // as it is, to be put back as it was: renamed after its title, maybe
+		path, a.dirty = a.path, false
 	}
-	if err := a.plat.Trash(path); err != nil {
+	kept := a.keepAside(a.mapSide(path))
+	at, err := a.plat.TrashKept(path)
+	if err != nil {
 		a.saveErr = err.Error()
 		return
 	}
 	a.removeMapMeta(path)
 	a.dropDiasOf(path)
+	assets := ""
 	if _, err := os.Stat(model.AssetsDir(path)); err == nil {
-		_ = a.plat.Trash(model.AssetsDir(path)) // its pictures go with it
+		assets, _ = a.plat.TrashKept(model.AssetsDir(path)) // its pictures go with it
 	}
 	a.refreshFiles()
-	if path == a.path {
+	wasOpen := path == a.path
+	if wasOpen {
 		a.path, a.file, a.doc = "", nil, nil
 		if len(a.files) > 0 {
 			_ = a.open(a.files[0].Path)
 		}
 	}
+	said := "已把「" + mapName(path) + "」移到" + trashWord()
+	if at == "" {
+		a.tell(said)
+		return
+	}
+	a.tellUndo(said, func() {
+		a.untrashMap(path, at, assets, kept, wasOpen)
+	})
 }
 
 // save writes the open map now.
