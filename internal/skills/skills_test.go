@@ -539,3 +539,78 @@ func TestToolFolderLinkedWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// windowsHeld has the rename and the delete refused as Windows refuses
+// them while a virus scanner holds a file just written: refuse tells, of
+// a call's path, whether it is refused this time. The waits are short.
+func windowsHeld(t *testing.T, refuse func(op, p string) bool) {
+	t.Helper()
+	rn, ra, ow, ww := osRename, osRemoveAll, onWindows, windowsWaits
+	t.Cleanup(func() { osRename, osRemoveAll, onWindows, windowsWaits = rn, ra, ow, ww })
+	onWindows = true
+	windowsWaits = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond, time.Millisecond, time.Millisecond, time.Millisecond}
+	osRename = func(from, to string) error {
+		if refuse("rename", from) {
+			return &os.LinkError{Op: "rename", Old: from, New: to, Err: os.ErrPermission}
+		}
+		return os.Rename(from, to)
+	}
+	osRemoveAll = func(p string) error {
+		if refuse("remove", p) {
+			// What is not held goes; the file held stays, and its folder.
+			_ = os.Remove(filepath.Join(p, "notes.md"))
+			return &os.PathError{Op: "remove", Path: p, Err: os.ErrPermission}
+		}
+		return os.RemoveAll(p)
+	}
+}
+
+// A copy alike, held a while by a scanner as it is put away, is waited
+// for and linked: TestSkillsTakeAll on CI's Windows found one left
+// unlinked (0.116.2, again at 0.117.1, with 0.6 s of waits).
+func TestAdoptWaitsOutWindows(t *testing.T) {
+	w := newWorld(t)
+	skill(t, filepath.Join(w.home, ".claude", "skills"), "review", "reviews")
+	gb := skill(t, filepath.Join(w.home, ".grok", "skills"), "review", "reviews")
+	tries := 0
+	windowsHeld(t, func(op, p string) bool {
+		if op == "rename" && p == gb {
+			tries++
+			return tries <= 6 // held past the six tries of 0.116.2
+		}
+		return false
+	})
+	if _, err := Adopt(w.env, Scan(w.env).Entry("g/review"), "claude"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := linkTarget(gb); !ok {
+		t.Fatalf("the copy alike left unlinked after %d tries", tries)
+	}
+}
+
+// A folder that cannot be renamed is copied; one that will not then be
+// wholly deleted is put back whole, the copy taken away: a tool's skill
+// was left half deleted.
+func TestMoveDirPutsBackWhatItCannotDelete(t *testing.T) {
+	root := t.TempDir()
+	from := skill(t, root, "review", "reviews", "notes.md", "scripts/run.sh")
+	to := filepath.Join(root, "trash", "review-1")
+	windowsHeld(t, func(op, p string) bool { return p == from })
+	if err := moveDir(from, to); err == nil {
+		t.Fatal("moved though it could not be deleted")
+	}
+	for _, f := range []string{"SKILL.md", "notes.md", "scripts/run.sh"} {
+		if !fileExists(filepath.Join(from, f)) {
+			t.Errorf("%s not put back", f)
+		}
+	}
+	if exists(to) {
+		t.Fatal("the copy kept")
+	}
+	// Held a moment only: it moves.
+	n := 0
+	windowsHeld(t, func(op, p string) bool { n++; return p == from && n <= 3 })
+	if err := moveDir(from, to); err != nil || exists(from) || !fileExists(filepath.Join(to, "notes.md")) {
+		t.Fatalf("not moved: %v", err)
+	}
+}

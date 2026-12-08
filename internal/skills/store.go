@@ -680,7 +680,11 @@ func putAway(env Env, p string) (string, error) {
 	return to, moveDir(p, to)
 }
 
-// moveDir moves a folder; across disks, by copying it.
+// moveDir moves a folder; across disks, by copying it. Copied, from is
+// deleted after; where it will not be wholly (Windows, a file of it held
+// open), what was deleted of it is put back and the copy taken away: a
+// tool's skill was left half deleted and unlinked (TestSkillsTakeAll on
+// CI's Windows, 0.117.2).
 func moveDir(from, to string) error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
@@ -690,31 +694,60 @@ func moveDir(from, to string) error {
 	} else if _, err2 := os.Lstat(to); err2 == nil {
 		return err
 	}
-	if err := copyDir(from, to); err != nil {
-		_ = os.RemoveAll(to)
+	if err := copyTree(from, to, false); err != nil {
+		_ = osRemoveAll(to)
 		return err
 	}
-	return os.RemoveAll(from)
+	if err := retried(from, func() error { return osRemoveAll(from) }); err != nil {
+		if copyTree(to, from, true) == nil {
+			_ = osRemoveAll(to)
+		}
+		return err
+	}
+	return nil
 }
 
-// rename is os.Rename, tried again a few times on Windows, where a
-// folder whose files something has open for a moment (a virus scanner
-// reading what was just written) is refused: a copy of a skill taken
-// in alongside was left unlinked for it on CI's (0.116.2).
-func rename(from, to string) error {
-	err := os.Rename(from, to)
-	for i := 1; err != nil && runtime.GOOS == "windows" && i <= 5; i++ {
-		if _, e := os.Lstat(from); e != nil {
-			break // nothing there to move: no wait makes it so
+// osRename and osRemoveAll are the system's, a test's to refuse as
+// Windows does; onWindows says whether a refusal is waited out, and
+// windowsWaits how long, each try after the last: a virus scanner reading
+// what was just written holds it some hundreds of milliseconds, more on a
+// busy machine. 0.116.2 waited 0.6 s in all, and CI's still ran past it.
+var (
+	osRename     = os.Rename
+	osRemoveAll  = os.RemoveAll
+	onWindows    = runtime.GOOS == "windows"
+	windowsWaits = []time.Duration{50 * time.Millisecond, 100 * time.Millisecond, 200 * time.Millisecond,
+		400 * time.Millisecond, 800 * time.Millisecond, 1200 * time.Millisecond}
+)
+
+// retried runs do, and on Windows again after each of windowsWaits while
+// it fails and p is there: what is gone no wait brings back.
+func retried(p string, do func() error) error {
+	err := do()
+	for i := 0; err != nil && onWindows && i < len(windowsWaits); i++ {
+		if _, e := os.Lstat(p); e != nil {
+			break
 		}
-		time.Sleep(time.Duration(i) * 40 * time.Millisecond)
-		err = os.Rename(from, to)
+		time.Sleep(windowsWaits[i])
+		err = do()
 	}
 	return err
 }
 
+// rename is os.Rename, tried again on Windows (retried), where a folder
+// whose files something has open for a moment (a virus scanner reading
+// what was just written) is refused: a copy of a skill taken in
+// alongside was left unlinked for it on CI's (0.116.2).
+func rename(from, to string) error {
+	return retried(from, func() error { return osRename(from, to) })
+}
+
 // copyDir copies a folder, its files' modes kept.
-func copyDir(from, to string) error {
+func copyDir(from, to string) error { return copyTree(from, to, false) }
+
+// copyTree copies a folder, its files' modes kept; missing, only what to
+// lacks, to put back what a delete took of it.
+func copyTree(from, to string, missing bool) error {
 	return filepath.WalkDir(from, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -725,10 +758,15 @@ func copyDir(from, to string) error {
 		if err != nil {
 			return err
 		}
-		switch {
-		case d.IsDir():
+		if d.IsDir() {
 			return os.MkdirAll(dst, 0o755)
-		case info.Mode()&os.ModeSymlink != 0:
+		}
+		if missing {
+			if _, err := os.Lstat(dst); err == nil {
+				return nil
+			}
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
 			t, err := os.Readlink(p)
 			if err != nil {
 				return err

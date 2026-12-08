@@ -31,8 +31,21 @@ Code: `mcp.go`, `internal/mcp`, `hook.go`, `agents.go`; `skillsview.go`, `skillr
   junction on Windows): the user asked for one copy and not one an agent
   and a folder. A folder is moved by `rename`, tried again on Windows a
   few times: a rename there is refused while something has a file of it
-  open for a moment, and a copy taken in alongside was left unlinked for
-  it on CI's (`TestSkillsTakeAll`, 0.116.2). Since
+  open for a moment (a virus scanner reading what was just written and
+  read), and a copy taken in alongside was left unlinked for it on CI's
+  (`TestSkillsTakeAll`, 0.116.2, and again after it). The 0.6 s of waits
+  of 0.116.2 were too few, and what came after them was worse: the
+  folder, not renamed, was copied and deleted, the delete took what was
+  not held and failed on what was, and the tool's skill was left half
+  deleted and unlinked (the whole of it in the trash). Now the waits are
+  2.75 s in all (`windowsWaits`, `retried`), the delete is waited for as
+  the rename is, and what it could not finish is undone: what it took is
+  put back from the copy, and the copy goes (`moveDir`, `copyTree`'s
+  missing). `TestAdoptWaitsOutWindows` and
+  `TestMoveDirPutsBackWhatItCannotDelete` refuse as Windows does on any
+  system (`osRename`, `osRemoveAll`, `onWindows`). The waits are on the
+  window's work (`skillsBatch` runs there), seconds only where Windows
+  refuses. Since
   0.100.7 (the user's choice) the store is `~/.agents/skills`, the
   agents' common place (`skillsStore`), which Codex reads itself
   (`Env.Reads`, a copy `Native`: no link, which would have it read a
