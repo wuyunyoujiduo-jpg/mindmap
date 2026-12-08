@@ -55,6 +55,7 @@ func TestWrapUp(t *testing.T) {
 	if !tt.HasText("今天的都安排好了。") {
 		t.Fatalf("texts %q", tt.Texts())
 	}
+	snapshot(t, tt, "wrap-up-done")
 	if err := tt.Click("好"); err != nil {
 		t.Fatal(err)
 	}

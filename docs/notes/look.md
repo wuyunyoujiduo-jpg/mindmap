@@ -234,3 +234,13 @@ the lines in a hairline's box, the marks in a column of their own, a run
 left out said with its count (`skills.Changed` gives it in the gap's Text);
 what 用这份 and 丢掉这份 each do said over the keys, the keys at the foot
 (先不管 at its left). Not on a phone: 技能 is the computers'.
+
+收工 (0.118, draft https://claude.ai/artifact/BY8sXPDQKhDAKxrfkmxCZL): the
+head has the day in the faint mono and n / N; under it a segment a task
+(`wrapStrip`), each in the color of what became of it (`wrapState.marks`:
+done the success green, moved the accent, dropped and left grays), the one
+shown in the ink. The task is a white card with a hairline; the choices are
+tiles (3 a row, 2 on a phone) that say what each does, the days 明天 and
+下周一 give in the mono; 先留着 is one of them. The foot (`wrapFoot`) keeps
+the tally at its left. At the end the four counts are a `figureStrip`. A
+phone reaches it from 搜索全部: `TestPhoneAudit` has it.

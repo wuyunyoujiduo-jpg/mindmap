@@ -173,6 +173,7 @@ func TestPhoneAudit(t *testing.T) {
 		{name: "history", open: func() { _ = a.open(ergora); settle(); a.openHistory() }, gone: func() bool { return !a.historyOpen }},
 		{name: "settings", open: a.openSettings, gone: func() bool { return !a.settingsOpen }},
 		{name: "mcp", open: func() { a.mcpOpen = true }, gone: func() bool { return !a.mcpOpen }}, // from 智能体's empty page
+		{name: "wrap-up", open: func() { a.goToday(); settle(); a.startWrapUp() }, gone: func() bool { return !a.wrap.open }}, // from 搜索全部
 		{name: "tour", open: func() { a.tourStep = 1 }, gone: func() bool { return a.tourStep == 0 }},
 	}
 	for _, s := range states[1:] {
