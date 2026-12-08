@@ -303,3 +303,12 @@ round it (`statePill`). `busyKey` when not primary is quiet as a
 `textKey` (no block till pointed at, the accent's breath under the
 pointer): 重新扫描, 检查更新, 立即备份, 检查连接, 重画 all stood as gray
 blocks by the heading.
+
+The chosen of a quiet choice (0.118.3, the user's "配色不是很好看", on the
+draft of 任务详情 with the accent's tint on six chosen in a column; draft
+V2 at https://claude.ai/artifact/VNR5EABRqDRFpg2H19V1bU): ink at 600 on a
+pale gray (`pickedFill`), no color of its own; color is kept for what
+means something, a dot by the chosen (进行中 green, a priority its own).
+A task's tags in a list are their words in their color with no ring
+(`taskPills`), and a list's group titles are in the text's face, not the
+mono's (Chinese in it, spaced, set 接下来 7 天 apart).

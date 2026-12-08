@@ -455,21 +455,27 @@ func (a *app) timeProp(it taskItem) {
 // chosen on the accent's tint. A key with a line round every choice, and
 // the chosen ringed and bold, read as a form, the user found (0.118.3).
 // The caller acts on its click.
-func propChip(key, text, label string, on bool) ui.Element {
+func propChip(key, text, label string, on bool, dot ...style.Color) ui.Element {
 	c := ui.Current()
 	t := themeNow(c)
-	b := ui.Box().Key(key).Style(style.Height(26), style.Padding(0, 9), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.NoShrink(true)).Label(label)
+	b := ui.Row().Key(key).Style(style.Height(26), style.Padding(0, 9), style.Gap(6), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.NoShrink(true)).Label(label)
 	hoverLook(b)
 	if on {
-		b.Style(style.Background(chosen(t)))
+		// The chosen is ink on a pale gray, no color of its own: the color
+		// is kept for what means something, its dot (0.118.3; the accent's
+		// tint on every chosen read as candy, six of them in a column).
+		b.Style(style.Background(pickedFill(t)))
 	} else {
 		b.Style(style.Background(style.Palette.Text.Alpha(0))).Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
 	}
 	press(b, 0.96)
 	b.Children(func() {
+		if on && len(dot) > 0 {
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot[0]), style.NoShrink(true)).PassThrough(true)
+		}
 		txt := ui.Text(text).Style(style.FontSize(textSmall), style.NoWrap(true), style.FontFeatures("tnum")).PassThrough(true)
 		if on {
-			txt.Style(style.FontWeight(600)).Style(style.TextColor(t.Accent.MixOklab(t.Text, 0.2)))
+			txt.Style(style.FontWeight(600)).Style(style.TextColor(t.Text))
 		} else {
 			txt.Style(style.TextColor(style.Palette.TextMuted))
 		}
@@ -477,11 +483,29 @@ func propChip(key, text, label string, on bool) ui.Element {
 	return b
 }
 
+// pickedFill is the ground of a quiet choice that is chosen: a pale gray.
+func pickedFill(t *ui.Theme) style.Color {
+	if t.Dark {
+		return t.Text.Alpha(0.1)
+	}
+	return t.Text.Alpha(0.06)
+}
+
 // propChoice is a row of propChips, one of names chosen; pick is told the
-// one clicked.
+// one clicked. A state being done and a priority have their color's dot
+// when chosen.
 func propChoice(key, label string, names []string, at int, pick func(int)) {
+	c := ui.Current()
+	t := themeNow(c)
 	for i, name := range names {
-		propChip(key+":"+name, name, label+" "+name, i == at).OnClick(func() {
+		var dot []style.Color
+		switch {
+		case key == "task-status" && name == model.StatusDoing.Label():
+			dot = []style.Color{style.Palette.Success}
+		case key == "task-prio" && i > 0 && i < len(model.Priorities):
+			dot = []style.Color{taskPriorityColor(t, model.Priorities[i])}
+		}
+		propChip(key+":"+name, name, label+" "+name, i == at, dot...).OnClick(func() {
 			defer touch()
 			if i != at {
 				pick(i)

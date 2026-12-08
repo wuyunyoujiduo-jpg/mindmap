@@ -386,11 +386,11 @@ func taskPills(it taskItem) {
 	}
 	// A priority has its color; a state is gray with a dot of its own, so
 	// that a row has one color on it, not three.
-	// Each a hairline of its color round its word, no fill (0.114's
-	// look); 进行中's dot breathes (liveDot).
+	// Each its word in its color, no line round it (0.118.3: a ring on
+	// every tag read as a row of keys); 进行中's dot breathes (liveDot).
 	pill := func(key, text string, col style.Color, dot bool) {
 		_, ink := tinted(t, col)
-		ui.Row().Key("pill:"+key).Style(style.Height(19), style.Padding(0, 6), style.Gap(5), style.Radius(4), style.Align(style.Center), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(col.Alpha(0.35))).PassThrough(true).Children(func() {
+		ui.Row().Key("pill:"+key).Style(style.Height(19), style.Padding(0, 2), style.Gap(5), style.Align(style.Center), style.NoShrink(true)).PassThrough(true).Children(func() {
 			if dot {
 				if key == "state" && task.Status == model.StatusDoing {
 					liveDot("live", col)

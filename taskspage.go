@@ -753,7 +753,9 @@ func (a *app) taskList(items []taskItem) {
 								}
 								glyph(ic, 10, col)
 							}
-							mono(ui.Text(g.title).Style(style.FontSize(11), style.FontWeight(600), style.LetterSpacing(0.8), style.TextColor(col)).PassThrough(true))
+							// The words in the text's own face: Chinese in the mono face
+							// with its spacing set 接下来 7 天 apart (0.118.3); the count mono.
+							ui.Text(g.title).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(col)).PassThrough(true)
 							if len(g.items) > 0 {
 								ncol := faint(t)
 								if g.danger {
