@@ -66,7 +66,10 @@ instrument is. What it added, for every page, window and key:
   edge (the left column's rows, the settings' parts), its words in the
   accent; tags and pills are outlined in their color, not filled.
 - **No icons in the left column** (a project's row has its color's small
-  square and its next step under it); the settings' parts are numbered.
+  square and its next step under it; 项目's directory, 0.116.1, a folder
+  a thin chevron that turns as it opens, a map its color's square, and
+  what a folder holds hangs on a hairline from its chevron); the
+  settings' parts are numbered.
 - **A live dot** breathes by what is doing now (`liveDot`, a `Loop` of
   1.8 s; still when motion is off), and the ⌘J / ⌘K keys are named on the
   bar (`kbd`).
@@ -132,8 +135,9 @@ leaf has either.
 
 ## Icons
 
-- **Places and lists** (the top row's keys, the directory's folders,
-  empty states; the left column's rows have none since 0.114): [Kubai Icons](https://github.com/kubai087/kubai-icons)
+- **Places and lists** (the top row's keys, empty states; the left
+  column's rows have none since 0.114, the directory's folders none
+  since 0.116.1, a chevron instead): [Kubai Icons](https://github.com/kubai087/kubai-icons)
   (MIT), `kubai.go`. Soft at rest; under the pointer or chosen, in the
   accent and in the pose the set gives each on hover, one fading into the
   other in `motion.fast`. Bitmaps drawn by `tools/kubai/gen.mjs` from

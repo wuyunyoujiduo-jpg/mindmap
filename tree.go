@@ -28,7 +28,7 @@ func (a *app) mapTree() {
 		a.sideDrawn, a.sideItems = a.sideItems, nil // the keys go by the list drawn
 		scrollView().Key("tree-scroll").Style(s.Grow(1)).Children(func() {
 			// The keys on a column in the scroll, which takes the arrows first.
-			list := ui.Column().Key("tree-list").Style(s.Padding(0, 8, 12)).Style(s.Gap(1), s.Width(s.Fill)).Label("目录")
+			list := ui.Column().Key("tree-list").Style(s.Padding(0, 8, 12)).Style(s.Gap(0), s.Width(s.Fill)).Label("目录")
 			focusAs(list, &a.sideFocus, "side")
 			a.sideKeys(list)
 			list.Children(func() {
@@ -42,9 +42,7 @@ func (a *app) mapTree() {
 					}
 				}
 				if len(quick) > 0 {
-					ui.Row().Key("quick-head").Style(s.Height(36), s.Padding(6, 0, 0, 10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-						ui.Text("快捷访问").Style(s.FontSize(textCaption), s.FontWeight(700), s.LetterSpacing(0.4), s.TextColor(faint(t))).PassThrough(true)
-					})
+					treeHead("quick-head", "快捷访问", nil)
 					a.treeQuick = true
 					for _, f := range quick {
 						path := f.Path
@@ -57,9 +55,8 @@ func (a *app) mapTree() {
 					a.treeQuick = false
 					sideLine()
 				}
-				ui.Row().Key("tree-head").Style(s.Height(36), s.Padding(2, 0, 0, 10), s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-					ui.Text("目录").Style(s.FontSize(textCaption), s.FontWeight(700), s.LetterSpacing(0.4), s.TextColor(faint(t)), s.Grow(1)).PassThrough(true)
-					iconButton(iconPlus, "目录新建", "新建导图、文件夹", 28, true).Menu(func(m *ui.Menu) {
+				treeHead("tree-head", "目录", func() {
+					iconButtonInk(iconPlus, "目录新建", "新建导图、文件夹", 26, true, s.Palette.TextMuted).Menu(func(m *ui.Menu) {
 						m.Item("新建导图").OnClick(func() {
 							defer touch()
 							a.later(func() { a.newMapIn(a.treeFolder()) })
@@ -95,15 +92,34 @@ func (a *app) treeFolder() string {
 	return a.currentFolder()
 }
 
-// treeRow is a row of the directory: indented by its depth, an icon, a
-// name, a count at its end, lit when it is the one shown.
+// The directory's rows (0.116.1, 克制的科技感 as 今天's column has it since
+// 0.114): words and figures, no icons. A folder is a thin chevron that
+// turns as it opens, a map its color's small square; what is in a folder
+// hangs on a hairline from its chevron; the row chosen is the accent's
+// tint, a short bar of it at its edge, its words in it. The lavender
+// folders, the bold black name on a gray block and the dots of color
+// were what the user found not restrained (「感觉不好看 没有克制科技感」).
+const (
+	treeRowTall = 30 // a row of the directory
+	treeIndent  = 16 // a level of folders
+	treeLead    = 10 // the room of a row's chevron or square
+)
+
+// treeLeadX is where the lead of a row of depth d begins; the hairline of
+// what hangs from it runs down its middle.
+func treeLeadX(depth int) float32 { return 10 + float32(depth)*treeIndent }
+
+// treeRow is a row of the directory: indented by its depth, a chevron or a
+// square, a name, a count at its end, lit when it is the one shown.
 func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col s.Color, click func(), menu func(m *ui.Menu)) ui.Element {
-	row := ui.Row().Style(s.Height(34), s.Padding(0, 4, 0, 10+float32(depth)*14), s.Gap(8), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
+	c := ui.Current()
+	t := themeNow(c)
+	row := ui.Row().Style(s.Height(treeRowTall), s.Padding(0, 4, 0, treeLeadX(depth)), s.Gap(8), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 		Text.Alpha(0))).Label(name)
 	hoverLook(row)
 	hover := hovered(row)
 	if on {
-		row.Style(s.Background(s.Palette.Text.Alpha(0.07)))
+		row.Style(s.Background(chosen(t)))
 	} else {
 		row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.04))))
 	}
@@ -116,41 +132,77 @@ func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col
 		row.ContextMenu(menu)
 	}
 	row.Children(func() {
-		if ic == iconMap { // a map is told by its color: a dot of it
-			ui.Box().Style(s.Width(16), s.Height(16)).Style(s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).PassThrough(true).Children(func() { mapDot(col, 9) })
-		} else {
-			switch {
-			case ic == iconFolder && path != "" && a.folderOpen(path):
-				kubaiIcon("folder-open", sideIconSize, on || hover)
-			case ic == iconFolder:
-				kubaiIcon("folder", sideIconSize, on || hover)
-			case ic == iconLevels:
-				kubaiIcon("sitemap", sideIconSize, on || hover)
-			default:
-				sideTile(ic, col)
+		// What it hangs from: a hairline down from each folder it is in.
+		for d := range depth {
+			ui.Box().Style(s.Position(s.Absolute), s.Left(treeLeadX(d)+treeLead/2-0.5), s.Top(0), s.Bottom(0), s.Width(1), s.Background(hairline(t))).PassThrough(true)
+		}
+		if on { // the row chosen: a short bar of the accent at its edge
+			ui.Box().Key("bar").Style(s.Position(s.Absolute), s.Left(0), s.Top(treeRowTall/2-7), s.Width(3), s.Height(14), s.Radius(2), s.Background(s.Palette.Accent)).PassThrough(true)
+		}
+		lead := ui.Box().Style(s.Width(treeLead), s.Height(treeLead), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).PassThrough(true)
+		switch ic {
+		case iconMap: // a map is told by its color: a small square of it
+			lead.Children(func() {
+				ui.Box().Style(s.Width(7), s.Height(7), s.Radius(2), s.Background(col)).PassThrough(true)
+			})
+		case iconFolder:
+			open := path != "" && a.folderOpen(path)
+			ink := faint(t)
+			if on || hover {
+				ink = ink2(t)
 			}
+			lead.Draw(func(p *ui.Painter, r ui.Rect) { treeChevron(p, r, open, ink) })
+		default: // 全部导图: every map, a square of none
+			lead.Children(func() {
+				ui.Box().Style(s.Width(7), s.Height(7), s.Radius(2), s.BorderWidth(1.2), s.BorderColor(faint(t))).PassThrough(true)
+			})
 		}
 		if path != "" && a.renaming == path {
 			a.renameInput()
 			return
 		}
-		txt := ui.Text(midEllipsis(name, sideWidthNow()-96-float32(depth)*14)).Style(s.FontSize(textSmall+0.5), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true)).PassThrough(true)
-		if on {
-			txt.Style(s.FontWeight(700))
+		txt := ui.Text(midEllipsis(name, sideWidthNow()-96-float32(depth)*treeIndent)).Style(s.FontSize(textSmall+0.5), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true)).PassThrough(true)
+		switch {
+		case on:
+			txt.Style(s.FontWeight(600), s.TextColor(s.Palette.Accent))
+		case !hover:
+			txt.Style(s.TextColor(ink2(t))) // read second, until it is chosen or pointed at
 		}
 		if path != "" && a.starred(path) && !hover && !a.treeQuick { // under 快捷访问 the star says nothing
-			ui.Text("★").Style(s.FontSize(11), s.TextColor(s.Hex("#D4A836")), s.Margin(0, 6, 0, 0)).PassThrough(true)
+			ui.Text("★").Style(s.FontSize(9.5), s.TextColor(faint(t)), s.Margin(0, 6, 0, 0)).PassThrough(true)
 		}
 		// Its count as every count of the left column (sideCount); none
 		// for a folder that holds nothing.
 		if count != "" && count != "0" && !(hover && menu != nil) {
-			ui.Box().Style(s.Margin(0, 6, 0, 0), s.NoShrink(true)).PassThrough(true).Children(func() { sideCount(count, on, false) })
+			ui.Box().Style(s.Margin(0, 4, 0, 0), s.NoShrink(true)).PassThrough(true).Children(func() { sideCount(count, on, false) })
 		}
 		if menu != nil {
 			a.rowMore(hover, "目录菜单", menu)
 		}
 	})
 	return row
+}
+
+// treeChevron draws a folder's chevron in r: to the right shut, down open,
+// a thin line as the left column's other marks are.
+func treeChevron(p *ui.Painter, r ui.Rect, open bool, ink s.Color) {
+	cx, cy, h := r.X+r.W/2, r.Y+r.H/2, float32(2.8)
+	path := new(ui.Path).MoveTo(cx-h/2, cy-h).LineTo(cx+h/2, cy).LineTo(cx-h/2, cy+h)
+	if open {
+		path = new(ui.Path).MoveTo(cx-h, cy-h/2).LineTo(cx, cy+h/2).LineTo(cx+h, cy-h/2)
+	}
+	p.StrokePath(path, 1.3, ink)
+}
+
+// treeHead is the small name of a part of the directory, as sideHead is of
+// the left column's, with what keys follow it at its end.
+func treeHead(key, text string, keys func()) {
+	ui.Row().Key(key).Style(s.Height(32), s.Padding(8, 0, 0, 10), s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		mono(ui.Text(text).Style(s.FontSize(11), s.LetterSpacing(0.9), s.TextColor(s.Palette.TextMuted), s.Grow(1))).PassThrough(true)
+		if keys != nil {
+			keys()
+		}
+	})
 }
 
 // treeFolderRows shows a folder's folders, each with what it holds when

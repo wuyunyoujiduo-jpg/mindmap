@@ -40,7 +40,11 @@ Code: `design.go`, `icons.go`, `view.go`, `side.go`, `bar.go`, `write.go`; `DESI
   waits for a place, and the maps to see the tasks of alone
   (`todaySide`); 项目's directory (`tree.go`, `mapTree`: folders that
   open and close and their maps, so that going from a map to another is
-  one click; a map opened opens the folders it is in there and brings
+  one click; drawn as 今天's column since 0.116.1, `treeRow`: a chevron,
+  a map's square, hairlines of what hangs from a folder, the row chosen
+  on the accent's tint with its bar, heads in small mono, `treeHead`;
+  the lavender folders, a bold black name on a gray block and dots of
+  color were 「没有克制科技感」 to the user; a map opened opens the folders it is in there and brings
   its row into view, `app.open`, `treeReveal`, and its bar names its
   folder under its name, a click on which shows that folder's maps:
   opened from elsewhere, where it is kept was not to be seen); in both, the maps starred stand first in a part of their

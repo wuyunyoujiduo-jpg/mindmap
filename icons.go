@@ -353,13 +353,20 @@ func drawWordIcon(p *ui.Painter, cx, cy, h, w float32, ic icon, col style.Color)
 // iconButton is a button showing an icon, centered, with a tooltip; a
 // button not enabled is dimmed, and its clicks are to be ignored.
 func iconButton(ic icon, label, tip string, size float32, enabled bool) ui.Element {
+	return iconButtonInk(ic, label, tip, size, enabled, style.Palette.Text)
+}
+
+// iconButtonInk is iconButton with its icon at rest in ink: the muted one
+// of a part's head beside its small name (treeHead), which the text's
+// black stood out of.
+func iconButtonInk(ic icon, label, tip string, size float32, enabled bool, ink style.Color) ui.Element {
 	// Round, as the keys of words are pills; it lights up under the
 	// pointer and gives when pressed.
 	b := ui.Box().Key(label).Style(style.Width(size), style.Height(size)).Style(style.Radius(radiusPill), style.NoShrink(true), style.Background(style.Palette.
 		Text.Alpha(0))).Label(label).Tooltip(tip)
 
 	hoverLook(b)
-	col := style.Palette.Text
+	col := ink
 	var pt *pointer
 	if !enabled {
 		col = style.Palette.Text.Alpha(0.3)

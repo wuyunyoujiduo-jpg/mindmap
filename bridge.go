@@ -513,24 +513,49 @@ func wake(c *ui.Context, d time.Duration) {
 	})
 }
 
-// hoverIn is whether the pointer is over each element followed by id.
-var hoverIn = map[string]bool{}
+// hoverIn is whether the pointer is over each element followed by id, and
+// hoverMade the times each was made, for the check of hoverOf.
+var (
+	hoverIn   = map[string]bool{}
+	hoverMade = map[string]int{}
+)
+
+// hoverSure is how long an element made anew as under the pointer waits
+// to be told so by MyGo: it is, at the end of the frame it is first shown
+// in, if the pointer is still on it.
+const hoverSure = 250 * time.Millisecond
 
 // hoverOf tells whether the pointer is over el, as it was over the
 // element of the same id as the views were made last; it changing, they
 // are made anew. For what shows only under the pointer and is no look of
 // el's own, which s.Hover gives.
+//
+// The element before is gone as el is made, and MyGo tells nothing of one
+// gone: el is entered after its first frame if the pointer is on it, and
+// not if it left meanwhile, of which nothing then tells. So el, made as
+// under the pointer, is so only if it is entered within hoverSure; else
+// the pointer left it. Before, a leave that came while a redraw was asked
+// and not made was dropped, and nothing said the pointer had gone: rows
+// of the directory stayed lit, their ⋯ shown, one after another as the
+// pointer went down it (0.116.1).
 func hoverOf(el ui.Element, id string) bool {
-	gen := redraw.Peek()
+	hoverMade[id]++
+	made, entered := hoverMade[id], false
 	el.OnHover(func(in bool) {
-		if redraw.Peek() != gen {
-			return // the element left as it was made anew
-		}
+		entered = entered || in
 		if hoverIn[id] != in {
 			hoverIn[id] = in
 			touch()
 		}
 	})
+	if hoverIn[id] {
+		ui.Current().After(hoverSure, func() {
+			if !entered && hoverMade[id] == made && hoverIn[id] {
+				hoverIn[id] = false
+				touch()
+			}
+		})
+	}
 	return hoverIn[id]
 }
 

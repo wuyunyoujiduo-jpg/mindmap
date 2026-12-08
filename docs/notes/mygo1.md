@@ -185,3 +185,10 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   region follows the theme now (`bridged`), and a view reads it once on
   purpose by `themeNow(c)` (`ui.Untrack(c.Theme)`), 157 places at once.
   In a style's function, which follows it, `c.Theme()` stays.
+- A row's hover (`hoverOf`) is a field the views are made anew by. MyGo
+  tells nothing of an element gone, and enters the new one only after a
+  frame, if the pointer is on it: a leave dropped for a redraw asked and
+  not made, or a pointer gone before the new one was entered, left rows
+  lit for good, the directory's ⋯ shown down it (0.116.1). Every leave
+  is taken now, and one made as under the pointer and not entered within
+  `hoverSure` is left (`TestTreeRowLeftAsMadeAnew`).
