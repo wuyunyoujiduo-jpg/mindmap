@@ -604,6 +604,20 @@ func dropButton(k, text, label, tip string) ui.Element {
 	return b
 }
 
+// quietDrop is dropButton's quiet kind, among the quiet words of a task's
+// details (propChip): the words muted, no box until pointed at.
+func quietDrop(k, text, label, tip string) ui.Element {
+	t := themeNow(ui.Current())
+	b := ui.Row().Key(k).Style(s.Height(26), s.Padding(0, 7, 0, 9), s.Gap(4), s.Radius(radiusSmall), s.Align(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true), s.Background(s.Palette.Text.Alpha(0))).Label(label).Tooltip(tip)
+	hoverLook(b)
+	b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
+	b.Children(func() {
+		ui.Text(text).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.MaxWidth(160), s.SingleLine(true)).PassThrough(true)
+		chevron(faint(t))
+	})
+	return press(b, 0.96)
+}
+
 // chevron is the mark that something opens a menu or a choice: a small
 // angle drawn as a thin line, the same wherever it is. Never a letter
 // (⌄, ▾), which sits low and is of another weight on each font.
@@ -656,10 +670,11 @@ func inlineArea(value *string, size float32, minLines, maxLines int, placeholder
 func propRow(name string, fn func()) {
 	// The name stands by the value's first line, should the value wrap.
 	ui.Row().Key("prop:"+name).Style(s.Gap(8), s.Align(s.Start), s.Width(s.Fill)).Children(func() {
-		ui.Row().Style(s.Width(44), s.Height(30), s.NoShrink(true), s.Align(s.Center)).Children(func() {
-			ui.Text(name).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted))
+		// The name faint, the values quiet words close together (0.118.3).
+		ui.Row().Style(s.Width(48), s.Height(28), s.NoShrink(true), s.Align(s.Center)).Children(func() {
+			ui.Text(name).Style(s.FontSize(textCaption), s.LineHeight(1), s.TextColor(faint(themeNow(ui.Current()))))
 		})
-		ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.MinHeight(30), s.Gap(6), s.Wrap(true), s.GapY(6), s.Align(s.Center)).Children(fn)
+		ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.MinHeight(28), s.Gap(2), s.Wrap(true), s.GapY(2), s.Align(s.Center)).Children(fn)
 	})
 }
 
@@ -719,13 +734,14 @@ func picked(key string, at int) int {
 
 // chipButton is a small round button of a word, as a day to choose.
 func chipButton(text, label, tip string) ui.Element {
-	c := ui.Current()
-	t := themeNow(c)
-	b := ui.Box().Key("chip:"+label).Style(s.Height(28), s.Padding(0, 12), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(label).Tooltip(tip)
+	// Quiet, as the task's details' other choices (propChip).
+	b := ui.Box().Key("chip:"+label).Style(s.Height(26), s.Padding(0, 9), s.Radius(radiusSmall), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true), s.Background(s.Palette.Text.Alpha(0))).Label(label).Tooltip(tip)
 	hoverLook(b)
 	press(b, 0.96)
-	keyFace(b, t, false)
-	b.Children(func() { ui.Text(text).Style(s.FontSize(textSmall), s.NoWrap(true)).PassThrough(true) })
+	b.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
+	b.Children(func() {
+		ui.Text(text).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.NoWrap(true)).PassThrough(true)
+	})
 	return b
 }
 

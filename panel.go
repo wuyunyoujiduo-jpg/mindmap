@@ -313,9 +313,7 @@ func (a *app) taskEditor(n *model.Node) {
 		names[i] = st.Label()
 	}
 	propRow("状态", func() {
-		if st := segmented("task-status", "状态", names, status); st != status {
-			a.setStatus(n, model.Statuses[st])
-		}
+		propChoice("task-status", "状态", names, status, func(st int) { a.setStatus(n, model.Statuses[st]) })
 	})
 	propRow("优先级", func() {
 		labels := make([]string, len(model.Priorities))
@@ -326,9 +324,7 @@ func (a *app) taskEditor(n *model.Node) {
 				prio = i
 			}
 		}
-		if p := segmented("task-prio", "优先级", labels, prio); p != prio {
-			a.mutate("", func() { task.Priority = model.Priorities[p] })
-		}
+		propChoice("task-prio", "优先级", labels, prio, func(p int) { a.mutate("", func() { task.Priority = model.Priorities[p] }) })
 	})
 	a.dateProp("截止", "截止日期", task.Due, a.now(), func(d *time.Time) { a.mutate("", func() { task.Due = d }) })
 	if task.Start != nil || a.panelShow[n.ID+":plan"] {

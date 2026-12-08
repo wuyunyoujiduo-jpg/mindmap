@@ -283,3 +283,12 @@ accent. The points are lines with a hairline under each and a mono
 number, not bullets (a bullet stood at the middle of a wrapped point).
 The foot: 跳过 a `textKey`, what the card tries a `ghostButton`, 上一步
 soft, 下一步 the accent. A phone keeps its keys one over another.
+
+任务详情 (0.118.3, draft https://claude.ai/artifact/VNR5EABRqDRFpg2H19V1bU):
+a task's details (and a topic's task in the map's panel) choose by quiet
+words in a row (`propChip`, `propChoice`, `quietDrop`, `chipButton`): the
+words muted, no box till pointed at, the one chosen on `chosen`'s tint in
+the accent and 600; the row's name faint at 12 (`propRow`), the rows close
+(gap 4). Every choice had a key with a line round it, the chosen ringed
+and bold, and 状态 and 优先级 were `segmented` tracks: the user found the
+whole a form, crowded (颜值即正义, 2026-12).

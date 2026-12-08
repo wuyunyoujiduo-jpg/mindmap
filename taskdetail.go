@@ -107,24 +107,23 @@ func (a *app) taskDetail(it taskItem) {
 		})
 		scrollView().Key("task-detail-scroll").Style(style.Grow(1)).Children(func() {
 			ui.Column().Style(style.Padding(6, 20, 24)).Style(style.Gap(16), style.Width(style.Fill)).Children(func() {
-				ui.Column().Key("props").Style(style.Gap(12), style.Width(style.Fill)).Children(func() {
+				ui.Column().Key("props").Style(style.Gap(4), style.Width(style.Fill)).Children(func() {
 					propRow("状态", func() {
 						st := slices.Index(model.Statuses, task.Status)
-						if n := segmented("task-status", "状态", []string{"想法", "待做", "进行中", "完成"}, st); n != st {
+						propChoice("task-status", "状态", []string{"想法", "待做", "进行中", "完成"}, st, func(n int) {
 							s := model.Statuses[n]
 							if s == model.StatusDone { // ticked off as its circle does: a repeat's next day, 撤销
 								a.later(func() { a.setTaskDone(it, true) })
 							} else {
 								a.later(func() { a.editTask(it, "改状态", func(n *model.Node) { n.SetStatus(s, a.now()) }) })
 							}
-						}
+						})
 					})
 					propRow("优先级", func() {
-						p := int(task.Priority)
-						if n := segmented("task-prio", "优先级", []string{"无", "低", "中", "高"}, p); n != p {
+						propChoice("task-prio", "优先级", []string{"无", "低", "中", "高"}, int(task.Priority), func(n int) {
 							pr := model.Priority(n)
 							a.later(func() { a.editTask(it, "改优先级", func(n *model.Node) { n.Task.Priority = pr }) })
-						}
+						})
 					})
 					a.dateProp("日期", "截止日期", task.Due, a.now(), func(d *time.Time) { a.later(func() { a.moveTaskDay(it, d) }) }) // said, with 撤销
 					a.timeProp(it)
@@ -253,7 +252,7 @@ func (a *app) remindProp(it taskItem) {
 		if task.Remind != "" && !slices.Contains(remindTimes[:3], task.Remind) {
 			more = strings.TrimPrefix(task.Remind, "0")
 		}
-		withMenu(dropButton("remind-more", more, "提醒时间", "别的时间"), "remind-more", func(m *ui.Menu) {
+		withMenu(quietDrop("remind-more", more, "提醒时间", "别的时间"), "remind-more", func(m *ui.Menu) {
 			for _, r := range remindTimes[3:] {
 				m.Item(strings.TrimPrefix(r, "0")).Checked(task.Remind == r).OnClick(func() {
 					defer touch()
@@ -355,19 +354,18 @@ func (a *app) timeProp(it taskItem) {
 			ui.Text("先定个日期，再定几点").Style(style.FontSize(textSmall), style.TextColor(faint(t)))
 			return
 		}
-		if task.Time != "" || a.tasks.spanOwn == it.key() {
-			chipButton("全天", "时间 全天", "不定几点，这一天做").OnClick(func() {
+		allDay := task.Time == "" && a.tasks.spanOwn != it.key()
+		propChip("chip:时间 全天", "全天", "时间 全天", allDay).Tooltip("不定几点，这一天做").OnClick(func() {
+			if !allDay {
 				a.tasks.spanOwn = ""
 				set("", "")
-			})
-		} else {
-			ui.Text("全天").Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted), style.Padding(0, 4, 0, 0))
-		}
+			}
+		})
 		from := "几点开始"
 		if task.Time != "" {
 			from = strings.TrimPrefix(task.Time, "0")
 		}
-		withMenu(dropButton("time-from", from, "开始时间", "从几点开始"), "time-from", func(m *ui.Menu) {
+		withMenu(quietDrop("time-from", from, "开始时间", "从几点开始"), "time-from", func(m *ui.Menu) {
 			for _, part := range []struct {
 				name     string
 				from, to int
@@ -404,7 +402,7 @@ func (a *app) timeProp(it taskItem) {
 		if task.EndTime != "" {
 			until = strings.TrimPrefix(task.EndTime, "0")
 		}
-		withMenu(dropButton("time-until", until, "结束时间", "做多久"), "time-until", func(m *ui.Menu) {
+		withMenu(quietDrop("time-until", until, "结束时间", "做多久"), "time-until", func(m *ui.Menu) {
 			begin := clockMinutes(task.Time)
 			for _, l := range spanLengths {
 				if begin+l >= 24*60 {
@@ -452,27 +450,44 @@ func (a *app) timeProp(it taskItem) {
 	}
 }
 
-// propChip is a choice among a task's details' few (when it reminds, how
-// it repeats, a date of the month): a small key, on the accent's tint
-// when chosen. The caller acts on its click.
+// propChip is a choice among a task's details' few (its status, when it
+// reminds, how it repeats, a date of the month): a quiet word, the one
+// chosen on the accent's tint. A key with a line round every choice, and
+// the chosen ringed and bold, read as a form, the user found (0.118.3).
+// The caller acts on its click.
 func propChip(key, text, label string, on bool) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
-	b := ui.Box().Key(key).Style(style.Height(28), style.Padding(0, 12), style.Radius(radiusPill), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.NoShrink(true)).Label(label)
+	t := themeNow(c)
+	b := ui.Box().Key(key).Style(style.Height(26), style.Padding(0, 9), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.NoShrink(true)).Label(label)
 	hoverLook(b)
-	if on { // chosen: the accent's breath and line (0.114)
-		b.Style(style.Background(style.Palette.Accent.Alpha(0.1))).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: style.Palette.Accent.Alpha(0.45), Inset: true}))
+	if on {
+		b.Style(style.Background(chosen(t)))
 	} else {
-		keyFace(b, t, false)
+		b.Style(style.Background(style.Palette.Text.Alpha(0))).Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
 	}
 	press(b, 0.96)
 	b.Children(func() {
 		txt := ui.Text(text).Style(style.FontSize(textSmall), style.NoWrap(true), style.FontFeatures("tnum")).PassThrough(true)
 		if on {
-			txt.Style(style.FontWeight(700)).Style(style.TextColor(t.Accent.MixOklab(t.Text, 0.3)))
+			txt.Style(style.FontWeight(600)).Style(style.TextColor(t.Accent.MixOklab(t.Text, 0.2)))
+		} else {
+			txt.Style(style.TextColor(style.Palette.TextMuted))
 		}
 	})
 	return b
+}
+
+// propChoice is a row of propChips, one of names chosen; pick is told the
+// one clicked.
+func propChoice(key, label string, names []string, at int, pick func(int)) {
+	for i, name := range names {
+		propChip(key+":"+name, name, label+" "+name, i == at).OnClick(func() {
+			defer touch()
+			if i != at {
+				pick(i)
+			}
+		})
+	}
 }
 
 // repeatProp is how a task repeats, in its details, as TickTick's: not,
@@ -563,7 +578,7 @@ func (a *app) repeatProp(it taskItem) {
 		if kind >= kindWorkdays {
 			more = kinds[kind]
 		}
-		withMenu(dropButton("repeat", more, "重复方式", "工作日、每月、每年，或自己定"), "repeat-more", func(m *ui.Menu) {
+		withMenu(quietDrop("repeat", more, "重复方式", "工作日、每月、每年，或自己定"), "repeat-more", func(m *ui.Menu) {
 			for _, i := range []int{kindWorkdays, kindLegal, kindMonth, kindYear, kindOwn} {
 				name := kinds[i]
 				switch i {
