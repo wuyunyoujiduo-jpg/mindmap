@@ -395,6 +395,7 @@ type app struct {
 	outlineDragY              float32                    // where the pointer is, dragging
 	outlineLists              map[string]*ui.ScrollState // the outline's list, of each canvas
 	outlineFocusWas           string                     // the focus a frame before: a line it goes to is scrolled to
+	outlineSites              string                     // the outline's rows' siteWin (listSites), for their hovers
 
 	// The library of clips.
 	lib          *library.Library

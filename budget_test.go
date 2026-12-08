@@ -79,7 +79,7 @@ func TestActionBudgets(t *testing.T) {
 	topic := func(title string) ui.Point {
 		el, ok := tt.Find(title)
 		if !ok {
-			t.Fatalf("no %q", title)
+			t.Fatalf("no %q: %q", title, tt.Texts())
 		}
 		return ui.Point{X: el.X + el.W/2, Y: el.Y + el.H/2}
 	}
@@ -105,6 +105,13 @@ func TestActionBudgets(t *testing.T) {
 		{"type a letter in the note", func() { tt.Type("y") }, cost{made: 160, shaped: 40}},
 		{"close the note", func() { tt.Key(0, ui.KeyEscape) }, cost{made: 80, shaped: 20}},
 		{"scroll the canvas", func() { tt.Scroll(ui.Point{X: 700, Y: 400}, 0, 40) }, cost{made: 80, shaped: 20}},
+		{"open the bar", func() { a.openBar(); touch(); tt.Frame(); tt.Frame() }, cost{}},
+		{"type a letter in the bar", func() { tt.Type("z") }, cost{made: 100, shaped: 25}},
+		{"close the bar", func() { tt.Key(0, ui.KeyEscape) }, cost{}},
+		{"go to 大纲", func() { a.mode = viewOutline; touch(); tt.Frame() }, cost{}},
+		{"click a line of 大纲", func() { tt.ClickAt(topic("大纲 主题 0-4 写几个字")) }, cost{}},
+		{"type a letter in 大纲", func() { tt.Type("w") }, cost{made: 100, shaped: 25}},
+		{"go to 导图", func() { a.mode = viewMap; touch(); tt.Frame() }, cost{}},
 		{"go to 收集", func() { a.showLibrary(); touch(); tt.Frame() }, cost{}},
 		{"go to 项目", func() { a.showProjects(); touch(); tt.Frame() }, cost{}},
 	}

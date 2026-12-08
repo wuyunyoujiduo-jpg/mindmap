@@ -318,6 +318,7 @@ func inRegion(name string, view func()) {
 	siteWin, building = name, true
 	regionWin, _, _ = strings.Cut(name, "/") // its window's, made anew later by itself too
 	siteCount[name] = map[uintptr]int{}
+	wordsAnew(name)
 	builds[name]++
 	defer func() { siteWin, building, regionWin = was, wasBuilding, wasWin }()
 	ui.Untrack(func() struct{} { view(); return struct{}{} })
@@ -332,6 +333,7 @@ func rowSites(base, key string) func() {
 	was, wasBuilding := siteWin, building
 	siteWin, building = base+"/row:"+key, true
 	siteCount[siteWin] = map[uintptr]int{}
+	wordsAnew(siteWin)
 	builds[siteWin]++
 	return func() { siteWin, building = was, wasBuilding }
 }
@@ -362,7 +364,7 @@ func region(name string, key func() any, view func()) {
 		if key == nil {
 			return n
 		}
-		return keyed{epoch, ui.Untrack(key), hoversOf(win + "/" + name)}
+		return keyed{epoch, ui.Untrack(key), hoversOf(win + "/" + name), wordsOf(win + "/" + name)}
 	}, func(any) {
 		inRegion(win+"/"+name, view)
 		if after := afterBuilds[win]; after != nil {
@@ -391,6 +393,45 @@ type keyed struct {
 	epoch int
 	key   any
 	hover string // what of its own is under the pointer (hoversOf)
+	words string // the words of the fields it made (wordsOf)
+}
+
+// wordsIn are the strings bound to the fields each region and row made
+// (bound), by siteWin: a field's words are its part's (wordsOf), so a
+// letter typed makes anew the part it is in, no more. owned counts the
+// parts each is in now, which the net under the keys leaves them to
+// (statemark): a string shown otherwise, with no field (the bar closed
+// over the words kept), is the net's again.
+var (
+	wordsIn = map[string][]*string{}
+	owned   = map[*string]int{}
+)
+
+// wordsAnew forgets the fields of the part named, as it is made anew.
+func wordsAnew(name string) {
+	for _, v := range wordsIn[name] {
+		if owned[v]--; owned[v] <= 0 {
+			delete(owned, v)
+		}
+	}
+	wordsIn[name] = nil
+}
+
+// wordsOf is the words of the fields the part named made, one string.
+func wordsOf(name string) string {
+	vs := wordsIn[name]
+	switch len(vs) {
+	case 0:
+		return ""
+	case 1:
+		return *vs[0]
+	}
+	var b strings.Builder
+	for _, v := range vs {
+		b.WriteString(*v)
+		b.WriteByte(0)
+	}
+	return b.String()
 }
 
 // hoversOf is what is under the pointer of what the region or row named
@@ -596,6 +637,10 @@ func bound(v *string) *ui.Signal[string] {
 	}
 	if st.sig.Peek() != *v { // set by the app since
 		st.sig.Set(*v)
+	}
+	if building && !slices.Contains(wordsIn[siteWin], v) {
+		wordsIn[siteWin] = append(wordsIn[siteWin], v)
+		owned[v]++
 	}
 	sig := st.sig
 	ui.Effect(func() {

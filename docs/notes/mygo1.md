@@ -310,3 +310,18 @@ as one version once the bridge is gone.
   topic's row its own (`topicItem.hover`, from `a.topicSites`), so the
   note's peek comes and goes with its topic alone, and a pointer over a
   topic that shows nothing for it makes nothing (it made all before).
+- A field's words are its part's (`bound` writes `wordsIn` of the part
+  it is made in, `wordsOf` in the part's key): a letter typed makes anew
+  that part, and the net leaves the string to it (`owned`) only while the
+  field is there: the bar closed over words kept shows them by the
+  string, which is the net's again. A letter in the bar made 426 anew,
+  now 48.
+- The outline's lines are the canvas's way too: the region keyed by the
+  map, its rows a `ui.List` of `outlineItem`s worked out at each change
+  (`outlinePrep`), a row made anew only as its item changes. What its
+  keys and drags read of the rows as they come is `outlineNow`. A letter
+  in a line made 297 anew, now 41.
+- Driving it: a click that fails leaves the focus where it was, and the
+  keys typed next go there: Enter on the left column's list renames the
+  map (`tree.go`), as Finder's does, and a map was renamed so. Check each
+  click before the keys.

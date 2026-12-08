@@ -39,7 +39,7 @@ var hotFields = map[string]bool{
 	"relTo": true, "wheelLeft": true, "wheelAt": true, "outlineLetGo": true,
 	// Worked out as the views are made.
 	"boxes": true, "progress": true, "vp": true, "drawn": true,
-	"layered": true, "origin": true, "topicSites": true, "lensShown": true, "lensQuiet": true,
+	"layered": true, "origin": true, "topicSites": true, "outlineSites": true, "lensShown": true, "lensQuiet": true,
 	"summaryTopics": true, "canvas": true, "canvasBar": true,
 	"layerS": true, "layerO": true, "drawnCam": true, "pending": true,
 	"frameN": true, "winW": true, "winH": true, "lastTheme": true,
@@ -109,6 +109,9 @@ func printValue(h *maphash.Hash, v reflect.Value, depth int) {
 	case reflect.Float32, reflect.Float64:
 		word(math.Float64bits(v.Float()))
 	case reflect.String:
+		if v.CanAddr() && owned[(*string)(v.Addr().UnsafePointer())] > 0 {
+			return // a field's words: the key of the part it is in (wordsOf)
+		}
 		h.WriteString(v.String())
 	case reflect.Map:
 		word(uint64(v.Pointer()))

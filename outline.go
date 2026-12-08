@@ -60,52 +60,20 @@ func outlineRows(d *model.Document) []outlineRow {
 // (the list sees to that), and a line the focus is sent to that is not
 // built is scrolled to, where the focus finds it.
 func (a *app) outlineView() {
-	rows := outlineRows(a.doc)
-	if a.outlineBlock && (a.outlineIndex(rows, a.outlineAnchor) < 0 || a.outlineIndex(rows, a.outlineEnd) < 0) {
-		a.outlineBlock = false // lines deleted, or folded away
-	}
-	// Where the lines were drawn: those built in the last frame, and no
-	// others.
+	st := ui.NewSignal(a.outlinePrep())
+	// At each change of the app's: worked out once, ahead of the lines,
+	// each made anew only as what it shows changes (outlineItem).
+	ui.Watch(func() int { return redraw.Get() }, func(int, int) { st.Set(a.outlinePrep()) })
+	now := st.Peek()
 	// The lines built when the views were made last: one the focus goes
 	// to that is not is scrolled to.
 	was := outlineEls
 	outlineEls = make(map[string]ui.Element, len(was))
-	ids := make([]string, 0, len(rows)+1)
-	at := make(map[string]int, len(rows)+1)
-	ids = append(ids, a.doc.Root.ID)
-	at[a.doc.Root.ID] = 0 // the heading, the first row
-	for i, r := range rows {
-		at[r.node.ID] = i + 1
-		ids = append(ids, r.node.ID)
-	}
-	// A row is as wide as the list, a width it is given: the list
-	// measures a row at the width its content asks, and a text area asks
-	// for none, its words measured a few a line and its line too high
-	// (MyGo 1.0's List).
-	rowW := boxOf("outline-list").W
 	sites := listSites()
-	list := ui.List(ids, func(id string) string { return id }, func(id string, _ ui.ListRow) {
-		defer rowSites(sites, id)()
-		i := at[id]
-		// The lines are a column in the page's middle, as wide as reads
-		// well, each row its part of it.
-		row := ui.Box().Style(s.Width(s.Fill))
-		if rowW > 0 {
-			row.Style(s.Width(rowW))
-		}
-		row.Children(func() {
-			side := float32(40)
-			if narrowLayout {
-				side = pagePad()
-			}
-			ui.Column().Style(s.Padding(0, side), s.Gap(4), s.MaxWidth(860), s.Margin(0, s.AutoMargin), s.Width(s.Fill)).Children(func() {
-				if i == 0 {
-					a.outlineHead(len(rows) == 0)
-					return
-				}
-				a.outlineLine(rows, i-1)
-			})
-		})
+	a.outlineSites = sites
+	list := ui.List(func() []outlineItem { return a.outlineItems(st.Get()) }, func(it outlineItem) string { return it.id }, func(it outlineItem, _ ui.ListRow) {
+		defer rowSites(sites, it.id)()
+		ui.Untrack(func() struct{} { a.outlineItemView(st.Peek(), it); return struct{}{} })
 	})
 	// The line written in stays built scrolled away, as the list made
 	// anew would lose it, and the focus with it, at the next key; and the
@@ -115,15 +83,19 @@ func (a *app) outlineView() {
 	if f != a.outlineFocusWas && focusHad[&a.outlineFocus] == f || f == outlineBlockFocus {
 		a.outlineFocusWas = f // it is on it
 	}
-	if i, ok := at[f]; ok && (f != a.outlineFocusWas || was[f].Valid()) {
-		kept := []int{i}
-		list.Keep(func() []int { return kept })
+	if _, ok := now.at[f]; ok && (f != a.outlineFocusWas || was[f].Valid()) {
+		list.Keep(func() []int {
+			if i, ok := st.Peek().at[f]; ok {
+				return []int{i}
+			}
+			return nil
+		})
 	}
 	list.TrackScroll(a.outlineList(a.doc.ID))
 	list.Key("outline:"+a.doc.ID).Style(s.Grow(1), s.Padding(32, 0), s.Gap(4)).ObserveInput(a.stepEnds).Label("大纲")
 	keepBox("outline-list", list.Element)
 	focusAs(list.Element, &a.outlineFocus, outlineBlockFocus)
-	a.outlineBlockKeys(list.Element, rows)
+	a.outlineBlockKeys(list.Element, now.rows)
 	a.outlineDrag()
 	if narrowLayout {
 		a.outlineKeys()
@@ -198,7 +170,7 @@ func (a *app) outlineHead(empty bool) {
 		in := ti.Key("outline-root").Style(s.FontSize(26), s.FontWeight(700), s.LetterSpacing(-0.7), s.Width(s.Fill))
 		focusAs(in, &a.outlineFocus, root.ID)
 		in.OnChange(func() {
-			defer touch()
+			defer nudge() // its row follows the title (outlineItem)
 			a.mutate("title:"+root.ID, func() { root.Title = *title })
 		})
 		if a.outlineFocus == root.ID {
@@ -301,6 +273,107 @@ func (a *app) outlineLineDrag(rows []outlineRow, from string, y float32) {
 	}
 }
 
+// outlineState is what the outline shows, worked out once a change.
+type outlineState struct {
+	rows  []outlineRow
+	at    map[string]int // the row of each line, the heading's 0
+	rowW  float32        // the list's width, each row's
+	epoch int
+}
+
+// outlineNow is the outline's state as last worked out, for what its
+// lines' keys and drags read as they come.
+var outlineNow = &outlineState{}
+
+// outlinePrep works out what the outline shows.
+func (a *app) outlinePrep() *outlineState {
+	rows := outlineRows(a.doc)
+	if a.outlineBlock && (a.outlineIndex(rows, a.outlineAnchor) < 0 || a.outlineIndex(rows, a.outlineEnd) < 0) {
+		a.outlineBlock = false // lines deleted, or folded away
+	}
+	at := make(map[string]int, len(rows)+1)
+	at[a.doc.Root.ID] = 0 // the heading, the first row
+	for i, r := range rows {
+		at[r.node.ID] = i + 1
+	}
+	// A row is as wide as the list, a width it is given: the list
+	// measures a row at the width its content asks, and a text area asks
+	// for none, its words measured a few a line and its line too high
+	// (MyGo 1.0's List).
+	st := &outlineState{rows: rows, at: at, rowW: boxOf("outline-list").W, epoch: epoch}
+	outlineNow = st
+	return st
+}
+
+// outlineItem is what a row of the outline shows: the row is made anew
+// only as it changes (ui.List, as For).
+type outlineItem struct {
+	id            string
+	node          *model.Node
+	look          uint64
+	style         model.CanvasStyle // its branches' colors
+	i             int               // its row, the heading's 0
+	depth, branch int
+	summary       bool
+	prev, next    string
+	focus, chosen bool
+	block, empty  bool
+	rowW          float32
+	epoch         int
+	hover         string
+	narrow        bool
+}
+
+// outlineItems are the outline's rows: the heading, then the lines.
+func (a *app) outlineItems(st *outlineState) []outlineItem {
+	style := a.doc.Style
+	item := func(n *model.Node, i int) outlineItem {
+		return outlineItem{id: n.ID, node: n, look: n.Look(), style: style, i: i, rowW: st.rowW, epoch: st.epoch,
+			focus: a.outlineFocus == n.ID, block: a.outlineBlock, chosen: a.outlineBlock && a.isSelected(n.ID),
+			hover: hoversOf(a.outlineSites + "/row:" + n.ID), narrow: narrowLayout}
+	}
+	out := make([]outlineItem, 0, len(st.rows)+1)
+	head := item(a.doc.Root, 0)
+	head.empty = len(st.rows) == 0
+	out = append(out, head)
+	for i, r := range st.rows {
+		it := item(r.node, i+1)
+		it.depth, it.branch, it.summary = r.depth, r.branch, r.summary
+		if i > 0 {
+			it.prev = st.rows[i-1].node.ID
+		} else {
+			it.prev = a.doc.Root.ID
+		}
+		if i+1 < len(st.rows) {
+			it.next = st.rows[i+1].node.ID
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// outlineItemView makes a row of the outline: in the page's middle, as
+// wide as reads well.
+func (a *app) outlineItemView(st *outlineState, it outlineItem) {
+	row := ui.Box().Style(s.Width(s.Fill))
+	if it.rowW > 0 {
+		row.Style(s.Width(it.rowW))
+	}
+	row.Children(func() {
+		side := float32(40)
+		if narrowLayout {
+			side = pagePad()
+		}
+		ui.Column().Style(s.Padding(0, side), s.Gap(4), s.MaxWidth(860), s.Margin(0, s.AutoMargin), s.Width(s.Fill)).Children(func() {
+			if it.i == 0 {
+				a.outlineHead(it.empty)
+				return
+			}
+			a.outlineLine(st.rows, it.i-1)
+		})
+	})
+}
+
 // outlineBuilt counts the lines built, for the tests.
 var outlineBuilt int
 
@@ -382,7 +455,7 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 			in.Style(s.TextColor(s.Palette.TextMuted))
 		}
 		in.OnChange(func() {
-			defer touch()
+			defer nudge()                                                                // its row follows the title (outlineItem)
 			*title = strings.ReplaceAll(strings.ReplaceAll(*title, "\r", ""), "\n", " ") // a title is one line
 			a.mutate("title:"+n.ID, func() { n.Title = *title })
 		})
@@ -411,7 +484,7 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 				}
 			case ui.PointerMove:
 				if a.outlineDragFrom == n.ID && ev.Button == 0 {
-					a.outlineLineDrag(rows, n.ID, ev.Window.Y)
+					a.outlineLineDrag(outlineNow.rows, n.ID, ev.Window.Y)
 				}
 			case ui.PointerRelease, ui.PointerCancel:
 				if a.outlineDragFrom == n.ID {
@@ -443,9 +516,9 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 			}
 			switch {
 			case ev.Mods == ui.Shift && ev.Key == ui.KeyUp && i > 0:
-				a.outlineSelect(rows, n.ID, prev)
+				a.outlineSelect(outlineNow.rows, n.ID, prev)
 			case ev.Mods == ui.Shift && ev.Key == ui.KeyDown && next != "":
-				a.outlineSelect(rows, n.ID, next)
+				a.outlineSelect(outlineNow.rows, n.ID, next)
 			case ev.Mods == 0 && ev.Key == ui.KeyBackspace && n.Title == "" && len(n.Children) == 0:
 				a.mutate("", func() { _, _ = a.doc.Delete(n.ID) })
 				a.outlineFocus = prev

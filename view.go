@@ -221,10 +221,11 @@ func (a *app) pageView() {
 			case a.doc == nil:
 				region("empty", nil, a.empty)
 			case a.mode == viewOutline:
-				region("outline", nil, func() {
+				// Its lines follow the map by their items (outlineItem).
+				region("outline", func() any { return a.doc }, func() {
 					ui.Column().Style(s.Grow(1)).Children(func() {
 						a.outlineView()
-						a.sheetTabs()
+						region("sheet-tabs", func() any { return a.fileLook() }, a.sheetTabs)
 					})
 				})
 			case a.mode == viewBoard:
