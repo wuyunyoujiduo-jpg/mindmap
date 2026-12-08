@@ -942,7 +942,8 @@ func (a *app) cheatSheet() {
 		width := float32(cols)*colW + float32(cols-1)*gap
 		_, h := winSize(c)
 		colAt := []style.Attr{style.Width(width)}
-		listAt := []style.Attr{style.MaxHeight(max(h-220, 240)), style.Width(style.Fill)}
+		// One height whatever the field keeps: it shrank and the window jumped.
+		listAt := []style.Attr{style.Height(min(max(h-220, 240), 600)), style.Width(style.Fill)}
 		if narrowLayout { // a page: the page's width, its height the rest of it
 			cols, width = 1, room
 			colAt = []style.Attr{style.Width(width), style.Grow(1), style.Basis(0), style.MinHeight(0)}

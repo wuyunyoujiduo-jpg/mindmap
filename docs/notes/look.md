@@ -254,7 +254,9 @@ groups are laid in three columns, each to the shortest so far
 is its `partName` and count, then lines with a hairline over each, what it
 does at the left and its keys at the right, one mono cap each
 (`cheatParts` splits " / " and " 或 "); a gesture longer than eight
-characters is told in muted words, not in a cap.
+characters is told in muted words, not in a cap. The list keeps one
+height whatever the field keeps: it shrank and the window jumped, seen
+in the real app (`tools/drive.sh`).
 
 使用指南 (0.118, draft https://claude.ai/artifact/RVvnX1Apfn8bFakQS4EZZK):
 the head is the vault's (a 36 px tile on the accent's tint, the title,

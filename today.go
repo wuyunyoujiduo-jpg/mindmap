@@ -758,7 +758,7 @@ func (a *app) placeWaiting(w waitingItem) {
 // no more.
 func textKey(text, label, tip string) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	b := ui.Box().Key("textkey:"+label).Style(s.Height(28), s.Padding(0, 12), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true), s.Background(s.Palette.
 		Text.Alpha(0))).Label(label).Tooltip(tip)
 

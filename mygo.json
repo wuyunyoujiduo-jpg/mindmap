@@ -1,7 +1,7 @@
 {
   "name": "MyMind",
   "identifier": "com.wuyunyoujiduo.mindmap",
-  "version": "0.117.11",
+  "version": "0.118.0",
   "out": "build",
   "urlSchemes": [
     "mymind"

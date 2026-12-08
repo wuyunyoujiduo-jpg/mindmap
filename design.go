@@ -844,7 +844,7 @@ func section(ic icon, title string, right func(), body func()) {
 // in the page's color. The accent is kept for what is chosen.
 func accentButton(text, tip string) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	b := ui.Box().Key("accent:"+text).Style(s.Height(keyHeight), s.Padding(0, 16), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(text).Tooltip(tip)
 	jewel(b, t, true)
 	b.Children(func() {
@@ -873,7 +873,7 @@ func inkButton(text string, enabled bool) ui.Element {
 // softButton is a key of a word, for what is beside the one that acts.
 func softButton(text, tip string) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	b := key(ui.Box().Key("soft:"+text).Style(s.Height(keyHeight), s.Padding(0, 14), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(text).Tooltip(tip), t)
 	b.Children(func() { ui.Text(text).Style(s.FontSize(textSmall), s.NoWrap(true)).PassThrough(true) })
 	return b
