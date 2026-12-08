@@ -501,7 +501,9 @@ type app struct {
 	syncAt, syncTried           time.Time
 	syncHold                    time.Time // not synced before: GitHub's calls are used up till then
 	syncLast                    ghsync.Result
-	syncDrafts                  [5]string // GitHub's repository and token; WebDAV's address, account and password
+	syncDrafts                  [8]string    // GitHub's repository and token; WebDAV's address, account and password; OSS's address, AccessKey ID and secret
+	syncStore                   ghsync.Store // kept from round to round, with what it read (syncConfig)
+	syncStoreOf                 string       // where and how it reaches
 	syncRun                     func(context.Context, string, ghsync.Config, func(string)) (ghsync.Result, error)
 	merges                      []*mergeAsk // maps merged by the sync, whose clashes are asked
 	mergeOpen                   bool

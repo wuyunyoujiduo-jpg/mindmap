@@ -1287,7 +1287,7 @@ func setRowSays(title, sub, wrong string, control func()) {
 		if control != nil {
 			keys := ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true))
 			if narrowLayout { // a few to a line, as the screen holds them
-				keys.Style(s.Wrap(true)).Style(s.GapY(8)).Style(s.Shrink(1)).Style(s.MinWidth(0))
+				keys.Style(s.Wrap(true)).Style(s.GapY(8)).Style(s.Shrink(1)).Style(s.MinWidth(0), s.MaxWidth(s.Fill))
 			}
 			keys.Children(control)
 		}

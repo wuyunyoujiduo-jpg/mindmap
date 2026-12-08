@@ -48,6 +48,35 @@ Code: `sync.go`, `internal/ghsync`, `mergeask.go`; `internal/atomicfile`, `inter
   repository was set before 0.115, else 坚果云), the address offered
   `davDefault`; the state is told apart by `Repo`, "webdav:"+address, so
   a change of place merges the two, deleting nothing.
+- 阿里云 OSS (0.117, the user's, after 坚果云 refused a round for the
+  half hour's requests: "直接用阿里云的oss咋样呢？"): `internal/ghsync/oss.go`,
+  the same `davStore` with `objects` set: no folders (MKCOL), no If-Match
+  on a PUT (OSS takes none; the read-back after catches a race), what it
+  refuses said by its XML `<Code>` (`ossSays`), and a refusal for too
+  many requests waited a minute, not 坚果云's half hour. Each request is
+  signed by OSS's V4 (`ossSign`, no SDK): its signatures are checked
+  against those of 阿里云's own SDK (`TestOSSSignature`; the canonical
+  request has a blank line after the headers' block *and* one for the
+  additional headers, which the first try missed). The address is the
+  bucket's own domain, a folder after it (`ParseOSS`: the region from
+  `oss-<region>`, an internal or accelerated domain refused), `Repo`
+  "oss:"+host+"/"+folder whether https:// is written or not. An address
+  that is not a bucket's makes a store that says so at each request
+  (`bad`): a nil store would have been taken for GitHub. The AccessKey is
+  a RAM user's, allowed the bucket alone, as the settings say.
+- The choice named 坚果云 is named WebDAV since 0.117 (the user's: "坚果云如果是
+  通用的webDAV 就把名字改了呢"): 坚果云's address is still the one offered,
+  and its 应用密码 is said, and its link shown, only where the address is
+  坚果云's; a 401 says so only for 坚果云 (`DavError`).
+- Requests (0.117): the store is kept from round to round while the
+  place and the key are the same (`keptStore`, `syncStore`), with the
+  commits and trees it read or wrote (`keepCommit`, `keepTree`, a few
+  kept, each named by its content), and `prune` finds the commit eight
+  back among `Before` in one read. A round of one edit was some twenty
+  requests (the folders made, the base's tree, the parent and nine
+  commits back read anew), and with the phone's rounds on turning (0.116)
+  坚果云's 600 a half hour ran out; it is now seven or eight
+  (`TestOSSTwoDevices`), an idle round one, the HEAD read.
 
 ## What 0.105.2 left to keep to
 

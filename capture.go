@@ -766,7 +766,7 @@ func (a *app) openSettings() {
 	a.atLogin = 0    // asked again: it may have been changed in the system's settings
 	a.drawer = false // its page over the place's, the drawer put away under it (the user's, 0.108.7)
 	a.embedDrafts = [3]string{a.cfg.EmbedURL, a.cfg.EmbedKey, a.cfg.EmbedModel}
-	a.syncDrafts = [5]string{a.cfg.SyncRepo, a.cfg.SyncToken, a.cfg.SyncDAV, a.cfg.SyncDAVUser, a.cfg.SyncDAVPassword}
+	a.syncDrafts = [8]string{a.cfg.SyncRepo, a.cfg.SyncToken, a.cfg.SyncDAV, a.cfg.SyncDAVUser, a.cfg.SyncDAVPassword, a.cfg.SyncOSS, a.cfg.SyncOSSKey, a.cfg.SyncOSSSecret}
 	if a.syncDrafts[2] == "" {
 		a.syncDrafts[2] = davDefault
 	}

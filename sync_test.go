@@ -37,8 +37,8 @@ func TestSyncWithGitHub(t *testing.T) {
 
 	a.openSyncSettings()
 	tt.Frame()
-	if !tt.HasText("应用密码") { // 坚果云's is offered first
-		t.Fatalf("not 坚果云 first: %q", tt.Texts())
+	if !tt.HasText("创建应用密码") || !tt.HasText("WebDAV") { // WebDAV first, 坚果云's address offered
+		t.Fatalf("not 坚果云's WebDAV first: %q", tt.Texts())
 	}
 	if err := tt.Click("同步存放在 GitHub"); err != nil {
 		t.Fatal(err)
@@ -265,7 +265,7 @@ func TestSyncWithWebDAV(t *testing.T) {
 		t.Fatalf("address offered %q", a.syncDrafts[2])
 	}
 	a.syncDrafts[2] = srv.URL + "/dav/MyMind"
-	for _, f := range []struct{ field, text string }{{"WebDAV 账号", "me@example.com"}, {"WebDAV 应用密码", "app-password"}} {
+	for _, f := range []struct{ field, text string }{{"WebDAV 账号", "me@example.com"}, {"WebDAV 密码", "app-password"}} {
 		if err := tt.Click(f.field); err != nil {
 			t.Fatal(err)
 		}
@@ -332,5 +332,94 @@ func TestSyncOnTurn(t *testing.T) {
 	tt.Frame()
 	if rounds != 2 {
 		t.Fatalf("a minute on: %d rounds", rounds)
+	}
+}
+
+// 阿里云 OSS is set up as 坚果云 is: the bucket's address, said wrong as it
+// is written, and an AccessKey; the sync runs to it with one store kept
+// from round to round, a new one when the place or the key changes. On a
+// phone the fields stay within the screen.
+func TestSyncWithOSS(t *testing.T) {
+	a, tt := newTestApp(t)
+	var runs []ghsync.Config
+	a.syncRun = func(_ context.Context, dir string, cfg ghsync.Config, progress func(string)) (ghsync.Result, error) {
+		runs = append(runs, cfg)
+		return ghsync.Result{Pushed: 1}, nil
+	}
+	a.openSyncSettings()
+	tt.Frame()
+	if err := tt.Click("同步存放在 阿里云 OSS"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if a.cfg.SyncKind != syncOSS || !tt.HasText("AccessKey Secret") {
+		t.Fatalf("kind %q: %q", a.cfg.SyncKind, tt.Texts())
+	}
+	if err := tt.Click("OSS 地址"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("oss-cn-shanghai.aliyuncs.com")
+	tt.Frame()
+	if !tt.HasText("地址前面少了 Bucket 名：Bucket名.oss-cn-hangzhou.aliyuncs.com") {
+		t.Fatalf("not said wrong: %q", tt.Texts())
+	}
+	a.syncDrafts[5] = "https://xalilo-mymind.oss-cn-shanghai.aliyuncs.com/MyMind/"
+	for _, f := range []struct{ field, text string }{{"OSS AccessKey ID", "LTAI5tTest"}, {"OSS AccessKey Secret", "secret"}} {
+		if err := tt.Click(f.field); err != nil {
+			t.Fatal(err)
+		}
+		tt.Type(f.text)
+	}
+	tt.Frame()
+	snapshot(t, tt, "settings-sync-oss")
+	if err := tt.Click("立即同步"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.cfg.SyncOSS != "https://xalilo-mymind.oss-cn-shanghai.aliyuncs.com/MyMind" || a.cfg.SyncOSSKey != "LTAI5tTest" || a.cfg.SyncOSSSecret != "secret" {
+		t.Fatalf("saved %q %q %q", a.cfg.SyncOSS, a.cfg.SyncOSSKey, a.cfg.SyncOSSSecret)
+	}
+	if len(runs) != 1 || runs[0].Store == nil || runs[0].Store.Name() != ghsync.OSSName || runs[0].Repo != "oss:xalilo-mymind.oss-cn-shanghai.aliyuncs.com/MyMind/" {
+		t.Fatalf("runs %+v", runs)
+	}
+	if !a.syncReady() || a.syncWhere() != ghsync.OSSName {
+		t.Fatal("not ready to sync to OSS")
+	}
+	if a.syncConfig().Store != runs[0].Store {
+		t.Fatal("a store made anew for the next round")
+	}
+	a.cfg.SyncOSS = "xalilo-mymind.oss-cn-shanghai.aliyuncs.com/MyMind" // the same place, written without https://
+	if cfg := a.syncConfig(); cfg.Repo != runs[0].Repo {
+		t.Fatalf("another place: %q", cfg.Repo)
+	}
+	a.cfg.SyncOSSSecret = "another"
+	if a.syncConfig().Store == runs[0].Store {
+		t.Fatal("the store kept though the key changed")
+	}
+
+	was := onPhone
+	onPhone = true
+	defer func() { onPhone = was }()
+	const W = 390
+	tt.Resize(W, 844)
+	a.openSyncSettings()
+	for range 3 {
+		tt.Frame()
+	}
+	snapshot(t, tt, "settings-sync-oss-phone")
+	if !tt.HasText("AccessKey Secret") {
+		t.Fatalf("not OSS's on the phone: %q", tt.Texts())
+	}
+	for _, e := range tt.AccessAll() {
+		b := e.Bounds
+		if b.W > 0 && b.H > 0 && (b.X < -0.5 || b.X+b.W > W+0.5) {
+			t.Errorf("past the screen's side: %q %+v", cmpOr(e.Name, e.Placeholder), b)
+		}
+		// A field with a link beside it ran past its card: the two are put
+		// one under the other where they have no room together.
+		if strings.HasPrefix(e.Name, "OSS ") && b.X+b.W > W-16 {
+			t.Errorf("past its card: %q %+v", e.Name, b)
+		}
 	}
 }

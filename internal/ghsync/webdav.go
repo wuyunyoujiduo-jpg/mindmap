@@ -18,7 +18,8 @@ import (
 )
 
 // A Store is where the sync keeps its commits, when it is not GitHub
-// (Config.Store): a WebDAV folder, as 坚果云's. The sync is the same, the
+// (Config.Store): a WebDAV folder, as 坚果云's, or a bucket of 阿里云 OSS
+// (oss.go). The sync is the same, the
 // three-way merge topic by topic and all: the store is what GitHub's
 // database of commits was to it.
 type Store interface {
@@ -53,13 +54,24 @@ func WebDAV(root, user, password string, client *http.Client) Store {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	return &davStore{root: strings.TrimRight(root, "/") + "/", user: user, password: password, client: client,
-		trees: map[string]davTree{}, commits: map[string]davCommit{}}
+	d := &davStore{root: strings.TrimRight(root, "/") + "/", user: user, password: password, client: client,
+		limitWait: 30 * time.Minute, trees: map[string]davTree{}, commits: map[string]davCommit{}}
+	d.auth = func(req *http.Request, _ string) { req.SetBasicAuth(d.user, d.password) }
+	return d
 }
 
 type davStore struct {
 	root, user, password string
 	client               *http.Client
+	name                 string                            // as the user knows it; "" is told by the address
+	auth                 func(req *http.Request, p string) // puts the credentials on a request for p
+	// objects is a store of objects (OSS): no folders to make, no
+	// If-Match on a PUT, and what it refuses said in XML with a code.
+	objects bool
+	// limitWait is how long a refusal for too many requests is waited
+	// out when the server does not say: 坚果云 counts half an hour's.
+	limitWait time.Duration
+	bad       error // what is wrong with the address, said at each request
 
 	mu      sync.Mutex
 	trees   map[string]davTree   // read or written in this sync
@@ -91,7 +103,15 @@ type davCommit struct {
 const keepBefore = 400
 
 func (d *davStore) Name() string {
-	if strings.Contains(d.root, "jianguoyun.com") {
+	if d.name != "" {
+		return d.name
+	}
+	return DAVName(d.root)
+}
+
+// DAVName is a WebDAV folder's server as the user knows it.
+func DAVName(root string) string {
+	if strings.Contains(root, "jianguoyun.com") {
 		return "坚果云"
 	}
 	return "WebDAV"
@@ -102,11 +122,20 @@ type DavError struct {
 	Status int
 	Path   string
 	Store  string
+	Code   string // OSS's, as <Code>NoSuchBucket</Code>
 }
 
 func (e *DavError) Error() string {
+	if e.Code != "" {
+		if m := ossSays(e.Code); m != "" {
+			return m
+		}
+	}
 	switch e.Status {
 	case 401:
+		if e.Store != "坚果云" {
+			return e.Store + " 拒绝了账号或密码"
+		}
 		return e.Store + " 拒绝了账号或密码：用户名是登录的邮箱，密码要用「第三方应用管理」里生成的应用密码，不是登录密码"
 	case 403:
 		return e.Store + " 不许在这个文件夹里读写（" + e.Path + "）"
@@ -120,6 +149,9 @@ func (e *DavError) Error() string {
 
 // do sends one request, and reads the answer's body when out is not nil.
 func (d *davStore) do(ctx context.Context, method, p string, body []byte, hdr map[string]string) (*http.Response, []byte, error) {
+	if d.bad != nil {
+		return nil, nil, d.bad
+	}
 	var r io.Reader
 	if body != nil {
 		r = bytes.NewReader(body)
@@ -128,13 +160,13 @@ func (d *davStore) do(ctx context.Context, method, p string, body []byte, hdr ma
 	if err != nil {
 		return nil, nil, err
 	}
-	req.SetBasicAuth(d.user, d.password)
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
 	if body != nil {
 		req.ContentLength = int64(len(body))
 	}
+	d.auth(req, p)
 	resp, err := d.client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -150,13 +182,17 @@ func (d *davStore) do(ctx context.Context, method, p string, body []byte, hdr ma
 	switch {
 	case resp.StatusCode == 429 || resp.StatusCode == 503:
 		// 坚果云 counts a user's requests in half an hour (600, 1500 paid).
-		reset := time.Now().Add(30 * time.Minute)
+		reset := time.Now().Add(d.limitWait)
 		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 {
 			reset = time.Now().Add(time.Duration(s) * time.Second)
 		}
 		return resp, data, &LimitError{Reset: reset, By: d.Name()}
 	case resp.StatusCode >= 300:
-		return resp, data, &DavError{Status: resp.StatusCode, Path: p, Store: d.Name()}
+		e := &DavError{Status: resp.StatusCode, Path: p, Store: d.Name()}
+		if d.objects {
+			e.Code = ossCode(data)
+		}
+		return resp, data, e
 	}
 	return resp, data, nil
 }
@@ -174,7 +210,10 @@ func (d *davStore) put(ctx context.Context, p string, data []byte) error {
 // folders makes the store's folders, once: a PUT into a folder not
 // there is refused.
 func (d *davStore) folders(ctx context.Context) error {
-	if d.made {
+	d.mu.Lock()
+	made := d.made || d.objects
+	d.mu.Unlock()
+	if made {
 		return nil
 	}
 	for _, f := range []string{"", "objects/", "trees/", "commits/"} {
@@ -185,13 +224,17 @@ func (d *davStore) folders(ctx context.Context) error {
 			return err
 		}
 	}
+	d.mu.Lock()
 	d.made = true
+	d.mu.Unlock()
 	return nil
 }
 
+// notFound tells a file that is not there; a bucket that is not there is
+// the address's fault, said as it is.
 func notFound(err error) bool {
 	var e *DavError
-	return errors.As(err, &e) && (e.Status == 404 || e.Status == 409)
+	return errors.As(err, &e) && (e.Status == 404 || e.Status == 409) && e.Code != "NoSuchBucket"
 }
 
 func (d *davStore) head(ctx context.Context) (string, error) {
@@ -238,10 +281,37 @@ func (d *davStore) readCommit(ctx context.Context, id string) (davCommit, error)
 	if err := json.Unmarshal(data, &c); err != nil {
 		return c, fmt.Errorf("%s 上的同步记录 %s 坏了：%w", d.Name(), id, err)
 	}
+	d.keepCommit(id, c)
+	return c, nil
+}
+
+// The commits and trees read or written are kept while the app runs (the
+// store is kept from round to round, sync.go's syncStore): each is named
+// by its content and never changes. A round with an edit read its base's
+// tree, its parent and nine commits back anew, some twenty requests, and
+// 坚果云's half hour ran out (0.117). Kept within a few, as a tree is
+// every path of the folder.
+const (
+	keptCommits = 64
+	keptTrees   = 4
+)
+
+func (d *davStore) keepCommit(id string, c davCommit) {
 	d.mu.Lock()
+	if len(d.commits) >= keptCommits {
+		clear(d.commits)
+	}
 	d.commits[id] = c
 	d.mu.Unlock()
-	return c, nil
+}
+
+func (d *davStore) keepTree(sha string, t davTree) {
+	d.mu.Lock()
+	if len(d.trees) >= keptTrees {
+		clear(d.trees)
+	}
+	d.trees[sha] = t
+	d.mu.Unlock()
 }
 
 func (d *davStore) treeOf(ctx context.Context, commit string) (string, error) {
@@ -270,9 +340,7 @@ func (d *davStore) readTree(ctx context.Context, sha string) (davTree, error) {
 	if t.Files == nil {
 		t.Files = map[string]string{}
 	}
-	d.mu.Lock()
-	d.trees[sha] = t
-	d.mu.Unlock()
+	d.keepTree(sha, t)
 	return t, nil
 }
 
@@ -329,9 +397,7 @@ func (d *davStore) putTree(ctx context.Context, t davTree) (string, error) {
 	if err := d.put(ctx, "trees/"+sha, z.Bytes()); err != nil {
 		return "", err
 	}
-	d.mu.Lock()
-	d.trees[sha] = t
-	d.mu.Unlock()
+	d.keepTree(sha, t)
 	return sha, nil
 }
 
@@ -344,9 +410,7 @@ func (d *davStore) putCommit(ctx context.Context, c davCommit) (string, error) {
 	if err := d.put(ctx, "commits/"+id, data); err != nil {
 		return "", err
 	}
-	d.mu.Lock()
-	d.commits[id] = c
-	d.mu.Unlock()
+	d.keepCommit(id, c)
 	return id, nil
 }
 
@@ -431,7 +495,7 @@ func (d *davStore) move(ctx context.Context, parent, commit string) error {
 	}
 	hdr := map[string]string{"Content-Type": "text/plain"}
 	d.mu.Lock()
-	if d.headTag != "" {
+	if d.headTag != "" && !d.objects { // OSS takes no If-Match on a PUT
 		hdr["If-Match"] = d.headTag
 	}
 	d.mu.Unlock()
@@ -459,17 +523,14 @@ const keepTrees = 8
 
 // prune deletes the tree of the commit keepTrees back from commit, when
 // it can find it: what is not deleted now is left, not looked for again.
+// That commit is named among those commit comes from (Before), read once:
+// walked back parent by parent, it was nine reads at every round.
 func (d *davStore) prune(ctx context.Context, commit string) {
-	id := commit
-	for range keepTrees {
-		c, err := d.readCommit(ctx, id)
-		if err != nil || c.Parent == "" {
-			return
-		}
-		id = c.Parent
+	c, err := d.readCommit(ctx, commit)
+	if err != nil || len(c.Before) < keepTrees {
+		return
 	}
-	c, err := d.readCommit(ctx, id)
-	if err != nil {
+	if c, err = d.readCommit(ctx, c.Before[keepTrees-1]); err != nil {
 		return
 	}
 	_, _, _ = d.do(ctx, "DELETE", "trees/"+c.Tree, nil, nil)
@@ -506,15 +567,29 @@ func (d *davStore) lastCommit(ctx context.Context, head, p string) (time.Time, s
 }
 
 // CheckStore tells whether the store can be reached and written: it makes
-// its folders, as the first sync would.
+// its folders, as the first sync would; in a bucket, which has none, it
+// writes a small file and deletes it.
 func CheckStore(ctx context.Context, st Store) error {
 	d, ok := st.(*davStore)
 	if !ok {
 		return nil
 	}
+	if d.bad != nil {
+		return d.bad
+	}
 	if _, err := url.Parse(d.root); err != nil || !strings.HasPrefix(d.root, "http") {
 		return fmt.Errorf("地址要以 https:// 开头")
 	}
+	if d.objects {
+		const probe = "check-mymind"
+		if err := d.put(ctx, probe, []byte("MyMind")); err != nil {
+			return err
+		}
+		_, _, err := d.do(ctx, "DELETE", probe, nil, nil)
+		return err
+	}
+	d.mu.Lock()
 	d.made = false
+	d.mu.Unlock()
 	return d.folders(ctx)
 }

@@ -164,8 +164,12 @@ func TestWebDAVErrors(t *testing.T) {
 	wrong := cfg
 	wrong.Store = WebDAV(strings.TrimSuffix(cfg.Store.(*davStore).root, "/"), "me@example.com", "login-password", nil)
 	_, err := Sync(context.Background(), dir, wrong, nil)
-	if err == nil || !strings.Contains(err.Error(), "应用密码") {
+	if err == nil || !strings.Contains(err.Error(), "拒绝了账号或密码") {
 		t.Fatalf("wrong password: %v", err)
+	}
+	// 坚果云's says which password: the 应用密码, not the login's.
+	if e := (&DavError{Status: 401, Store: "坚果云"}).Error(); !strings.Contains(e, "应用密码") {
+		t.Fatalf("坚果云's: %s", e)
 	}
 	if err := CheckStore(context.Background(), wrong.Store); err == nil {
 		t.Fatal("the check passed a wrong password")

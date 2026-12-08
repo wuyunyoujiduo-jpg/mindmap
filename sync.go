@@ -38,11 +38,25 @@ const (
 
 func (a *app) syncConfig() ghsync.Config {
 	cfg := ghsync.Config{Repo: ghsync.Clean(a.cfg.SyncRepo), Branch: a.cfg.SyncBranch, Token: ghsync.Clean(a.cfg.SyncToken), API: a.cfg.GitHubAPI}
-	if a.onDAV() {
-		// The state is told apart by the address: a sync to another place
-		// starts from what both have, nothing deleted (ghsync's state).
+	// The state is told apart by the address: a sync to another place
+	// starts from what both have, nothing deleted (ghsync's state).
+	switch a.syncKind() {
+	case syncDAV:
 		url := strings.TrimRight(ghsync.Clean(a.cfg.SyncDAV), "/")
-		cfg = ghsync.Config{Repo: "webdav:" + url, Store: ghsync.WebDAV(url, ghsync.Clean(a.cfg.SyncDAVUser), strings.TrimSpace(a.cfg.SyncDAVPassword), nil)}
+		user, pw := ghsync.Clean(a.cfg.SyncDAVUser), strings.TrimSpace(a.cfg.SyncDAVPassword)
+		cfg = ghsync.Config{Repo: "webdav:" + url, Store: a.keptStore("webdav\x00"+url+"\x00"+user+"\x00"+pw, func() ghsync.Store {
+			return ghsync.WebDAV(url, user, pw, nil)
+		})}
+	case syncOSS:
+		url := strings.TrimRight(ghsync.Clean(a.cfg.SyncOSS), "/")
+		key, secret := ghsync.Clean(a.cfg.SyncOSSKey), strings.TrimSpace(a.cfg.SyncOSSSecret)
+		repo := "oss:" + url
+		if at, err := ghsync.ParseOSS(url); err == nil { // with https:// or without, one place
+			repo = "oss:" + at.Host + "/" + at.Prefix
+		}
+		cfg = ghsync.Config{Repo: repo, Store: a.keptStore("oss\x00"+url+"\x00"+key+"\x00"+secret, func() ghsync.Store {
+			return ghsync.OSS(url, key, secret, nil)
+		})}
 	}
 	// The AI agents' skills, kept in ~/.agents/skills, which the agents
 	// read and so cannot be in the maps folder, go with the maps, at the
@@ -53,6 +67,18 @@ func (a *app) syncConfig() ghsync.Config {
 	cfg.State = syncStatePath(a.dir)
 	cfg.Same = sameMap
 	return cfg
+}
+
+// keptStore is the store reached as of says, kept from round to round
+// while that does not change: what it read and wrote, each named by its
+// content, is not read again. A store made at every round read its base's
+// tree, its parent and nine commits back anew, some twenty requests a
+// round of an edit, and 坚果云's half hour ran out (0.117).
+func (a *app) keptStore(of string, make func() ghsync.Store) ghsync.Store {
+	if a.syncStore == nil || a.syncStoreOf != of {
+		a.syncStore, a.syncStoreOf = make(), of
+	}
+	return a.syncStore
 }
 
 // syncStatePath is where the sync keeps what it remembers of the maps
@@ -327,17 +353,34 @@ func (a *app) syncReady() bool {
 	if a.dir == "" {
 		return false
 	}
-	if a.onDAV() {
+	switch a.syncKind() {
+	case syncDAV:
 		return a.cfg.SyncDAV != "" && a.cfg.SyncDAVUser != "" && a.cfg.SyncDAVPassword != ""
+	case syncOSS:
+		return a.cfg.SyncOSS != "" && a.cfg.SyncOSSKey != "" && a.cfg.SyncOSSSecret != ""
 	}
 	return a.cfg.SyncRepo != "" && a.cfg.SyncToken != ""
 }
 
-// syncDAV is SyncKind's WebDAV; davDefault the folder offered, 坚果云's.
+// syncDAV and syncOSS are SyncKind's WebDAV and 阿里云 OSS; davDefault
+// the folder offered, 坚果云's.
 const (
 	syncDAV    = "webdav"
+	syncOSS    = "oss"
+	syncGitHub = "github"
 	davDefault = "https://dav.jianguoyun.com/dav/MyMind"
 )
+
+// syncKind is where the sync goes: syncDAV, syncOSS or syncGitHub.
+func (a *app) syncKind() string {
+	switch {
+	case a.cfg.SyncKind == syncOSS:
+		return syncOSS
+	case a.onDAV():
+		return syncDAV
+	}
+	return syncGitHub
+}
 
 // onDAV tells whether the sync is to WebDAV: as chosen, or, with nothing
 // chosen, unless a GitHub repository was set before there was a choice.
@@ -347,8 +390,11 @@ func (a *app) onDAV() bool {
 
 // syncWhere names where the sync keeps the files, for its words.
 func (a *app) syncWhere() string {
-	if a.onDAV() {
-		return a.syncConfig().Store.Name()
+	switch a.syncKind() {
+	case syncDAV:
+		return ghsync.DAVName(a.cfg.SyncDAV)
+	case syncOSS:
+		return ghsync.OSSName
 	}
 	return "GitHub"
 }
@@ -533,9 +579,13 @@ func (a *app) syncFoot() {
 	}
 	tip := a.syncErr
 	if tip == "" {
-		tip = "导图和收集的资料同步到 GitHub：" + a.cfg.SyncRepo
-		if a.onDAV() {
+		switch a.syncKind() {
+		case syncDAV:
 			tip = "导图和收集的资料同步到" + a.syncWhere() + "：" + a.cfg.SyncDAV
+		case syncOSS:
+			tip = "导图和收集的资料同步到" + a.syncWhere() + "：" + a.cfg.SyncOSS
+		default:
+			tip = "导图和收集的资料同步到 GitHub：" + a.cfg.SyncRepo
 		}
 	}
 	b := ui.Row().Key("sync-foot").Style(s.Padding(5, 8), s.Gap(5), s.Radius(6), s.Align(s.Center), s.Cursor(s.CursorPointer)).
@@ -566,12 +616,16 @@ func (a *app) syncFoot() {
 	})
 }
 
-// syncSettings sets up the sync: where (坚果云's WebDAV or a GitHub
-// repository), how it is reached, and whether it runs by itself.
+// syncSettings sets up the sync: where (坚果云's WebDAV, a bucket of
+// 阿里云 OSS or a GitHub repository), how it is reached, and whether it
+// runs by itself.
 func (a *app) syncSettings() {
-	dav := a.onDAV()
-	where := "坚果云（或其他 WebDAV 网盘）的一个文件夹"
-	if !dav {
+	kind := a.syncKind()
+	where := "一个 WebDAV 网盘（坚果云、群晖、Nextcloud 等）的文件夹"
+	switch kind {
+	case syncOSS:
+		where = "阿里云 OSS 的一个私有 Bucket"
+	case syncGitHub:
 		where = "你的一个私有 GitHub 仓库"
 	}
 	ui.Text("把导图和收集的资料同步到"+where+"：在这台设备上的修改会自动上传，其他电脑和手机的修改会自动下载。两边改了同一张导图时，会按主题自动合并。超过 50MB 的文件只留在本机。").
@@ -582,55 +636,87 @@ func (a *app) syncSettings() {
 		token := ghsync.Clean(a.syncDrafts[1])
 		url := strings.TrimRight(ghsync.Clean(a.syncDrafts[2]), "/")
 		user, pw := ghsync.Clean(a.syncDrafts[3]), strings.TrimSpace(a.syncDrafts[4])
+		oss := strings.TrimRight(ghsync.Clean(a.syncDrafts[5]), "/")
+		key, secret := ghsync.Clean(a.syncDrafts[6]), strings.TrimSpace(a.syncDrafts[7])
 		c := &a.cfg
-		if repo == c.SyncRepo && token == c.SyncToken && url == c.SyncDAV && user == c.SyncDAVUser && pw == c.SyncDAVPassword {
+		if repo == c.SyncRepo && token == c.SyncToken && url == c.SyncDAV && user == c.SyncDAVUser && pw == c.SyncDAVPassword &&
+			oss == c.SyncOSS && key == c.SyncOSSKey && secret == c.SyncOSSSecret {
 			return
 		}
 		c.SyncRepo, c.SyncToken, c.SyncDAV, c.SyncDAVUser, c.SyncDAVPassword = repo, token, url, user, pw
-		a.syncDrafts[0], a.syncDrafts[2] = repo, url
+		c.SyncOSS, c.SyncOSSKey, c.SyncOSSSecret = oss, key, secret
+		a.syncDrafts[0], a.syncDrafts[2], a.syncDrafts[5] = repo, url, oss
 		c.save()
 		a.syncErr, a.syncCheck, a.syncTried = "", "", time.Time{}
 	}
 	rowsField("同步到", "", func() {
 		setRowSays("存放在", "换一处时，两边的文件会合在一起，不删任何一边的", "", func() {
-			at := 0
-			if !dav {
-				at = 1
-			}
+			kinds := []string{syncDAV, syncOSS, syncGitHub}
+			at := slices.Index(kinds, kind)
 			ui.Row().Style(s.Width(240)).Children(func() { // a row: segmented grows on a basis of 0 along it
-				if i := segmented("sync-kind", "同步存放在", []string{"坚果云", "GitHub"}, at); i != at {
+				if i := segmented("sync-kind", "同步存放在", []string{"WebDAV", "阿里云 OSS", "GitHub"}, at); i != at {
 					saveDrafts()
-					a.cfg.SyncKind = "github"
-					if i == 0 {
-						a.cfg.SyncKind = syncDAV
-					}
+					a.cfg.SyncKind = kinds[i]
 					a.cfg.save()
 					a.syncErr, a.syncCheck, a.syncTried = "", "", time.Time{}
 				}
 			})
 		})
 	})
-	if dav {
-		rowsField("坚果云", "密码要用应用密码：坚果云网页版 → 账户信息 → 安全选项 → 第三方应用管理 → 添加应用。其他 WebDAV 网盘，把地址换成它的。", func() {
+	switch kind {
+	case syncOSS:
+		rowsField("阿里云 OSS", "Bucket 的读写权限选私有。AccessKey 用 RAM 用户的，只授权这个 Bucket 的读写，不要用主账号的。", func() {
+			setRowSays("地址", "Bucket 概览页「外网访问」的域名，后面可以加文件夹", ghsync.OSSAddressWrong(a.syncDrafts[5]), func() {
+				ui.Link("打开 OSS 控制台", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					a.plat.OpenURL("https://oss.console.aliyun.com/bucket")
+				})
+				textInput(&a.syncDrafts[5]).Placeholder("Bucket名.oss-cn-hangzhou.aliyuncs.com/MyMind").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss").Label("OSS 地址").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+			setLine()
+			setRowSays("AccessKey ID", "RAM 访问控制 → 用户 → 创建 AccessKey", "", func() {
+				ui.Link("创建 AccessKey", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					a.plat.OpenURL("https://ram.console.aliyun.com/users")
+				})
+				textInput(&a.syncDrafts[6]).Placeholder("LTAI…").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss-key").Label("OSS AccessKey ID").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+			setLine()
+			setRowSays("AccessKey Secret", "只存在这台设备上", "", func() {
+				textInput(&a.syncDrafts[7]).Password(true).Placeholder("创建时只显示一次").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss-secret").Label("OSS AccessKey Secret").Style(s.Width(240)).
+					OnPressOutside(func() { saveDrafts(); touch() })
+			})
+		})
+	case syncDAV:
+		// WebDAV, any server's, 坚果云's offered (the user's, 0.117: the
+		// choice was named 坚果云 though it takes any).
+		jianguo := strings.Contains(a.syncDrafts[2], "jianguoyun.com")
+		rowsField("WebDAV", "坚果云、群晖、Nextcloud 这类网盘都可以，填它的 WebDAV 地址。坚果云的密码要用应用密码：坚果云网页版 → 账户信息 → 安全选项 → 第三方应用管理 → 添加应用。", func() {
 			setRowSays("地址", "文件夹不在会自动建", davURLWrong(a.syncDrafts[2]), func() {
 				textInput(&a.syncDrafts[2]).Placeholder(davDefault).OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav").Label("WebDAV 地址").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 			setLine()
-			setRowSays("账号", "坚果云登录用的邮箱或手机号", "", func() {
+			setRowSays("账号", "坚果云填登录用的邮箱或手机号", "", func() {
 				textInput(&a.syncDrafts[3]).Placeholder("you@example.com").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-user").Label("WebDAV 账号").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 			setLine()
-			setRowSays("应用密码", "只存在这台设备上", "", func() {
-				ui.Link("创建应用密码", "").Style(s.FontSize(textSmall)).OnClick(func() {
-					a.plat.OpenURL("https://www.jianguoyun.com/#/safety")
-				})
-				textInput(&a.syncDrafts[4]).Password(true).Placeholder("不是登录密码").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-password").Label("WebDAV 应用密码").Style(s.Width(240)).
+			pwSays, pwHint := "只存在这台设备上", "WebDAV 的密码"
+			if jianguo {
+				pwSays, pwHint = "坚果云要用应用密码，只存在这台设备上", "应用密码，不是登录密码"
+			}
+			setRowSays("密码", pwSays, "", func() {
+				if jianguo {
+					ui.Link("创建应用密码", "").Style(s.FontSize(textSmall)).OnClick(func() {
+						a.plat.OpenURL("https://www.jianguoyun.com/#/safety")
+					})
+				}
+				textInput(&a.syncDrafts[4]).Password(true).Placeholder(pwHint).OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-password").Label("WebDAV 密码").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 		})
-	} else {
+	default:
 		rowsField("GitHub", "令牌用 Fine-grained 的：只选这个仓库，Contents 权限设为 Read and write。", func() {
 			setRowSays("仓库", "先在 GitHub 新建一个空的私有仓库", syncRepoWrong(a.syncDrafts[0]), func() {
 				ui.Link("新建仓库", "").Style(s.FontSize(textSmall)).OnClick(func() {
@@ -656,9 +742,13 @@ func (a *app) syncSettings() {
 				// were; what comes of it stays said under them.
 				can := a.syncDrafts[0] != "" && a.syncDrafts[1] != ""
 				tell := "看看仓库和令牌对不对"
-				if dav {
+				switch kind {
+				case syncDAV:
 					can = a.syncDrafts[2] != "" && a.syncDrafts[3] != "" && a.syncDrafts[4] != ""
-					tell = "看看地址、账号和应用密码对不对"
+					tell = "看看地址、账号和密码对不对"
+				case syncOSS:
+					can = a.syncDrafts[5] != "" && a.syncDrafts[6] != "" && a.syncDrafts[7] != ""
+					tell = "看看地址和 AccessKey 对不对"
 				}
 				busyClick(busyKey("检查连接", tell, a.syncChecking, can, false), a.syncChecking, can, func() {
 					saveDrafts()
@@ -672,6 +762,9 @@ func (a *app) syncSettings() {
 								a.syncCheck = "✕ " + err.Error()
 							} else {
 								a.syncCheck = "✓ 已连接" + name + "，文件夹可以读写"
+								if name == ghsync.OSSName {
+									a.syncCheck = "✓ 已连接" + name + "，Bucket 可以读写"
+								}
 							}
 						})
 						return

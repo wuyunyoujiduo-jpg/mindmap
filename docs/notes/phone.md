@@ -91,3 +91,9 @@ Code: `phone.go`, `phonesettings.go`, `apkupdate.go`, `resume.go`, `internal/apk
   shell's `command`), keeps the log as it is written (`live-app.txt`,
   `live-end.txt`) and the runner's load every five seconds (`pulse.txt`),
   so that a run whose emulator goes away still tells what it did.
+- A row of the settings whose keys are a link and a field (`setRowSays`)
+  ran past its card on a phone: the keys' row wrapped only when held to
+  the row's width (`MaxWidth(Fill)`), and now puts the link over the
+  field where the two have no room together (0.117, OSS's 地址 and
+  AccessKey ID; 坚果云's 应用密码 ran 4 past). `TestSyncWithOSS` checks
+  the card's edge, which `TestPhoneAudit`'s screen edge does not.
