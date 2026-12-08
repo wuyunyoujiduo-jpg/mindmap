@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -684,7 +685,7 @@ func moveDir(from, to string) error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
 	}
-	if err := os.Rename(from, to); err == nil {
+	if err := rename(from, to); err == nil {
 		return nil
 	} else if _, err2 := os.Lstat(to); err2 == nil {
 		return err
@@ -694,6 +695,22 @@ func moveDir(from, to string) error {
 		return err
 	}
 	return os.RemoveAll(from)
+}
+
+// rename is os.Rename, tried again a few times on Windows, where a
+// folder whose files something has open for a moment (a virus scanner
+// reading what was just written) is refused: a copy of a skill taken
+// in alongside was left unlinked for it on CI's (0.116.2).
+func rename(from, to string) error {
+	err := os.Rename(from, to)
+	for i := 1; err != nil && runtime.GOOS == "windows" && i <= 5; i++ {
+		if _, e := os.Lstat(from); e != nil {
+			break // nothing there to move: no wait makes it so
+		}
+		time.Sleep(time.Duration(i) * 40 * time.Millisecond)
+		err = os.Rename(from, to)
+	}
+	return err
 }
 
 // copyDir copies a folder, its files' modes kept.

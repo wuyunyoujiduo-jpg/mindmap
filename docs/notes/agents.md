@@ -29,7 +29,10 @@ Code: `mcp.go`, `internal/mcp`, `hook.go`, `agents.go`; `skillsview.go`, `skillr
   is kept once, in the maps folder's `.skills` (`~/.mymind-skills` with
   none), synced by ghsync, and the agents' folders hold links to it (a
   junction on Windows): the user asked for one copy and not one an agent
-  and a folder. Since
+  and a folder. A folder is moved by `rename`, tried again on Windows a
+  few times: a rename there is refused while something has a file of it
+  open for a moment, and a copy taken in alongside was left unlinked for
+  it on CI's (`TestSkillsTakeAll`, 0.116.2). Since
   0.100.7 (the user's choice) the store is `~/.agents/skills`, the
   agents' common place (`skillsStore`), which Codex reads itself
   (`Env.Reads`, a copy `Native`: no link, which would have it read a
