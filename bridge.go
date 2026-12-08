@@ -161,13 +161,14 @@ func ask() {
 // flushAsked makes what was asked: all at a touch, the keys looked at
 // again at a nudge.
 func flushAsked() {
-	if wholeAsked {
+	if wholeAsked || unmarkedChange() { // what changed is more than the keys tell (statemark.go)
 		redrawNow()
 		return
 	}
 	focusFns = map[ui.Element]*[]func(bool){}
 	pointerFns = map[ui.Element]*[]func(ui.PointerEvent){}
 	redraw.Update(func(n int) int { return n + 1 })
+	markAll()
 }
 
 // redrawNow makes the views anew at once (a test's frame, a posted touch).
@@ -177,6 +178,7 @@ func redrawNow() {
 	pointerFns = map[ui.Element]*[]func(ui.PointerEvent){}
 	epoch++
 	redraw.Update(func(n int) int { return n + 1 })
+	markAll()
 }
 
 // An element has one OnFocus in 1.0, the last given: onFocus gives it
@@ -282,6 +284,9 @@ func bridgedApp(a *app) func() {
 		pre := func() { ui.Untrack(func() struct{} { a.pre(c); return struct{}{} }) }
 		pre()
 		ui.Watch(func() int { return redraw.Get() }, func(int, int) { pre() })
+		marked[a] = nil // its fields printed after each making (statemark.go)
+		ui.OnCleanup(func() { delete(marked, a) })
+		defer markAll()
 		observed(ui.Box().Style(fillBox)).Children(func() {
 			ui.DynamicOn(func() shellKey {
 				redraw.Get()
@@ -290,6 +295,7 @@ func bridgedApp(a *app) func() {
 			}, func(shellKey) {
 				inRegion(win, func() { a.view() })
 				a.afterBuild()
+				markAll()
 			})
 		})
 	}
@@ -367,6 +373,7 @@ func region(name string, key func() any, view func()) {
 		if after := afterBuilds[win]; after != nil {
 			after()
 		}
+		markAll() // what the making itself wrote (caches) is no change of a handler's
 	})
 }
 
@@ -380,6 +387,7 @@ func regionOn(name string, key func() any, view func()) {
 		if after := afterBuilds[win]; after != nil {
 			after()
 		}
+		markAll() // what the making itself wrote (caches) is no change of a handler's
 	})
 }
 
@@ -747,10 +755,10 @@ func commitTyping(v *string) {
 // fillBox fills what it is in.
 var fillBox = style.Of(style.Width(style.Fill), style.Height(style.Fill))
 
-// winSize is the window's size, followed: a view reading it is made anew
-// as the window changes size.
+// winSize is the window's size: a view reading it is made anew as the
+// window changes size, by the frame's key (bridgedApp), which follows it.
 func winSize(c *ui.Context) (float32, float32) {
-	s := c.Size().Get()
+	s := c.Size().Peek()
 	return s.Width, s.Height
 }
 
@@ -909,6 +917,7 @@ func resetBridge() {
 	windowsMu.Unlock()
 	redrawPosted.Store(false)
 	pointerDown, pressDeferred = false, false
+	clear(marked)
 }
 
 // A double click is counted here, by what is clicked: MyGo counts the

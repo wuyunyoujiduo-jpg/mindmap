@@ -1,6 +1,9 @@
 package main
 
 import (
+	"slices"
+	"strings"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
@@ -32,6 +35,19 @@ func spanColor(st s.Attr, col s.Color) s.Attr { return s.Of(st, s.TextColor(col)
 // focusIn is whether the element followed by each id has the focus
 // (keepFocus).
 var focusIn = map[string]bool{}
+
+// focusKey is what has the focus of those keepFocus follows, as a key of
+// the parts that show it.
+func focusKey() any {
+	var in []string
+	for id, on := range focusIn {
+		if on {
+			in = append(in, id)
+		}
+	}
+	slices.Sort(in)
+	return [2]any{strings.Join(in, "\x00"), focusField} // and the field written in (keepField)
+}
 
 // keepFocus follows the focus of el, as the element of id, and gives it
 // back as the view is made anew, as the fields' is (keepField): an editor
@@ -131,7 +147,7 @@ func typedText(v *string) string {
 // change, which its editor changes itself: what shows by them (the keys
 // of a selection, what is offered at the caret) follows, as each frame
 // made it before 1.0.
-func followDoc(d *richtext.Document) {
+func followDoc(d *richtext.Document, keyed bool) {
 	v := d.Version()
 	from, to := d.Selection()
 	ui.Effect(func() {
@@ -139,7 +155,11 @@ func followDoc(d *richtext.Document) {
 		nf, nt := d.Selection()
 		if nv != v || nf != from || nt != to {
 			v, from, to = nv, nf, nt
-			nudge() // a caret's offer, a note's mark: in what follows each change
+			if keyed { // the parts that show it have its version and caret in their keys (noteDocKey)
+				nudge()
+			} else {
+				touch()
+			}
 		}
 	})
 }

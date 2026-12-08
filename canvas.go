@@ -400,7 +400,7 @@ func (a *app) canvasView() {
 				region("phone-canvas-foot", nil, a.phoneCanvasFoot)
 			}
 		})
-		region("sheet-tabs", nil, a.sheetTabs)
+		region("sheet-tabs", func() any { return a.fileLook() }, a.sheetTabs)
 	})
 }
 
@@ -710,11 +710,38 @@ func (a *app) canvasLive() {
 			ui.For(func() []topicItem { return a.topicItems(state.Get()) }, func(it topicItem) string { return it.id }, func(it topicItem) {
 				defer rowSites(sites, it.id)()
 				a.origin = [2]float32{}
-				a.nodeView(it.node, it.depth, it.box, it.accent)
+				// What it reads as it is made is in its item, followed by the
+				// items: read once, on purpose.
+				ui.Untrack(func() struct{} { a.nodeView(it.node, it.depth, it.box, it.accent); return struct{}{} })
 			})
 		})
-		regionOn("canvas-over", func() any { return state.Get() }, func() { a.canvasOver(state.Peek()) })
+		regionOn("canvas-over", func() any { return a.overKey(state.Get()) }, func() { a.canvasOver(state.Peek()) })
 	})
+}
+
+// overKey is what makes anew what stands over the topics (canvasOver):
+// the topic chosen and where it is, the camera, the epoch.
+func (a *app) overKey(st *canvasState) any {
+	k := overKey{epoch: st.epoch, cam: st.cam, selected: a.selected, multi: len(a.multi), editing: a.editing,
+		quiet: a.lensQuiet, file: a.fileLook(), box: st.r.Boxes[a.selected], look: 0}
+	if n, _ := a.selectedNode(); n != nil {
+		k.look = n.Look()
+	}
+	if a.selRel != "" { // its handle follows the topics it joins: at each change
+		k.rel = st
+	}
+	return k
+}
+
+type overKey struct {
+	epoch             int
+	cam               camera
+	selected, editing string
+	multi             int
+	quiet             bool
+	file, look        uint64
+	box               layout.Rect
+	rel               *canvasState
 }
 
 // drawnDepth is the depth a topic is drawn at: a floating topic's as a
@@ -748,12 +775,15 @@ type topicItem struct {
 	zoom     float32
 	epoch    int
 	style    model.CanvasStyle
+	shape    model.Structure // as drawn (drawnStructure): which side its siblings are on
 	sel      bool
 	editing  bool
 	edit     string
 	compose  bool
 	quiet    bool
 	noteOpen bool
+	noteIn   bool   // its note's editor has the focus (keepFocus): its offers of [[ show
+	note     [3]any // and its version and caret (noteDocKey)
 	carry    bool
 	over     bool
 	dim, lit bool
@@ -797,9 +827,9 @@ func (a *app) topicItems(st *canvasState) []topicItem {
 		p := a.parts(n)
 		it := topicItem{
 			id: n.ID, node: n, look: n.Look(), depth: depth, box: box, accent: a.topicAccent(st, n),
-			zoom: z, epoch: st.epoch, style: a.doc.Style,
+			zoom: z, epoch: st.epoch, style: a.doc.Style, shape: a.drawnStructure(),
 			sel: a.isSelected(n.ID), editing: n.ID == a.editing, quiet: depth == 0 && a.lensQuiet,
-			noteOpen: a.noteEditing == n.ID, carry: a.carry == n.ID, over: a.carryOver == n.ID && a.carry != "",
+			noteOpen: a.noteEditing == n.ID, noteIn: a.noteEditing == n.ID && focusIn["note:popover"], carry: a.carry == n.ID, over: a.carryOver == n.ID && a.carry != "",
 			summary: a.summaryTopics[n.ID], relFrom: a.relFrom != "", progress: a.progress[n.ID],
 			lens: lensKind, dia: a.diaOf(n.ID), left: a.boxes.Left[n.ID], across: a.siblingsAcross(n),
 			due: p.due, tags: strings.Join(p.tags, "\x00"), more: p.more,
@@ -812,6 +842,9 @@ func (a *app) topicItems(st *canvasState) []topicItem {
 		}
 		if it.editing {
 			it.edit, it.compose = a.editText, a.editComposing
+		}
+		if it.noteOpen {
+			it.note = a.noteDocKey("popover")
 		}
 		items = append(items, it)
 	})

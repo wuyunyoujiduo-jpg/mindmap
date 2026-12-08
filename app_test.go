@@ -3684,6 +3684,7 @@ func TestNotePictureAndCopyImage(t *testing.T) {
 	}
 	// Read again, the note shows the picture.
 	a.noteDocs = nil
+	touch() // a field the views keep: the test reaches in
 	tt.Frame()
 	d := a.noteDocs["panel"]
 	found := false

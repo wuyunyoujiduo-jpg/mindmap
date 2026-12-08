@@ -280,3 +280,28 @@ as one version once the bridge is gone.
   (`canvasWhole`), as before.
 - `MINDMAP_BUDGET=why` prints, per action, which parts were made anew
   and what touched: the list of what to move next.
+- The net under the keys (`statemark.go`): the app's fields are printed
+  after each making (reflect, maps by their contents, pointers to
+  structs a level in, the map's tree left out), with a few package maps
+  the views keep (`globalPrint`). A nudge that finds a field changed
+  that is not in `hotFields` makes all anew: a handler that changes a
+  field without saying so (the catch-all used to cover it) still shows.
+  A part with a key has in it only the hot fields it shows: the bar and
+  what floats the focus (`focusKey`: `focusIn` and the field written
+  in), the left column and the map's head the unsaved mark, the undo's
+  keys and `model.File.Look`, the topic's column the topic chosen, its
+  look, the map's edits (what links to it changes elsewhere) and its
+  note editor's version and caret (`noteDocKey`). A cache the views
+  write (`vidFrame`, `measured`, `sideItems`…) is hot, or every nudge
+  would be a touch: `MINDMAP_BUDGET=why` names them.
+- The test kit's `Frame()` is a nudge, as the app's frame after an
+  input (it made all anew before, which hid a stale part). A test that
+  sets a hot field or a cache directly touches (`a.noteDocs = nil`), and
+  a test of a wait's end touches as the app's wake does.
+- Two makings where there was one: an editor's offers are worked out
+  before it learns, in the same making, that it has the focus (it read
+  "had it at the last frame", when every input made all). A change of
+  that focus touches once more (`clipRich`, `noteEditor`).
+- Rows of a `ui.For` are made outside any region: what they read as
+  they are made is read under `ui.Untrack` (on purpose: their items
+  follow it), else MyGo's check says it is read once and never again.

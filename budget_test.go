@@ -16,9 +16,11 @@ import (
 // The work of each common action, counted (0.119, MyGo 1.0's way: "the
 // cost of a frame follows what changed, not how many elements are in the
 // window", docs/ui/performance.md). Before 0.119 every input made the
-// whole window anew through the bridge: one typed letter made 283
-// elements and reused none. budget is the most an action may make and
-// shape; MINDMAP_BUDGET=1 prints the table.
+// whole window anew through the bridge: on a map of 200 topics a click
+// made 358 elements, a letter of a title 1050, of a note 370, and reused
+// none. max is the most an action may make and shape (some half again
+// over what it makes now); MINDMAP_BUDGET=1 prints the table, =why what
+// was made anew and what touched.
 
 type cost struct {
 	rebuilds, made, shaped, painted, reused int
@@ -84,13 +86,13 @@ func TestActionBudgets(t *testing.T) {
 	actions := []action{
 		{"nothing changed (touch)", func() { touch(); tt.Frame() }, cost{}},
 		{"pointer onto a topic", func() { tt.MoveTo(topic("主题 2-3 写几个字")) }, cost{}},
-		{"click a topic", func() { tt.ClickAt(topic("主题 2-4 写几个字")) }, cost{}},
+		{"click a topic", func() { tt.ClickAt(topic("主题 2-4 写几个字")) }, cost{made: 160, shaped: 40}},
 		{"type a letter in its title", func() {
 			a.startEdit(a.selected)
 			tt.Frame()
 			tt.Type("x")
-		}, cost{}},
-		{"Escape", func() { tt.Key(0, ui.KeyEscape) }, cost{}},
+		}, cost{made: 200, shaped: 50}},
+		{"Escape", func() { tt.Key(0, ui.KeyEscape) }, cost{made: 160, shaped: 40}},
 		{"open a note", func() {
 			a.file.Walk(func(n *model.Node) { // a topic with a note, by its mark (noteMark's click)
 				if n.Title == "主题 2-0 写几个字" {
@@ -100,9 +102,9 @@ func TestActionBudgets(t *testing.T) {
 			touch()
 			tt.Frame()
 		}, cost{}},
-		{"type a letter in the note", func() { tt.Type("y") }, cost{}},
-		{"close the note", func() { tt.Key(0, ui.KeyEscape) }, cost{}},
-		{"scroll the canvas", func() { tt.Scroll(ui.Point{X: 700, Y: 400}, 0, 40) }, cost{}},
+		{"type a letter in the note", func() { tt.Type("y") }, cost{made: 160, shaped: 40}},
+		{"close the note", func() { tt.Key(0, ui.KeyEscape) }, cost{made: 80, shaped: 20}},
+		{"scroll the canvas", func() { tt.Scroll(ui.Point{X: 700, Y: 400}, 0, 40) }, cost{made: 80, shaped: 20}},
 		{"go to 收集", func() { a.showLibrary(); touch(); tt.Frame() }, cost{}},
 		{"go to 项目", func() { a.showProjects(); touch(); tt.Frame() }, cost{}},
 	}
@@ -116,7 +118,8 @@ func TestActionBudgets(t *testing.T) {
 			f, _ := runtime.CallersFrames(pcs[:n]).Next()
 			touched = append(touched, fmt.Sprintf("%s:%d", f.Function, f.Line))
 		}
-		defer func() { touchTrace = nil }()
+		markTrace = func(fields []string) { touched = append(touched, "fields "+strings.Join(fields, ",")) }
+		defer func() { touchTrace, markTrace = nil, nil }()
 	}
 	for _, ac := range actions {
 		before := maps.Clone(builds)

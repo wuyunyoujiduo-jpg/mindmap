@@ -27,6 +27,17 @@ type noteDoc struct {
 	caretPick      // what a [[ before the caret offers (richOffers)
 }
 
+// noteDocKey is the version and caret of the note's editor of place, in
+// the keys of the parts that show it (its [[ offers follow the caret).
+func (a *app) noteDocKey(place string) [3]any {
+	d := a.noteDocs[place]
+	if d == nil {
+		return [3]any{}
+	}
+	from, to := d.doc.Selection()
+	return [3]any{d.doc.Version(), from, to}
+}
+
 // tableLine is a Markdown table's divider: the editor has no tables (it
 // would keep their rows as text apart by tabs), so a note with one is
 // edited as text.
@@ -74,7 +85,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 			}, func() { a.saveNoteDoc(d, n) })
 		})
 	}
-	followDoc(d.doc)
+	followDoc(d.doc, true)
 	ed := richtext.Editor(d.doc, richtext.EditorOptions{
 		Label: "备注内容", Placeholder: placeholder, FontSize: size,
 		// A link of the note goes where the app's links go: to a topic, a
@@ -103,7 +114,10 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 		}
 		touch()
 	})
-	d.focused = keepFocus(ed, "note:"+place)
+	if was := d.focused; keepFocus(ed, "note:"+place) != was { // its offers, worked out above, once more (clipRich)
+		d.focused = !was
+		touch()
+	}
 	if d.focused && d.offerOf != "" {
 		// Under the note: MyGo 1.0 places a panel by an element, and the
 		// editor holds no element at its caret.

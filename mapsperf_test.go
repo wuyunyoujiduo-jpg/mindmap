@@ -68,8 +68,9 @@ func TestPanelFollowsWhatItShows(t *testing.T) {
 	n := manyMaps(t, a, 12, 200)
 	at := testNow
 	a.now = func() time.Time { return at }
-	rest := func() { // the writing rests, and a frame comes
+	rest := func() { // the writing rests, and a frame comes: the app's wait for it touches (wake)
 		at = at.Add(time.Second)
+		touch()
 		tt.Frame()
 	}
 	rest()

@@ -253,7 +253,7 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 		wrap.Style(style.Grow(1)).Style(style.Margin(0))
 	}
 	wrap.Children(func() {
-		followDoc(d.doc)
+		followDoc(d.doc, false)
 		caretAt, caretOK := d.doc.CaretRect()
 		contentH, contentOK := d.doc.ContentHeight()
 		ed = richtext.Editor(d.doc, richtext.EditorOptions{
@@ -279,7 +279,13 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 		// is over them, white in the accent's line while written in.
 		ed.Style(style.Radius(radiusRow)).Style(style.MinHeight(0)).Style(style.Background(style.Palette.Text.Alpha(0))).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0))).Style(easeLook)
 		ed.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))), style.FocusWithin(style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.6))))
-		d.focused = keepFocus(ed, "rich:"+w.key)
+		if was := d.focused; keepFocus(ed, "rich:"+w.key) != was {
+			// Its offers were worked out above by the focus it had: made
+			// once more, now that it has it (MyGo 1.0's views are not made
+			// at every frame).
+			d.focused = !was
+			touch()
+		}
 		if w.wide {
 			ed.Style(style.Grow(1)).Style(style.Basis(0)).Style(style.MinHeight(160)).Style(style.Background(style.Palette.Text.Alpha(0))).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0)))
 		} else {

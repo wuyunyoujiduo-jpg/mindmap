@@ -68,7 +68,7 @@ func (t *tester) Frame() {
 		pressDeferred = true
 	case fieldsBefore(): // an input method composing: not till it ends
 	default:
-		redrawNow()
+		flushAsked() // as the app's frame after an input: a nudge, all anew if a field not hot changed (statemark.go)
 	}
 	t.Tester.Frame()
 	t.Tester.Frame() // what the making posted for after it (keepField)

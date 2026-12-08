@@ -161,3 +161,29 @@ func ptrPoint(p *Point) Point {
 	}
 	return *p
 }
+
+// Look is what shows of the file beyond its topics, as one number: its
+// color and project, and of each canvas its name, structure, style, its
+// central topic's title, how many floating topics and lines it has. The
+// parts showing the map but not its topics (its head, its canvases'
+// tabs) follow it by it.
+func (f *File) Look() uint64 {
+	var h maphash.Hash
+	h.SetSeed(printSeed)
+	maphash.WriteComparable(&h, [3]string{f.Color, f.Project, f.Repo})
+	for _, d := range f.Sheets {
+		maphash.WriteComparable(&h, struct {
+			id, title string
+			structure Structure
+			style     CanvasStyle
+			present   Present
+			floating  int
+			relations int
+		}{d.ID, d.Title, d.Structure, d.Style, d.Present, len(d.Floating), len(d.Relations)})
+		if d.Root != nil {
+			h.WriteString(d.Root.Title)
+		}
+		h.WriteByte(0)
+	}
+	return h.Sum64()
+}

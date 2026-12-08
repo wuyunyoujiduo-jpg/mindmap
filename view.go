@@ -108,7 +108,7 @@ func (a *app) view() {
 		// white leaf everything else is on, cut into columns by thin lines:
 		// what of the place shows, the page, what is chosen.
 		ui.Column().Key("main").Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
-			region("bar", nil, func() {
+			region("bar", focusKey, func() { // of the hot fields, the focus: its editor's offers show while it has it
 				switch {
 				case a.second:
 					a.secondBar()
@@ -126,7 +126,7 @@ func (a *app) view() {
 			}
 			page.Style(s.Grow(1)).Style(s.Basis(0)).Style(s.MinHeight(0)).Children(func() {
 				ui.Row().Key("columns").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
-					region("side", nil, func() {
+					region("side", func() any { return [2]any{a.dirty, a.fileLook()} }, func() {
 						if a.sideShown() {
 							a.sideColumn()
 						}
@@ -146,7 +146,7 @@ func (a *app) view() {
 				})
 			}
 		})
-		region("over", nil, func() {
+		region("over", focusKey, func() {
 			if narrowLayout {
 				a.phoneDrawer()
 				a.phoneBack()
@@ -209,7 +209,7 @@ func (a *app) pageView() {
 		// of a long name is to cut the name short, not to push its keys
 		// over the right column.
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			region("map-head", nil, func() {
+			region("map-head", a.mapHeadKey, func() {
 				a.toolbar()
 				if a.doc == nil || a.mode != viewMap && a.mode != viewOutline && a.mode != viewDiagram {
 					ui.Divider() // the map and the outline are the page itself
@@ -242,7 +242,7 @@ func (a *app) pageView() {
 		if narrowLayout {
 			// From the foot, over the canvas, which a finger pulls away (phone.go).
 			if a.panelShown() {
-				region("panel", nil, func() {
+				region("panel", a.panelKey, func() {
 					mobile.Sheet(bind(&a.panelSheet), mobile.SheetOptions{Detents: []float32{0.6, 0.92}, Label: "主题面板"}, func() {
 						col := observed(ui.Column().Key("panel-sheet").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false))
 						keepFocus(col, "panel-sheet")
@@ -251,7 +251,7 @@ func (a *app) pageView() {
 				})
 			}
 		} else if a.panelShown() {
-			region("panel", nil, func() {
+			region("panel", a.panelKey, func() {
 				a.panelResizer()
 				a.panel()
 			})
@@ -267,6 +267,46 @@ type pageKey struct {
 	lib, proj, skills, tasks bool
 	noDoc, panel             bool
 	mode                     int
+}
+
+// fileLook is the open map's look beyond its topics (model.File.Look).
+func (a *app) fileLook() uint64 {
+	if a.file == nil {
+		return 0
+	}
+	return a.file.Look()
+}
+
+// mapHeadKey is what of the hot fields the map's head shows (statemark.go):
+// unsaved, the undo's keys, its canvases' names.
+func (a *app) mapHeadKey() any {
+	if a.hist == nil {
+		return [4]any{a.dirty, false, false, a.fileLook()}
+	}
+	return [4]any{a.dirty, a.hist.CanUndo(), a.hist.CanRedo(), a.fileLook()}
+}
+
+// panelKey is what of the hot fields the topic's column shows: the topic
+// chosen, as it looks, the map's edits, its note's editor.
+func (a *app) panelKey() any {
+	k := panelKey{selected: a.selected, multi: len(a.multi), editing: a.editing, noteEditing: a.noteEditing,
+		file: a.fileLook(), lensRoot: a.lensRoot, selImage: a.selImage, selRel: a.selRel, noteIn: focusIn["note:panel"],
+		note: a.noteDocKey("panel")}
+	if n, _ := a.selectedNode(); n != nil {
+		k.look, k.progress = n.Look(), a.progress[n.ID]
+	}
+	k.edits = a.edits // what links to it, what it counts of the map: edits of other topics too
+	return k
+}
+
+type panelKey struct {
+	selected, editing, noteEditing, selImage, selRel string
+	multi, edits                                     int
+	look                                             uint64
+	progress                                         [2]int
+	file                                             uint64
+	lensRoot, noteIn                                 bool
+	note                                             [3]any
 }
 
 func (a *app) pageKey() any {
