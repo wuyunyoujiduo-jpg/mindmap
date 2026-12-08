@@ -106,14 +106,37 @@ func TestActionBudgets(t *testing.T) {
 		{"type a letter in the note", func() { tt.Type("y") }, cost{made: 160, shaped: 40}},
 		{"close the note", func() { tt.Key(0, ui.KeyEscape) }, cost{made: 80, shaped: 20}},
 		{"scroll the canvas", func() { tt.Scroll(ui.Point{X: 700, Y: 400}, 0, 40) }, cost{made: 80, shaped: 20}},
+		{"Tab: a child topic", func() {
+			tt.ClickAt(topic("主题 2-4 写几个字"))
+			tt.Key(0, ui.KeyTab)
+		}, cost{made: 300, shaped: 80}},
+		{"type its title", func() { tt.Type("子") }, cost{}},
+		{"Enter: kept", func() { tt.Key(0, ui.KeyEnter) }, cost{made: 200, shaped: 50}},
+		{"Enter: a sibling", func() { tt.Key(0, ui.KeyEnter) }, cost{}},
+		{"Escape again", func() { tt.Key(0, ui.KeyEscape) }, cost{}},
+		{"undo", func() { tt.Key(ui.Cmd, ui.KeyZ) }, cost{}},
+		{"drag a topic", func() {
+			p := topic("主题 2-3 写几个字")
+			tt.Drag(p, ui.Point{X: p.X + 60, Y: p.Y + 80})
+		}, cost{}},
 		{"open the bar", func() { a.openBar(); touch(); tt.Frame(); tt.Frame() }, cost{}},
-		{"type a letter in the bar", func() { tt.Type("z") }, cost{made: 100, shaped: 25}},
+		{"type a letter in the bar", func() {
+			tt.Type("z")
+			if !strings.HasSuffix(a.homeDraft, "z") {
+				t.Errorf("the bar has %q, focus %v", a.homeDraft, focusKey())
+			}
+		}, cost{made: 100, shaped: 25}},
 		{"close the bar", func() { tt.Key(0, ui.KeyEscape) }, cost{}},
 		{"go to 大纲", func() { a.mode = viewOutline; touch(); tt.Frame() }, cost{}},
 		{"click a line of 大纲", func() { tt.ClickAt(topic("大纲 主题 0-4 写几个字")) }, cost{}},
 		{"type a letter in 大纲", func() { tt.Type("w") }, cost{made: 100, shaped: 25}},
 		{"go to 导图", func() { a.mode = viewMap; touch(); tt.Frame() }, cost{}},
-		{"go to 今天", func() { a.goToday(); touch(); tt.Frame() }, cost{}},
+		{"go to 今天", func() {
+			a.flush() // the map's edits kept: no save to come in the actions after
+			a.goToday()
+			touch()
+			tt.Frame()
+		}, cost{}},
 		{"click 今天's line", func() {
 			if err := tt.Click("添加任务"); err != nil {
 				t.Fatal(err)

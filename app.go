@@ -1127,7 +1127,7 @@ func (a *app) tick() {
 			wait = most
 		}
 		if wait > 0 {
-			wake(c, wait)
+			lookIn(c, wait) // the save, and what it changes, made anew by the net
 		} else if a.syncBusy && modTime(a.path).IsZero() {
 			// The file removed by a sync under way: the map renamed or
 			// deleted on the other computer. Saved now, it came back under
@@ -1172,7 +1172,7 @@ func (a *app) tick() {
 			a.reloadFromDisk()
 		}
 	}
-	wake(c, 2*time.Second)
+	lookIn(c, 2*time.Second) // a nudge: what the look changed, the net makes anew
 }
 
 // reloadFromDisk takes the file as changed outside the app.

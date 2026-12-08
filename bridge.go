@@ -652,6 +652,21 @@ func bound(v *string) *ui.Signal[string] {
 	return sig
 }
 
+// sendFocus has the field of *v take the focus, el being it as made now:
+// it is the field's from now, given back as it is made anew (keepField),
+// and what else had it does not take it back (keepFocus). The focus's
+// own word that it came may come after the field was made anew, which
+// keepField leaves (madeAnew): ⌘J over the canvas opened the bar with no
+// focus, and the words typed came to nothing.
+func sendFocus(v *string, el ui.Element) {
+	clear(focusIn)
+	if st := fields[v]; st != nil {
+		st.focused = true
+		focusField = v
+	}
+	el.AutoFocus()
+}
+
 // keepField follows the focus of a field of *v, to give it back as the
 // field is made anew.
 func keepField(v *string, el textEl, base ui.Element) {
@@ -833,6 +848,27 @@ func wake(c *ui.Context, d time.Duration) {
 			wakeAt = time.Time{}
 		}
 		touch()
+	})
+}
+
+// lookAt is when the app is to look again at what may have changed by
+// itself (a file changed outside), by a nudge (lookIn).
+var lookAt time.Time
+
+// lookIn nudges in d, one wait at a time as wake's: the app's tick then
+// looks at what may have changed, and only what changed by it is made
+// anew (statemark), not all at every look, as wake did every 2 s.
+func lookIn(c *ui.Context, d time.Duration) {
+	at := time.Now().Add(d)
+	if !lookAt.IsZero() && !lookAt.After(at) && lookAt.After(time.Now()) {
+		return
+	}
+	lookAt = at
+	c.After(d, func() {
+		if !lookAt.After(time.Now().Add(time.Millisecond)) {
+			lookAt = time.Time{}
+		}
+		nudge()
 	})
 }
 

@@ -140,7 +140,8 @@ func (a *app) writeCard(w writeCard) {
 			}
 			if a.writeRefocus == w.key {
 				a.writeRefocus = ""
-				in.AutoFocus()
+				sendFocus(w.draft, in) // ⌘J over the canvas too
+
 			}
 			in.OnShortcut(ui.Cmd, ui.KeyEnter, save)
 		}

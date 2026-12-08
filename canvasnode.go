@@ -256,7 +256,7 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 				Text), style.Radius(4*z), style.Margin(-2*z, -3*z), style.Padding(2*z, 3*z)).AutoFocus()
 			id := n.ID
 			in.OnKey(func(ev ui.KeyEvent) bool {
-				defer touch()
+				defer nudge()
 				if ev.Key == ui.KeyTab && ev.Mods == 0 && a.editing == id {
 					// A #word begun: Tab makes it the first tag offered.
 					if part, tag, ok := a.titleTagTab("canvas:"+id, a.editText); ok {
@@ -810,7 +810,7 @@ func (a *app) nodeEvents(el ui.Element, n *model.Node, depth int, box layout.Rec
 		if !summary {
 			el.OnDragMissed(func(at ui.Point) {
 				a.floatDropped(id, at.X, at.Y)
-				touch()
+				nudge()
 			})
 		}
 	}

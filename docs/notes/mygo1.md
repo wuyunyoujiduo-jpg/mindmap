@@ -342,3 +342,18 @@ as one version once the bridge is gone.
   whole stack, by `go mod edit -replace`, for the while.
 - The real app's `--settle` can wait its 10 s on 今天 and 收集 with no
   redraw asked (counted by each `ask`): so it did before 0.119 too.
+- A key taken (`handleInput`), Enter or Tab in a title, a topic dropped
+  nudge: the net makes all anew only for a field no key follows. A child
+  added by Tab made 511 anew, now 173; Enter kept 416, now 106; a drag,
+  with its toast (the notice hot, in the over part's key), 419, now 255.
+  Undo still makes all: the map is a copy restored.
+- The tick's look every 2 s (a file changed outside) and the autosave's
+  wait were wakes, each a touch: the window made all anew every 2 s,
+  idle. They nudge now (`lookIn`): what the look changes, the net makes
+  anew. The other wakes touch still: what they wait for is shown by time,
+  not by a field (the panel's related, a card's step).
+- ⌘J over the canvas opened the bar with no focus, since before 0.119:
+  the canvas, made after, took the focus back (`keepFocus`), and the
+  field's word that it had come was of the field made before. A field
+  sent the focus is the field's at once (`sendFocus`), and what had it
+  lets go. `TestActionBudgets` types in the bar after the canvas's keys.

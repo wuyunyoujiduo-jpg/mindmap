@@ -16,7 +16,7 @@ func handleInput(el ui.Element, fn func(ui.InputEvent) bool, also ...func(ui.Inp
 	el.OnKey(func(ev ui.KeyEvent) bool {
 		took := fn(ui.InputEvent{Kind: ui.InputKeyDown, Key: ev.Key, Code: ev.Code, Physical: ev.Physical, Mods: ev.Mods, Repeat: ev.Repeat})
 		if took {
-			touch()
+			nudge() // the net makes all anew for a field no key follows (statemark)
 		}
 		return took
 	})
@@ -27,7 +27,7 @@ func handleInput(el ui.Element, fn func(ui.InputEvent) bool, also ...func(ui.Inp
 		switch ev.Kind {
 		case ui.InputCommand, ui.InputText:
 			if fn(ev) {
-				touch()
+				nudge()
 			}
 		}
 	})

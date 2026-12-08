@@ -146,7 +146,9 @@ func (a *app) view() {
 				})
 			}
 		})
-		region("over", focusKey, func() {
+		// Of the hot fields, the focus (its editor's offers) and the
+		// notice, shown once as a toast (toasts).
+		region("over", func() any { return [2]any{focusKey(), a.noticeAt} }, func() {
 			if narrowLayout {
 				a.phoneDrawer()
 				a.phoneBack()
