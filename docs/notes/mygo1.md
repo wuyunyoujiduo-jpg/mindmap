@@ -211,3 +211,27 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   taken in one frame where `ui.Instant` is called in a watch of
   `c.Theme()`; the app's views are made anew on it (`bridge.go`), so it
   needs nothing of that.
+
+## Driving the real app (mygo-automation, 0.117.9)
+
+MyGo's `plugins/automation` lets an agent drive the built app from
+outside: its elements as a screen reader has them, a press, a click, keys,
+a screenshot of the real window. `automation_e2e.go` imports it under the
+tag `e2e` only; `tools/drive.sh` builds it, starts it on a fresh home
+(under Xvfb on Linux, with GTK 4.14: `apt-get install libgtk-4-1
+fonts-noto-cjk`; this container has Xvfb) and prints the socket. What it
+gives that `ui.Tester` does not: the real window's fonts and dialogs, and
+the dev build's own checks on its standard error.
+
+- The views are made anew at each redraw, so a ref (`@e7`) is stale at
+  the next snapshot: act by `key=` (`key="ink:下一步"`, `key=vault-pass`)
+  or on the refs a `--settle` diff has just given.
+- `press` (a screen reader's press) did nothing on a settings tab, a Box
+  with `OnClick`; `click` (the pointer) chose it. Elements a screen reader
+  cannot press are worth a look, part by part.
+- Its first run said, on its standard error, "reads a signal outside any
+  binding" of six reads: four were `c.Theme()` left in views at beta.5
+  (`canvasArea`, `nodeView`, `inkButton`, `button`), made `themeNow(c)`;
+  `winSize` and the canvas's `c.Modifiers()` are read so on purpose, the
+  region being made anew as they change. `go tool mygo vet` had not
+  seen the four.

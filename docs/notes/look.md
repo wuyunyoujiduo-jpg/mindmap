@@ -205,3 +205,13 @@ says what it will do with the words asks; with no AI the AI's card says
 where its key is set and cannot be chosen. One key at the foot does the way
 chosen. Cards side by side have `Basis(0)`; one under another on a phone
 must not, or they are none tall.
+
+密钥箱 (0.117.9, draft https://claude.ai/artifact/GDAZvEiZ89UdRXrLP8aJzq):
+each of its windows has one head (`vaultHead`): the lock (`iconLock`) on
+the accent's tint, the name, and where a password is set the two steps in
+the mono under it (01 设密码 — 02 记下恢复码, the step it is at in the
+accent); what it is for after. The fields under it; the foot under a
+hairline (`vaultFoot`): the way aside at its left (忘了密码？用恢复码, the
+checkbox 我已经存好了), the keys at its right. The code is one line of the
+mono in a hairline's box, 复制 at its end: at 16 with its spacing it ran to
+two lines in 400.

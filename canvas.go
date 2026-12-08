@@ -409,7 +409,7 @@ func (a *app) stepEnds(ev ui.InputEvent) {
 
 func (a *app) canvasArea() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	cam := a.cam()
 	z := cam.Zoom
 	lk := lookOf(a.doc.Style)

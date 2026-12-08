@@ -858,7 +858,7 @@ func accentButton(text, tip string) ui.Element {
 // and deaf when not enabled.
 func inkButton(text string, enabled bool) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	b := ui.ButtonBase().Key("ink:"+text).Style(s.Height(keyHeight), s.Padding(0, 16), s.Radius(radiusPill), s.NoShrink(true)).Label(text).Disabled(!enabled)
 	jewel(b, t, enabled)
 	if enabled {
@@ -1234,8 +1234,8 @@ func field(title string, body func()) ui.Element {
 func button(text string) ui.Element {
 	c := ui.Current()
 	b := ui.Button(text).Style(s.Radius(radiusPill), s.Padding(0, 14), s.MinHeight(30))
-	keyFace(b, c.Theme(), false) // a key's face, as the app's own (0.114)
-	if narrowLayout {            // a finger's: 36 high, as the phone's other keys
+	keyFace(b, themeNow(c), false) // a key's face, as the app's own (0.114)
+	if narrowLayout {              // a finger's: 36 high, as the phone's other keys
 		b.Style(s.MinHeight(36))
 	}
 	return b

@@ -616,17 +616,16 @@ func (a *app) vaultView() {
 	k.shown = true
 	t := themeNow(c)
 	modal("vault", &k.open, func() {
-		ui.Column().Style(style.Gap(12), style.Width(modalRoom("vault", 400))).Children(func() {
-			title := func(s string) { modalHead(s, nil, nil) } // answered by its keys (取消)
-			says := func(s string) {
-				ui.Text(s).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.5))
-			}
+		ui.Column().Style(style.Width(modalRoom("vault", 400))).Children(func() {
 			pass := func(key string, v *string, hint string, focus bool) ui.Element {
 				in := textInput(v).Password(true).Placeholder(hint).OnSubmit(func() {
 					a.later(a.vaultSubmit)
 				}).Key(key).Label(hint).Style(style.Width(style.Fill))
 				if focus {
 					in.AutoFocus()
+					if k.wrong != "" { // the field that was wrong, told by its edge
+						in.Style(style.BorderColor(style.Palette.Danger))
+					}
 				}
 				return in
 			}
@@ -635,13 +634,17 @@ func (a *app) vaultView() {
 					ui.Text(k.wrong).Key("wrong").Style(style.FontSize(textSmall), style.TextColor(style.Palette.Danger))
 				}
 			}
+			// The fields, under the head: a step's own.
+			fields := func(fn func()) {
+				ui.Column().Style(style.Gap(8), style.Width(style.Fill), style.Margin(14, 0, 0)).Children(fn)
+			}
 			foot := func(act string, enabled bool, left func()) {
-				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Style(style.Margin(4, 0, 0)).Children(func() {
+				vaultFoot(t, func() {
 					if left != nil {
 						left()
 					}
 					ui.Spacer()
-					softButton("取消", "").OnClick(func() {
+					ghostButton("取消", "").OnClick(func() {
 						if !k.busy {
 							a.later(a.closeVaultAsk)
 						}
@@ -655,9 +658,11 @@ func (a *app) vaultView() {
 			}
 			switch k.mode {
 			case askUnlock:
-				title("输入二次密码")
-				pass("vault-old", &k.old, "二次密码", true)
-				wrong()
+				vaultHead(t, "输入二次密码", 0, "")
+				fields(func() {
+					pass("vault-old", &k.old, "二次密码", true)
+					wrong()
+				})
 				foot("解锁", k.old != "", func() {
 					ghostButton("忘了密码？用恢复码", "用恢复码设一个新密码").Style(style.Margin(0, 0, 0, -10)).OnClick(func() {
 						then := k.then
@@ -668,63 +673,108 @@ func (a *app) vaultView() {
 					})
 				})
 			case askSetup:
-				title("设置二次密码")
-				says("用来加密收集里的密钥。忘了只能用恢复码找回。")
-				pass("vault-pass", &k.pass, "二次密码，至少 8 位", true)
-				pass("vault-again", &k.again, "再输一遍", false)
-				wrong()
-				if (a.cfg.SyncRepo != "" || a.syncReady()) && a.secretCount() > 0 { // a WebDAV folder keeps what it was sent too (its objects)
-					ui.Row().Key("history").Style(style.Padding(8, 10), style.Radius(8), style.Background(style.Palette.Warning.Alpha(0.12))).Children(func() {
-						ui.Text("以前同步到 "+a.syncWhere()+" 的历史记录里还留着原文。重要的密钥建议换成新的。").Style(style.FontSize(textSmall), style.LineHeight(1.5), style.Grow(1), style.Basis(0))
-					})
-				}
+				vaultHead(t, "设置二次密码", 1, "加密收集里的密钥，看和复制时才要输。忘了只能用恢复码找回。")
+				fields(func() {
+					pass("vault-pass", &k.pass, "二次密码，至少 8 位", true)
+					pass("vault-again", &k.again, "再输一遍", false)
+					wrong()
+					if (a.cfg.SyncRepo != "" || a.syncReady()) && a.secretCount() > 0 { // a WebDAV folder keeps what it was sent too (its objects)
+						ui.Row().Key("history").Style(style.Padding(8, 10), style.Radius(8), style.Background(style.Palette.Warning.Alpha(0.12))).Children(func() {
+							ui.Text("以前同步到 "+a.syncWhere()+" 的历史记录里还留着原文。重要的密钥建议换成新的。").Style(style.FontSize(textSmall), style.LineHeight(1.5), style.Grow(1), style.Basis(0))
+						})
+					}
+				})
 				foot("下一步", k.pass != "" && k.again != "", nil)
 			case askChange:
-				title("修改二次密码")
-				if k.byCode {
-					textInput(&k.old).Placeholder("恢复码").OnSubmit(func() {
-						a.later(a.vaultSubmit)
-					}).Key("vault-code").Label("恢复码").Style(style.Font("monospace"), style.Width(style.Fill)).AutoFocus()
-				} else {
-					pass("vault-old", &k.old, "现在的密码", true)
-				}
-				swap := "忘了？改用恢复码"
-				if k.byCode {
-					swap = "改用现在的密码"
-				}
-				ghostButton(swap, "").Style(style.Margin(-6, 0, 0, -10), style.AlignSelf(style.Start)).OnClick(func() {
-					k.byCode, k.old, k.wrong = !k.byCode, "", ""
+				vaultHead(t, "修改二次密码", 1, "改了以后恢复码也换新的，旧的密码和恢复码都作废。")
+				fields(func() {
+					if k.byCode {
+						in := textInput(&k.old).Placeholder("恢复码").OnSubmit(func() {
+							a.later(a.vaultSubmit)
+						}).Key("vault-code").Label("恢复码").Style(style.Font("monospace"), style.Width(style.Fill)).AutoFocus()
+						if k.wrong != "" {
+							in.Style(style.BorderColor(style.Palette.Danger))
+						}
+					} else {
+						pass("vault-old", &k.old, "现在的密码", true)
+					}
+					swap := "忘了？改用恢复码"
+					if k.byCode {
+						swap = "改用现在的密码"
+					}
+					ghostButton(swap, "").Style(style.Margin(-4, 0, 2, -10), style.AlignSelf(style.Start)).OnClick(func() {
+						k.byCode, k.old, k.wrong = !k.byCode, "", ""
+					})
+					pass("vault-pass", &k.pass, "新密码，至少 8 位", false)
+					pass("vault-again", &k.again, "再输一遍", false)
+					wrong()
 				})
-				pass("vault-pass", &k.pass, "新密码，至少 8 位", false)
-				pass("vault-again", &k.again, "再输一遍", false)
-				wrong()
-				says("改了以后恢复码也换新的，旧的密码和恢复码都作废。")
 				foot("下一步", k.old != "" && k.pass != "" && k.again != "", nil)
 			case askCode:
-				title("记下恢复码")
-				says("忘了密码时用它重设。它只显示这一次：抄在纸上，或存到别的地方，不要存进收集。")
-				raise(ui.Column().Key("code").Style(style.Padding(14), style.Radius(radiusCard), style.Width(style.Fill), style.Align(style.Center)), t).Children(func() {
-					ui.Text(k.code).Style(style.Font("monospace"), style.FontSize(17), style.FontWeight(700), style.LetterSpacing(0.5)).Selectable()
-				})
-				ui.Checkbox(bind(&k.saved), "我已经存好了")
-				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Style(style.Margin(4, 0, 0)).Children(func() {
-					softButton("复制", "复制恢复码").OnClick(func() {
-						a.plat.CopyText(k.code)
-						a.copied, a.copiedUntil = k.code, a.now().Add(clipboardClear)
-						a.tell("已复制，60 秒后从剪贴板清掉")
+				vaultHead(t, "记下恢复码", 2, "忘了密码时用它重设。它只显示这一次：抄在纸上，或存到别的地方，不要存进收集。")
+				fields(func() {
+					// The code in a hairline's box, its copy at its end.
+					ui.Row().Key("code").Style(style.Gap(10), style.Align(style.Center), style.Width(style.Fill), style.Padding(12, 12, 12, 16),
+						style.Radius(10), style.BorderWidth(1), style.BorderColor(hairline(t))).Children(func() {
+						mono(ui.Text(k.code).Style(style.FontSize(15), style.FontWeight(700), style.LetterSpacing(0.2), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))).Selectable()
+						softButton("复制", "复制恢复码").OnClick(func() {
+							a.plat.CopyText(k.code)
+							a.copied, a.copiedUntil = k.code, a.now().Add(clipboardClear)
+							a.tell("已复制，60 秒后从剪贴板清掉")
+						})
 					})
-					ui.Spacer()
-					inkButton("完成", k.saved).OnClick(func() {
-						a.later(a.vaultSubmit)
+				})
+				vaultFoot(t, func() {
+					ui.Checkbox(bind(&k.saved), "我已经存好了").Style(style.Grow(1))
+					busyKey("完成", "", false, k.saved, true).OnClick(func() {
+						if k.saved {
+							a.later(a.vaultSubmit)
+						}
 					})
 				})
 			case askOff:
-				title("关闭加密？")
-				says(fmt.Sprintf("已加密的 %d 条会解开，照原样保存和同步。以后收进来的密钥也不再加密。", a.sealedCount()))
+				vaultHead(t, "关闭加密？", 0, fmt.Sprintf("已加密的 %d 条会解开，照原样保存和同步。以后收进来的密钥也不再加密。", a.sealedCount()))
 				foot("关闭加密", true, nil)
 			}
 		})
 	})
+}
+
+// vaultHead is the head of the vault's window, after its draft: the lock
+// on the accent's tint, the name, the step of two (1 the password, 2 its
+// code; 0 none) in figures under it, what it is for after.
+func vaultHead(t *ui.Theme, title string, step int, says string) {
+	ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+		ui.Box().Style(style.Width(36), style.Height(36), style.Radius(10), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center),
+			style.Background(t.Accent.Alpha(0.09))).Children(func() {
+			glyph(iconLock, 18, t.Accent)
+		})
+		ui.Column().Style(style.Gap(3), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+			ui.Text(title).Style(style.FontSize(textWindow), style.FontWeight(700))
+			if step > 0 {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					for i, name := range []string{"01 设密码", "02 记下恢复码"} {
+						if i > 0 {
+							mono(ui.Text("—").Style(style.FontSize(11), style.TextColor(faint(t))))
+						}
+						st := mono(ui.Text(name).Style(style.FontSize(11), style.LetterSpacing(0.4), style.TextColor(faint(t))))
+						if i+1 == step {
+							st.Style(style.TextColor(t.Accent), style.FontWeight(600))
+						}
+					}
+				})
+			}
+		})
+	})
+	if says != "" {
+		ui.Text(says).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.55), style.Margin(12, 0, 0))
+	}
+}
+
+// vaultFoot is the foot of the vault's window, under a hairline.
+func vaultFoot(t *ui.Theme, fn func()) {
+	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill), style.Margin(20, 0, 0), style.Padding(14, 0, 0),
+		style.BorderWidth(1, 0, 0, 0), style.BorderColor(hairline(t))).Children(fn)
 }
 
 // vaultSettings is the settings' page of the vault.

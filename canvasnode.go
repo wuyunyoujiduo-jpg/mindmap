@@ -17,7 +17,7 @@ import (
 // nodeView draws one node at its box.
 func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.Color) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	cam := a.cam()
 	z := cam.Zoom
 	p := a.parts(n)

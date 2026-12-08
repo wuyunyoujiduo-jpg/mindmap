@@ -64,6 +64,7 @@ const (
 	iconExpand   // 展开写: two arrows out to the corners
 	iconCollapse // 收起: two arrows in from them
 	iconMic      // speech written down (voice.go): a microphone on its stand
+	iconLock     // the vault (vault.go): a body and its shackle
 
 	iconNone icon = -1 // no icon: a GitHub page names itself GH
 )
@@ -278,6 +279,11 @@ func drawIcon(p *ui.Painter, r ui.Rect, s float32, ic icon, col style.Color) {
 		p.StrokePath(new(ui.Path).MoveTo(cx+h*0.25, cy+h*0.25).LineTo(cx+h*0.8, cy+h*0.8), w*1.1, col)
 	case iconBold, iconItalic, iconStrike, iconCode, iconHeading, iconBullets, iconTodo, iconQuote, iconExpand, iconCollapse:
 		drawWordIcon(p, cx, cy, h, w, ic, col)
+	case iconLock:
+		// The draft's 16: a body of 10 by 7 at 3,7, its shackle 2.5 round.
+		p.StrokePath(roundedRect(cx-h*0.62, cy-h*0.12, h*1.24, h*0.88, h*0.25), w, col)
+		p.StrokePath(new(ui.Path).MoveTo(cx-h*0.31, cy-h*0.12).LineTo(cx-h*0.31, cy-h*0.38).
+			CubeTo(cx-h*0.31, cy-h*0.8, cx+h*0.31, cy-h*0.8, cx+h*0.31, cy-h*0.38).LineTo(cx+h*0.31, cy-h*0.12), w, col)
 	case iconPencil:
 		body := new(ui.Path).MoveTo(cx-h*0.7, cy+h*0.7).LineTo(cx-h*0.6, cy+h*0.3).LineTo(cx+h*0.35, cy-h*0.65).
 			LineTo(cx+h*0.7, cy-h*0.3).LineTo(cx-h*0.25, cy+h*0.65).Close()
