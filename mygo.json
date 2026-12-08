@@ -1,0 +1,68 @@
+{
+  "name": "MyMind",
+  "identifier": "com.wuyunyoujiduo.mindmap",
+  "version": "0.117.4",
+  "out": "build",
+  "urlSchemes": [
+    "mymind"
+  ],
+  "fileAssociations": [
+    {
+      "ext": [
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+        "heic"
+      ],
+      "name": "图片",
+      "mimeType": "image/*",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "pdf"
+      ],
+      "name": "PDF",
+      "mimeType": "application/pdf",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "mp4",
+        "mov",
+        "m4v"
+      ],
+      "name": "视频",
+      "mimeType": "video/*",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "txt",
+        "md",
+        "markdown"
+      ],
+      "name": "文本",
+      "mimeType": "text/plain",
+      "role": "Viewer"
+    }
+  ],
+  "android": {
+    "adaptiveIcon": {
+      "foreground": "resources/android-foreground.png",
+      "background": "#5B5BD6"
+    },
+    "splash": "#F5F5F7",
+    "permissions": [
+      "REQUEST_INSTALL_PACKAGES",
+      "RECORD_AUDIO",
+      "READ_CALENDAR"
+    ]
+  },
+  "updates": {
+    "publicKey": "QiqxcF4IRxoXZeYeRcxscPP0HCto8pGMHvdFqvDtx/A=",
+    "url": "https://github.com/wuyunyoujiduo-jpg/mindmap-models/releases/download/desktop-latest"
+  }
+}
