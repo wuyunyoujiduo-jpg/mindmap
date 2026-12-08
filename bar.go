@@ -26,23 +26,24 @@ func (a *app) oneBar() {
 	ui.Row().Key("one-bar").Style(s.Grow(1), s.Basis(0), s.MinWidth(120), s.Height(36), s.Justify(s.Center)).Children(func() {
 		ui.Column().Key("bar").Style(s.Grow(1), s.MaxWidth(640), s.Height(36)).Children(func() {
 			if !a.barOpen && text == "" {
-				// One line: a click opens the card, and writes in it.
-				// A hairline round it, a plus in the accent, and the keys
-				// that reach it and the commands written at its end (0.114).
-				field := ui.Row().Key("closed").Style(s.Height(36), s.Padding(0, 10, 0, 12), s.Gap(10), s.Radius(radiusPill), s.Align(s.Center), s.Width(s.Fill), s.Background(cardColor(t)), s.BorderWidth(1), s.BorderColor(s.Palette.
-					Text.Alpha(0.13)), s.Cursor(s.CursorText)).Label("记一条随记或任务").Style(easeLook)
+				// One line: a click opens the card, and writes in it. A pale
+				// block with no outline, as a field at rest is (`captureBox`),
+				// a pencil and the words faint, and ⌘J in the faint mono: a
+				// hairline round it, a plus in the accent and two keycaps read
+				// as a box of controls, which the user found no invitation
+				// to write (0.118.3). ⌘K, the palette's, is not this bar's.
+				field := ui.Row().Key("closed").Style(s.Height(36), s.Padding(0, 12, 0, 14), s.Gap(10), s.Radius(radiusPill), s.Align(s.Center), s.Width(s.Fill), s.Background(blockFill(t)), s.Cursor(s.CursorText)).Label("记一条随记或任务").Style(easeLook)
 				hoverLook(field)
-				field.Style(s.Hover(s.BorderColor(s.Palette.Text.Alpha(0.24))))
+				field.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.075))))
 				field.OnClick(func() {
 					a.barOpen, a.writeRefocus = true, "home-line"
 				})
 				w, _ := winSize(c)
 				field.Children(func() {
-					glyph(iconPlus, 12, s.Palette.Accent)
+					glyph(iconPencil, 13, faint(t))
 					ui.Text("写随记、加任务，或者问 AI…").Style(s.FontSize(textBody), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
-					if w >= 1000 && !narrowLayout {
-						kbd(keyLabel("CmdOrCtrl+J"))
-						kbd(keyLabel("CmdOrCtrl+K"))
+					if w >= 1000 && !onPhone {
+						mono(ui.Text(keyLabel("CmdOrCtrl+J")).Key("kbd:"+keyLabel("CmdOrCtrl+J")).Style(s.FontSize(11), s.TextColor(faint(t)), s.NoWrap(true)).PassThrough(true))
 					}
 				})
 				return

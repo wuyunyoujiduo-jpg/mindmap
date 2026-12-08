@@ -84,7 +84,11 @@ Code: `design.go`, `icons.go`, `view.go`, `side.go`, `bar.go`, `write.go`; `DESI
   mono, no rules between them, the ink2 when pointed at; at the right
   what the words are kept as (`kindChip`: a thought in the muted words,
   a task or a link in the accent on its tint) by a small send key, pale
-  till there are words, then the accent. A tag on it says what the words are kept as, a thought
+  till there are words, then the accent. Closed, it is a pale block with
+  no outline (`blockFill`, darker under the pointer), a faint pencil, the
+  words muted and ⌘J in the faint mono at its end; a hairline round it, a
+  plus in the accent and two keycaps (⌘K the palette's) read as a box of
+  controls. A tag on it says what the words are kept as, a thought
   or a task, and a click changes it (`barTask`: on 今天 a plain line is
   a task). It keeps a thought, a task
   (and how it repeats), a link; shows what there is already as it is
