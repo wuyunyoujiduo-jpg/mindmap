@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -928,37 +929,55 @@ var shortcuts = []struct {
 	}},
 }
 
-// cheatSheet shows every shortcut.
+// cheatSheet shows every shortcut, in three columns of groups, each line
+// what it does with its keys at the end, and a field over them that keeps
+// the lines whose words or keys have what is typed in it (0.118's draft).
 func (a *app) cheatSheet() {
 	c := ui.Current()
+	t := themeNow(c)
 	modal("cheats", &a.cheatsOpen, func() {
-		// As wide as whole columns of 300 fill, at most four: a wrapped row
-		// asked for the window's width, and left a quarter of it empty.
-		room := modalRoom("cheats", 4*300+3*28)
-		cols := max(1, min(4, int((room+28)/(300+28))))
-		width := float32(cols)*300 + float32(cols-1)*28
+		const colW, gap = 320, 36
+		room := modalRoom("cheats", 3*colW+2*gap)
+		cols := max(1, min(3, int((room+gap)/(colW+gap))))
+		width := float32(cols)*colW + float32(cols-1)*gap
 		_, h := winSize(c)
-		colAt := []style.Attr{style.Gap(14), style.Width(width)}
-		listAt := []style.Attr{style.MaxHeight(max(h-200, 240)), style.Width(style.Fill)}
+		colAt := []style.Attr{style.Width(width)}
+		listAt := []style.Attr{style.MaxHeight(max(h-220, 240)), style.Width(style.Fill)}
 		if narrowLayout { // a page: the page's width, its height the rest of it
-			width = room
-			colAt = []style.Attr{style.Gap(14), style.Width(width), style.Grow(1), style.Basis(0), style.MinHeight(0)}
+			cols, width = 1, room
+			colAt = []style.Attr{style.Width(width), style.Grow(1), style.Basis(0), style.MinHeight(0)}
 			listAt = []style.Attr{style.Grow(1), style.Basis(0), style.MinHeight(0), style.Width(style.Fill)}
 		}
+		groups, n := cheatGroups(a.cheatsFind)
+		all := 0
+		for _, g := range shortcuts {
+			all += len(g.keys)
+		}
 		ui.Column().Style(colAt...).Children(func() {
-			modalHead("快捷键", &a.cheatsOpen, nil)
+			ui.Row().Style(style.Align(style.Center), style.Gap(10), style.Width(style.Fill), style.Padding(0, 0, 14), style.BorderWidth(0, 0, 1, 0), style.BorderColor(hairline(t))).Children(func() {
+				ui.Text("快捷键").Style(style.FontSize(textWindow), style.FontWeight(700))
+				mono(ui.Text(fmt.Sprintf("%d 个", all)).Style(style.FontSize(12), style.TextColor(faint(t))))
+				ui.Spacer()
+				if !narrowLayout {
+					searchBox("cheat-find", &a.cheatsFind, "找一个快捷键，如 导出", "找快捷键", "", 240)
+				}
+				modalClose(&a.cheatsOpen)
+			})
+			if narrowLayout {
+				ui.Box().Style(style.Padding(12, 0, 0), style.Width(style.Fill)).Children(func() {
+					searchBox("cheat-find", &a.cheatsFind, "找一个快捷键", "找快捷键", "", room)
+				})
+			}
 			scrollView().Key("cheat-list").Style(listAt...).Children(func() {
-				ui.Row().Style(style.Gap(28), style.Wrap(true), style.Align(style.Start), style.Width(style.Fill)).Children(func() {
-					for _, g := range shortcuts {
-						ui.Column().Key(g.group).Style(style.Gap(6), style.Width(min(300, width))).Children(func() {
-							ui.Text(g.group).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted))
-							for _, k := range g.keys {
-								ui.Row().Key(k[0]).Style(style.Gap(10)).Children(func() {
-									ui.Box().Style(style.Padding(1, 6), style.Radius(4), style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.NoShrink(true)).Children(func() {
-										ui.Text(k[0]).Style(style.FontSize(12), style.NoWrap(true))
-									})
-									ui.Text(k[1]).Style(style.FontSize(13), style.Grow(1))
-								})
+				if n == 0 {
+					ui.Text("没有这样的快捷键").Style(style.FontSize(13), style.TextColor(faint(t)), style.Padding(18, 0))
+					return
+				}
+				ui.Row().Style(style.Gap(gap), style.Align(style.Start), style.Width(style.Fill), style.Padding(16, 0, 4)).Children(func() {
+					for ci, col := range cheatColumns(groups, cols) {
+						ui.Column().Key(fmt.Sprint("col", ci)).Style(style.Gap(18), style.Width(width/float32(cols)-gap*float32(cols-1)/float32(cols)), style.MinWidth(0)).Children(func() {
+							for _, g := range col {
+								cheatGroup(t, g)
 							}
 						})
 					}
@@ -966,4 +985,91 @@ func (a *app) cheatSheet() {
 			})
 		})
 	})
+}
+
+// cheatGroupOf is a group of the cheat sheet as shown: its lines that the
+// field keeps.
+type cheatGroupOf struct {
+	group string
+	keys  [][2]string
+}
+
+// cheatGroups are the groups whose lines have find in their words or keys,
+// or all of a group whose name has it, with how many lines are kept.
+func cheatGroups(find string) ([]cheatGroupOf, int) {
+	find = strings.ToLower(strings.TrimSpace(find))
+	var out []cheatGroupOf
+	n := 0
+	for _, g := range shortcuts {
+		keys := g.keys
+		if find != "" && !strings.Contains(strings.ToLower(g.group), find) {
+			keys = nil
+			for _, k := range g.keys {
+				if strings.Contains(strings.ToLower(k[0]), find) || strings.Contains(strings.ToLower(k[1]), find) {
+					keys = append(keys, k)
+				}
+			}
+		}
+		if len(keys) > 0 {
+			out = append(out, cheatGroupOf{g.group, keys})
+			n += len(keys)
+		}
+	}
+	return out, n
+}
+
+// cheatColumns lays the groups in cols columns, in order, each to the one
+// with the fewest lines so far, so that no column runs long while another
+// is short (a wrapped row left a hole under its short groups).
+func cheatColumns(groups []cheatGroupOf, cols int) [][]cheatGroupOf {
+	out := make([][]cheatGroupOf, cols)
+	lines := make([]int, cols)
+	for _, g := range groups {
+		at := 0
+		for i := range lines {
+			if lines[i] < lines[at] {
+				at = i
+			}
+		}
+		out[at] = append(out[at], g)
+		lines[at] += len(g.keys) + 2
+	}
+	return out
+}
+
+// cheatGroup is a group's name with how many lines, and its lines, each
+// what it does on the left and its keys at the right, a hairline over it.
+func cheatGroup(t *ui.Theme, g cheatGroupOf) {
+	ui.Column().Key(g.group).Style(style.Width(style.Fill)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Baseline), style.Padding(0, 0, 6)).Children(func() {
+			partName(g.group)
+			mono(ui.Text(fmt.Sprint(len(g.keys))).Style(style.FontSize(11), style.TextColor(faint(t))))
+		})
+		for _, k := range g.keys {
+			ui.Row().Key(k[0]+k[1]).Style(style.Gap(12), style.Align(style.Start), style.Padding(5, 0), style.Width(style.Fill), style.BorderWidth(1, 0, 0, 0), style.BorderColor(hairline(t))).Children(func() {
+				ui.Text(k[1]).Style(style.FontSize(13), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))
+				ui.Row().Style(style.Gap(4), style.Wrap(true), style.Justify(style.End), style.MaxWidth(150), style.NoShrink(true)).Children(func() {
+					for _, part := range cheatParts(k[0]) {
+						if utf8.RuneCountInString(part) > 8 { // a gesture, told in words
+							ui.Text(part).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.TextAlign(style.End))
+							continue
+						}
+						ui.Box().Style(style.Padding(1, 6), style.Radius(4), style.BorderWidth(1), style.BorderColor(hairline(t)), style.Background(cardColor(t))).Children(func() {
+							mono(ui.Text(part).Style(style.FontSize(11.5), style.TextColor(ink2(t)), style.NoWrap(true)))
+						})
+					}
+				})
+			})
+		}
+	})
+}
+
+// cheatParts are a line's keys, one cap each: "⌘Z / ⌘⇧Z" is two, as is
+// "⇧ 或 ⌘ + 点击".
+func cheatParts(keys string) []string {
+	var out []string
+	for _, a := range strings.Split(keys, " / ") {
+		out = append(out, strings.Split(a, " 或 ")...)
+	}
+	return out
 }

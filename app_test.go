@@ -2237,6 +2237,18 @@ func TestPaletteAndSearch(t *testing.T) {
 		t.Fatal("no cheat sheet")
 	}
 	snapshot(t, tt, "cheats")
+	// Its field keeps the lines that have what is typed, and says when none.
+	a.cheatsFind = "导出"
+	tt.Frame()
+	if !tt.HasText("导出为图片") || tt.HasText("聚焦所选分支") {
+		t.Fatal("the cheat sheet's field kept the wrong lines")
+	}
+	a.cheatsFind = "没有的词"
+	tt.Frame()
+	if !tt.HasText("没有这样的快捷键") {
+		t.Fatal("the cheat sheet does not say it found none")
+	}
+	a.cheatsFind = ""
 }
 
 func TestNotePreview(t *testing.T) {

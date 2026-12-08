@@ -244,3 +244,14 @@ tiles (3 a row, 2 on a phone) that say what each does, the days 明天 and
 下周一 give in the mono; 先留着 is one of them. The foot (`wrapFoot`) keeps
 the tally at its left. At the end the four counts are a `figureStrip`. A
 phone reaches it from 搜索全部: `TestPhoneAudit` has it.
+
+快捷键 (0.118, draft https://claude.ai/artifact/S6k2b1fi42y9WjNNrzXasX): the
+head has the count of keys in the faint mono and a field (`searchBox`,
+under the head on a phone) that keeps the lines whose words, keys or group
+have what is typed, "没有这样的快捷键" when none (`cheatGroups`). The
+groups are laid in three columns, each to the shortest so far
+(`cheatColumns`: a wrapped row had left holes under short groups); a group
+is its `partName` and count, then lines with a hairline over each, what it
+does at the left and its keys at the right, one mono cap each
+(`cheatParts` splits " / " and " 或 "); a gesture longer than eight
+characters is told in muted words, not in a cap.

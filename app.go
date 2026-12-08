@@ -252,6 +252,7 @@ type app struct {
 	paletteIndex int
 	paletteShown int // the line last scrolled into view
 	cheatsOpen   bool
+	cheatsFind   string // what the cheat sheet's field keeps
 	// The window of past versions.
 	historyOpen    bool
 	mcpOpen        bool // the window on connecting AI agents
