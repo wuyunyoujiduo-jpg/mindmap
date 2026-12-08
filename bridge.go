@@ -3,6 +3,7 @@ package main
 import (
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -203,19 +204,114 @@ func bridged(view func()) func() {
 				redraw.Get()
 				c.Size().Get() // and as the window is resized
 				c.Theme()      // and as it turns light or dark (themeNow)
-				clear(siteCount)
-				siteWin = win
-				building = true
-				defer func() { building = false }()
 				// Made as redraw alone asks: a signal the view reads as it is
 				// made, and sets (a field's words, a live pan), would make it
 				// anew again and again. What follows a signal between builds
 				// says so in a function of its own (a style's, Pose).
-				ui.Untrack(func() struct{} { view(); return struct{}{} })
+				inRegion(win, view)
 			})
 		})
 	}
 }
+
+// bridgedApp is the app's window, made as MyGo 1.0 asks (0.119): its
+// frame once, and in it regions (region), each made anew only as what it
+// shows changes. What was done at each build before (tick, the window's
+// size and theme) is done as the app's state may have changed (pre),
+// before any region looks at it: a Watch at the window's depth runs
+// before those in it.
+func bridgedApp(a *app) func() {
+	return func() {
+		c := ui.Current()
+		redrawCtx.Store(c)
+		windowsMu.Lock()
+		windowsLive[c] = true
+		windowsMu.Unlock()
+		ui.OnCleanup(func() {
+			windowsMu.Lock()
+			delete(windowsLive, c)
+			windowsMu.Unlock()
+			redrawCtx.CompareAndSwap(c, nil)
+		})
+		windows++
+		win := strconv.Itoa(windows)
+		a.pre(c)
+		ui.Watch(func() int { return redraw.Get() }, func(int, int) { a.pre(c) })
+		observed(ui.Box().Style(fillBox)).Children(func() {
+			ui.DynamicOn(func() shellKey {
+				redraw.Get()
+				size := c.Size().Get()
+				return shellKey{size.Width, size.Height, c.Theme(), ui.Untrack(a.frameKey)}
+			}, func(shellKey) {
+				inRegion(win, func() { a.view() })
+				a.afterBuild()
+			})
+		})
+	}
+}
+
+// shellKey is what makes the window's frame anew: its size, its theme,
+// and what the app's frame is (frameKey).
+type shellKey struct {
+	w, h  float32
+	theme *ui.Theme
+	frame any
+}
+
+// regionWin is the window whose views are being made, for the regions in
+// it to name their sites by.
+var regionWin string
+
+// inRegion makes view as the views of the part name, its sites counted
+// from the start (siteID).
+func inRegion(name string, view func()) {
+	was, wasBuilding, wasWin := siteWin, building, regionWin
+	siteWin, building = name, true
+	if !strings.Contains(name, "/") {
+		regionWin = name
+	}
+	siteCount[name] = map[uintptr]int{}
+	defer func() { siteWin, building, regionWin = was, wasBuilding, wasWin }()
+	ui.Untrack(func() struct{} { view(); return struct{}{} })
+}
+
+// rowSites makes a row of a list that MyGo builds as it comes into view,
+// after the region that made the list is done: its sites are counted
+// under the row's own key, the same whichever rows were built before it.
+// base is siteWin as the list was made (listSites); what it returns puts
+// back what was: defer rowSites(base, key)().
+func rowSites(base, key string) func() {
+	was, wasBuilding := siteWin, building
+	siteWin, building = base+"/row:"+key, true
+	siteCount[siteWin] = map[uintptr]int{}
+	return func() { siteWin, building = was, wasBuilding }
+}
+
+// listSites is the siteWin under which a list's rows are counted.
+func listSites() string { return siteWin }
+
+// region makes view in a part of the window that is made anew only as
+// what key returns changes, MyGo 1.0's DynamicOn: key runs at each change
+// of the app's state, and is to be cheap. A nil key makes it anew at each
+// (the bridge's way, for a part not yet given one).
+func region(name string, key func() any, view func()) {
+	win := regionWin
+	ui.DynamicOn(func() any {
+		n := redraw.Get()
+		if key == nil {
+			return n
+		}
+		return ui.Untrack(key)
+	}, func(any) {
+		inRegion(win+"/"+name, view)
+		if after := afterBuilds[win]; after != nil {
+			after()
+		}
+	})
+}
+
+// afterBuilds are what follows a region made, by its window (afterBuild).
+var afterBuilds = map[string]func(){}
 
 // themeNow is the window's theme for the views being made: read once on
 // purpose, the region being made anew as it changes (bridged), as mygo vet
@@ -260,10 +356,10 @@ func observed(el ui.Element) ui.Element {
 }
 
 // siteCount counts the calls of each place in the code as a view is made,
-// and siteWin is its window's: what a place makes keeps its id (siteID)
-// from one making to the next.
+// by its window's or its region's name, siteWin: what a place makes keeps
+// its id (siteID) from one making to the next.
 var (
-	siteCount = map[uintptr]int{}
+	siteCount = map[string]map[uintptr]int{}
 	siteWin   string
 )
 
@@ -272,8 +368,13 @@ var (
 // called before as the view was made.
 func siteID() string {
 	pc, _, _, _ := runtime.Caller(2)
-	n := siteCount[pc]
-	siteCount[pc] = n + 1
+	counts := siteCount[siteWin]
+	if counts == nil {
+		counts = map[uintptr]int{}
+		siteCount[siteWin] = counts
+	}
+	n := counts[pc]
+	counts[pc] = n + 1
 	return siteWin + ":" + strconv.FormatUint(uint64(pc), 36) + "#" + strconv.Itoa(n)
 }
 
@@ -703,7 +804,7 @@ func boxOf(name string) ui.Rect { return boxes[name] }
 // and an old test's app would last with it.
 func resetBridge() {
 	for _, m := range []func(){
-		func() { clear(siteCount) }, func() { clear(scrolls) }, func() { clear(fields) },
+		func() { clear(siteCount) }, func() { clear(afterBuilds) }, func() { clear(scrolls) }, func() { clear(fields) },
 		func() { clear(hoverIn) }, func() { clear(binds) }, func() { clear(boxes) },
 		func() { clear(focusIn) }, func() { clear(stableText) }, func() { clear(picks) },
 		func() { clear(themesSet) }, func() { clear(chains) }, func() { clear(scrollPends) }, func() { clear(windowFlags) }, func() { clear(menusOpen) }, func() { clear(focusHad) },

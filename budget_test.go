@@ -1,0 +1,117 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
+)
+
+// The work of each common action, counted (0.119, MyGo 1.0's way: "the
+// cost of a frame follows what changed, not how many elements are in the
+// window", docs/ui/performance.md). Before 0.119 every input made the
+// whole window anew through the bridge: one typed letter made 283
+// elements and reused none. budget is the most an action may make and
+// shape; MINDMAP_BUDGET=1 prints the table.
+
+type cost struct {
+	rebuilds, made, shaped, painted, reused int
+}
+
+func (c cost) String() string {
+	return fmt.Sprintf("rebuilds %d  made %4d  shaped %4d  painted %4d  reused %4d", c.rebuilds, c.made, c.shaped, c.painted, c.reused)
+}
+
+// costOf counts what do makes the window do.
+func costOf(tt *tester, do func()) cost {
+	before, r0 := tt.Stats(), redraw.Peek()
+	do()
+	after := tt.Stats()
+	return cost{redraw.Peek() - r0, after.Made - before.Made, after.Shaped - before.Shaped, after.Painted - before.Painted, after.Reused - before.Reused}
+}
+
+// budgetMap is a map of some 200 topics, open on the canvas.
+func budgetMap(t *testing.T) (*app, *tester) {
+	t.Helper()
+	a, tt := newTestApp(t)
+	f := model.NewFile("预算")
+	root := f.Sheets[0].Root
+	for b := range 10 {
+		branch := model.NewNode(fmt.Sprintf("分支 %d", b))
+		for k := range 18 {
+			n := model.NewNode(fmt.Sprintf("主题 %d-%d 写几个字", b, k))
+			if k == 0 {
+				n.Note = "一段备注"
+			}
+			branch.Children = append(branch.Children, n)
+		}
+		root.Children = append(root.Children, branch)
+	}
+	path := a.dir + "/预算.mindmap.json"
+	if err := f.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	a.refreshFiles()
+	if err := a.open(path); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		tt.Frame()
+	}
+	return a, tt
+}
+
+func TestActionBudgets(t *testing.T) {
+	a, tt := budgetMap(t)
+	type action struct {
+		name string
+		do   func()
+		max  cost // made and shaped at most; zero: not yet held to one
+	}
+	topic := func(title string) ui.Point {
+		el, ok := tt.Find(title)
+		if !ok {
+			t.Fatalf("no %q", title)
+		}
+		return ui.Point{X: el.X + el.W/2, Y: el.Y + el.H/2}
+	}
+	actions := []action{
+		{"nothing changed (touch)", func() { touch(); tt.Frame() }, cost{}},
+		{"pointer onto a topic", func() { tt.MoveTo(topic("主题 2-3 写几个字")) }, cost{}},
+		{"click a topic", func() { tt.ClickAt(topic("主题 2-4 写几个字")) }, cost{}},
+		{"type a letter in its title", func() {
+			a.startEdit(a.selected)
+			tt.Frame()
+			tt.Type("x")
+		}, cost{}},
+		{"Escape", func() { tt.Key(0, ui.KeyEscape) }, cost{}},
+		{"open a note", func() {
+			a.file.Walk(func(n *model.Node) { // a topic with a note, by its mark (noteMark's click)
+				if n.Title == "主题 2-0 写几个字" {
+					a.noteEditing = n.ID
+				}
+			})
+			touch()
+			tt.Frame()
+		}, cost{}},
+		{"type a letter in the note", func() { tt.Type("y") }, cost{}},
+		{"close the note", func() { tt.Key(0, ui.KeyEscape) }, cost{}},
+		{"scroll the canvas", func() { tt.Scroll(ui.Point{X: 700, Y: 400}, 0, 40) }, cost{}},
+		{"go to 收集", func() { a.showLibrary(); touch(); tt.Frame() }, cost{}},
+		{"go to 项目", func() { a.showProjects(); touch(); tt.Frame() }, cost{}},
+	}
+	var out strings.Builder
+	for _, ac := range actions {
+		c := costOf(tt, ac.do)
+		fmt.Fprintf(&out, "%-28s %s\n", ac.name, c)
+		if ac.max != (cost{}) && (c.made > ac.max.made || c.shaped > ac.max.shaped) {
+			t.Errorf("%s: %s, at most made %d shaped %d", ac.name, c, ac.max.made, ac.max.shaped)
+		}
+	}
+	if os.Getenv("MINDMAP_BUDGET") != "" {
+		fmt.Print(out.String())
+	}
+}

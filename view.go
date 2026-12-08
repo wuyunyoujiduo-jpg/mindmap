@@ -11,10 +11,10 @@ import (
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
 
-// view builds the window: the files and tags on the left, the map or the
-// tasks in the middle, and the selected node's details on the right.
-func (a *app) view() {
-	c := ui.Current()
+// pre is what is done each time the app's state may have changed, before
+// any part of the window looks at it (bridgedApp): the clock's work, and
+// what the parts read of the window (its size, its theme, a phone's).
+func (a *app) pre(c *ui.Context) {
 	a.tick()
 	a.navTick()
 	a.frameN++
@@ -42,8 +42,7 @@ func (a *app) view() {
 	if onPhone { // the menus drawn in the app's look, not Android's gray list with its check boxes (the user's, 0.108.9)
 		c.SetMenuPresentation(ui.PopoverMenus)
 	}
-	t := quietThemes(c)
-	a.lastTheme = t
+	a.lastTheme = quietThemes(c)
 	a.winW, a.winH = winSize(c)
 	if a.second { // a map's own window: what is not of the map goes to the main window
 		a.secondKeep()
@@ -58,9 +57,43 @@ func (a *app) view() {
 			})
 		}
 	}
-	if a.presenting && a.doc != nil {
-		a.presentView()
+}
+
+// frame is what the window's frame is made of: the regions in it are made
+// anew by themselves (region), the frame only as this changes.
+type frame struct {
+	presenting, narrow, second bool
+	ground                     string
+}
+
+func (a *app) frameKey() any {
+	return frame{a.presenting && a.doc != nil, narrowLayout, a.second, groundKey}
+}
+
+// afterBuild is what follows a region made: what was asked while it was
+// made (later), and a video's pictures being taken, a step each time.
+func (a *app) afterBuild() {
+	if len(a.pending) > 0 {
 		a.runPending()
+		touch()
+	}
+	if len(a.grabs) > 0 {
+		a.stepGrab()
+		// Not while they are read: the reading's end draws again.
+		if len(a.grabs) > 0 && a.grabs[0].readAt.IsZero() {
+			touch()
+		}
+	}
+}
+
+// view builds the window's frame: the files and tags on the left, the map
+// or the tasks in the middle, and the selected node's details on the
+// right, each a region made anew by itself.
+func (a *app) view() {
+	afterBuilds[regionWin] = a.afterBuild
+	t := a.lastTheme
+	if a.presenting && a.doc != nil {
+		region("present", nil, a.presentView)
 		return
 	}
 	// Selected text shows in the accent color, strong enough on the
@@ -75,14 +108,16 @@ func (a *app) view() {
 		// white leaf everything else is on, cut into columns by thin lines:
 		// what of the place shows, the page, what is chosen.
 		ui.Column().Key("main").Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
-			switch {
-			case a.second:
-				a.secondBar()
-			case !narrowLayout:
-				a.topBar()
-			case a.libOpen && !a.phoneCovered(): // a place's page, under its row of keys; a map has its own bar
-				a.phoneTop()
-			}
+			region("bar", nil, func() {
+				switch {
+				case a.second:
+					a.secondBar()
+				case !narrowLayout:
+					a.topBar()
+				case a.libOpen && !a.phoneCovered(): // a place's page, under its row of keys; a map has its own bar
+					a.phoneTop()
+				}
+			})
 			page := leaf("leaf")
 			if narrowLayout {
 				page.Style(s.Radius(0))
@@ -91,67 +126,64 @@ func (a *app) view() {
 			}
 			page.Style(s.Grow(1)).Style(s.Basis(0)).Style(s.MinHeight(0)).Children(func() {
 				ui.Row().Key("columns").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
-					if a.sideShown() {
-						a.sideColumn()
-					}
-					a.pageView()
+					region("side", nil, func() {
+						if a.sideShown() {
+							a.sideColumn()
+						}
+					})
+					region("page", nil, a.pageView)
 				})
 			})
-			if narrowLayout && !a.presenting && a.libOpen && !a.phoneCovered() {
-				// At the foot on a phone: the bar to write in, and the places.
-				a.phoneBar()
-				if !a.barOpen { // the keyboard is under the bar while it is open
-					a.phoneTabs()
-				}
+			if narrowLayout {
+				region("phone-foot", nil, func() {
+					if !a.presenting && a.libOpen && !a.phoneCovered() {
+						// At the foot on a phone: the bar to write in, and the places.
+						a.phoneBar()
+						if !a.barOpen { // the keyboard is under the bar while it is open
+							a.phoneTabs()
+						}
+					}
+				})
 			}
 		})
-		if narrowLayout {
-			a.phoneDrawer()
-			a.phoneBack()
-		} else {
-			a.drawer = false
-		}
-		if a.aiOpen && !a.presenting {
-			a.aiFloat()
-		}
-		a.jobsView()
-		a.toasts()
-		toastLook()
-		if a.lightbox != "" && a.doc != nil {
-			a.lightboxView()
-		}
-		if a.videoBig != "" {
-			a.videoBigView()
-		}
-		a.deleteConfirm()
-		a.restoreConfirm()
-		a.paletteView()
-		a.cheatSheet()
-		a.historyView()
-		a.mcpView()
-		a.settingsView()
-		a.vaultView()
-		a.syncSwitchView()
-		a.fromTextView()
-		a.mergeView()
-		a.templatesView()
-		a.tourView()
-		a.shotAlertView()
-		a.apkUpdateView()
-		a.cardWindow()
-		a.wrapView()
+		region("over", nil, func() {
+			if narrowLayout {
+				a.phoneDrawer()
+				a.phoneBack()
+			} else {
+				a.drawer = false
+			}
+			if a.aiOpen && !a.presenting {
+				a.aiFloat()
+			}
+			a.jobsView()
+			a.toasts()
+			toastLook()
+			if a.lightbox != "" && a.doc != nil {
+				a.lightboxView()
+			}
+			if a.videoBig != "" {
+				a.videoBigView()
+			}
+			a.deleteConfirm()
+			a.restoreConfirm()
+			a.paletteView()
+			a.cheatSheet()
+			a.historyView()
+			a.mcpView()
+			a.settingsView()
+			a.vaultView()
+			a.syncSwitchView()
+			a.fromTextView()
+			a.mergeView()
+			a.templatesView()
+			a.tourView()
+			a.shotAlertView()
+			a.apkUpdateView()
+			a.cardWindow()
+			a.wrapView()
+		})
 	})
-	if len(a.pending) > 0 {
-		a.runPending()
-		touch()
-	}
-	if len(a.grabs) > 0 { // a video's pictures being taken: a step a frame
-		a.stepGrab()
-		// Not while they are read: the reading's end draws again.
-		if len(a.grabs) > 0 && a.grabs[0].readAt.IsZero() {
-			touch()
-		}
-	}
 }
 
 // pageView is the page beside the directory: a place's, or a map's.

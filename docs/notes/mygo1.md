@@ -235,3 +235,30 @@ the dev build's own checks on its standard error.
   `winSize` and the canvas's `c.Modifiers()` are read so on purpose, the
   region being made anew as they change. `go tool mygo vet` had not
   seen the four.
+
+## The rewrite to 1.0's way (0.119, under way)
+
+The user found the app slow since 1.0: a click on a topic, a letter in
+its note, remade the whole window (`budget_test.go`, MINDMAP_BUDGET=1:
+some 350 elements made for a click, 1050 for a letter of a title, none
+reused). The bridge remakes all on `redraw`; 1.0 means what changes to
+be remade alone. Asked "按规范 全部推倒重来" and "一个版本发布": the
+parts are moved one by one on `main`, tests green at each, and released
+as one version once the bridge is gone.
+
+- The window is a frame made once (`bridgedApp`): `a.pre` does what each
+  frame did before the views (ticks, the theme, the layout's width),
+  under a `ui.Watch` of `redraw`, ahead of the regions (a Watch made at
+  the window's level runs before what is nested in it). The frame is
+  made anew only as its size, theme or `frameKey` change.
+- Each part of it is a `region` (a `DynamicOn`): its key decides when it
+  is made anew. A nil key is `redraw` (the bridge's way), so a part is
+  given a real key when it is moved over, and `TestActionBudgets` shows
+  what that saved.
+- `siteID`s are counted per region (`siteCount[siteWin]`), each reset as
+  its region is made: a region not made anew keeps its ids. A list's
+  rows are built by MyGo after the region is done, as they come into
+  view: they count under their own key (`listSites`, `rowSites`), else
+  a card's id changed between the two presses of a double click
+  (`TestBoardShowsTasksOfEveryCanvas`).
+- `later` work runs after the region that asked for it (`afterBuilds`).

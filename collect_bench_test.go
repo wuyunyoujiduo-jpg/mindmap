@@ -28,7 +28,7 @@ func benchApp(b *testing.B) (*app, *tester) {
 	clock = func() time.Time { return testNow }
 	a := newApp(&fakePlatform{}, config{Dir: b.TempDir(), PanelOpen: true, LibraryManual: true})
 	a.noLocalModel, a.noMotion = true, true
-	return a, newTester(a.view, 1280, 800)
+	return a, newAppTester(a, 1280, 800)
 }
 
 // wordy is a text of about n characters that names a key and a token in

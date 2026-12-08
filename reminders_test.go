@@ -63,7 +63,7 @@ func TestRemindersOnce(t *testing.T) {
 	b := newApp(fp2, config{Dir: a.dir, PanelOpen: true})
 	b.noLocalModel, b.noMotion = true, true
 	b.now = a.now
-	tb := anotherTester(b.view, 1280, 800)
+	tb := anotherAppTester(b, 1280, 800)
 	tb.Frame()
 	tb.Frame()
 	if len(fp2.notes) != 0 {

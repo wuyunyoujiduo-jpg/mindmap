@@ -212,7 +212,7 @@ func TestPanelPutAway(t *testing.T) {
 	dir := t.TempDir()
 	a := newApp(&fakePlatform{}, config{Dir: dir})
 	a.now = func() time.Time { return testNow }
-	tt := newTester(a.view, 1280, 800)
+	tt := newAppTester(a, 1280, 800)
 	a.openDir(dir)
 	if len(a.files) > 0 {
 		_ = a.open(a.files[0].Path)

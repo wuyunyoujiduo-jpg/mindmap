@@ -83,7 +83,9 @@ func (a *app) outlineView() {
 	// for none, its words measured a few a line and its line too high
 	// (MyGo 1.0's List).
 	rowW := boxOf("outline-list").W
+	sites := listSites()
 	list := ui.List(ids, func(id string) string { return id }, func(id string, _ ui.ListRow) {
+		defer rowSites(sites, id)()
 		i := at[id]
 		// The lines are a column in the page's middle, as wide as reads
 		// well, each row its part of it.

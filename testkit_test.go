@@ -38,6 +38,21 @@ func newTester(view func(), w, h float32) *tester {
 	return t
 }
 
+// newAppTester is the tester of the app's window, made as the app makes
+// it (bridgedApp).
+func newAppTester(a *app, w, h float32) *tester {
+	resetBridge()
+	t := &tester{Tester: ui.NewTester(bridgedApp(a), w, h)}
+	t.settle()
+	return t
+}
+
+// anotherAppTester is the tester of another window of the app's, as
+// anotherTester.
+func anotherAppTester(a *app, w, h float32) *tester {
+	return &tester{Tester: ui.NewTester(bridgedApp(a), w, h)}
+}
+
 // anotherTester is a tester of another window of the same test: the
 // bridge's state is the app's, which both windows share.
 func anotherTester(view func(), w, h float32) *tester {

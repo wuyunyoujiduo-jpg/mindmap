@@ -574,7 +574,7 @@ func main() {
 			// at its left end (topBar).
 			TitleBarStyle: mygo.TitleBarHiddenInset,
 			Vibrancy:      mygo.VibrancySidebar,
-			Content:       ui.View(bridged(a.view)),
+			Content:       ui.View(bridgedApp(a)),
 		}
 		if onPhone {
 			// A phone's page, white or the dark's, under the surface until

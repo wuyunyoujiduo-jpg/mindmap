@@ -44,7 +44,7 @@ func TestMapWindow(t *testing.T) {
 		t.Fatalf("second %v, path %q", b.second, b.path)
 	}
 	b.noMotion = true
-	bt := anotherTester(b.view, 1100, 760)
+	bt := anotherAppTester(b, 1100, 760)
 	snapshot(t, bt, "map-window")
 
 	// Its settings are not written.

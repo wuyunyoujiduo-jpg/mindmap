@@ -143,7 +143,9 @@ func (a *app) boardColumns(tasks []model.TaskNode) {
 // boardList is a column's cards, a virtual list: only those in view are
 // built. Where it was scrolled is kept as the view is made anew.
 func (a *app) boardList(col []model.TaskNode, keyIssues bool) *ui.ListElement[model.TaskNode, string] {
+	sites := listSites()
 	list := ui.List(col, func(tn model.TaskNode) string { return tn.Node.ID }, func(tn model.TaskNode, r ui.ListRow) {
+		defer rowSites(sites, tn.Node.ID)()
 		ui.Box().Style(style.Padding(0, 0, 8)).Children(func() {
 			a.taskCard(tn, keyIssues && tn.Node.Task != nil)
 		})

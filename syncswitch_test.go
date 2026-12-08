@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/ghsync"
 	"golang.org/x/net/webdav"
 )
@@ -126,7 +127,6 @@ func TestSyncSwitch(t *testing.T) {
 // and in the settings, and is taken to the place it went to: a merge.
 func TestSyncMovedHere(t *testing.T) {
 	a, tt := newTestApp(t)
-	tt.Resize(1280, 1200) // the card over the settings: the move's key within the window on any font (CI's are taller)
 	a.cfg.SyncKind, a.cfg.SyncDAV, a.cfg.SyncDAVUser, a.cfg.SyncDAVPassword = syncDAV, "https://dav.example.com/MyMind", "u", "p"
 	var runs []ghsync.Config
 	a.syncRun = func(_ context.Context, _ string, cfg ghsync.Config, _ func(string)) (ghsync.Result, error) {
@@ -170,6 +170,11 @@ func TestSyncMovedHere(t *testing.T) {
 	}
 	a.syncDrafts[6], a.syncDrafts[7] = "LTAI5tTest", "secret"
 	tt.Frame()
+	// Below the fold where fonts are taller (CI's): scrolled to.
+	if r, ok := tt.Find("换过去…"); ok { // the settings' page to its end
+		tt.Scroll(ui.Point{X: r.X + r.W/2, Y: 500}, 0, 2000)
+		tt.Frame()
+	}
 	if err := tt.Click("换过去…"); err != nil {
 		t.Fatal(err)
 	}

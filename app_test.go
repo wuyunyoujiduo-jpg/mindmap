@@ -165,7 +165,7 @@ func newTestApp(t testing.TB) (*app, *tester) {
 	if a.doc == nil {
 		t.Fatal("no map opened")
 	}
-	tt := newTester(a.view, 1280, 800)
+	tt := newAppTester(a, 1280, 800)
 	return a, tt
 }
 

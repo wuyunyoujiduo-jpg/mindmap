@@ -84,7 +84,7 @@ func TestApkUpdate(t *testing.T) {
 	pkg := []byte("the package of 99.0.0")
 	a.installer = in
 	a.apkGet, _ = apkServer(t, "99.0.0", pkg, "")
-	tt := newTester(a.view, 390, 844)
+	tt := newAppTester(a, 390, 844)
 
 	a.apkCheck(true)
 	tt.Frame()

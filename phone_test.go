@@ -19,7 +19,7 @@ import (
 func TestPhoneLayout(t *testing.T) {
 	a, _ := newTestApp(t)
 	const w, h = 390, 844
-	tt := newTester(a.view, w, h)
+	tt := newAppTester(a, w, h)
 	tt.SetInsets(24, 0, 16, 0) // the system's bars
 	inside := func(label string) {
 		t.Helper()
@@ -174,7 +174,7 @@ func slicesIndexPlace(p int) int {
 // TestPhoneShot snapshots the phone's pages, for a look beside the draft.
 func TestPhoneShot(t *testing.T) {
 	a, _ := newTestApp(t)
-	tt := newTester(a.view, 390, 844)
+	tt := newAppTester(a, 390, 844)
 	tt.SetInsets(47, 0, 34, 0)
 	for _, text := range []string{"导图的工具条只在选中主题时出现", "周会改到周四下午三点", "#方法 先写结论再写过程，读的人先知道要什么"} {
 		if _, err := a.addClipText(text, "手动"); err != nil {

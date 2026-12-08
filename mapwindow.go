@@ -150,7 +150,7 @@ func (d *desktop) OpenMapWindow(path string) {
 		MinHeight:     480,
 		TitleBarStyle: mygo.TitleBarHiddenInset,
 		Vibrancy:      mygo.VibrancySidebar,
-		Content:       ui.View(bridged(b.view)),
+		Content:       ui.View(bridgedApp(b)),
 	})
 	plat.w = w
 	b.post = func(fn func()) { winUpdate(w, fn) }
