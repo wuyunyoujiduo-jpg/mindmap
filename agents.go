@@ -247,7 +247,7 @@ func (a *app) agentsView() {
 // agentRow is an entry: its kind, what it says, and when.
 func (a *app) agentRow(it agentItem, now time.Time) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	e := it.e
 	row := listCardRow("log:"+e.ID).Style(style.MinHeight(42), style.Align(style.Start), style.Cursor(style.CursorPointer)).Label(agentKind(e.Kind) + " " + e.Text)
 	row.OnClick(func() {

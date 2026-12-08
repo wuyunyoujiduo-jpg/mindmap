@@ -29,7 +29,7 @@ func (a *app) skillsSheet() {
 // stands, its SKILL.md and files, and what can be done with it.
 func (a *app) skillDetail(e *skills.Entry) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	r := a.skills.report
 	env := a.skills.env
 	if !a.barOpen && !a.skills.diffOn {
@@ -217,7 +217,7 @@ func (a *app) skillWarnings(e *skills.Entry) {
 // skill is, and the next thing to do with it.
 func (a *app) skillNotes(e *skills.Entry) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	env := a.skills.env
 	r := a.skills.report
 	note := func(key, text string, act func()) {
@@ -300,7 +300,7 @@ func (a *app) skillNotes(e *skills.Entry) {
 // has, which links it there or takes the link out.
 func (a *app) skillCopies(e *skills.Entry) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	env := a.skills.env
 	r := a.skills.report
 	ui.Column().Key("copies").Style(s.Gap(8), s.Width(s.Fill)).Style(s.Margin(10, 0, 0)).Children(func() {
@@ -368,7 +368,7 @@ func (a *app) skillCopies(e *skills.Entry) {
 // skillFile is a skill's SKILL.md, its secrets in dots, and its files.
 func (a *app) skillFile(e *skills.Entry) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Column().Key("file").Style(s.Gap(8), s.Width(s.Fill)).Style(s.Margin(14, 0, 0)).Children(func() {
 		raw := e.Raw // read in the scan: nothing reads a file in a frame
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
@@ -423,7 +423,7 @@ func (a *app) skillDiffView(e *skills.Entry, d *skillDiff) {
 		return
 	}
 	modal("skill-diff", &a.skills.diffOn, func() {
-		t := c.Theme()
+		t := themeNow(c)
 		w, _ := winSize(c)
 		ui.Column().Style(s.Gap(10), s.Width(min(640, w-80))).Children(func() {
 			modalHead(tl.Name+" 里的 "+e.Name+" 和 MyMind 的不一样", &a.skills.diffOn, nil)

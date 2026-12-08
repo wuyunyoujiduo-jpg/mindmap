@@ -205,7 +205,7 @@ func (a *app) setTagColor(tag, hex string) {
 // puts one on or takes it off. A field below makes a new one.
 func (a *app) tagPicker(n *model.Node) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Column().Style(style.Gap(8)).Children(func() {
 		ui.Row().Style(style.Wrap(true), style.Gap(6)).Children(func() {
 			for _, tag := range a.allTags() {

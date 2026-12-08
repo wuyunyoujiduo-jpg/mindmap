@@ -107,7 +107,7 @@ func (a *app) skillPlace(e *skills.Entry) {
 // thoughts name it, each going there, and the way to name it in one more.
 func (a *app) skillUses(e *skills.Entry) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	back := a.skillBacklinks(e.Name)
 	ui.Column().Key("uses").Style(s.Gap(8), s.Width(s.Fill)).Style(s.Margin(14, 0, 0)).Children(func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {

@@ -10,7 +10,7 @@ import (
 // words before anything is written), which come before its style in 1.0.
 func areaOf(value *string, set func(t *ui.TextAreaElement)) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	el := textAreaBase(value)
 	set(el)
 	in := el.Style(s.Padding(10, 12), s.Radius(radiusRow+2), s.Width(s.Fill), s.LineHeight(1.5), s.FontSize(textBody), s.Background(cardColor(t)), s.BorderWidth(1), s.BorderColor(s.Palette.Text.Alpha(0.13)))

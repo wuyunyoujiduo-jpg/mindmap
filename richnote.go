@@ -88,7 +88,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 	}).Key(place + "-rich").Style(s.Overflow(s.Clip)).Style(s.Height(noteHeight(d.doc.Text(), size)))
 	// In the app's look, as area: a pale shade, white with the accent's
 	// line and halo while written in.
-	th := c.Theme()
+	th := themeNow(c)
 	ed.Style(s.Radius(radiusRow + 2)).Style(easeLook)
 	fieldFace(ed, th)
 	ed.Style(s.FocusWithin(s.Background(cardColor(th)), s.BorderWidth(1.5), s.BorderColor(th.Accent)))

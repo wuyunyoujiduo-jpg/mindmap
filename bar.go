@@ -19,7 +19,7 @@ import (
 // tools (writeCard), floating forward of the page.
 func (a *app) oneBar() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	text := strings.TrimSpace(a.homeDraft)
 	// Its room is one line's in the top row, whatever it shows: open, the
 	// card lies over the page under it, so that nothing moves.
@@ -63,7 +63,7 @@ func (a *app) oneBar() {
 // there is already of what is written.
 func (a *app) barCard(text string) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	func() {
 		func() {
 			ask, asking := barQuestion(text)

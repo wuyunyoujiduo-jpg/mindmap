@@ -244,7 +244,7 @@ func (a *app) weekScrolls() *ui.ScrollState {
 // of the week shows it alone.
 func (a *app) weekHead(days []time.Time, now time.Time) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	_, offset := now.Zone()
 	zone := fmt.Sprintf("GMT%+03d", offset/3600)
 	if offset%3600 != 0 {
@@ -306,7 +306,7 @@ func dayGround(col ui.Element, t *ui.Theme, d, now time.Time) {
 // holiday in the accent.
 func lunarText(d time.Time, faded bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	word, feast := lunarLabel(d)
 	if word == "" {
 		return
@@ -327,7 +327,7 @@ func lunarText(d time.Time, faded bool) {
 // one there.
 func (a *app) weekAllDay(days []time.Time, allDay [][]weekTask) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	chipTight = a.daysTight(len(days), hourGutter)
 	defer func() { chipTight = false }()
 	ui.Row().Key("week-allday").Style(style.Width(style.Fill), style.NoShrink(true), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
@@ -423,7 +423,7 @@ func pickSpan(p hourPick) (from, to int) {
 // write a task there.
 func (a *app) weekDay(i int, d time.Time, timed []weekTask, now time.Time) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	col := ui.Box().Key(fmt.Sprint("hours:", i)).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(style.Fill), style.BorderColor(style.Palette.
 		Border.Alpha(0.55)), style.BorderWidth(0, 0, 0, 1))
 	isToday := sameDay(d, now)
@@ -544,7 +544,7 @@ func (a *app) hourDraftAt(d time.Time, p hourPick) {
 // from -1 while there is none.
 func (a *app) hourShade(key string, span func() (from, to int, label string)) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Box().Key("shade:"+key).Style(style.Position(style.Absolute),
 		style.Top(func() float32 { from, _, _ := span(); return float32(from*hourHeight)/60 + 1 }),
 		style.Height(func() float32 { from, to, _ := span(); return max(float32((to-from)*hourHeight)/60-2, 0) }),
@@ -591,7 +591,7 @@ func (a *app) hourDraftInput(dr *hourDraft) {
 // its title after ↻.
 func (a *app) weekBlock(w weekTask, d time.Time) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	it := w.it
 	to := float32(w.to)
 	if s := a.tasks.stretch; s != nil && s.key == it.key() && !w.ghost {

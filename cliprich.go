@@ -143,7 +143,7 @@ type wordsField struct {
 // drew the keys of the clip's secrets.
 func (a *app) clipWords(clip *library.Clip, w wordsField) (ui.Element, bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	text, write := a.fieldText(clip, w.field, w.stored)
 	if !write {
 		el := ui.Text(text).Key(w.key+"-dots").Style(style.FontSize(w.size), style.LineHeight(1.55))
@@ -550,7 +550,7 @@ func (a *app) caretOfferList(key string, d *clipDoc, at ui.Element) {
 // under a field), the one the arrows are on lit, a click taking one.
 func (a *app) offerList(key string, p *caretPick, at ui.Element, pl ui.Placement, take func(i int)) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.AttachTo(at, pl, func(panel ui.Element) {
 		list := lifted(ui.Column().Key(key+"-offers").
 			Style(style.Width(300)).Style(style.Padding(5)).Style(style.Gap(1)).Style(style.Radius(radiusPill)).Style(style.Background(cardColor(t))).KeepFocus(), t)
@@ -652,7 +652,7 @@ var (
 // lines; or, the link asked for, the field of its address.
 func (a *app) formatBar(key string, d *clipDoc, mark func()) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	f := d.doc.Formatting()
 	bar := lifted(ui.Row().Key(key).Style(style.Height(34), style.Padding(3), style.Gap(1), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))).KeepFocus(), t)
 	bar.Children(func() {
@@ -764,7 +764,7 @@ func wideKind(clip *library.Clip) bool {
 // formats at the foot with how long it is. 收起 goes back to the details.
 func (a *app) clipWide(clip *library.Clip) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	shut := func() { a.collect.wide = "" }
 	ui.Column().Key("clip-wide:"+clip.ID).Style(style.Grow(1), style.MinWidth(0)).Label("展开写").Children(func() {
 		ui.Row().Key("wide-head").Style(style.Height(48), style.Padding(0, 16), style.Gap(10), style.Align(style.Center), style.NoShrink(true)).Children(func() {

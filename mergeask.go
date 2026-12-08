@@ -246,7 +246,7 @@ func (a *app) mergeView() {
 // clashRow is one place both changed: what it is, and the two versions.
 func (a *app) clashRow(m *mergeAsk, i int) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	cl := m.clashes[i]
 	now := a.now()
 	ours, theirs := m.when.LocalAt, m.when.RemoteAt

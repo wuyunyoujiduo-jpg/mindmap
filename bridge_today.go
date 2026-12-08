@@ -97,7 +97,7 @@ func fieldFocused(v *string) bool {
 // areaFace gives a field of many lines area's look (design.go), for one
 // that sets its lines or words to show before it is styled, as 1.0 asks.
 func areaFace(in ui.Element) ui.Element {
-	t := ui.Current().Theme()
+	t := themeNow(ui.Current())
 	in.Style(style.Padding(10, 12), style.Radius(radiusRow+2), style.Width(style.Fill), style.LineHeight(1.5), style.FontSize(textBody), style.Background(cardColor(t)), style.BorderWidth(1), style.BorderColor(style.Palette.Text.Alpha(0.13)))
 	hoverLook(in)
 	return in.Style(style.Hover(style.BorderColor(style.Palette.Text.Alpha(0.24))), style.Focused(style.Background(cardColor(t)), style.BorderWidth(1.5), style.BorderColor(t.Accent)))

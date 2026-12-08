@@ -22,7 +22,7 @@ func (a *app) treeShown() bool { return a.sideShown() && a.place() == placeMaps 
 // the folder the maps are all kept in and how the sync goes.
 func (a *app) mapTree() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	side := ui.Column().Key("map-tree").Style(s.Width(sideWidthNow()), s.NoShrink(true), s.Height(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(0, 1, 0, 0))
 	side.Children(func() {
 		a.sideDrawn, a.sideItems = a.sideItems, nil // the keys go by the list drawn

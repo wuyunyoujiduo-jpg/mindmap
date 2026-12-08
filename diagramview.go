@@ -335,7 +335,7 @@ func (a *app) tellStep(f *diaFile, by int) {
 // thing said twice); and what draws it again or forgets it.
 func (a *app) diaHead(f *diaFile) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	title := f.Title
 	if n := a.file.Node(f.Node); n != nil {
 		title = n.Title
@@ -438,7 +438,7 @@ func (a *app) diaHead(f *diaFile) {
 // among the topic's, which was not seen.
 func (a *app) diaHome() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	n, _ := a.selectedNode()
 	sets := a.mapDias()
 	scrollView().Key("dia-home").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
@@ -493,7 +493,7 @@ func (a *app) diaHome() {
 // what did not get drawn when it was tried.
 func (a *app) diaStaleBar(f *diaFile) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	line := func(k, text, act string, do func()) {
 		ui.Row().Key(k).Style(style.Margin(0, 16, 8)).Style(style.Padding(8, 12), style.Gap(10), style.Radius(radiusPill), style.Align(style.Center), style.NoShrink(true), style.Background(blockFill(t))).Children(func() {
 			ui.Box().Style(style.Width(8), style.Height(8)).Style(style.Radius(4), style.Background(style.Palette.Warning), style.NoShrink(true))
@@ -536,7 +536,7 @@ func (a *app) diaStages(node string) {
 // asked back, its results are covered until a row is opened.
 func (a *app) diaTable(f *diaFile) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	tb := f.Table
 	lit := a.diaLight(f)
 	changed := a.diaChanges(f).changed
@@ -672,7 +672,7 @@ func (a *app) diaTable(f *diaFile) {
 // line on what it is, and in how many places the map speaks of it.
 func (a *app) diaObjects(f *diaFile) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	var kinds []string
 	for _, o := range f.Objects {
 		if k := cmpOr(o.Kind, "其他"); !slices.Contains(kinds, k) {
@@ -727,7 +727,7 @@ func (a *app) diaWays(f *diaFile) {
 		a.compareWays(f)
 		return
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	canTell := f.Flow != nil && len(f.Flow.Tell) > 0
 	canCase := len(f.Cases) > 0
 	canQuiz := len(quizRows(f.Table)) > 0

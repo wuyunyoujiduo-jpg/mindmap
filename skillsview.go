@@ -542,7 +542,7 @@ func (a *app) skillsSide() {
 				names[i] = tl.Name
 			}
 			more := sideRow("tools-more", name, "", false, func(bool) {
-				ui.Box().Style(style.Width(sideIconSize), style.Height(22)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).PassThrough(true).Children(func() { chevron(faint(c.Theme())) })
+				ui.Box().Style(style.Width(sideIconSize), style.Height(22)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).PassThrough(true).Children(func() { chevron(faint(themeNow(c))) })
 			}).Tooltip(strings.Join(names, "、"))
 			more.OnClick(func() {
 				a.skills.moreTools = !a.skills.moreTools

@@ -22,7 +22,7 @@ func (a *app) diaPanel() {
 	if f == nil {
 		return
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	changed := a.diaChanges(f).changed
 	head := func(over, title string) {
 		if over != "" {
@@ -245,7 +245,7 @@ func (a *app) diaGraphOf(f *diaFile) *diagram.Graph {
 // otherwise.
 func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	title := f.Title
 	n := a.file.Node(f.Node)
 	if n != nil {
@@ -357,7 +357,7 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 // it, and that it goes somewhere.
 func diaRow(k, name, sub string, on bool) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	row := ui.Row().Key(k).Style(style.MinHeight(42), style.Width(style.Fill), style.Padding(0, 4), style.Gap(10), style.Align(style.Center), style.Cursor(style.CursorPointer), style.BorderColor(hairline(t)), style.Background(style.Palette.
 		Text.Alpha(0)), style.BorderWidth(0, 0, 1, 0)).Label(name).
 		Style(rowMotion)
@@ -380,7 +380,7 @@ func diaRow(k, name, sub string, on bool) ui.Element {
 // says, its note; a click goes to it in the map.
 func (a *app) diaSourceRow(id string, changed bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	n := a.file.Node(id)
 	if n == nil {
 		ui.Row().Key("src:"+id).Style(style.Width(style.Fill), style.Padding(10, 4), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
@@ -425,7 +425,7 @@ func (a *app) diaSourceRow(id string, changed bool) {
 // place the map speaks of it, by canvas.
 func (a *app) diaObjectPanel(o diagram.Object, head func(over, title string), say func(string)) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	head(cmpOr(o.Kind, "名词"), o.Name)
 	say(o.What)
 	if len(o.Aliases) > 0 {
@@ -506,7 +506,7 @@ func (a *app) diaSection(n *model.Node) {
 	if f == nil && !busy && (a.diaErr == "" || a.diaErrFor != n.ID) {
 		return
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	sub := ""
 	if f != nil {
 		sub = whenLabel(f.Drawn, a.now()) + " 画的"

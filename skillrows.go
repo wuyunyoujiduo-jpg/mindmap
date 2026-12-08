@@ -14,7 +14,7 @@ import (
 // toolMark is a tool's two letters on a small tile in the ink.
 func toolMark(tl skills.Tool, size float32) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Box().Key("mark:"+tl.ID).Style(style.Width(size), style.Height(size)).Style(style.Radius(5), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(style.Palette.Text)).Children(func() {
 		ui.Text(tl.Mark()).Style(style.FontSize(size*0.46), style.FontWeight(700), style.TextColor(cardColor(t)), style.NoWrap(true))
 	})
@@ -29,7 +29,7 @@ type skillsGroup struct {
 // skillsTable is the list of the skills shown, by where they are.
 func (a *app) skillsTable(shown []*skills.Entry) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	r := a.skills.report
 	var groups []skillsGroup
 	add := func(name, word string, keep func(e *skills.Entry) bool) {
@@ -100,7 +100,7 @@ func (a *app) skillsTable(shown []*skills.Entry) {
 // in, how often it was used, how it stands.
 func (a *app) skillRow(e *skills.Entry, marksW float32, wide bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	r := a.skills.report
 	on := a.skills.sel == e.Key
 	row := listCardRow("skill:" + e.Key).Style(style.Cursor(style.CursorPointer)).Label(e.Name)
@@ -158,7 +158,7 @@ func (a *app) skillRow(e *skills.Entry, marksW float32, wide bool) {
 // statePill is a state: a pale pill, a dot of its color.
 func statePill(text string, col style.Color) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Row().Key("state").Style(style.Height(22), style.Padding(0, 7), style.Gap(6), style.Radius(4), style.Align(style.Center), style.Shrink(1), style.MinWidth(0), style.BorderWidth(1), style.BorderColor(col.Alpha(0.35))).Children(func() {
 		ui.Box().Style(style.Width(6), style.Height(6)).Style(style.Radius(3), style.Background(col), style.NoShrink(true))
 		ui.Text(text).Style(style.FontSize(textCaption), style.TextColor(ink2(t)), style.SingleLine(true))
@@ -170,7 +170,7 @@ func statePill(text string, col style.Color) {
 // of its own where a link was.
 func (a *app) skillMark(e *skills.Entry, tl skills.Tool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	cp := e.Copies[tl.ID]
 	tip := tl.Name + "：没有"
 	switch {

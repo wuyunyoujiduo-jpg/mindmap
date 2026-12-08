@@ -97,7 +97,7 @@ func (a *app) dateField(key, label string, d *time.Time) bool {
 // are on; the keys at its head, Page Up and Page Down turn the months.
 func (a *app) monthPick(chosen time.Time, cursor *time.Time, pick func(time.Time)) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	cur := *cursor
 	now := a.now()
 	month := time.Date(cur.Year(), cur.Month(), 1, 0, 0, 0, 0, cur.Location())
@@ -187,7 +187,7 @@ func (a *app) monthPick(chosen time.Time, cursor *time.Time, pick func(time.Time
 // notice names it. The day chosen is on the accent, today's figure in it.
 func (a *app) pickDay(d time.Time, in, chosen, atCursor, isToday bool) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	rest := restDay(d)
 	h, named := holidayOn(d)
 	says := fmt.Sprintf("%d月%d日 %s", d.Month(), d.Day(), weekdays[d.Weekday()])

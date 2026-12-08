@@ -194,7 +194,7 @@ func (a *app) pickedDelete(items []taskItem) {
 // how many, which, and what is done to all of them.
 func (a *app) pickedSheet(items []taskItem) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	if !a.barOpen && !c.FocusTakesText() {
 		ui.Shortcut(0, ui.KeyEscape, func() {
 			defer touch()

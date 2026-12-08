@@ -131,7 +131,7 @@ func (a *app) taskClips(n *model.Node) []*library.Clip {
 // section saying there is none with two keys under it (0.114.1).
 func (a *app) taskThoughts(it taskItem) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	clips := a.taskClips(it.node)
 	if len(clips) == 0 {
 		return

@@ -101,7 +101,7 @@ func (a *app) micKey() {
 	if a.listener == nil {
 		return
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	label, ink := "说一条随记", s.Palette.TextMuted
 	if a.voice.on {
 		label, ink = "停止听写", s.Palette.Accent

@@ -134,7 +134,7 @@ func (a *app) wrapView() {
 	if !a.wrap.open {
 		return
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	w := &a.wrap
 	open := windowFlag("wrap-up")
 	if !*open { // closed midway: what was done stays, said with its 撤销

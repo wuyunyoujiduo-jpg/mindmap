@@ -82,7 +82,7 @@ func kubaiIconOf(name string, size float32, on, quiet bool) ui.Element {
 	dim := float32(1)
 	if quiet {
 		rest = kubaiGray(name)
-		if c.Theme().Dark {
+		if themeNow(c).Dark {
 			dim = 0.6 // gray on the dark row is nearly white: held back
 		}
 	}

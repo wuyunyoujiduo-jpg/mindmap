@@ -58,7 +58,7 @@ func circled(n int) string {
 // of it does not; the drawing is a key away.
 func (a *app) diaSteps(f *diaFile) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	g := f.Flow
 	steps, _ := diaStepsOf(g)
 	lit := a.diaLight(f)
@@ -233,7 +233,7 @@ func (a *app) diaSteps(f *diaFile) {
 // drawing, but as wide as its words and no wider than a line.
 func (a *app) diaStepBox(n diagram.Node, lit *diaLit, opacity float32, stale bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	el := ui.Column().Key("box").Style(style.MinHeight(40), style.MinWidth(120), style.MaxWidth(360), style.Padding(8, 14), style.Gap(1), style.Radius(radiusPill), style.AlignSelf(style.Start), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.Opacity(opacity)).Label(n.Title)
 	hoverLook(el)
 	tint := float32(0.14)

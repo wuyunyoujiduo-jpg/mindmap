@@ -145,7 +145,7 @@ func (a *app) topBar() {
 // a pill under the one shown.
 func (a *app) placesTrack(now int) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	well(ui.Row().Key("places").Style(s.Padding(2), s.Gap(2), s.Radius(radiusPill), s.NoShrink(true)).Label("位置"), t).Children(func() {
 		part := func(p int, name, tip string, click func()) {
 			on := p == now
@@ -186,7 +186,7 @@ func (a *app) placesTrack(now int) {
 // how the sync goes, are at the page's foot.
 func (a *app) projectsView() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	// What each map has to do, and how much of it is done.
 	type count struct{ done, total int }
 	counts := map[string]count{}
@@ -632,7 +632,7 @@ const (
 // first, not the first stretched.
 func (a *app) projectsRail() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	now := a.now()
 	day := today(now)
 	type count struct{ done, total int }

@@ -17,7 +17,7 @@ import (
 func (a *app) aiPanel() {
 	c := ui.Current()
 	a.switchChat()
-	t := c.Theme()
+	t := themeNow(c)
 	ai := &a.ai
 	panel := ui.Column().Key("ai").Style(style.Width(style.Fill), style.Height(style.Fill))
 	panel.OnFileDrop(func(files []string) {

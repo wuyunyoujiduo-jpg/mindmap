@@ -38,7 +38,7 @@ func (a *app) structureRoom(room float32) {
 // the structure alone, and in less yet only draws it.
 func (a *app) structurePicker(room float32) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	// A key as the others of the bar: the structure drawn small, its name,
 	// and the chevron of what opens.
 	btn := key(ui.Row().Key("structure").Style(style.Height(30), style.Padding(0, 10, 0, 9), style.Gap(7), style.Radius(radiusPill), style.Align(style.Center), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label("结构").Tooltip("换这个画布的结构（思维导图、逻辑图…）和配色"), t)

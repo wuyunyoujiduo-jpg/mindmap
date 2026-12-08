@@ -173,7 +173,7 @@ func (a *app) setScheme(id string) {
 // color scheme, font and branches.
 func (a *app) canvasPanel() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	st := a.doc.Style
 	l := lookOf(st)
 	section := func(title string) {

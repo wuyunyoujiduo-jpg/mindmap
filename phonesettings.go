@@ -23,7 +23,7 @@ var settingsIcons = map[string]string{"通用": "sliders", "资料整理": "spar
 // parts while a.settingsHome, else the part a.settingsTab.
 func (a *app) phoneSettings(tabs []string) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	if !a.settingsOpen {
 		ui.Box().Key("settings").Style(s.Width(0), s.Height(0))
 		return
@@ -115,7 +115,7 @@ func (a *app) settingsList(tabs []string) {
 		groups = append(groups, last)
 	}
 	for gi, g := range groups {
-		raise(ui.Column().Key(fmt.Sprint("parts", gi)).Style(s.Radius(radiusCard), s.Width(s.Fill)), c.Theme()).Children(func() {
+		raise(ui.Column().Key(fmt.Sprint("parts", gi)).Style(s.Radius(radiusCard), s.Width(s.Fill)), themeNow(c)).Children(func() {
 			for i, p := range g {
 				navRow(settingsIcons[p.name], p.name, p.says, i == len(g)-1).OnClick(func() {
 					p.tap()
@@ -129,7 +129,7 @@ func (a *app) settingsList(tabs []string) {
 // name, how it stands, and a chevron; the line under it starts at its name.
 func navRow(icon, name, says string, last bool) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	row := ui.Row().Key("nav:"+name).Style(s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer)).Label(name)
 	in := float32(14)
 	if icon == "" { // in a block of rows, which has its own sides (rowsField)

@@ -52,7 +52,7 @@ func (a *app) panel() {
 // canvas, the presentation.
 func (a *app) inspector() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	func() {
 		// The inspector's tabs sit in the title bar's band, which drags the
 		// window, with a hairline under them.

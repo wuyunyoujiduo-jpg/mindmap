@@ -66,7 +66,7 @@ var phonePlaces = []struct {
 // window's gray under a hairline, the place shown in the accent.
 func (a *app) phoneTabs() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	now := a.place()
 	ui.Row().Key("phone-tabs").Style(s.Height(56), s.NoShrink(true), s.Width(s.Fill), s.Align(s.Stretch), s.Background(ground(t)), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Style(s.Padding(2, 6, 2)).Label("位置").
 		Children(func() {
@@ -180,7 +180,7 @@ func sheetBack(close func()) { sheetBackTo("返回", close) }
 // sheetBackTo is sheetBack saying where it goes back to.
 func sheetBackTo(to string, close func()) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Row().Key("sheet-back").Style(s.Height(44), s.Padding(0, 8), s.NoShrink(true), s.Align(s.Center), s.BorderColor(hairline(t)), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 		b := ui.Row().Key("back").Style(s.Height(36), s.Padding(0, 10, 0, 4), s.Gap(2), s.Radius(radiusRow), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label(to)
 		b.OnClick(func() {
@@ -198,7 +198,7 @@ func sheetBackTo(to string, close func()) {
 // settings, and the settings, which a phone's top row has no room for.
 func (a *app) drawerFoot() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Column().Key("drawer-foot").Style(s.Padding(6, 10, 8)).Style(s.Gap(1), s.NoShrink(true), s.Width(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 		if a.syncReady() {
 			ink := s.Palette.TextMuted
@@ -309,7 +309,7 @@ func (a *app) phoneBar() {
 // and after at its ends.
 func (a *app) phoneWeek() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	now := today(a.now())
 	start := a.weekOf(a.tasks.day)
 	ui.Row().Key("phone-week").Style(s.Padding(2, 4, 8)).Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(0, 0, 1, 0)).Children(func() {
@@ -356,7 +356,7 @@ func (a *app) phoneWeek() {
 // drawer.
 func (a *app) phoneKinds() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	counts := a.kindCounts()
 	scrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.NoShrink(true), s.Width(s.Fill)).Key("phone-kinds").Children(func() {
 		ui.Row().Key("chips").Style(s.Gap(8)).Style(s.Padding(2, 0, 10)).Children(func() {
@@ -404,7 +404,7 @@ func (a *app) phoneKinds() {
 // zoom is the fingers'; the lenses and the rest are the desktop's.
 func (a *app) phoneCanvasFoot() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	if a.carry != "" { // a topic taken up: its ghost under the finger
 		if n, _ := a.doc.Find(a.carry); n != nil {
 			lifted(ui.Box().Key("carried").Style(s.Position(s.Absolute), s.Left(a.carryAt[0]-60), s.Top(a.carryAt[1]-44), s.Width(120), s.Height(36), s.Padding(0, 12), s.Radius(10), s.Align(s.Center), s.Justify(s.Center), s.Background(cardColor(t))).PassThrough(true).Label("拿起的主题"), t).Children(func() {
@@ -659,7 +659,7 @@ func phonePage(key string, open *bool, fn func()) ui.Element {
 	if !*open {
 		return ui.Box().Key(key).Style(s.Width(0), s.Height(0))
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	page := ui.Column().Key(key).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.ZIndex(40), s.Background(cardColor(t)))
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		*open = false

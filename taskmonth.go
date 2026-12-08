@@ -14,7 +14,7 @@ import (
 // tasks in it and how many more; a double click on a day shows it.
 func (a *app) monthView(items []taskItem) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	first := time.Date(a.tasks.day.Year(), a.tasks.day.Month(), 1, 0, 0, 0, 0, a.tasks.day.Location())
 	start := a.weekOf(first)
 	laid := a.monthLaid(items, start)
@@ -181,7 +181,7 @@ func byTime(items []taskItem, d time.Time) []taskItem {
 // month's small cells.
 func (a *app) taskChip(it taskItem, span bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	// A white card, as the lists' are: its circle says its priority, a dot
 	// its map.
 	chip := ui.Row().Key("chip:"+it.path+"#"+it.node.ID).Style(s.Padding(5, 8), s.Gap(6), s.Radius(radiusSmall), s.Align(s.Center), s.Width(s.Fill), s.MinWidth(0), s.Background(blockFill(t)), s.Cursor(s.CursorPointer)).Style(easeLook).

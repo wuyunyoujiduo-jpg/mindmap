@@ -564,7 +564,7 @@ func (a *app) goToGrown(path, sheet, id string) {
 // before anything is written.
 func (a *app) growSheet() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	g := &a.collect.grow
 	part := func(name string) {
 		ui.Text(name).Style(style.FontSize(textSmall), style.FontWeight(700)).Style(style.Margin(4, 0, 0))
@@ -665,7 +665,7 @@ func (a *app) growSheet() {
 // its clip.
 func (a *app) growLines(live bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	g := &a.collect.grow
 	if g.out == nil {
 		return

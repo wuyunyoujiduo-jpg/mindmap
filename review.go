@@ -17,7 +17,7 @@ import (
 // a place. Nothing is asked of an AI: it is what the maps and 收集 hold.
 func (a *app) weekReview(all []taskItem) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	now := a.now()
 	day := today(now)
 	back := a.tasks.reviewBack

@@ -48,7 +48,7 @@ const todayWidth = 760
 func (a *app) tasksView() {
 	c := ui.Current()
 	a.tasks.rowsWas, a.tasks.rowsNow = a.tasks.rowsNow, a.tasks.rowsWas[:0]
-	a.mods = c.Modifiers() // ⌘ or ⇧ with a click chooses several (taskpick.go)
+	a.mods = ui.Untrack(c.Modifiers) // ⌘ or ⇧ with a click chooses several (taskpick.go)
 	// The day shown follows midnight where it was today: the app left open
 	// over a night, the calendars showed yesterday as their day, and a
 	// line with no day was kept on it, late as it was written.
@@ -181,7 +181,7 @@ func (a *app) tasksView() {
 func (a *app) tasksHead(all []taskItem) {
 	c := ui.Current()
 	now := a.now()
-	th := c.Theme()
+	th := themeNow(c)
 	// The day, large, and under it how it stands; at the end what narrows
 	// the tasks and how they show.
 	line := ui.Row
@@ -363,7 +363,7 @@ func (a *app) tasksHead(all []taskItem) {
 // priority it reads as it is written.
 func (a *app) tasksAdd(now time.Time) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	box := captureBox("tasks-add")
 	box.Children(func() {
 		glyph(iconPlus, 15, style.Palette.Accent)
@@ -461,7 +461,7 @@ func (a *app) taskMapMenu(items []taskItem) {
 // today.
 func (a *app) calendarNav() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	step := func(n int) {
 		switch a.tasks.view {
 		case tasksDay:
@@ -514,7 +514,7 @@ func (a *app) calendarNav() {
 // done.
 func (a *app) taskList(items []taskItem) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	now := a.now()
 	day := today(now)
 	type group struct {

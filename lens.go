@@ -514,7 +514,7 @@ func (a *app) lensGo(id string) {
 // lens's name, the map in two figures, and a short list to go to.
 func (a *app) lensPanel() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	d := a.lensLooks()
 	if d == nil {
 		return
@@ -567,7 +567,7 @@ func (a *app) lensPanel() {
 // legend is over the bar, and over the row when the row is there.
 func (a *app) lensBar() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	const edge, apart = 14, 8
 	lens := a.lensNow()
 	bar, row := boxOf("canvas-bar"), boxOf("lens-row")

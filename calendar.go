@@ -150,7 +150,7 @@ func eventSaid(e *syscal.Event) string {
 // than a task's, its title and when; a click says it whole.
 func (a *app) eventBlock(w weekTask, d time.Time) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	e := w.ev
 	col := eventColor(t, e)
 	top := float32(w.from*hourHeight) / 60
@@ -173,7 +173,7 @@ func (a *app) eventBlock(w weekTask, d time.Time) {
 // eventChip is an event of the whole day in the band.
 func (a *app) eventChip(e *syscal.Event, d time.Time) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	col := eventColor(t, e)
 	b := ui.Row().Key("event:"+e.ID+d.Format("0102")).Style(style.Gap(5), style.Padding(2, 6), style.Radius(radiusSmall), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(t.Background.MixOklab(col, 0.07))).Label("日程 " + e.Title).Tooltip(eventSaid(e))
 	hoverLook(b)

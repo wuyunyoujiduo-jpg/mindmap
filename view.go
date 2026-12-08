@@ -224,7 +224,7 @@ func (a *app) pageView() {
 // with a flat edge, as all that floats (lifted).
 func (a *app) aiFloat() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	if narrowLayout { // a phone's: the whole screen, risen from its foot (the draft's), back closing it
 		ui.Shortcut(0, ui.KeyEscape, func() {
 			a.aiOpen = false
@@ -289,7 +289,7 @@ func tagChip(tag, label string, active bool, size float32) ui.Element {
 	// Quietly: a gray pill with a dot of the tag's color, which says which
 	// tag it is without a patch of color; the one chosen is tinted with it.
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	col := tagColor(tag)
 	// Small corners and a hairline of its color, no fill (0.114's look).
 	chip := ui.Row().Style(s.Padding(size*0.15, size*0.6, size*0.15, size*0.5), s.Gap(size*0.35), s.Radius(4), s.Align(s.Center), s.Cursor(s.CursorPointer))
@@ -319,7 +319,7 @@ func tagColor(tag string) s.Color {
 
 func (a *app) toolbar() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	// The room between the sidebar and the panel: the status gives way
 	// first, then the search narrows, and the buttons keep their size.
 	w, _ := winSize(c)
@@ -535,7 +535,7 @@ var (
 // narrow window, all in a menu.
 func (a *app) viewTabs(room float32) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	if room < 560 {
 		name := "导图"
 		for _, v := range append(slices.Clone(mainViews), moreViews...) {

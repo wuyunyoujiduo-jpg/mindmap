@@ -178,3 +178,10 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   gstreamer1.0-plugins-good gstreamer1.0-libav`.
 - Windows' runner draws on the CPU, slower on 1.0: the wall's five
   frames are given a second there (`TestWallWorkedOutOnce`).
+- beta.5 (2026-12-08): `mygo vet` reports the window's values read in a
+  view's body as it reports a signal's (`c.Theme()`, `c.Modifiers()`,
+  `c.Zoom()`, …). The bridge's views are made anew at each redraw, so
+  such a read was right but for the window turning light or dark: the
+  region follows the theme now (`bridged`), and a view reads it once on
+  purpose by `themeNow(c)` (`ui.Untrack(c.Theme)`), 157 places at once.
+  In a style's function, which follows it, `c.Theme()` stays.

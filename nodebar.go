@@ -31,7 +31,7 @@ func (a *app) nodeBar(r layout.Result, depth int) {
 	if _, ok := r.Boxes[n.ID]; !ok || a.vp.W < wide+2*190 {
 		return // not shown, or no room beside the corners' buttons
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	// At the top of the canvas, in the middle: by the node it would hide
 	// the nodes around it, which are clicked as often.
 	x, y := (a.vp.W-wide)/2, float32(12)

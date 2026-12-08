@@ -234,7 +234,7 @@ func (a *app) videoDetail(clip *library.Clip) {
 	c := ui.Current()
 	if a.videoBig == clip.ID {
 		// Shown larger over the window: one picture of it at a time.
-		t := c.Theme()
+		t := themeNow(c)
 		ui.Box().Key("video-away").Style(style.Height(56), style.Width(style.Fill), style.Radius(10), style.Background(blockFill(t)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 			ui.Text("正在放大播放").Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))
 		})
@@ -247,7 +247,7 @@ func (a *app) videoDetail(clip *library.Clip) {
 // most: its picture as large as its shape allows, and its keys under it.
 func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	v := a.videoOf("play:"+clip.ID, a.lib.FilePath(clip))
 	if err := v.broken(); err != nil {
 		ui.Column().Key("video-broken").Style(style.Gap(4), style.Width(style.Fill), style.Padding(14), style.Radius(10), style.Background(blockFill(t))).Children(func() {

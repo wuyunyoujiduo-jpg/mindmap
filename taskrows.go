@@ -355,7 +355,7 @@ const (
 // map), its day.
 func taskTableHead(ofMap bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	second := "项目"
 	if ofMap {
 		second = "位置"
@@ -379,7 +379,7 @@ func taskTableHead(ofMap bool) {
 // plain one (an idea, or being done).
 func taskPills(it taskItem) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	task := it.node.Task
 	if task == nil || it.done() {
 		return
@@ -416,7 +416,7 @@ func taskPills(it taskItem) {
 // priority's color, a check when done.
 func (a *app) taskCircle(it taskItem, size float32) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	col := taskPriorityColor(t, it.node.Task.Priority)
 	done := it.done()
 	box := ui.Box().Key("circle").Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true), style.Cursor(style.CursorPointer)).Label("完成 " + it.node.Title)

@@ -122,7 +122,7 @@ func (a *app) iconSettings() {
 // with it the shade of the trays.
 func (a *app) groundSettings() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	rowsField("外观", "", func() {
 		// Light, dark, or as the system is; said where it is looked for.
 		looks := []string{"", "light", "dark"}

@@ -614,7 +614,7 @@ func (a *app) vaultView() {
 		return
 	}
 	k.shown = true
-	t := c.Theme()
+	t := themeNow(c)
 	modal("vault", &k.open, func() {
 		ui.Column().Style(style.Gap(12), style.Width(modalRoom("vault", 400))).Children(func() {
 			title := func(s string) { modalHead(s, nil, nil) } // answered by its keys (取消)

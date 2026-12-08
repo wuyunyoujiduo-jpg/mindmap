@@ -168,6 +168,7 @@ func bridged(view func()) func() {
 			ui.Dynamic(func() {
 				redraw.Get()
 				c.Size().Get() // and as the window is resized
+				c.Theme()      // and as it turns light or dark (themeNow)
 				clear(siteCount)
 				siteWin = win
 				building = true
@@ -181,6 +182,11 @@ func bridged(view func()) func() {
 		})
 	}
 }
+
+// themeNow is the window's theme for the views being made: read once on
+// purpose, the region being made anew as it changes (bridged), as mygo vet
+// asks of a view's body since beta.5.
+func themeNow(c *ui.Context) *ui.Theme { return ui.Untrack(c.Theme) }
 
 // readOnce is r's value for the views being made, which are made anew
 // when it changes (the title bar's room, as the window goes full screen):

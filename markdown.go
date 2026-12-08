@@ -198,7 +198,7 @@ func markdownView(src string, size float32) {
 // indents grow with a size larger than a page's text.
 func markdownIn(src string, size float32, col mdColors) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	u := max(1, size/13) // how much larger than a page's text
 	line := func(text string, size float32, color style.Color, bold bool) ui.Element {
 		spans := inlineSpans(text, size, color, col.accent, col.code, mdSpanStyle{bold: bold})

@@ -459,7 +459,7 @@ func roundedRect(x, y, w, h, r float32) *ui.Path {
 // and a click opens it to edit, in a popover by the node.
 func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	mark := ui.Box().Key("note-mark").Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true), style.Radius(4), style.Cursor(style.CursorPointer)).Label("编辑备注")
 	hover := hovered(mark)
 	mark.Style(style.Hover(style.Background(col.Alpha(0.15))))
@@ -495,7 +495,7 @@ func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
 // history, as in the panel.
 func (a *app) notePopover(anchor ui.Element, n *model.Node) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	open := ui.NewSignal(true)
 	ui.Effect(func() {
 		if !open.Get() {

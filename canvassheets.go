@@ -17,7 +17,7 @@ func (a *app) sheetTabs() {
 	if narrowLayout && len(a.file.Sheets) < 2 {
 		return // a phone's: no row for one canvas (a new one is 视图's, and the search's)
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	scrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Background(s.Palette.Background), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Key("sheets").Children(func() {
 		ui.Row().Style(s.Padding(5, 10), s.Gap(2), s.Align(s.Center)).Children(func() {
 			for _, d := range a.file.Sheets {
@@ -76,7 +76,7 @@ const (
 
 func (a *app) sheetTab(d *model.Document) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	active := d == a.doc
 	tab := ui.Row().Style(s.Padding(5, 14), s.Radius(radiusPill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 		Text.Alpha(0))).Label(d.Name())

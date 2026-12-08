@@ -229,7 +229,7 @@ func (a *app) deleteTemplate(tp template) {
 // templatesView is the window of templates to start a map from.
 func (a *app) templatesView() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	if !a.templatesOpen {
 		a.tplList = nil // read again as it opens: a template added outside the app
 	}

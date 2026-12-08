@@ -229,7 +229,7 @@ func (a *app) subtasks(it taskItem) {
 // as keys and the others under one, as how it repeats.
 func (a *app) remindProp(it taskItem) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	task := it.node.Task
 	set := func(r string) {
 		a.later(func() { a.editTask(it, "改提醒", func(n *model.Node) { n.Task.Remind = r }) })
@@ -343,7 +343,7 @@ func spanLengthName(m int) string {
 // went on saying 今天 9:00 on its row, and reminding then).
 func (a *app) timeProp(it taskItem) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	task := it.node.Task
 	set := func(from, until string) {
 		a.later(func() {

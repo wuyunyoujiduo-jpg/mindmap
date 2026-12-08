@@ -255,7 +255,7 @@ func executable() string {
 // what to paste where.
 func (a *app) mcpView() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	modal("mcp", &a.mcpOpen, func() {
 		exe := executable()
 		json := fmt.Sprintf("{\n  \"mcpServers\": {\n    \"mymind\": {\n      \"command\": %q,\n      \"args\": [\"mcp\"]\n    }\n  }\n}", exe)

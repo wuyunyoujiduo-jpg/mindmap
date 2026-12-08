@@ -154,7 +154,7 @@ func (a *app) diaImage(f *diaFile, kind string, as int) (data []byte, err error)
 	again := ui.NewSignal(0)
 	tt := ui.NewTester(func() {
 		c := ui.Current()
-		t := quietTheme(c.Theme())
+		t := quietTheme(themeNow(c))
 		c.SetTheme(t)
 		ui.Dynamic(func() {
 			again.Get()

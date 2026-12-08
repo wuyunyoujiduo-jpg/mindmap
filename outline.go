@@ -138,7 +138,7 @@ func (a *app) outlineKeys() {
 	if n == nil || n == a.doc.Root {
 		return
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	id := n.ID
 	step := func(fn func()) {
 		a.later(func() { a.mutate("", fn); a.outlineFocus = id })

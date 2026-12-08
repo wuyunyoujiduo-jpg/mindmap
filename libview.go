@@ -630,7 +630,7 @@ func (a *app) dropClips(files []string) {
 // to look back beside them; then the tags, the most used first.
 func (a *app) clipFilters() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	// Which kind and which tag show is chosen in the left column (libSide);
 	// here, what narrows further, and how many are found.
 	ui.Row().Key("lib-tags").Style(style.Padding(2, 0, 8)).Style(style.MinHeight(40), style.Gap(6), style.Wrap(true), style.GapY(6), style.Align(style.Center)).Children(func() {
@@ -690,7 +690,7 @@ func kindIcon(kind string) icon {
 // clipRow is a clip in the list.
 func (a *app) clipRow(clip *library.Clip) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	memo := isMemo(clip)
 	kcol := clipColor(clip.Kind)
 	look := cardOf(clip, a.libQuery)
@@ -935,7 +935,7 @@ func (a *app) clipIntoMap(clip *library.Clip) {
 // the AI made of it in a card of its own, and the user's note in another.
 func (a *app) clipDetail(clip *library.Clip) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	// The bar: what it is and when, and what to do with it.
 	ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 		tile(kindTile(clip.Kind), clipColor(clip.Kind), 22)
@@ -1317,7 +1317,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 // nothing on the tag said. It reports the ✕ pressed.
 func clipTagChip(tag string, off func()) (chip ui.Element) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	size := float32(textSmall)
 	ink := t.Text.MixOklab(t.TextMuted, 0.7)
 	chip = ui.Row().Style(style.Padding(size*0.15, size*0.25, size*0.15, size*0.5), style.Gap(size*0.35), style.Radius(4), style.Align(style.Center), style.Cursor(style.CursorPointer), style.BorderWidth(1), style.BorderColor(tagColor(tag).Alpha(0.35))).Label("标签 " + tag).Tooltip("只看这个标签")
@@ -1412,7 +1412,7 @@ func (a *app) clearLibFilters() {
 // darkens under the pointer. It reports the ✕ pressed.
 func filterChip(word string, off func()) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ink := t.Accent.MixOklab(t.Text, 0.3)
 	ui.Row().Key("filter:"+word).Style(style.Height(28), style.Padding(0, 4, 0, 11), style.Gap(3), style.Radius(radiusSmall), style.Align(style.Center), style.NoShrink(true), style.Background(style.Palette.
 		Accent.Alpha(0.12))).Label("条件 " + word).Children(func() {

@@ -148,7 +148,7 @@ func (a *app) doneToday(now time.Time) []taskItem {
 // siteChip is the site of a link taken out of a title, small beside it.
 func siteChip(site string) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Row().Style(s.Height(22), s.Padding(0, 7), s.Gap(5), s.Radius(4), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(s.Palette.Text.Alpha(0.13)), s.NoShrink(true), s.MaxWidth(170)).Children(func() {
 		ui.Box().Style(s.Width(6), s.Height(6)).Style(s.Radius(2), s.Background(s.Palette.TextMuted), s.NoShrink(true))
 		ui.Text(site).Style(s.FontSize(12.5), s.TextColor(t.Text.MixOklab(t.TextMuted, 0.5)), s.SingleLine(true))
@@ -304,7 +304,7 @@ func (a *app) askAllPlaces() {
 // stays said until another is left, or the page is.
 func (a *app) keptLastRow() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	cl := a.lib.Find(a.keptLast)
 	if cl == nil || cl.ToPlace {
 		return
@@ -399,7 +399,7 @@ func (a *app) waitingMore(more int) {
 // tasks. In a wide window it stands beside the tasks (waitingRail).
 func (a *app) waitingBand(shown []taskItem) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	items := a.waitingOnToday(shown)
 	if cl := a.lib.Find(a.keptLast); len(items) == 0 && (cl == nil || cl.ToPlace) {
 		return
@@ -430,7 +430,7 @@ const railCount = 12
 // where it would go under its words.
 func (a *app) waitingRail(shown []taskItem) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	items := a.waitingOnToday(shown)
 	ui.Column().Key("waiting-rail").Style(s.Grow(2), s.Basis(0), s.MinWidth(340), s.Height(s.Fill), s.BorderColor(hairline(t)), s.Background(s.Palette.
 		Text.Alpha(0.018)), s.BorderWidth(0, 0, 0, 1)).Label("等着归位").Children(func() {
@@ -457,7 +457,7 @@ func (a *app) waitingRail(shown []taskItem) {
 // which is narrower, where it would go is under its words.
 func (a *app) waitingLine(w waitingItem, rail bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	key, text, when := "", "", ""
 	var place taskPlace
 	has := false
@@ -526,7 +526,7 @@ func (a *app) waitingLine(w waitingItem, rail bool) {
 // it is, and under it where it may go.
 func (a *app) waitingCard(w waitingItem, i int) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	key, text, kind := "", "", ""
 	var place taskPlace
 	has := false

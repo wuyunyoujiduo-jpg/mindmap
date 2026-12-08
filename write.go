@@ -35,7 +35,7 @@ type writeCard struct {
 
 func (a *app) writeCard(w writeCard) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	box := ui.Column().Key(w.key).Style(style.Radius(radiusCard), style.Padding(10, 10, 8, 14), style.Gap(2), style.Width(style.Fill), style.NoShrink(true), style.Background(cardColor(t)), style.BorderWidth(1.5), style.BorderColor(style.Palette.
 		Text.Alpha(0))).Style(easeLook)
 	if w.inline {

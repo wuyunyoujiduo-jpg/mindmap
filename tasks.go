@@ -90,7 +90,7 @@ func (a *app) boardView() {
 
 func (a *app) boardColumns(tasks []model.TaskNode) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	// Columns on the page itself, not in gray boxes: a heading over a
 	// hairline, then the cards; a column a task is dragged over tints.
 	cols := func() {
@@ -168,7 +168,7 @@ func (a *app) showOnBoard(id string) {
 // how many.
 func boardHead(mark func(), name string, n int) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Row().Style(style.Padding(12, 6, 10)).Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		mark()
 		ui.Text(name).Style(style.FontSize(textBody), style.FontWeight(700))
@@ -208,7 +208,7 @@ func (a *app) keyIssueColumn() {
 // dates. A click selects it; a double click shows it in the map.
 func (a *app) taskCard(tn model.TaskNode, showStatus bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	n := tn.Node
 	task := n.Task
 	if task == nil { // a 重点问题 that is not a task
@@ -298,7 +298,7 @@ func (a *app) taskCard(tn model.TaskNode, showStatus bool) {
 // priorityColor is a priority's color, one palette on every page.
 func priorityColor(p model.Priority) style.Color {
 	c := ui.Current()
-	return taskPriorityColor(c.Theme(), p)
+	return taskPriorityColor(themeNow(c), p)
 }
 
 func dateRange(task *model.Task) string {

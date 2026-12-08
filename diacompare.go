@@ -169,7 +169,7 @@ func (a *app) compareMove(f *diaFile, key ui.Key) {
 // figure, that row shows only while an option is marked.
 func (a *app) diaCompare(f *diaFile) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	tb := f.Compare
 	lit := a.diaLight(f)
 	changed := a.diaChanges(f).changed
@@ -237,7 +237,7 @@ func (a *app) compareDimCell(dim string, dimmed bool) {
 // block while it is covered, asked back, which a click opens.
 func (a *app) compareCellView(f *diaFile, lit *diaLit, changed map[string]bool, row, col int) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	tb := f.Compare
 	r := tb.Rows[row]
 	cell := r.Cells[col]
@@ -301,7 +301,7 @@ func (a *app) compareCellView(f *diaFile, lit *diaLit, changed map[string]bool, 
 // at the card's head.
 func (a *app) leanKey(f *diaFile, option string, card bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	on := f.Lean == option
 	el := ui.Row().Key("lean:"+option).Style(s.Gap(7), s.Align(s.Center), s.Radius(radiusSmall), s.Background(s.Palette.
 		Text.Alpha(0))).Label("倾向 " + option)
@@ -340,7 +340,7 @@ func (a *app) leanKey(f *diaFile, option string, card bool) {
 // each a card down the page, what it is compared by as its lines.
 func (a *app) compareCards(f *diaFile, lit *diaLit, changed map[string]bool, shown []int) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	tb := f.Compare
 	edge := float32(0.1) // wallCard's line, on a card that is not itself pressed
 	if t.Dark {
@@ -376,7 +376,7 @@ func (a *app) compareCards(f *diaFile, lit *diaLit, changed map[string]bool, sho
 // away the rows in which every option says the same.
 func (a *app) compareWays(f *diaFile) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	tb := f.Compare
 	shown := a.compareShown(f)
 	off := func() {
@@ -517,7 +517,7 @@ func (a *app) compareWays(f *diaFile) {
 // same.
 func (a *app) compareNext(f *diaFile) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	tb := f.Compare
 	gaps, sames := tb.Gaps(), tb.Sames()
 	ui.Column().Key("compare-next").Style(s.Width(s.Fill)).Children(func() {

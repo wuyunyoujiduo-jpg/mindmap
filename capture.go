@@ -777,7 +777,7 @@ func (a *app) openSettings() {
 // list of its parts, each a page (phonesettings.go).
 func (a *app) settingsView() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	tabs := slices.Clone(settingsTabs)
 	if a.file != nil && !onPhone { // a map's code folder and baseline: a computer's
 		tabs = append(tabs, "当前导图")

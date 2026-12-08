@@ -167,7 +167,7 @@ func timeLeft(now, since time.Time, frac float32) string {
 // no room from it (under the top row they lay over a page's keys).
 func (a *app) jobsView() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	var cards []jobCard
 	for _, j := range a.jobs() {
 		if j.done || waitShown("job:"+j.key, true) {
@@ -263,7 +263,7 @@ func hasJob(js []jobCard, key string) bool {
 // has lasted long, that it takes longer than usual.
 func stageLines(key string, done []string, doing string) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Column().Key("stages:"+key).Style(style.Gap(6), style.Padding(6, 4), style.Width(style.Fill)).Label("进行中").Children(func() {
 		for i, s := range done {
 			ui.Row().Key(i).Style(style.Gap(8), style.Align(style.Center)).Children(func() {
@@ -367,7 +367,7 @@ func (a *app) copying(name string) (done func()) {
 // the key of what is next with it, as 撤销.
 func toastLook() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.ToastViewportBase(func(viewport ui.Element) {
 		viewport.Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, 16, 22), style.Align(style.Center), style.Gap(8)).PassThrough(true) // the toasts take the pointer, not the band they stand in
 	}, func(toast ui.ToastParts) {

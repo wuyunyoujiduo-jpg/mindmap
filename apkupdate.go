@@ -298,7 +298,7 @@ func (a *app) apkUpdateView() {
 	if !a.apk.open || r == nil {
 		return
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	_, h := winSize(c)
 	modal("apk-update", &a.apk.open, func() {
 		ui.Column().Style(s.Width(modalRoom("apk-update", 420)), s.Gap(14)).Children(func() {

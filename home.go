@@ -24,7 +24,7 @@ var (
 // its color: a hint of the color, no block of it.
 func tile(ic icon, col style.Color, size float32) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ink := col.MixOklab(t.TextMuted, 0.4)
 	ui.Box().Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true)).PassThrough(true).
 		Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, size*0.72, ic, ink) })

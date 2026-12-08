@@ -73,7 +73,7 @@ func diaForget(n int) {
 // larger or smaller by the bar at its corner.
 func (a *app) diaGraph(f *diaFile, g *diagram.Graph, flow bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	l := diaLayout(g, flow)
 	lit := a.diaLight(f)
 	changed := a.diaChanges(f).changed
@@ -253,7 +253,7 @@ func (a *app) nounChip(f *diaFile, lit *diaLit) {
 // walked.
 func (a *app) diaNode(n diagram.Node, b diagram.Rect, z float32, flow bool, lit *diaLit, opacity float32, stale bool, ord int) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	el := ui.Column().Key(n.ID).Style(style.Position(style.Absolute), style.Left(b.X*z), style.Top(b.Y*z), style.Align(style.Center), style.Justify(style.Center), style.Gap(1*z), style.Radius(radiusPill*z), style.Cursor(style.CursorPointer), style.Opacity(opacity)).Style(style.Width(b.W*z), style.Height(b.H*z)).
 		Label(n.Title)
 	hoverLook(el)
@@ -364,7 +364,7 @@ func (a *app) diaNode(n diagram.Node, b diagram.Rect, z float32, flow bool, lit 
 // a line under it does not cross its words.
 func (a *app) diaEdgeLabel(rt diagram.Route, text string, z, opacity float32, hot bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	const wide = 160
 	x, y := rt.LabelAt.X*z, rt.LabelAt.Y*z-13*z
 	box := ui.Row().Key(fmt.Sprint("label", rt.Edge)).Style(style.Position(style.Absolute), style.Top(y), style.Width(wide), style.Opacity(opacity)).PassThrough(true).Style(easeLook)

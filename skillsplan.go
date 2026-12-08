@@ -145,7 +145,7 @@ func (a *app) skillsTidyOnOpen() {
 // all that needs no judgment, and the way to what does.
 func (a *app) skillsSuggest() {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	r := a.skills.report
 	p := a.skillsPlanned()
 	look := 0

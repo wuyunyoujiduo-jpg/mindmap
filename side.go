@@ -30,7 +30,7 @@ func (a *app) sideShown() bool { return !a.cfg.HideTree && !a.presenting && !nar
 // foot builds, if anything.
 func (a *app) sidePane(key string, body, foot func()) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Column().Key(key).Style(style.Width(sideWidthNow()), style.NoShrink(true), style.Height(style.Fill), style.BorderColor(hairline(t)), style.BorderWidth(0, 1, 0, 0)).Children(func() {
 		scrollView().Key("scroll").Style(style.Grow(1)).Children(func() {
 			ui.Column().Key("list").Style(style.Padding(10, 8, 14)).Style(style.Gap(1), style.Width(style.Fill)).Children(body)
@@ -73,7 +73,7 @@ type sideSub struct {
 // a project's next step on 今天 (0.113). The row is taller for it.
 func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trail func(hot bool)) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	height := float32(36)
 	row := ui.Row().Key(key).Style(style.Padding(0, 10))
 	if sub.text == "" && !sub.bar {
@@ -219,7 +219,7 @@ func sideHead(text string) {
 // sideLine is the thin line between two parts of the left column.
 func sideLine() {
 	c := ui.Current()
-	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Margin(8, 4), style.NoShrink(true), style.Background(hairline(c.Theme())))
+	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Margin(8, 4), style.NoShrink(true), style.Background(hairline(themeNow(c))))
 }
 
 // todaySide is 今天's column: its lists, what waits for a place, and the

@@ -232,7 +232,7 @@ func pageHead(key, title, sub string, fs []figure, right func()) {
 // details out of the window (收集 at 900 points with a clip chosen).
 func pageHeadOver(key, title, sub string, fs []figure, right func(), over bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	line := ui.Row
 	if narrowLayout || over {
 		line = ui.Column // on a phone, what is at its right goes under it
@@ -288,7 +288,7 @@ func captureBox(key string) ui.Element {
 func captureFocus(box, field ui.Element) {
 	c := ui.Current()
 	_ = field
-	t := c.Theme() // white, in the accent's line, while its field has the focus
+	t := themeNow(c) // white, in the accent's line, while its field has the focus
 	box.Style(s.FocusWithin(s.Background(cardColor(t)), s.BorderStyle(s.Solid), s.BorderWidth(1.5), s.BorderColor(t.Accent)))
 }
 
@@ -334,7 +334,7 @@ type pillMatch struct{ group string }
 // part, it fills it, and slides there from the part chosen before.
 func slidePill(group string, radius float32) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	pill := ui.Box().Key("pill").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(radius), s.ZIndex(-1), s.Background(pillColor(t)), ui.Animate(&ui.Transition{Animation: springMove, Position: true, Size: true, Colors: true, Shadow: true, Match: pillMatch{group}})).PassThrough(true)
 
 	if t.Dark {
@@ -505,7 +505,7 @@ func tray(key string) ui.Element {
 // side start level.
 func trayHead(key, title, sub string, right func()) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	return ui.Row().Key(key).Style(s.Height(30), s.Gap(8), s.Align(s.Center), s.Width(s.Fill), s.NoShrink(true)).Style(s.Padding(0, 4, 6)).Children(func() {
 		mono(ui.Text(title).Style(s.FontSize(11.5), s.FontWeight(600), s.LetterSpacing(0.8), s.TextColor(t.Text.MixOklab(t.TextMuted, 0.45)), s.NoWrap(true)))
 		if sub != "" {
@@ -528,7 +528,7 @@ func listCard(key string) ui.Element {
 // shade under the pointer.
 func listCardRow(key string) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	row := ui.Row().Key(key).Style(s.MinHeight(50), s.Padding(8, 6), s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.BorderColor(hairline(t)), s.Background(s.Palette.
 		Text.Alpha(0)), s.BorderWidth(0, 0, 1, 0)).Style(rowMotion)
 	row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.035))), s.Pressed(s.Background(s.Palette.Text.Alpha(0.06))))
@@ -595,7 +595,7 @@ func inLine(col s.Color) s.BoxShadow {
 // and a mark that it opens.
 func dropButton(k, text, label, tip string) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	b := key(ui.Row().Key(k).Style(s.Height(keyHeight), s.Padding(0, 11, 0, 14), s.Gap(5), s.Radius(radiusPill), s.Align(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(label).Tooltip(tip), t)
 	b.Children(func() {
 		ui.Text(text).Style(s.FontSize(textBody), s.MaxWidth(160), s.SingleLine(true)).PassThrough(true)
@@ -668,7 +668,7 @@ func propRow(name string, fn func()) {
 // before each part's name. It gives the part clicked, else the one chosen.
 func segmented(key, label string, names []string, chosenPart int) int {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	out := picked(key, chosenPart)
 	well(ui.Row().Key(key).Style(s.Padding(2), s.Gap(2), s.Radius(radiusRow), s.Grow(1), s.Basis(0), s.MinWidth(0)), t).Children(func() {
 		for i, name := range names {
@@ -720,7 +720,7 @@ func picked(key string, at int) int {
 // chipButton is a small round button of a word, as a day to choose.
 func chipButton(text, label, tip string) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	b := ui.Box().Key("chip:"+label).Style(s.Height(28), s.Padding(0, 12), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(label).Tooltip(tip)
 	hoverLook(b)
 	press(b, 0.96)
@@ -827,7 +827,7 @@ func chosenLine(t *ui.Theme) s.Color { return t.Accent.Alpha(0.35) }
 // under a hairline rather than in a card.
 func section(ic icon, title string, right func(), body func()) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Column().Key("section:"+title).Style(s.Padding(14, 0, 4)).Style(s.Gap(10), s.Width(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.MinHeight(20)).Children(func() {
 			glyph(ic, 13, s.Palette.TextMuted)
@@ -1000,7 +1000,7 @@ func addButton(text, tip string) ui.Element {
 // a word on what to do, and, when act builds one, the key that does it.
 func emptyState(key, icon, title, sub string, act func()) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	ui.Column().Key("empty:"+key).Style(s.Padding(36, 20), s.Gap(6), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 		kubaiIcon(icon, 64, false).Style(s.Margin(0, 0, 6))
 		ui.Text(title).Style(s.FontSize(textTitle), s.FontWeight(700), s.TextColor(ink2(t)))
@@ -1052,7 +1052,7 @@ func modal(key string, open *bool, fn func()) {
 		phonePage(key, open, fn)
 		return
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	w, _ := winSize(c)
 	ui.Dialog(bind(open), func(panel ui.Element) { // over the dimmed window, its edge drawn
 		// As wide as what it holds asks (modalRoom), within the window:
@@ -1140,7 +1140,7 @@ var sheetsOpen = map[string]*bool{}
 // covers the page instead, under the way back to 收集 (phone.go).
 func sheet(key string, width float32, close func(), body func()) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	if narrowLayout && key != "clip-sheet" {
 		// MyGo keeps a sheet's state by its flag's address: one flag a
 		// sheet, open while it is built.
@@ -1223,7 +1223,7 @@ func sheetTakes(key string, width float32) float32 {
 // that holds what body builds.
 func field(title string, body func()) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	return ui.Column().Key("field:"+title).Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
 		partName(title).Style(s.Margin(0, 6))
 		raise(ui.Column().Key("card").Style(s.Padding(16, 18), s.Gap(12), s.Radius(radiusCard), s.Width(s.Fill)), t).Children(body)
@@ -1246,7 +1246,7 @@ func button(text string) ui.Element {
 // said small under the card.
 func rowsField(title, note string, body func()) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	return ui.Column().Key("field:"+title).Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
 		if title != "" {
 			// A group's name, small and quiet, as a list's groups are named.
@@ -1297,7 +1297,7 @@ func setRowSays(title, sub, wrong string, control func()) {
 // setLine is the thin line between two rows of a card of the settings.
 func setLine() {
 	c := ui.Current()
-	ui.Box().Style(s.Height(1), s.Width(s.Fill), s.NoShrink(true), s.Background(hairline(c.Theme())))
+	ui.Box().Style(s.Height(1), s.Width(s.Fill), s.NoShrink(true), s.Background(hairline(themeNow(c))))
 }
 
 // area is a box to write several lines in, in the app's look: a pale
@@ -1305,7 +1305,7 @@ func setLine() {
 // halo while written in, as the one bar is.
 func area(value *string) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	in := textAreaBase(value).Style(s.Padding(10, 12), s.Radius(radiusRow+2), s.Width(s.Fill), s.LineHeight(1.5), s.FontSize(textBody), s.Background(cardColor(t)), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Text.Alpha(0.13)))
 	hoverLook(in)
