@@ -279,6 +279,7 @@ type app struct {
 	tplList        []template // the templates while their window is open (templates)
 	fromTextOpen   bool       // the window to paste text to make nodes of
 	fromText       string
+	fromTextIndent bool      // 从文本生成导图 by the indentation, not the AI: the way chosen there
 	trayAt         time.Time // when the menu bar icon was last brought up to date
 	tlWeeks        bool      // the timeline shows weeks rather than days
 	tlDrag         tlDrag

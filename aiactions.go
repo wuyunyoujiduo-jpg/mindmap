@@ -300,37 +300,139 @@ func (a *app) askRepo() {
 	})
 }
 
-// fromTextView is the window to paste text into, to make nodes of.
+// fromTextView is the window to paste text into, to make nodes of. Built
+// to the draft of 0.117.7: its head says under which topic they go; the
+// field, how much is in it; the two ways it can be done, each said, one
+// chosen (a rule that decides silently is a way in the user cannot find);
+// the key at the foot does the one chosen.
 func (a *app) fromTextView() {
 	c := ui.Current()
 	modal("from-text", &a.fromTextOpen, func() {
+		t := themeNow(c)
 		_, h := winSize(c)
-		ui.Column().Style(s.Gap(12), s.Width(modalRoom("from-text", 640))).Children(func() {
-			modalHead("从文本生成导图", &a.fromTextOpen, nil)
-			ui.Text("粘贴需求文档、会议记录或和 AI 的对话，AI 会整理成主题挂在当前画布的中心主题下，你确认后才添加。没有设置 AI 时，按缩进 / 列表直接转成主题。").
-				Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-			areaOf(&a.fromText, func(t *ui.TextAreaElement) { t.Lines(10, int(max(10, (h-320)/18))).Placeholder("粘贴文本…") }).AutoFocus().Style(s.Width(s.Fill))
-			ui.Row().Style(s.Gap(8)).Children(func() {
-				ui.Spacer()
-				button("取消").OnClick(func() {
+		keyed := providerKey(a.cfg) != ""
+		indent := a.fromTextIndent || !keyed
+		words := strings.TrimSpace(a.fromText) != ""
+		ui.Column().Style(s.Width(modalRoom("from-text", 680))).Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(10), s.Width(s.Fill), s.Padding(0, 0, 14)).Children(func() {
+				ui.Text("从文本生成导图").Style(s.FontSize(textWindow), s.FontWeight(700), s.NoShrink(true))
+				if root := a.shownRoot(); root != nil {
+					ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Grow(1), s.Shrink(1), s.MinWidth(0)).Children(func() {
+						ui.Text("挂到").Style(s.FontSize(textCaption+0.5), s.TextColor(faint(t)), s.NoShrink(true))
+						mapDot(a.mapColor(a.path), 8)
+						ui.Text(root.Title).Style(s.FontSize(textCaption+0.5), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+					})
+				} else {
+					ui.Box().Style(s.Grow(1))
+				}
+				modalClose(&a.fromTextOpen)
+			})
+			ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(hairline(t)), s.Margin(0, 0, 16))
+			areaOf(&a.fromText, func(t *ui.TextAreaElement) {
+				t.Lines(10, int(max(10, (h-380)/20))).Placeholder("粘贴需求文档、会议记录或和 AI 的对话…")
+			}).AutoFocus().Style(s.Width(s.Fill)).Label("要整理的文字")
+			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Margin(8, 0, 0)).Children(func() {
+				lines := 0
+				if words {
+					lines = len(strings.Split(strings.TrimRight(a.fromText, "\n"), "\n"))
+				}
+				mono(ui.Textf("%d 行 · %d 字", lines, len([]rune(strings.TrimSpace(a.fromText)))).Style(s.FontSize(11), s.TextColor(faint(t))))
+			})
+			ui.Column().Style(s.Gap(8), s.Margin(16, 0, 0)).Children(func() {
+				partName("怎么整理")
+				line := ui.Row
+				if narrowLayout {
+					line = ui.Column
+				}
+				line().Style(s.Gap(10), s.Align(s.Stretch)).Children(func() {
+					aiSays := "提炼成主题挂到中心主题下，你看过再添加"
+					if !keyed {
+						aiSays = "先在设置的「连接」里填上 AI 的 API Key"
+					}
+					a.fromTextWay("用 AI 整理", aiSays, !indent, keyed, func() { a.fromTextIndent = false }, t)
+					a.fromTextWay("按缩进转换", "每行一个主题，缩进和列表成为层级，马上添加", indent, true, func() { a.fromTextIndent = true }, t)
+				})
+			})
+			ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(hairline(t)), s.Margin(20, 0, 14))
+			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+				note := "整理好先给你看，确认后才添加"
+				if indent {
+					note = "添加后可以撤销"
+				}
+				ui.Text(note).Style(s.FontSize(textCaption), s.TextColor(faint(t)), s.Grow(1), s.Shrink(1), s.MinWidth(0))
+				ghostButton("取消", "关闭").OnClick(func() {
 					a.fromTextOpen = false
 				})
-				button("按缩进直接转换").Disabled(strings.TrimSpace(a.fromText) == "").OnClick(func() {
-					text := a.fromText
-					a.fromTextOpen, a.fromText = false, ""
-					a.later(func() {
-						a.selected = a.shownRoot().ID
-						a.plat.CopyText(text)
-						a.clip = nil
-						a.paste()
+				if indent {
+					inkButton("转换", words).OnClick(func() {
+						if !words {
+							return
+						}
+						text := a.fromText
+						a.fromTextOpen, a.fromText = false, ""
+						a.later(func() {
+							a.selected = a.shownRoot().ID
+							a.plat.CopyText(text)
+							a.clip = nil
+							a.paste()
+						})
 					})
-				})
-				inkButton("用 AI 整理", strings.TrimSpace(a.fromText) != "" && providerKey(a.cfg) != "").OnClick(func() {
+					return
+				}
+				inkButton("整理", words).OnClick(func() {
+					if !words {
+						return
+					}
 					text := a.fromText
 					a.fromTextOpen, a.fromText = false, ""
 					a.later(func() { a.aiFromText(text) })
 				})
 			})
+		})
+	})
+}
+
+// fromTextWay is a way 从文本生成导图 can be done: a card with a round
+// mark, its name and what it does, the one chosen in the accent; one that
+// cannot be (no AI) says why and is not chosen.
+func (a *app) fromTextWay(name, says string, on, can bool, pick func(), t *ui.Theme) {
+	card := ui.Row().Key("way:"+name).Style(s.MinWidth(0), s.Gap(10), s.Padding(12, 14), s.Radius(radiusCard), s.Align(s.Start), s.Background(cardColor(t))).Label(name)
+	if narrowLayout { // one under the other, each as tall as its words (side by side, Basis 0 had them none tall)
+		card.Style(s.Width(s.Fill))
+	} else {
+		card.Style(s.Grow(1), s.Basis(0))
+	}
+	if on {
+		card.Style(s.BorderWidth(1.5), s.BorderColor(s.Palette.Accent), s.Background(chosen(t)))
+	} else {
+		card.Style(s.BorderWidth(1), s.BorderColor(hairline(t)))
+	}
+	if can {
+		card.Style(s.Cursor(s.CursorPointer))
+		hoverLook(card)
+		if !on {
+			card.Style(s.Hover(s.BorderColor(s.Palette.Text.Alpha(0.24))))
+		}
+		card.OnClick(pick)
+	} else {
+		card.Disabled(true).DimDisabled(false)
+	}
+	card.Children(func() {
+		mark := ui.Box().Style(s.Width(14), s.Height(14), s.Radius(7), s.NoShrink(true), s.Margin(2, 0, 0)).PassThrough(true)
+		if on {
+			mark.Style(s.BorderWidth(4), s.BorderColor(s.Palette.Accent))
+		} else {
+			mark.Style(s.BorderWidth(1.5), s.BorderColor(s.Palette.Text.Alpha(0.22)))
+		}
+		ui.Column().Style(s.Gap(3), s.Grow(1), s.Shrink(1), s.MinWidth(0)).PassThrough(true).Children(func() {
+			txt := ui.Text(name).Style(s.FontSize(textSmall+0.5), s.FontWeight(600))
+			switch {
+			case on:
+				txt.Style(s.TextColor(s.Palette.Accent))
+			case !can:
+				txt.Style(s.TextColor(faint(t)))
+			}
+			ui.Text(says).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.45))
 		})
 	})
 }

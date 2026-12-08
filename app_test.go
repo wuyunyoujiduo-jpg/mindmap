@@ -2774,8 +2774,12 @@ func TestMapFromFoldersAndText(t *testing.T) {
 	a.fromTextOpen = true
 	tt.Frame()
 	a.fromText = "上线计划\n  - [ ] 压测\n  - [ ] 灰度"
-	tt.Frame() // the key enabled by the words
-	if err := tt.Click("按缩进直接转换"); err != nil {
+	tt.Frame()                // the key enabled by the words
+	if !tt.HasText("按缩进转换") { // the way it will be done is said: no AI here, so by the indentation
+		t.Fatalf("texts %q", tt.Texts())
+	}
+	snapshot(t, tt, "from-text")
+	if err := tt.Click("转换"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

@@ -195,3 +195,13 @@ read once as the list is read (`template.heads`, `readTemplates`: the
 user's own are loaded then, never in a frame); then its name, how many
 branches in the mono, what it is for. A blank map is the last card (a hairline
 round a +), a way in where a new map is looked for. The user's own templates have the ⋯ of every card (`withMenu`).
+
+从文本生成导图 (0.117.8, draft https://claude.ai/artifact/BpqDBhRnUM9AYDCWpCoJV4):
+the head says under which topic the words go (挂到, the map's dot, the
+center's title); the field, with how many lines and characters under it in
+the mono; the two ways it can be done are cards to choose (`fromTextWay`,
+`fromTextIndent`), each saying what it does, as the rule of a field that
+says what it will do with the words asks; with no AI the AI's card says
+where its key is set and cannot be chosen. One key at the foot does the way
+chosen. Cards side by side have `Basis(0)`; one under another on a phone
+must not, or they are none tall.
