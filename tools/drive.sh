@@ -15,6 +15,18 @@
 # text) or on the refs a --settle diff has just given.
 set -eu
 cd "$(dirname "$0")/.."
+# A fresh Linux container lacks GTK 4 and Chinese fonts (Xvfb it has):
+# put in where apt-get and the right to it are there.
+if [ "$(uname)" = Linux ] && ! ldconfig -p 2>/dev/null | grep -q libgtk-4.so.1; then
+	if [ "$(id -u)" = 0 ] && command -v apt-get >/dev/null; then
+		echo "装 GTK 4 和中文字体（只这一次）…" >&2
+		apt-get update -qq >/dev/null 2>&1 || true
+		DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libgtk-4-1 fonts-noto-cjk xvfb >/dev/null
+	else
+		echo "缺 GTK 4.14：apt-get install libgtk-4-1 fonts-noto-cjk xvfb" >&2
+		exit 1
+	fi
+fi
 dir=${DRIVE_DIR:-$(mktemp -d)}
 mkdir -p "$dir/home"
 go build -tags e2e -o "$dir/mindmap" .
@@ -32,3 +44,4 @@ while [ ! -S "$sock" ] && [ $i -lt 60 ]; do sleep 0.5; i=$((i + 1)); done
 echo "MYGO_AUTOMATION=$sock"
 echo "mygo-automation: $dir/mygo-automation"
 echo "日志: $dir/app.log"
+echo "停下: pkill -f '$dir/mindmap'"

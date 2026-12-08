@@ -19,6 +19,11 @@ by AI, and an AI assistant.
    (`GOOS=android`, cgo with the NDK's clang) is vetted by CI's test job,
    the NDK being out of this container's reach.
    UI snapshots: `MINDMAP_SNAPSHOTS=<dir> go test .`, then look at them.
+   The real app: `tools/drive.sh` starts it, and MyGo's agent tool
+   `mygo-automation` drives it (clicks, types, screenshots the real
+   window): a change to what the app shows is looked at there too, and
+   its log's MyGo checks read (the user's wish, 0.117.11: the
+   `drive-app` skill, `docs/notes/mygo1.md`).
 4. Work on `main` (the user's choice: a branch left behind once shipped
    a version from an old base over a newer one). Before anything, fetch
    and start from `origin/main`, and check that `mygo.json`'s version is
