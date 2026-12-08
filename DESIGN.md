@@ -69,7 +69,15 @@ instrument is. What it added, for every page, window and key:
   square and its next step under it; 项目's directory, 0.116.1, a folder
   a thin chevron that turns as it opens, a map its color's square, and
   what a folder holds hangs on a hairline from its chevron); the
-  settings' parts are numbered.
+  settings' parts are numbered, on a phone too (0.116.2). Every left
+  column's row is one height (`treeRowTall`, 32) and one type
+  (`sideName`: its words in `ink2`, chosen in the accent at 600, a tag's
+  # faint and in the monospace).
+- **No emoji** (0.116.2): what a link, an attachment, a picture or a step
+  of the AI is, is told by a line icon of `icons.go` in the muted ink, or
+  by a faint mark in the monospace (›); a star is faint, not gold. The
+  marks of a topic (`markers.go`) keep their colors: they are what the
+  user chose to color.
 - **A live dot** breathes by what is doing now (`liveDot`, a `Loop` of
   1.8 s; still when motion is off), and the ⌘J / ⌘K keys are named on the
   bar (`kbd`).
@@ -147,7 +155,9 @@ leaf has either.
   (`kubaiGray`) till the pointer is on them: four alike in the accent
   had no first among them.
 - **Marks on keys and tools** (＋, ×, ⋯, bold, a chevron): thin drawn
-  lines, one family (`icons.go`), in the ink. They are marks, not places,
+  lines, one family (`icons.go`), in the ink; a small key's at two thirds
+  of it (`keyInk`, 0.116.2: at full ink they read as black among the
+  gray). They are marks, not places,
   as on macOS.
 
 ## Hands

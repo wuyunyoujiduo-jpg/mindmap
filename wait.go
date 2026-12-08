@@ -208,15 +208,17 @@ func (a *app) jobsView() {
 				})
 			}
 			card.Children(func() {
-				// Its tile: the work's icon, or, done, a check on green.
-				tile := ui.Box().Style(style.Width(34), style.Height(34)).Style(style.Radius(10), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(style.Palette.Accent.Alpha(0.1))).Style(easeLook)
+				// Its tile: the work's icon, gray, or, done, a check, in a
+				// hairline square (0.116.2: it was a lit icon on the accent's
+				// tint, and done a white check on green).
+				tile := ui.Box().Style(style.Width(34), style.Height(34)).Style(style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(hairline(t))).Style(easeLook)
 				switch {
 				case j.failed:
-					tile.Style(style.Background(style.Palette.Danger.Alpha(0.12))).Children(func() { glyph(iconClose, 15, style.Palette.Danger) })
+					tile.Style(style.BorderColor(style.Palette.Danger.Alpha(0.5))).Children(func() { glyph(iconClose, 14, style.Palette.Danger) })
 				case j.done:
-					tile.Style(style.Background(style.Palette.Success)).Children(func() { glyph(iconCheck, 17, style.Hex("#FFFFFF")) })
+					tile.Style(style.BorderColor(style.Palette.Success.Alpha(0.5))).Children(func() { glyph(iconCheck, 16, style.Palette.Success) })
 				default:
-					tile.Children(func() { kubaiIcon(j.icon, 24, true) })
+					tile.Children(func() { kubaiIconOf(j.icon, 20, false, true) })
 				}
 				ui.Column().Style(style.Gap(3), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 					ui.Text(j.title).Style(style.FontSize(textSmall), style.FontWeight(700), style.SingleLine(true))

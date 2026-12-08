@@ -172,8 +172,9 @@ func (a *app) openLink(link string) {
 }
 
 // linkLabel is how a link shows: a page's address, a file's path from the
-// project folder, a node's title.
-func (a *app) linkLabel(link string) (icon, label string) {
+// project folder, a node's title; with its kind's line icon, drawn faint
+// (0.116.2: the emoji were colored).
+func (a *app) linkLabel(link string) (ic icon, label string) {
 	kind, target, line := a.parseLink(link)
 	switch kind {
 	case linkWeb:
@@ -181,11 +182,11 @@ func (a *app) linkLabel(link string) (icon, label string) {
 		if err == nil && u.Host != "" {
 			label = u.Host + strings.TrimSuffix(u.Path, "/")
 			if strings.Contains(u.Host, "github.com") {
-				return "", githubLabel(u.Path)
+				return iconNone, githubLabel(u.Path)
 			}
-			return "🌐", label
+			return iconShare, label
 		}
-		return "🌐", target
+		return iconShare, target
 	case linkNode:
 		path, id, _ := strings.Cut(target, "#")
 		f := a.file
@@ -193,30 +194,30 @@ func (a *app) linkLabel(link string) (icon, label string) {
 			f = a.indexed(path)
 		}
 		if f != nil && (id == "" || len(f.Sheets) > 0 && f.Sheets[0].Root.ID == id) {
-			return "🗺", mapName(path) // the whole map
+			return iconMap, mapName(path) // the whole map
 		}
 		if f != nil {
 			if d := f.SheetOf(id); d != nil {
 				n, _ := d.Find(id)
 				if path != a.path {
-					return "🔗", mapName(path) + " › " + n.Title
+					return iconLink, mapName(path) + " › " + n.Title
 				}
-				return "🔗", n.Title
+				return iconLink, n.Title
 			}
 		}
-		return "🔗", "（主题已不存在）"
+		return iconLink, "（主题已不存在）"
 	case linkClip:
 		if c := a.lib.Find(target); c != nil {
-			return "📚", c.Label()
+			return iconLibrary, c.Label()
 		}
-		return "📚", "（资料已不存在）"
+		return iconLibrary, "（资料已不存在）"
 	case linkSkill:
 		if a.skills.report != nil && a.skillNamed(target) == nil {
-			return "🧩", "（技能已不存在）"
+			return iconSparkle, "（技能已不存在）"
 		}
-		return "🧩", target
+		return iconSparkle, target
 	case linkTag:
-		return "🏷", "收集 #" + target
+		return iconTag, "收集 #" + target
 	}
 	rel, err := filepath.Rel(a.projectDir(), target)
 	if err != nil || strings.HasPrefix(rel, "..") {
@@ -227,7 +228,7 @@ func (a *app) linkLabel(link string) (icon, label string) {
 	if line > 0 {
 		rel += ":" + strconv.Itoa(line)
 	}
-	return "📄", rel
+	return iconFile, rel
 }
 
 // githubLabel names a GitHub page by what it is: "PR #12", "issue #3",
@@ -284,7 +285,7 @@ func (a *app) linksSection(n *model.Node) {
 	ui.Field("链接", func() {
 		ui.Column().Style(s.Gap(6)).Children(func() {
 			for i, l := range n.Links {
-				icon, label := a.linkLabel(l)
+				ic, label := a.linkLabel(l)
 				gone := strings.HasPrefix(label, "（")
 				row := ui.Row().Key(fmt.Sprint("link", i)).Style(s.Gap(6), s.Align(s.Center), s.Padding(3, 6), s.Radius(6), s.Background(s.Palette.
 					Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
@@ -299,8 +300,8 @@ func (a *app) linksSection(n *model.Node) {
 						a.later(func() { a.openLink(link) })
 					})
 					open.Children(func() {
-						if icon != "" {
-							ui.Text(icon).Style(s.FontSize(12), s.NoShrink(true))
+						if ic != iconNone {
+							glyph(ic, 13, s.Palette.TextMuted)
 						} else {
 							ui.Text("GH").Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
 						}

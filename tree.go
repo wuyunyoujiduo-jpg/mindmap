@@ -28,7 +28,7 @@ func (a *app) mapTree() {
 		a.sideDrawn, a.sideItems = a.sideItems, nil // the keys go by the list drawn
 		scrollView().Key("tree-scroll").Style(s.Grow(1)).Children(func() {
 			// The keys on a column in the scroll, which takes the arrows first.
-			list := ui.Column().Key("tree-list").Style(s.Padding(0, 8, 12)).Style(s.Gap(0), s.Width(s.Fill)).Label("目录")
+			list := ui.Column().Key("tree-list").Style(s.Padding(0, 8, 12)).Style(s.Gap(0), s.Width(s.Fill)).Label("目录").FocusRing(false) // the row chosen says where the keys are
 			focusAs(list, &a.sideFocus, "side")
 			a.sideKeys(list)
 			list.Children(func() {
@@ -100,7 +100,7 @@ func (a *app) treeFolder() string {
 // folders, the bold black name on a gray block and the dots of color
 // were what the user found not restrained (「感觉不好看 没有克制科技感」).
 const (
-	treeRowTall = 30 // a row of the directory
+	treeRowTall = 32 // a row of the directory, and of every left column (sideRowSub)
 	treeIndent  = 16 // a level of folders
 	treeLead    = 10 // the room of a row's chevron or square
 )

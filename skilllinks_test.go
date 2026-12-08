@@ -54,8 +54,8 @@ func TestSkillLinks(t *testing.T) {
 	if len(login.Links) != 1 || login.Links[0] != "skill:release" {
 		t.Fatalf("links %v", login.Links)
 	}
-	if icon, label := a.linkLabel("skill:release"); icon != "🧩" || label != "release" {
-		t.Fatalf("label %s %s", icon, label)
+	if icon, label := a.linkLabel("skill:release"); icon != iconSparkle || label != "release" {
+		t.Fatalf("label %v %s", icon, label)
 	}
 	tt.Frame()
 	snapshot(t, tt, "skill-link-node")

@@ -135,19 +135,19 @@ func (a *app) runLibraryTool(call aiCall) (result, shown string) {
 	switch call.name {
 	case toolSearchMaps:
 		text, n := a.searchMapsText(in.Query, 8)
-		return text, fmt.Sprintf("🔎 在导图中检索「%s」：%d 张导图", in.Query, n)
+		return text, fmt.Sprintf("在导图中检索「%s」：%d 张导图", in.Query, n)
 	case toolReadMap:
 		return a.readMapText(in.Path)
 	case toolListProjects:
 		text, n := a.projectsText()
-		return text, fmt.Sprintf("📋 看了 %d 个项目的进展", n)
+		return text, fmt.Sprintf("看了 %d 个项目的进展", n)
 	case toolListTasks:
 		text, n := a.tasksText(in.Which, in.Map)
 		of := "各项目"
 		if in.Map != "" {
 			of = "「" + mapName(in.Map) + "」"
 		}
-		return text, fmt.Sprintf("📋 列出%s%s：%d 项", of, taskWhichName(in.Which), n)
+		return text, fmt.Sprintf("列出%s%s：%d 项", of, taskWhichName(in.Which), n)
 	}
 	if a.lib == nil || len(a.lib.Clips) == 0 {
 		return "收集是空的。", "收集是空的"
@@ -157,10 +157,10 @@ func (a *app) runLibraryTool(call aiCall) (result, shown string) {
 		if c == nil {
 			return "找不到这条资料：" + in.ID, "没有找到资料 " + in.ID
 		}
-		return library.Full(c, 20000), "📖 读取资料「" + c.Label() + "」"
+		return library.Full(c, 20000), "读取资料「" + c.Label() + "」"
 	}
 	text, n := library.SearchText(a.lib, in.Query, in.Category, 8, a.qvecs[strings.TrimSpace(in.Query)], a.embedder().Name())
-	return text, fmt.Sprintf("🔎 在收集中检索「%s」：%d 条结果", in.Query, n)
+	return text, fmt.Sprintf("在收集中检索「%s」：%d 条结果", in.Query, n)
 }
 
 // librarySnapshot is what the AI is given of the library, when it is what

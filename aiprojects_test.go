@@ -117,7 +117,7 @@ func TestAIKnowsTheProjects(t *testing.T) {
 	if !strings.Contains(string(second), "逾期 3 天") {
 		t.Fatalf("the tool's answer:\n%s", second)
 	}
-	if !tt.HasText("📋 列出各项目逾期的任务：1 项") {
+	if !tt.HasText("列出各项目逾期的任务：1 项") {
 		t.Fatalf("texts %q", tt.Texts())
 	}
 	snapshot(t, tt, "ai-projects")

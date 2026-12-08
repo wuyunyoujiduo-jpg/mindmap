@@ -62,13 +62,16 @@ var phonePlaces = []struct {
 	name, icon string
 }{{placeToday, "今天", "calendar"}, {placeMaps, "项目", "folder"}, {placeCollect, "收集", "layers"}}
 
-// phoneTabs is the row of the places at the window's foot: on the
-// window's gray under a hairline, the place shown in the accent.
+// phoneTabs is the row of the places at the window's foot: on the white
+// of the page under a hairline, its icons quiet and small, the place shown
+// in the accent with a short bar of it at its top, as a row chosen in a
+// left column has at its edge (0.116.1: a block of the window's gray
+// under the page, the icons filled in lavender, were not restrained).
 func (a *app) phoneTabs() {
 	c := ui.Current()
 	t := themeNow(c)
 	now := a.place()
-	ui.Row().Key("phone-tabs").Style(s.Height(56), s.NoShrink(true), s.Width(s.Fill), s.Align(s.Stretch), s.Background(ground(t)), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Style(s.Padding(2, 6, 2)).Label("位置").
+	ui.Row().Key("phone-tabs").Style(s.Height(56), s.NoShrink(true), s.Width(s.Fill), s.Align(s.Stretch), s.Background(cardColor(t)), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Style(s.Padding(0, 6, 2)).Label("位置").
 		Children(func() {
 			for _, p := range phonePlaces {
 				on := p.place == now
@@ -78,10 +81,15 @@ func (a *app) phoneTabs() {
 				})
 				press(b, 0.94)
 				b.Children(func() {
-					kubaiIconOf(p.icon, 26, on, true)
+					if on {
+						ui.Row().Key("bar").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(2), s.Justify(s.Center)).PassThrough(true).Children(func() {
+							ui.Box().Style(s.Width(18), s.Height(2), s.Radius(1), s.Background(s.Palette.Accent)).PassThrough(true)
+						})
+					}
+					kubaiIconOf(p.icon, 22, on, true)
 					txt := ui.Text(p.name).Style(s.FontSize(textCaption)).PassThrough(true)
 					if on {
-						txt.Style(s.FontWeight(700)).Style(s.TextColor(s.Palette.Accent))
+						txt.Style(s.FontWeight(600)).Style(s.TextColor(s.Palette.Accent))
 					} else {
 						txt.Style(s.TextColor(s.Palette.TextMuted))
 					}

@@ -64,6 +64,8 @@ const (
 	iconExpand   // 展开写: two arrows out to the corners
 	iconCollapse // 收起: two arrows in from them
 	iconMic      // speech written down (voice.go): a microphone on its stand
+
+	iconNone icon = -1 // no icon: a GitHub page names itself GH
 )
 
 // glyph is an icon drawn in a box of the given side, as a piece of text.
@@ -353,8 +355,14 @@ func drawWordIcon(p *ui.Painter, cx, cy, h, w float32, ic icon, col style.Color)
 // iconButton is a button showing an icon, centered, with a tooltip; a
 // button not enabled is dimmed, and its clicks are to be ignored.
 func iconButton(ic icon, label, tip string, size float32, enabled bool) ui.Element {
-	return iconButtonInk(ic, label, tip, size, enabled, style.Palette.Text)
+	return iconButtonInk(ic, label, tip, size, enabled, keyInk)
 }
+
+// keyInk is an icon key's ink at rest: the text's, quieted, as everything
+// at rest is (0.116.1, 克制的科技感 everywhere); under the pointer the
+// accent's. Full black, the small keys stood out of the words they were
+// beside.
+var keyInk = style.Palette.Text.Alpha(0.66)
 
 // iconButtonInk is iconButton with its icon at rest in ink: the muted one
 // of a part's head beside its small name (treeHead), which the text's
@@ -487,7 +495,7 @@ func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
 			lifted(panel.Key("note-peek").Style(style.Padding(14, 16)).Style(style.Radius(14)).Style(style.Background(cardColor(t))), t).
 				Style(style.Width(320)).PassThrough(true).Children(func() {
 				ui.Text("备注").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-				note := notePictureMark.ReplaceAllString(n.Note, "🖼")
+				note := notePictureMark.ReplaceAllString(n.Note, "［图片］")
 				if r := []rune(note); len(r) > 600 {
 					note = string(r[:600]) + "…"
 				}

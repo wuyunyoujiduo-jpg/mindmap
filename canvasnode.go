@@ -400,13 +400,14 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 			for _, f := range n.Files {
 				names = append(names, f.Name)
 			}
-			clip := ui.Box().Key("files").Style(style.Cursor(style.CursorPointer)).Label("打开附件").
+			clip := ui.Row().Key("files").Style(style.Gap(z), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label("打开附件").
 				Tooltip("附件：" + strings.Join(names, "、") + "（点击打开第一个）")
 			clip.OnClick(func() {
 				f := n.Files[0]
 				a.later(func() { a.openAttachment(f) })
 			})
 			clip.Children(func() {
+				glyph(iconClip, markSize*z, muted)
 				ui.Text(m).Style(style.FontSize(markSize*z), style.TextColor(muted), style.NoWrap(true))
 			})
 		}
@@ -433,12 +434,12 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 			} else {
 				mark.Menu(func(m *ui.Menu) {
 					for _, l := range links {
-						icon, label := a.linkLabel(l)
+						_, label := a.linkLabel(l)
 						if strings.HasPrefix(label, "（") { // gone
 							m.Item("⚠︎ " + label).Disabled(true)
 							continue
 						}
-						m.Item(strings.TrimSpace(icon + " " + label)).OnClick(func() {
+						m.Item(label).OnClick(func() {
 							defer touch()
 							link := l
 							a.later(func() { a.openLink(link) })

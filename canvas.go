@@ -171,7 +171,7 @@ func (a *app) measure() layout.Measure {
 		}
 		if m := filesMark(n); m != "" {
 			mw, _ := a.measureSpec(0, textSpec{text: m, size: markSize})
-			w += nodeGap + mw
+			w += nodeGap + markSize + 1 + mw // the clip, then the count
 		}
 		h := float32(nodeHeight)
 		if depth == 0 {

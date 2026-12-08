@@ -246,8 +246,11 @@ func (a *app) chatBubble(i int) {
 				})
 			}
 		})
-	case "tool":
-		ui.Text(m.text).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+	case "tool": // what the AI looked at: a faint mark, as a log's line (0.116.2: no emoji)
+		ui.Row().Style(style.Gap(6), style.Align(style.Start)).Children(func() {
+			mono(ui.Text("›")).Style(style.FontSize(12), style.TextColor(faint(themeNow(ui.Current()))))
+			ui.Text(m.text).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Shrink(1), style.MinWidth(0))
+		})
 	default:
 		ui.Column().Style(style.Gap(8)).Children(func() {
 			if m.text != "" {

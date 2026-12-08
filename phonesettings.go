@@ -15,10 +15,6 @@ import (
 // holds what a computer's alone has (the ground, the menu bar, the
 // shortcuts, the screenshot, the icons, the agents).
 
-// settingsIcons are the parts' icons, of Kubai's.
-var settingsIcons = map[string]string{"通用": "sliders", "资料整理": "sparkles", "备份": "save", "同步": "sync",
-	"加密": "key-round", "连接": "plug", "AI 助手": "sparkles", "当前导图": "sitemap"}
-
 // phoneSettings is the settings as a page of a phone's: the list of the
 // parts while a.settingsHome, else the part a.settingsTab.
 func (a *app) phoneSettings(tabs []string) {
@@ -114,10 +110,12 @@ func (a *app) settingsList(tabs []string) {
 		}
 		groups = append(groups, last)
 	}
+	n := 0 // the parts numbered, as the computer's settings are (0.114)
 	for gi, g := range groups {
 		raise(ui.Column().Key(fmt.Sprint("parts", gi)).Style(s.Radius(radiusCard), s.Width(s.Fill)), themeNow(c)).Children(func() {
 			for i, p := range g {
-				navRow(settingsIcons[p.name], p.name, p.says, i == len(g)-1).OnClick(func() {
+				n++
+				navRow(fmt.Sprintf("%02d", n), p.name, p.says, i == len(g)-1).OnClick(func() {
 					p.tap()
 				})
 			}
@@ -125,23 +123,24 @@ func (a *app) settingsList(tabs []string) {
 	}
 }
 
-// navRow is a row of a phone's list that opens a page: its icon, its
-// name, how it stands, and a chevron; the line under it starts at its name.
-func navRow(icon, name, says string, last bool) ui.Element {
+// navRow is a row of a phone's list that opens a page: its number, its
+// name, how it stands, and a chevron; the line under it starts at its
+// name. The number, small in the monospace, as the computer's settings
+// number their parts: a tile of the accent with an icon in it, each row
+// its own, was what least kept to the restrained look (0.116.1).
+func navRow(num, name, says string, last bool) ui.Element {
 	c := ui.Current()
 	t := themeNow(c)
 	row := ui.Row().Key("nav:"+name).Style(s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer)).Label(name)
 	in := float32(14)
-	if icon == "" { // in a block of rows, which has its own sides (rowsField)
+	if num == "" { // in a block of rows, which has its own sides (rowsField)
 		in = 0
 	}
 	row.Style(s.Padding(0, 0, 0, in))
 	press(row, 0.985)
 	row.Children(func() {
-		if icon != "" {
-			ui.Box().Style(s.Width(30), s.Height(30)).Style(s.Radius(8), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).PassThrough(true).Children(func() {
-				kubaiIcon(icon, 20, false)
-			})
+		if num != "" {
+			mono(ui.Text(num).Style(s.FontSize(11), s.LetterSpacing(0.4), s.TextColor(faint(t)), s.Width(18), s.NoShrink(true))).PassThrough(true)
 		}
 		line := ui.Row().Style(s.MinHeight(52), s.Padding(0, in, 0, 0), s.Gap(8), s.Align(s.Center), s.Grow(1), s.MinWidth(0)).PassThrough(true)
 		if !last {

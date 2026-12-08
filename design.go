@@ -1002,7 +1002,7 @@ func emptyState(key, icon, title, sub string, act func()) {
 	c := ui.Current()
 	t := themeNow(c)
 	ui.Column().Key("empty:"+key).Style(s.Padding(36, 20), s.Gap(6), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
-		kubaiIcon(icon, 64, false).Style(s.Margin(0, 0, 6))
+		kubaiIconOf(icon, 44, false, true).Style(s.Margin(0, 0, 8)) // gray and smaller (0.116.2: 64, in color)
 		ui.Text(title).Style(s.FontSize(textTitle), s.FontWeight(700), s.TextColor(ink2(t)))
 		if sub != "" {
 			ui.Text(sub).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5), s.MaxWidth(420), s.TextAlign(s.Center))

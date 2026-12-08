@@ -353,7 +353,7 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 			markerView(m, 16)
 		}
 		if n.Image != nil {
-			ui.Text("🖼").Style(s.FontSize(14), s.Cursor(s.CursorPointer)).Tooltip("查看图片").OnClick(func() {
+			ui.Box().Style(s.Cursor(s.CursorPointer)).Tooltip("查看图片").Label("查看图片").Children(func() { glyph(iconImage, 15, s.Palette.TextMuted) }).OnClick(func() {
 				a.lightbox = n.ID
 			})
 		}

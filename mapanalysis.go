@@ -585,7 +585,7 @@ func (a *app) readMapText(key string) (result, shown string) {
 		if an := a.analysisOf(fi.Path); an != nil && an.Summary != "" {
 			text += "AI 摘要：" + an.Summary + "\n"
 		}
-		return text + "\n" + f.Outline(12000), "📖 读取导图「" + mapName(fi.Path) + "」"
+		return text + "\n" + f.Outline(12000), "读取导图「" + mapName(fi.Path) + "」"
 	}
 	return "找不到这张导图：" + key, "没有找到导图 " + key
 }

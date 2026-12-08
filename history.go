@@ -248,7 +248,7 @@ func (a *app) historyView() {
 						row := ui.Column().Key(fmt.Sprint("v", i)).Style(s.Padding(6, 10), s.Radius(6), s.Cursor(s.CursorPointer)).
 							Label(whenLabel(v.Time, a.now()))
 						if i == a.historySel {
-							row.Style(s.Background(s.Palette.Accent.Alpha(0.14)))
+							row.Style(s.Background(chosen(themeNow(ui.Current()))))
 						} else {
 							row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 						}
@@ -325,7 +325,8 @@ func (a *app) changeRow(ch model.Change) {
 		})
 	}
 	row.Children(func() {
-		ui.Box().Style(s.Padding(1, 6), s.Radius(4), s.Background(col.Alpha(0.14)), s.NoShrink(true)).Children(func() {
+		// The change's kind, outlined as every pill (0.116.2: it was filled).
+		ui.Box().Style(s.Padding(0, 5), s.Radius(4), s.BorderWidth(1), s.BorderColor(col.Alpha(0.45)), s.NoShrink(true)).Children(func() {
 			ui.Text(string(ch.Kind)).Style(s.FontSize(11), s.TextColor(col), s.NoWrap(true))
 		})
 		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {

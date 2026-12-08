@@ -121,8 +121,8 @@ func TestNodeLinksToClips(t *testing.T) {
 		t.Fatalf("panel: %q", tt.Texts())
 	}
 	a.addLink(slow, clipScheme+clip.ID)
-	if icon, label := a.linkLabel(clipScheme + clip.ID); icon != "📚" || label != "性能优化清单" {
-		t.Fatalf("label %s %s", icon, label)
+	if icon, label := a.linkLabel(clipScheme + clip.ID); icon != iconLibrary || label != "性能优化清单" {
+		t.Fatalf("label %v %s", icon, label)
 	}
 	// The clip knows the node, and the link opens the clip.
 	if back := a.clipBacklinks(clip.ID); len(back) != 1 || back[0].id != slow.ID {

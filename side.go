@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -74,12 +75,12 @@ type sideSub struct {
 func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trail func(hot bool)) ui.Element {
 	c := ui.Current()
 	t := themeNow(c)
-	height := float32(36)
+	height := float32(treeRowTall) // as the directory's rows (tree.go), the column's figures and words of one size
 	row := ui.Row().Key(key).Style(style.Padding(0, 10))
 	if sub.text == "" && !sub.bar {
 		row.Style(style.Height(height))
 	}
-	row.Style(style.Gap(10)).Style(style.Radius(radiusRow)).Style(style.Align(style.Center)).Style(style.Width(style.Fill)).
+	row.Style(style.Gap(8)).Style(style.Radius(radiusRow)).Style(style.Align(style.Center)).Style(style.Width(style.Fill)).
 		Style(style.Cursor(style.CursorPointer)).Label(name).Style(style.Background(style.Palette.Text.Alpha(0)))
 	hoverLook(row)
 	hov := hovered(row)
@@ -113,19 +114,14 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 		// them the row's width, the next step under it.
 		row.Style(style.Padding(7, 10)).Style(style.Align(style.Stretch)).Children(func() {
 			if on {
-				ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(9), style.Radius(2), style.Background(style.Palette.Accent)).Style(style.Width(3), style.Height(16)).PassThrough(true)
+				ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(10), style.Radius(2), style.Background(style.Palette.Accent)).Style(style.Width(3), style.Height(14)).PassThrough(true)
 			}
 			ui.Column().Style(style.Gap(5), style.Grow(1), style.MinWidth(0)).PassThrough(true).Children(func() {
 				ui.Row().Style(style.Height(20), style.Gap(8), style.Align(style.Center)).PassThrough(true).Children(func() {
 					if lead != nil {
 						lead(on || hov)
 					}
-					txt := ui.Text(name).Style(style.FontSize(textBody+0.5), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
-					if on {
-						txt.Style(style.FontWeight(700))
-					} else if !hov {
-						txt.Style(style.TextColor(ink2(t)))
-					}
+					sideName(name, on, hov, t)
 					trailOf()
 				})
 				if sub.bar {
@@ -151,20 +147,35 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 	}
 	row.Children(func() {
 		if on { // the row chosen: a short bar of the accent at its edge (0.114)
-			ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(height/2-8), style.Radius(2), style.Background(style.Palette.Accent)).Style(style.Width(3), style.Height(16)).PassThrough(true)
+			ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(height/2-7), style.Radius(2), style.Background(style.Palette.Accent)).Style(style.Width(3), style.Height(14)).PassThrough(true)
 		}
 		if lead != nil {
 			lead(on || hov)
 		}
-		txt := ui.Text(name).Style(style.FontSize(textBody+0.5), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
-		if on {
-			txt.Style(style.FontWeight(700))
-		} else if !hov {
-			txt.Style(style.TextColor(ink2(t))) // read second, until it is chosen or pointed at
-		}
+		sideName(name, on, hov, t)
 		trailOf()
 	})
 	return row
+}
+
+// sideName is a row's name in the left column, as the directory's
+// (treeRow): read second until it is chosen or pointed at, the one chosen
+// in the accent; a tag's # faint, in the monospace, its name the thing
+// read (0.116.1: 「全局都要按这个克制科技风改」).
+func sideName(name string, on, hov bool, t *ui.Theme) {
+	ui.Row().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3), style.Align(style.Center)).PassThrough(true).Children(func() {
+		if rest, ok := strings.CutPrefix(name, "#"); ok && rest != "" {
+			mono(ui.Text("#").Style(style.FontSize(textSmall), style.TextColor(faint(t)), style.NoShrink(true))).PassThrough(true)
+			name = rest
+		}
+		txt := ui.Text(name).Style(style.FontSize(textSmall+0.5), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
+		switch {
+		case on:
+			txt.Style(style.FontWeight(600), style.TextColor(style.Palette.Accent))
+		case !hov:
+			txt.Style(style.TextColor(ink2(t))) // read second, until it is chosen or pointed at
+		}
+	})
 }
 
 // A count of the left column is a figure at the row's end in the
@@ -384,7 +395,7 @@ func (a *app) todaySide() {
 			}
 			ui.Box().Style(style.Grow(1)).Children(func() { sideHead(head) })
 			ui.Box().Style(style.Margin(8, 0, 0)).Children(func() {
-				iconButton(iconPlus, "新建导图", "新建一张导图：一张就是一个项目", 24, true).OnClick(func() {
+				iconButtonInk(iconPlus, "新建导图", "新建一张导图：一张就是一个项目", 24, true, style.Palette.TextMuted).OnClick(func() {
 					a.later(a.newMap)
 				})
 			})

@@ -192,3 +192,8 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   lit for good, the directory's ⋯ shown down it (0.116.1). Every leave
   is taken now, and one made as under the pointer and not entered within
   `hoverSure` is left (`TestTreeRowLeftAsMadeAnew`).
+
+- beta.6 (0.116.2): fixes only for what the app uses. A theme's change is
+  taken in one frame where `ui.Instant` is called in a watch of
+  `c.Theme()`; the app's views are made anew on it (`bridge.go`), so it
+  needs nothing of that.

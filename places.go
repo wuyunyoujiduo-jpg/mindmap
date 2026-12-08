@@ -283,7 +283,7 @@ func (a *app) projectsView() {
 					ui.Text(strings.Join(says, " · ")).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Width(s.Fill)).PassThrough(true)
 				})
 				if a.starred(path) && !hover {
-					ui.Text("★").Style(s.FontSize(textSmall), s.TextColor(s.Hex("#D4A836"))).PassThrough(true)
+					ui.Text("★").Style(s.FontSize(textSmall), s.TextColor(faint(themeNow(ui.Current())))).PassThrough(true)
 				}
 				if n.total > 0 && !hover { // how far its tasks are, as a ring
 					done := float32(n.done) / float32(n.total)

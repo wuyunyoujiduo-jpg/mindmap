@@ -6,7 +6,9 @@ Code: `phone.go`, `phonesettings.go`, `apkupdate.go`, `resume.go`, `internal/apk
   0.10's phones: the same app, the window the screen. A window narrower
   than `compactWidth` is laid out as a phone's (`phone.go`,
   `narrowLayout`, set by `view` each frame for what has no app at hand):
-  the places at the window's foot (`phoneTabs`; 今天, 项目 and 收集: 技能 is
+  the places at the window's foot (`phoneTabs`, on the card's white
+  with the chosen one's short accent bar over its icon since 0.116.2,
+  as a desktop's chosen row has its bar; 今天, 项目 and 收集: 技能 is
   the computers', the user's, 0.107.1, and a phone neither scans for
   the agents nor shows them, `onPhone`, `showSkills`), the left column a
   drawer over the page (`phoneDrawer`, `mobile.Drawer`, gone once what it

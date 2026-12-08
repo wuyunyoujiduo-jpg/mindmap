@@ -140,7 +140,7 @@ func (a *app) filesSection(n *model.Node) {
 						a.later(func() { a.openAttachment(f) })
 					})
 					open.Children(func() {
-						ui.Text("📎").Style(s.FontSize(12))
+						glyph(iconClip, 13, s.Palette.TextMuted)
 						ui.Text(f.Name).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
 					})
 					iconButton(iconClose, "删除附件", "删除附件", 22, true).OnClick(func() {
@@ -168,10 +168,11 @@ func (a *app) filesSection(n *model.Node) {
 	})
 }
 
-// filesMark is the attachments' mark on a node: a clip and how many.
+// filesMark is the attachments' count on a node, drawn after a line
+// clip (iconClip, 0.116.2: the 📎 was colored).
 func filesMark(n *model.Node) string {
 	if len(n.Files) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("📎%d", len(n.Files))
+	return fmt.Sprint(len(n.Files))
 }

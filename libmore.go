@@ -282,7 +282,7 @@ func (a *app) nodeRelatedSection(n *model.Node) {
 						a.later(func() { a.goToNode(p.path, p.sheet, p.id) })
 					})
 					row.Children(func() {
-						ui.Text("🔗").Style(s.FontSize(12), s.NoShrink(true))
+						glyph(iconLink, 13, s.Palette.TextMuted)
 						ui.Text(p.title).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
 					})
 					ui.Link("挂上", "").Style(s.FontSize(11), s.Padding(fingerPad(), fingerPad()*0.6)).Label("挂上 " + p.title).Tooltip("链接到另一张导图的这个主题").OnClick(func() {

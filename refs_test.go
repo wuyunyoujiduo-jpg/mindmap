@@ -31,8 +31,8 @@ func TestLinksAcrossMaps(t *testing.T) {
 	n := find(t, a, "前端")
 	a.addLink(n, a.nodeLinkTo(other, kid.ID))
 	a.addLink(n, a.mapLink(other))
-	if icon, label := a.linkLabel(n.Links[1]); icon != "🗺" || label != "解析器" {
-		t.Fatalf("map link %s %s", icon, label)
+	if icon, label := a.linkLabel(n.Links[1]); icon != iconMap || label != "解析器" {
+		t.Fatalf("map link %v %s", icon, label)
 	}
 	if bl := a.refIndex().to["map:"+other]; len(bl) != 2 {
 		t.Fatalf("map backlinks %+v", bl)

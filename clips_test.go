@@ -242,7 +242,7 @@ func TestAISearchesLibrary(t *testing.T) {
 	if !strings.Contains(string(third), "全文") {
 		t.Fatalf("read result: %s", third)
 	}
-	if !tt.HasText("🔎 在收集中检索「索引 最左前缀」：1 条结果") || !tt.HasText("我查一下资料库。") {
+	if !tt.HasText("在收集中检索「索引 最左前缀」：1 条结果") || !tt.HasText("我查一下资料库。") {
 		t.Fatalf("chat: %q", tt.Texts())
 	}
 	snapshot(t, tt, "library-chat")
