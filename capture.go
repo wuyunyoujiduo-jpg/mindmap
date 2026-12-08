@@ -787,51 +787,55 @@ func (a *app) settingsView() {
 		a.phoneSettings(tabs)
 		return
 	}
-	// On the ground, as a page: its parts are white cards.
+	// Built to the draft of 0.117.4: the window's head across it, the
+	// parts in a column at the left under a hairline, the one chosen on
+	// the right, its groups white cards with a hairline (rowsField).
 	modal("settings", &a.settingsOpen, func() {
 		w, h := winSize(c)
-		// The parts on the left, as a list; the one chosen on the right.
-		ui.Row().Style(style.Gap(22), style.Width(min(820, w-80)), style.Align(style.Start)).Children(func() {
-			ui.Column().Key("settings-tabs").Style(style.Width(160), style.NoShrink(true), style.Gap(2)).Children(func() {
-				ui.Text("设置").Style(style.FontSize(26), style.FontWeight(700), style.LetterSpacing(-0.7)).Style(style.Margin(0, 12, 14))
-				for i, name := range tabs {
-					on := i == a.settingsTab
-					row := ui.Row().Key("settings-tab:"+name).Style(style.Height(36), style.Padding(0, 10), style.Gap(10), style.Radius(radiusRow), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
-						Text.Alpha(0)), style.Width(style.Fill)).Label(name).Style(easeLook)
-					if on { // as the left column's row: the accent's tint, a bar at its edge
-						row.Style(style.Background(chosen(t)))
-					} else {
-						row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
-					}
-					row.Group()
-					row.OnClick(func() {
-						a.settingsTab = i
-					})
-					press(row, 0.975)
-					row.Children(func() {
-						if on {
-							ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(10), style.Radius(2), style.Background(style.Palette.Accent)).Style(style.Width(3), style.Height(16)).PassThrough(true)
-						}
-						mono(ui.Textf("%02d", i+1).Style(style.FontSize(textCaption), style.TextColor(faint(t))).PassThrough(true))
-						txt := ui.Text(name).Style(style.FontSize(textBody + 0.5)).PassThrough(true)
-						if on {
-							txt.Style(style.FontWeight(700)).Style(style.TextColor(style.Palette.Accent))
-						} else { // the ink's under the pointer
-							txt.Style(style.TextColor(ink2(t)), style.GroupHover(style.TextColor(style.Palette.Text)))
-						}
-					})
-				}
-			})
-			ui.Column().Style(style.Gap(10), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				ui.Row().Style(style.Align(style.Center)).Children(func() {
-					ui.Text(tabs[a.settingsTab]).Style(style.FontSize(textTitle), style.FontWeight(700), style.Grow(1))
-					iconButton(iconClose, "关闭", "关闭", 28, true).OnClick(func() {
-						a.settingsOpen = false
-					})
+		ui.Column().Style(style.Width(min(880, w-80)), style.Height(max(min(640, h-140), 300))).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.NoShrink(true)).Children(func() {
+				ui.Row().Style(style.Align(style.Center), style.Gap(10), style.Width(style.Fill), style.Padding(0, 0, 14)).Children(func() {
+					ui.Text("设置").Style(style.FontSize(textWindow), style.FontWeight(700), style.NoShrink(true))
+					mono(ui.Text("/ "+tabs[a.settingsTab]).Style(style.FontSize(11), style.LetterSpacing(0.8), style.TextColor(faint(t)), style.Grow(1)))
+					modalClose(&a.settingsOpen)
 				})
-				// The same height for every tab, so that the window does not
-				// jump when switching; a long tab scrolls.
-				scrollView().Key(fmt.Sprint("settings", a.settingsTab)).Style(style.Gap(20), style.Height(max(min(580, h-190), 200)), style.Padding(2, 12, 24, 2), style.Margin(0, -2)).Label("设置内容").Children(func() {
+				ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(hairline(t)))
+			})
+			ui.Row().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+				ui.Column().Key("settings-tabs").Style(style.Width(188), style.NoShrink(true), style.Gap(2), style.Padding(12, 10, 0, 0), style.BorderWidth(0, 1, 0, 0), style.BorderColor(hairline(t))).Children(func() {
+					for i, name := range tabs {
+						on := i == a.settingsTab
+						row := ui.Row().Key("settings-tab:"+name).Style(style.Height(34), style.Padding(0, 10, 0, 14), style.Gap(10), style.Radius(radiusRow), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
+							Text.Alpha(0)), style.Width(style.Fill)).Label(name).Style(easeLook)
+						if on { // as the left column's row: the accent's tint, a bar at its edge
+							row.Style(style.Background(chosen(t)))
+						} else {
+							row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.04))))
+						}
+						row.Group()
+						row.OnClick(func() {
+							a.settingsTab = i
+						})
+						press(row, 0.975)
+						row.Children(func() {
+							if on {
+								ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(10), style.Radius(2), style.Background(style.Palette.Accent)).Style(style.Width(3), style.Height(14)).PassThrough(true)
+							}
+							mono(ui.Textf("%02d", i+1).Style(style.FontSize(11), style.TextColor(faint(t)), style.Width(16))).PassThrough(true)
+							txt := ui.Text(name).Style(style.FontSize(textSmall + 0.5)).PassThrough(true)
+							if on {
+								txt.Style(style.FontWeight(600)).Style(style.TextColor(style.Palette.Accent))
+							} else { // the ink's under the pointer
+								txt.Style(style.TextColor(ink2(t)), style.GroupHover(style.TextColor(style.Palette.Text)))
+							}
+						})
+					}
+					ui.Box().Style(style.Grow(1))
+					mono(ui.Text(appName+" "+version).Style(style.FontSize(11), style.LetterSpacing(0.4), style.TextColor(faint(t)), style.Margin(0, 14, 0)))
+				})
+				// The same height for every part, so that the window does not
+				// jump when switching; a long part scrolls.
+				scrollView().Key(fmt.Sprint("settings", a.settingsTab)).Style(style.Gap(22), style.Grow(1), style.Basis(0), style.MinWidth(0), style.Padding(22, 20, 24, 28)).Label("设置内容").Children(func() {
 					a.settingsPart(tabs[a.settingsTab])
 				})
 			})

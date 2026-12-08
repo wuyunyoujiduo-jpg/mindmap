@@ -1249,12 +1249,14 @@ func rowsField(title, note string, body func()) ui.Element {
 	t := themeNow(c)
 	return ui.Column().Key("field:"+title).Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
 		if title != "" {
-			// A group's name, small and quiet, as a list's groups are named.
-			ui.Text(title).Style(s.FontSize(textCaption), s.FontWeight(700), s.LetterSpacing(0.3), s.TextColor(s.Palette.TextMuted), s.Margin(0, 6))
+			// A group's name: a part's, in the monospace (partName).
+			partName(title).Style(s.Margin(0, 4))
 		}
-		raise(ui.Column().Key("card").Style(s.Padding(4, 18), s.Radius(radiusCard), s.Width(s.Fill)), t).Children(body)
+		// White with a hairline, as the cards of one kind on the leaf
+		// (0.117.4's draft; a pale block before).
+		ui.Column().Key("card").Style(s.Padding(0, 16), s.Radius(radiusCard), s.Width(s.Fill), s.Background(cardColor(t)), s.BorderWidth(1), s.BorderColor(hairline(t))).Children(body)
 		if note != "" {
-			ui.Text(note).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5), s.Margin(0, 8))
+			ui.Text(note).Style(s.FontSize(textCaption), s.TextColor(faint(t)), s.LineHeight(1.5), s.Margin(0, 4))
 		}
 	})
 }
@@ -1268,7 +1270,7 @@ func setRow(title, sub string, control func()) {
 // setRowSays is setRow with what is wrong with what was written in it,
 // said under its name as it is written (wrong == "" for nothing).
 func setRowSays(title, sub, wrong string, control func()) {
-	row := ui.Row().Key("row:"+title).Style(s.MinHeight(52), s.Padding(10, 0), s.Gap(16), s.Align(s.Center), s.Width(s.Fill))
+	row := ui.Row().Key("row:"+title).Style(s.MinHeight(56), s.Padding(10, 0), s.Gap(16), s.Align(s.Center), s.Width(s.Fill))
 	name := float32(0)
 	if narrowLayout { // on a phone, what sets it goes under its name where it has no room beside it
 		row.Style(s.Wrap(true))

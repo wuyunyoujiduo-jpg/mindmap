@@ -167,3 +167,13 @@ right when and why, the note, a `figureStrip` of 新增 / 删除 / 改动, the
 changes under `partName`, and the window's one key (`accentButton`) at the
 right of a foot under a hairline. A window's key that acts is at its foot's
 right, its note at the left.
+
+The settings (0.117.5, draft https://claude.ai/artifact/Y56F5XREVZWp3Pfy8oeS6W)
+are the history window's frame: the head across the window (设置, then
+`/ the part` in the faint monospace, ✕), a hairline under; the parts in a
+column at the left with a hairline at its right, rows of 34 with their mono
+number, the app's version at its foot; the part on the right in a scroll
+with room at its right for the scrollbar, which lay over the cards. A group
+of rows (`rowsField`) is a white card with a hairline, its name a
+`partName`: no longer a pale block, as the user's rule of cards of a kind
+on the leaf asks.
