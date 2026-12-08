@@ -62,6 +62,15 @@ func livePose(id string) style.Transform {
 	return t
 }
 
+// floatPose is where a floating topic id shows from its place while the
+// pointer drags it, the canvas's pan being its layer's (canvasLive).
+func floatPose(id string) style.Transform {
+	if f := floatLive.Get(); f.id == id {
+		return style.Transform{X: f.dx, Y: f.dy}
+	}
+	return style.Transform{}
+}
+
 // focusAs is 0.11's FocusBind of an app's string: el has the focus while
 // *v is value, as soon as it is made, and it taking the focus sets *v to
 // value, and losing it, to none. FocusBind of 1.0 binds a signal, set to
@@ -73,9 +82,9 @@ var focusHad = map[*string]string{}
 
 func focusAs(el ui.Element, v *string, value string) ui.Element {
 	el.Focusable()
-	gen := redraw.Peek()
+	stale := madeAnew()
 	onFocus(el, func(in bool) {
-		if redraw.Peek() != gen {
+		if stale() {
 			return // it left as the views were made anew
 		}
 		switch {

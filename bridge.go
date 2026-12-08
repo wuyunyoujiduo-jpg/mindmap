@@ -92,15 +92,44 @@ func menuGone(open *ui.Signal[bool]) {
 	})
 }
 
-// touch asks for the views to be made anew, after what runs now.
+// touch asks for the views to be made anew, after what runs now: what
+// may have changed anything (epoch), every part made anew.
 func touch() {
+	if touchTrace != nil {
+		touchTrace()
+	}
+	wholeAsked = true
+	ask()
+}
+
+// nudge asks for the views to follow a change that the parts with keys
+// of their own (region, the canvas's topics) tell by their keys: they
+// are made anew only if theirs changed. The pointer's and the keys'
+// catch-all (observed), a topic chosen, a letter typed.
+func nudge() { ask() }
+
+// frozen, set by a test, are regions held as if keyed.
+var frozen = map[string]bool{}
+
+// touchTrace, set by a test, hears each touch.
+var touchTrace func()
+
+// wholeAsked is whether a touch, not only nudges, waits to be made.
+var wholeAsked bool
+
+// epoch counts the touches: a part with a key of its own is made anew at
+// each, whatever its key says (what is not yet told by keys). Read with
+// redraw, which changes with it: one signal, one flush.
+var epoch int
+
+func ask() {
 	if held() {
 		pressDeferred = true
 		return
 	}
 	cs := liveWindows()
 	if len(cs) == 0 {
-		redrawNow()
+		flushAsked()
 		return
 	}
 	if redrawPosted.Swap(true) {
@@ -119,20 +148,34 @@ func touch() {
 			if fieldsBefore() { // not while an input method composes: again soon
 				c.After(60*time.Millisecond, func() {
 					redrawPosted.Store(false)
-					touch()
+					ask()
 				})
 				return
 			}
 			redrawPosted.Store(false)
-			redrawNow()
+			flushAsked()
 		})
 	}
 }
 
-// redrawNow makes the views anew at once (a test's frame, a posted touch).
-func redrawNow() {
+// flushAsked makes what was asked: all at a touch, the keys looked at
+// again at a nudge.
+func flushAsked() {
+	if wholeAsked {
+		redrawNow()
+		return
+	}
 	focusFns = map[ui.Element]*[]func(bool){}
 	pointerFns = map[ui.Element]*[]func(ui.PointerEvent){}
+	redraw.Update(func(n int) int { return n + 1 })
+}
+
+// redrawNow makes the views anew at once (a test's frame, a posted touch).
+func redrawNow() {
+	wholeAsked = false
+	focusFns = map[ui.Element]*[]func(bool){}
+	pointerFns = map[ui.Element]*[]func(ui.PointerEvent){}
+	epoch++
 	redraw.Update(func(n int) int { return n + 1 })
 }
 
@@ -235,8 +278,10 @@ func bridgedApp(a *app) func() {
 		})
 		windows++
 		win := strconv.Itoa(windows)
-		a.pre(c)
-		ui.Watch(func() int { return redraw.Get() }, func(int, int) { a.pre(c) })
+		// Its size and theme, read here once a change, are the frame's key's.
+		pre := func() { ui.Untrack(func() struct{} { a.pre(c); return struct{}{} }) }
+		pre()
+		ui.Watch(func() int { return redraw.Get() }, func(int, int) { pre() })
 		observed(ui.Box().Style(fillBox)).Children(func() {
 			ui.DynamicOn(func() shellKey {
 				redraw.Get()
@@ -267,10 +312,9 @@ var regionWin string
 func inRegion(name string, view func()) {
 	was, wasBuilding, wasWin := siteWin, building, regionWin
 	siteWin, building = name, true
-	if !strings.Contains(name, "/") {
-		regionWin = name
-	}
+	regionWin, _, _ = strings.Cut(name, "/") // its window's, made anew later by itself too
 	siteCount[name] = map[uintptr]int{}
+	builds[name]++
 	defer func() { siteWin, building, regionWin = was, wasBuilding, wasWin }()
 	ui.Untrack(func() struct{} { view(); return struct{}{} })
 }
@@ -284,7 +328,20 @@ func rowSites(base, key string) func() {
 	was, wasBuilding := siteWin, building
 	siteWin, building = base+"/row:"+key, true
 	siteCount[siteWin] = map[uintptr]int{}
+	builds[siteWin]++
 	return func() { siteWin, building = was, wasBuilding }
+}
+
+// builds counts the makings of each region and row (by siteWin).
+var builds = map[string]int{}
+
+// madeAnew tells, of what is being made, whether its region has been made
+// anew since: a field's focus lost as it was is no leaving of it. It took
+// the redraw's count before 0.119, when every input made all anew.
+func madeAnew() func() bool {
+	w := siteWin
+	n := builds[w]
+	return func() bool { return builds[w] != n }
 }
 
 // listSites is the siteWin under which a list's rows are counted.
@@ -298,16 +355,38 @@ func region(name string, key func() any, view func()) {
 	win := regionWin
 	ui.DynamicOn(func() any {
 		n := redraw.Get()
-		if key == nil {
+		if key == nil && !frozen[name] {
 			return n
 		}
-		return ui.Untrack(key)
+		if key == nil {
+			return keyed{epoch, nil}
+		}
+		return keyed{epoch, ui.Untrack(key)}
 	}, func(any) {
 		inRegion(win+"/"+name, view)
 		if after := afterBuilds[win]; after != nil {
 			after()
 		}
 	})
+}
+
+// regionOn is a region made anew only as key changes, key's reads
+// followed as they are (a signal of what the canvas shows), not at each
+// change of the app's.
+func regionOn(name string, key func() any, view func()) {
+	win := regionWin
+	ui.DynamicOn(key, func(any) {
+		inRegion(win+"/"+name, view)
+		if after := afterBuilds[win]; after != nil {
+			after()
+		}
+	})
+}
+
+// keyed is a region's key with the epoch: a touch makes it anew.
+type keyed struct {
+	epoch int
+	key   any
 }
 
 // afterBuilds are what follows a region made, by its window (afterBuild).
@@ -348,9 +427,9 @@ func observed(el ui.Element) ui.Element {
 		case ui.InputPointerUp:
 			pointerDown = false
 			pressDeferred = false
-			touch()
+			nudge()
 		case ui.InputKeyDown, ui.InputCommand:
-			touch()
+			nudge()
 		}
 	})
 }
@@ -504,7 +583,7 @@ func bound(v *string) *ui.Signal[string] {
 	ui.Effect(func() {
 		if s := sig.Get(); s != *v {
 			*v = s
-			touch() // what shows of the words (a key enabled, what is found)
+			nudge() // what shows of the words (a key enabled, what is found)
 		}
 	})
 	return sig
@@ -525,7 +604,7 @@ func keepField(v *string, el textEl, base ui.Element) {
 	base.OnChange(func() {
 		if w := sig.Peek(); w != *v {
 			*v = w
-			touch()
+			nudge()
 		}
 	})
 	setSel := func(from, to int) {
@@ -536,9 +615,9 @@ func keepField(v *string, el textEl, base ui.Element) {
 			t.SetTextSelection(from, to)
 		}
 	}
-	gen := redraw.Peek()
+	stale := madeAnew()
 	onFocus(base, func(in bool) {
-		if redraw.Peek() != gen {
+		if stale() {
 			return // the field left as it was made anew
 		}
 		st.focused = in
@@ -692,6 +771,12 @@ func wake(c *ui.Context, d time.Duration) {
 		}
 		touch()
 	})
+}
+
+// nudgeIn nudges in d, as wake touches: what moves at paint (the
+// canvas's glide) asks no part to be made anew.
+func nudgeIn(c *ui.Context, d time.Duration) {
+	c.After(d, nudge)
 }
 
 // hoverIn is whether the pointer is over each element followed by id, and

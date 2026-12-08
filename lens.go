@@ -653,11 +653,12 @@ func (a *app) lensCount(n *model.Node, box [4]float32, left bool, count int) {
 	text := fmt.Sprint(count)
 	w, _ := a.measureText(0, ui.Span{Text: text, Style: style.Of(style.FontSize(10), style.FontWeight(700))})
 	bw, bh := (w+9)*z, 14*z
-	x := cam.X + (box[0]+box[2])*z - bw*0.45
+	o := a.origin
+	x := o[0] + (box[0]+box[2])*z - bw*0.45
 	if left {
-		x = cam.X + box[0]*z - bw*0.55
+		x = o[0] + box[0]*z - bw*0.55
 	}
-	ui.Box().Key("lens-count:"+n.ID).Style(style.Position(style.Absolute), style.Left(x), style.Top(cam.Y+box[1]*z-bh*0.5), style.Radius(bh/2), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
+	ui.Box().Key("lens-count:"+n.ID).Style(style.Position(style.Absolute), style.Left(x), style.Top(o[1]+box[1]*z-bh*0.5), style.Radius(bh/2), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
 		Background), style.BorderWidth(1), style.BorderColor(hairline(t))).Style(style.Width(bw), style.Height(bh)).
 		PassThrough(true).Label(fmt.Sprintf("%d 条来源", count)).Children(func() {
 		ui.Text(text).Style(style.FontSize(10*z), style.FontWeight(700), style.TextColor(teal(t).MixOklab(t.Text, 0.35)), style.FontFeatures("tnum"), style.NoWrap(true))

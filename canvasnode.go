@@ -26,11 +26,15 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 	selected := a.isSelected(n.ID) && !(depth == 0 && a.lensQuiet)
 	editing := n.ID == a.editing
 
-	el := ui.Row().Style(style.Position(style.Absolute), style.Left(cam.X+box.X*z), style.Top(cam.Y+box.Y*z), style.Padding(0, nodePadX*z), style.Gap(nodeGap*z), style.Align(style.Center), style.Radius(8*z)).Style(style.Width(box.W*z), style.Height(box.H*z))
+	o := a.origin // the camera's place, or the corner of the layer the camera moves (canvasLive)
+	el := ui.Row().Style(style.Position(style.Absolute), style.Left(o[0]+box.X*z), style.Top(o[1]+box.Y*z), style.Padding(0, nodePadX*z), style.Gap(nodeGap*z), style.Align(style.Center), style.Radius(8*z)).Style(style.Width(box.W*z), style.Height(box.H*z))
 
 	if sc := a.layerS; sc != 0 { // a pinch: as drawn when it began, scaled to the camera now (pinchLayer)
 		x, y := cam.X+box.X*z, cam.Y+box.Y*z
 		el.Style(style.Pose(style.Transform{X: a.layerO[0] + (sc-1)*x, Y: a.layerO[1] + (sc-1)*y, Scale: sc, OriginX: style.Frac(0), OriginY: style.Frac(0)})) // 1.0: a pose has its own origin, the middle unless set
+	} else if a.layered {
+		id := n.ID
+		el.Style(style.Pose(func() style.Transform { return floatPose(id) }))
 	} else {
 		id := n.ID
 		el.Style(style.Pose(func() style.Transform { return livePose(id) }))
@@ -277,11 +281,11 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 				a.editText = strings.Join(strings.Fields(strings.ReplaceAll(a.editText, "\r", "\n")), " ")
 			}
 			ta.OnChange(func() {
-				defer touch()
+				defer nudge()   // the words are in the topic's item (topicItem)
 				a.reveal = true // the node grows as it is typed in: keep it in view
 			})
 			in.OnShortcut(0, ui.KeyEscape, func() {
-				defer touch()
+				defer nudge()
 				if offering {
 					// The offer of a tag put away, the edit going on: its hint
 					// says Esc 收起, and Esc ended the edit, the words lost.
@@ -290,9 +294,9 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 					a.cancelEdit()
 				}
 			})
-			gen := redraw.Peek()
+			stale := madeAnew()
 			onFocus(in, func(focused bool) {
-				if redraw.Peek() != gen {
+				if stale() {
 					return // the field left as the view was made anew
 				}
 				switch {
@@ -459,11 +463,11 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 	// The button opening and closing the children, just right of the box.
 	if len(n.Children) > 0 && (n.Collapsed || selected) {
 		s := 18 * z
-		foldX := cam.X + (box.X+box.W)*z + 3*z
+		foldX := o[0] + (box.X+box.W)*z + 3*z
 		if a.boxes.Left[n.ID] {
-			foldX = cam.X + box.X*z - 3*z - s
+			foldX = o[0] + box.X*z - 3*z - s
 		}
-		btn := ui.Box().Key("fold:"+n.ID).Style(style.Position(style.Absolute), style.Left(foldX), style.Top(cam.Y+(box.Y+box.H/2)*z-s/2), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
+		btn := ui.Box().Key("fold:"+n.ID).Style(style.Position(style.Absolute), style.Left(foldX), style.Top(o[1]+(box.Y+box.H/2)*z-s/2), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
 			Background), style.BorderWidth(1), style.BorderColor(accent), style.Cursor(style.CursorPointer)).Style(style.Width(s), style.Height(s))
 		text := "−"
 		if n.Collapsed {
@@ -734,7 +738,7 @@ func (a *app) nodeEvents(el ui.Element, n *model.Node, depth int, box layout.Rec
 			if clicksOf("node:"+id, ev.Clicks, ev.Window) == 2 {
 				a.startEdit(id)
 			}
-			touch()
+			nudge() // what is chosen is in its topics' items (topicItem)
 		case ui.PointerMove:
 			dx, dy := ev.Window.X-from.X, ev.Window.Y-from.Y
 			switch {
@@ -749,7 +753,8 @@ func (a *app) nodeEvents(el ui.Element, n *model.Node, depth int, box layout.Rec
 				dragging = true
 				z := a.cam().Zoom
 				// The topic under the pointer, told from the box as laid out.
-				over := a.nodeAt(box.X+(from.X-el.LayoutBounds().X+dx)/z, box.Y+(from.Y-el.LayoutBounds().Y+dy)/z, n)
+				lb := a.laidAt(el)
+				over := a.nodeAt(box.X+(from.X-lb.X+dx)/z, box.Y+(from.Y-lb.Y+dy)/z, n)
 				floatLive.Set(floatShift{id: id, over: over, dx: dx, dy: dy})
 				a.repaintCanvas()
 			}
@@ -778,7 +783,7 @@ func (a *app) nodeEvents(el ui.Element, n *model.Node, depth int, box layout.Rec
 		}
 	})
 	el.OnClick(func() {
-		defer touch()
+		defer nudge() // what is chosen is in the topics' items
 		if ui.Current().Modifiers()&(ui.Shift|ui.Cmd) != 0 {
 			a.commitEditIfAny()
 			a.toggleSelect(id)

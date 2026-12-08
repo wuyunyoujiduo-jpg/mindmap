@@ -106,3 +106,58 @@ func (f *File) ChangedAt(n *Node) time.Time {
 	}
 	return f.Dated
 }
+
+// Look is all that shows of the topic on its own, as one number: what
+// it says (print), its markers, style, picture, files, whether it is
+// folded and how many topics are under it. A view of it made anew only
+// as its look changes (the canvas's topics, MyGo 1.0's For) follows it
+// without each edit saying what it touched.
+func (n *Node) Look() uint64 {
+	var h maphash.Hash
+	h.SetSeed(printSeed)
+	p := n.print()
+	var b [8]byte
+	for i := range b {
+		b[i] = byte(p >> (8 * i))
+	}
+	h.Write(b[:])
+	for _, m := range n.Markers {
+		h.WriteString(m)
+		h.WriteByte(0)
+	}
+	h.WriteByte(1)
+	if s := n.Style; s != nil {
+		maphash.WriteComparable(&h, *s)
+	}
+	h.WriteByte(2)
+	if im := n.Image; im != nil {
+		maphash.WriteComparable(&h, *im)
+	}
+	h.WriteByte(3)
+	for _, f := range n.Files {
+		maphash.WriteComparable(&h, f)
+	}
+	h.WriteByte(4)
+	for _, m := range []*Mark{n.Summary, n.Boundary} {
+		if m == nil {
+			h.WriteByte(5)
+			continue
+		}
+		h.WriteString(m.Label)
+		h.WriteByte(0)
+	}
+	maphash.WriteComparable(&h, struct {
+		folded   bool
+		children int
+		pos      Point
+		floating bool
+	}{n.Collapsed, len(n.Children), ptrPoint(n.Pos), n.Pos != nil})
+	return h.Sum64()
+}
+
+func ptrPoint(p *Point) Point {
+	if p == nil {
+		return Point{}
+	}
+	return *p
+}

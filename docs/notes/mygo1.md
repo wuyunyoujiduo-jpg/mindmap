@@ -262,3 +262,21 @@ as one version once the bridge is gone.
   a card's id changed between the two presses of a double click
   (`TestBoardShowsTasksOfEveryCanvas`).
 - `later` work runs after the region that asked for it (`afterBuilds`).
+- `touch` (anything may have changed: the epoch moves, all is made
+  anew) and `nudge` (what keyed parts tell by their keys): the pointer's
+  and keys' catch-all (`observed`), a field's letter, a topic chosen,
+  the wheel are nudges. A part with a key is made anew at a touch
+  whatever its key says, so what is not yet told by keys stays right.
+  `madeAnew()` took the place of the redraw's count in the checks of a
+  field's focus lost "as it was made anew".
+- The canvas: `canvasPrep` works the layout out once a change (a Watch
+  of `redraw`) into a signal of `canvasState`; the topics are a
+  `ui.For` of `topicItem`s, a comparable value of all a topic shows
+  (`model.Node.Look`, chosen, edited, its words while edited, the
+  zoom, the epoch…), on a layer whose `LivePose` is the camera: a pan
+  or the wheel remakes no topic, a click two, a letter one. A topic's
+  boxes in the window are `laidAt` (the layer's place counted). A
+  picture made of the map and a phone's pinch make it whole
+  (`canvasWhole`), as before.
+- `MINDMAP_BUDGET=why` prints, per action, which parts were made anew
+  and what touched: the list of what to move next.

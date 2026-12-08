@@ -2,7 +2,10 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -104,9 +107,37 @@ func TestActionBudgets(t *testing.T) {
 		{"go to 项目", func() { a.showProjects(); touch(); tt.Frame() }, cost{}},
 	}
 	var out strings.Builder
+	why := os.Getenv("MINDMAP_BUDGET") == "why" // what touched, and which parts were made anew
+	var touched []string
+	if why {
+		touchTrace = func() {
+			pcs := make([]uintptr, 4)
+			n := runtime.Callers(3, pcs)
+			f, _ := runtime.CallersFrames(pcs[:n]).Next()
+			touched = append(touched, fmt.Sprintf("%s:%d", f.Function, f.Line))
+		}
+		defer func() { touchTrace = nil }()
+	}
 	for _, ac := range actions {
+		before := maps.Clone(builds)
+		touched = nil
 		c := costOf(tt, ac.do)
 		fmt.Fprintf(&out, "%-28s %s\n", ac.name, c)
+		if why {
+			var parts []string
+			rows := 0
+			for k, v := range builds {
+				switch {
+				case v == before[k]:
+				case strings.Contains(k, "/row:"):
+					rows++
+				default:
+					parts = append(parts, k)
+				}
+			}
+			slices.Sort(parts)
+			fmt.Fprintf(&out, "    made anew: %s, %d rows\n    touched by: %s\n", strings.Join(parts, " "), rows, strings.Join(touched, " "))
+		}
 		if ac.max != (cost{}) && (c.made > ac.max.made || c.shaped > ac.max.shaped) {
 			t.Errorf("%s: %s, at most made %d shaped %d", ac.name, c, ac.max.made, ac.max.shaped)
 		}

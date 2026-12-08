@@ -43,7 +43,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 		note := stableStr("note:"+place, n.Note)
 		in := areaOf(note, func(t *ui.TextAreaElement) { t.Lines(4, 16).Placeholder(placeholder) }).Label("备注内容")
 		in.OnChange(func() {
-			defer touch()
+			defer nudge()
 			typed := typedText(note)
 			a.mutate("note:"+n.ID, func() { n.Note = typed })
 		})
@@ -83,7 +83,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 		OnKey:  func(k ui.Key, m ui.Modifiers) bool { return d.key(k, m, take) },
 		OnChange: func() {
 			a.saveNoteDoc(d, n)
-			touch()
+			nudge() // its topic's look changed with it (topicItem)
 		},
 	}).Key(place + "-rich").Style(s.Overflow(s.Clip)).Style(s.Height(noteHeight(d.doc.Text(), size)))
 	// In the app's look, as area: a pale shade, white with the accent's

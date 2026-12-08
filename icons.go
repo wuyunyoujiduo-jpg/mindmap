@@ -498,7 +498,7 @@ func (a *app) noteMark(n *model.Node, size float32, col style.Color) {
 	})
 	mark.OnClick(func() {
 		a.noteEditing = n.ID
-		touch()
+		nudge()
 	})
 	if hover && a.noteEditing != n.ID {
 		ui.PopoverBase(mark, ui.NewSignal(true), func(panel ui.Element) {
@@ -525,7 +525,7 @@ func (a *app) notePopover(anchor ui.Element, n *model.Node) {
 	ui.Effect(func() {
 		if !open.Get() {
 			a.noteEditing = ""
-			touch()
+			nudge()
 		}
 	})
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {

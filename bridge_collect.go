@@ -38,9 +38,9 @@ var focusIn = map[string]bool{}
 // of rich text, made anew with the view at each key, would lose it. It
 // tells whether it has the focus.
 func keepFocus(el ui.Element, id string) bool {
-	gen := redraw.Peek()
+	stale := madeAnew()
 	onFocus(el, func(in bool) {
-		if redraw.Peek() != gen {
+		if stale() {
 			return // the element left as it was made anew
 		}
 		if building {
@@ -53,7 +53,7 @@ func keepFocus(el ui.Element, id string) bool {
 		}
 		if focusIn[id] != in {
 			focusIn[id] = in
-			touch()
+			nudge() // read by what is made at each change, not by keyed parts
 		}
 	})
 	if focusIn[id] {
@@ -139,7 +139,7 @@ func followDoc(d *richtext.Document) {
 		nf, nt := d.Selection()
 		if nv != v || nf != from || nt != to {
 			v, from, to = nv, nf, nt
-			touch()
+			nudge() // a caret's offer, a note's mark: in what follows each change
 		}
 	})
 }

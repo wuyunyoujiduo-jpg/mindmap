@@ -131,7 +131,7 @@ func (a *app) view() {
 							a.sideColumn()
 						}
 					})
-					region("page", nil, a.pageView)
+					region("page", a.pageKey, a.pageView)
 				})
 			})
 			if narrowLayout {
@@ -190,9 +190,9 @@ func (a *app) view() {
 func (a *app) pageView() {
 	// Every page is on the leaf's white.
 	page := ui.Row().Key("page").Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(0), s.Align(s.Stretch))
-	func() {
-		page.Children(func() {
-			if a.libOpen {
+	page.Children(func() {
+		if a.libOpen {
+			region("place", nil, func() {
 				if a.projOpen {
 					a.projectsView()
 				} else if a.skillsOpen {
@@ -202,53 +202,75 @@ func (a *app) pageView() {
 				} else {
 					a.libraryView()
 				}
-				return
-			}
-			// No wider than its share of the leaf, whatever is on it: a bar
-			// of a long name is to cut the name short, not to push its keys
-			// over the right column.
-			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			})
+			return
+		}
+		// No wider than its share of the leaf, whatever is on it: a bar
+		// of a long name is to cut the name short, not to push its keys
+		// over the right column.
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			region("map-head", nil, func() {
 				a.toolbar()
 				if a.doc == nil || a.mode != viewMap && a.mode != viewOutline && a.mode != viewDiagram {
 					ui.Divider() // the map and the outline are the page itself
 				}
 				a.conflictBar()
 				a.brokenBar()
-				switch {
-				case a.doc == nil:
-					a.empty()
-				case a.mode == viewOutline:
+			})
+			switch {
+			case a.doc == nil:
+				region("empty", nil, a.empty)
+			case a.mode == viewOutline:
+				region("outline", nil, func() {
 					ui.Column().Style(s.Grow(1)).Children(func() {
 						a.outlineView()
 						a.sheetTabs()
 					})
-				case a.mode == viewBoard:
-					a.boardView()
-				case a.mode == viewTimeline:
-					a.timelineView()
-				case a.mode == viewOverview:
-					a.overviewView()
-				case a.mode == viewDiagram:
-					a.diagramView()
-				default:
-					a.canvasView()
-				}
-			})
-			if narrowLayout {
-				// From the foot, over the canvas, which a finger pulls away (phone.go).
-				if a.panelShown() {
+				})
+			case a.mode == viewBoard:
+				region("board", nil, a.boardView)
+			case a.mode == viewTimeline:
+				region("timeline", nil, a.timelineView)
+			case a.mode == viewOverview:
+				region("overview", nil, a.overviewView)
+			case a.mode == viewDiagram:
+				region("diagram", nil, a.diagramView)
+			default:
+				a.canvasView()
+			}
+		})
+		if narrowLayout {
+			// From the foot, over the canvas, which a finger pulls away (phone.go).
+			if a.panelShown() {
+				region("panel", nil, func() {
 					mobile.Sheet(bind(&a.panelSheet), mobile.SheetOptions{Detents: []float32{0.6, 0.92}, Label: "主题面板"}, func() {
 						col := observed(ui.Column().Key("panel-sheet").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false))
 						keepFocus(col, "panel-sheet")
 						col.Children(func() { a.panel() })
 					})
-				}
-			} else if a.panelShown() {
+				})
+			}
+		} else if a.panelShown() {
+			region("panel", nil, func() {
 				a.panelResizer()
 				a.panel()
-			}
-		})
-	}()
+			})
+		}
+	})
+}
+
+// pageKey is what makes the page anew: which place, which view of a map,
+// and whether the topic's column shows. Each part of it is a region of
+// its own (MyGo 1.0's way, 0.119): the canvas follows what changes by its
+// topics' rows, the rest at each change, as yet.
+type pageKey struct {
+	lib, proj, skills, tasks bool
+	noDoc, panel             bool
+	mode                     int
+}
+
+func (a *app) pageKey() any {
+	return pageKey{a.libOpen, a.projOpen, a.skillsOpen, a.tasks.open, a.doc == nil, a.panelShown(), a.mode}
 }
 
 // aiFloat is the AI's window, floating at the window's foot on the right,
