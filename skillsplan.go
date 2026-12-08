@@ -170,11 +170,22 @@ func (a *app) skillsSuggest() {
 	if len(p.ops) == 0 && look == 0 && !fresh {
 		return
 	}
-	raise(ui.Column().Key("skills-suggest").Style(s.Padding(4, 16), s.Radius(radiusCard), s.Width(s.Fill)).Style(s.Margin(10, 0, 0)), t).Children(func() {
+	// A white card on its hairline, each thing to do a dot of how much it
+	// weighs, the one to do at once the one key in the accent (0.118.3).
+	edge := t.Text.Alpha(0.1)
+	if t.Dark {
+		edge = t.Text.Alpha(0.065)
+	}
+	ui.Column().Key("skills-suggest").Style(s.Padding(2, 16), s.Radius(radiusCard), s.Width(s.Fill), s.Background(cardColor(t)), s.Shadow(inLine(edge))).Style(s.Margin(10, 0, 0)).Children(func() {
 		row := func(id, title string, lines []string, act, tip string, main bool, do func()) {
-			ui.Row().Key("sugg:"+id).Style(s.MinHeight(56), s.Padding(10, 0), s.Gap(14), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+			dot := s.Palette.Accent
+			if id == "look" {
+				dot = t.Danger
+			}
+			ui.Row().Key("sugg:"+id).Style(s.MinHeight(56), s.Padding(11, 0), s.Gap(12), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+				ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(dot), s.NoShrink(true))
 				ui.Column().Style(s.Gap(3), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Children(func() {
-					ui.Text(title).Style(s.FontSize(textBody), s.FontWeight(700))
+					ui.Text(title).Style(s.FontSize(textBody), s.FontWeight(600))
 					for _, l := range lines {
 						ui.Text(l).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.45))
 					}
@@ -183,8 +194,11 @@ func (a *app) skillsSuggest() {
 				if main {
 					b = accentButton(act, tip)
 				} else {
-					b = key(ui.Box().Key("act:"+id).Style(s.Height(keyHeight), s.Padding(0, 14), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true)).Label(act).Tooltip(tip), t)
-					b.Children(func() { ui.Text(act).Style(s.FontSize(textSmall), s.NoWrap(true)).PassThrough(true) })
+					shown := act
+					if id == "look" {
+						shown += " ›" // it goes to them
+					}
+					b = textKey(shown, act, tip)
 				}
 				b.OnClick(func() {
 					defer touch()
@@ -196,7 +210,7 @@ func (a *app) skillsSuggest() {
 		if len(p.ops) > 0 {
 			lines := make([]string, 0, len(p.parts)+1)
 			for _, part := range p.parts {
-				lines = append(lines, "· "+part)
+				lines = append(lines, part)
 			}
 			if p.secret > 0 {
 				lines = append(lines, fmt.Sprintf("像含密钥的 %d 个先不收", p.secret))
@@ -210,7 +224,7 @@ func (a *app) skillsSuggest() {
 				names[i] = tl.Name
 			}
 			if !first {
-				setLine()
+				ui.Box().Style(s.Height(1), s.Margin(0, 0, 0, 18), s.Background(hairline(t)))
 			}
 			row("fresh", "发现新装的 "+strings.Join(names, "、"), []string{"按它们的技能目录认出来的。"}, "知道了", "", false, func() {
 				for _, tl := range p.fresh {
@@ -221,7 +235,7 @@ func (a *app) skillsSuggest() {
 		}
 		if look > 0 {
 			if !first {
-				setLine()
+				ui.Box().Style(s.Height(1), s.Margin(0, 0, 0, 18), s.Background(hairline(t)))
 			}
 			row("look", fmt.Sprintf("还有 %d 个要你看一眼", look), []string{"格式不对、和全局同名、内容和 MyMind 的不一样、像含密钥：这些得你来定。"},
 				"去看看", "", false, func() { a.skills.side, a.skills.tool, a.skills.sel = "needs", "", "" })

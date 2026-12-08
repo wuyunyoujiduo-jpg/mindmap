@@ -156,11 +156,12 @@ func (a *app) skillRow(e *skills.Entry, marksW float32, wide bool) {
 	})
 }
 
-// statePill is a state: a pale pill, a dot of its color.
+// statePill is a state: a dot of its color and its words, on no box
+// (0.118.3: a line round each read as a row of keys).
 func statePill(text string, col style.Color) {
 	c := ui.Current()
 	t := themeNow(c)
-	ui.Row().Key("state").Style(style.Height(22), style.Padding(0, 7), style.Gap(6), style.Radius(4), style.Align(style.Center), style.Shrink(1), style.MinWidth(0), style.BorderWidth(1), style.BorderColor(col.Alpha(0.35))).Children(func() {
+	ui.Row().Key("state").Style(style.Height(22), style.Gap(6), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Children(func() {
 		ui.Box().Style(style.Width(6), style.Height(6)).Style(style.Radius(3), style.Background(col), style.NoShrink(true))
 		ui.Text(text).Style(style.FontSize(textCaption), style.TextColor(ink2(t)), style.SingleLine(true))
 	})

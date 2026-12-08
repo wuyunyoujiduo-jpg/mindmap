@@ -77,7 +77,7 @@ func waitSince(key string) (time.Time, bool) {
 // a second press does nothing. primary is the key that acts, in the accent.
 func busyKey(text, tip string, busy, enabled, primary bool) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	shown := waitShown("key:"+text, busy)
 	b := ui.Box().Key("busy:"+text).Style(style.Height(30), style.Padding(0, 14), style.Radius(radiusPill), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).
 		Label(text).Tooltip(tip)
@@ -93,10 +93,10 @@ func busyKey(text, tip string, busy, enabled, primary bool) ui.Element {
 	case primary:
 		b.Style(style.Background(style.Palette.Accent.Alpha(0.32)))
 		ink = style.Palette.AccentText
-	default:
-		b.Style(style.Background(style.Palette.Text.Alpha(0.06)))
-		if enabled && !busy {
-			b.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.1))))
+	default: // quiet as a textKey: no block until pointed at (0.118.3)
+		ink = t.Text.MixOklab(t.TextMuted, 0.5)
+		if enabled && !busy { // the words take the box's color, the accent's under the pointer
+			b.Style(style.TextColor(ink), style.Hover(style.Background(style.Palette.Accent.Alpha(0.08)), style.TextColor(style.Palette.Accent)))
 		}
 		if !enabled && !busy {
 			ink = faint(t)
@@ -107,7 +107,10 @@ func busyKey(text, tip string, busy, enabled, primary bool) ui.Element {
 		press(b, 0.97)
 	}
 	b.Children(func() {
-		txt := ui.Text(text).Style(style.FontSize(textSmall), style.TextColor(ink), style.NoWrap(true)).PassThrough(true)
+		txt := ui.Text(text).Style(style.FontSize(textSmall), style.NoWrap(true)).PassThrough(true)
+		if primary || !enabled || busy {
+			txt.Style(style.TextColor(ink))
+		}
 		if primary {
 			txt.Style(style.FontWeight(700))
 		}

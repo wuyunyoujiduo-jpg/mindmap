@@ -292,3 +292,14 @@ the accent and 600; the row's name faint at 12 (`propRow`), the rows close
 (gap 4). Every choice had a key with a line round it, the chosen ringed
 and bold, and 状态 and 优先级 were `segmented` tracks: the user found the
 whole a form, crowded (颜值即正义, 2026-12).
+
+技能 (0.118.3, draft https://claude.ai/artifact/PZHTGN5nTxftsuyGN91FfC):
+what the page offers to do (`skillsSuggest`) is a white card on its
+hairline, not `raise`'s gray slab; each row has a dot of its weight (the
+accent for what is done at once, danger for what needs the user), its
+title at 600, and 一键优化 is the one key in the accent: the others are
+`textKey`s (去看看 ›). A skill's state is a dot and its words, no line
+round it (`statePill`). `busyKey` when not primary is quiet as a
+`textKey` (no block till pointed at, the accent's breath under the
+pointer): 重新扫描, 检查更新, 立即备份, 检查连接, 重画 all stood as gray
+blocks by the heading.

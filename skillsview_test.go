@@ -68,7 +68,7 @@ func TestSkillsPage(t *testing.T) {
 	if a.place() != placeSkills {
 		t.Fatal("not on 技能")
 	}
-	for _, want := range []string{"AI 技能", "2 个编程工具", "Claude Code", "Codex", "code-review", "write-weekly", "有问题", "未收进", "一键优化", "· 收进 3 个技能，各工具里只留一份链接", "还有 1 个要你看一眼"} {
+	for _, want := range []string{"AI 技能", "2 个编程工具", "Claude Code", "Codex", "code-review", "write-weekly", "有问题", "未收进", "一键优化", "收进 3 个技能，各工具里只留一份链接", "还有 1 个要你看一眼"} {
 		if !tt.HasText(want) {
 			t.Fatalf("no %q: %q", want, tt.Texts())
 		}
@@ -134,7 +134,7 @@ func TestSkillsPage(t *testing.T) {
 	writeSkill(t, filepath.Join(home, ".newagent", "skills"), "its-own", "它自己的")
 	a.skillsRescan()
 	tt.Frame()
-	if !tt.HasText("· 把 1 个技能链接到新装的 newagent") {
+	if !tt.HasText("把 1 个技能链接到新装的 newagent") {
 		t.Fatalf("no new tool: %q", tt.Texts())
 	}
 	snapshot(t, tt, "skills-fresh")
@@ -146,7 +146,7 @@ func TestSkillsPage(t *testing.T) {
 	if !isLink(filepath.Join(home, ".newagent", "skills", "code-review")) {
 		t.Fatal("not linked to the new tool")
 	}
-	if tt.HasText("· 把 1 个技能链接到新装的 newagent") || len(a.skillsFresh()) > 0 {
+	if tt.HasText("把 1 个技能链接到新装的 newagent") || len(a.skillsFresh()) > 0 {
 		t.Fatal("still new")
 	}
 
@@ -248,7 +248,7 @@ func TestSkillsTakeAll(t *testing.T) {
 	a.showSkills()
 	tt.Frame()
 	tt.Frame()
-	if !tt.HasText("· 收进 3 个技能，各工具里只留一份链接") || !tt.HasText("像含密钥的 1 个先不收") {
+	if !tt.HasText("收进 3 个技能，各工具里只留一份链接") || !tt.HasText("像含密钥的 1 个先不收") {
 		t.Fatalf("no suggestion: %q", tt.Texts())
 	}
 	snapshot(t, tt, "skills-take-all")
@@ -368,7 +368,7 @@ func TestSkillsBundled(t *testing.T) {
 	if n := a.skillsNeedCount(); n != 1 { // release's missing description alone
 		t.Fatalf("要处理 %d", n)
 	}
-	if !tt.HasText("· 收进 2 个技能，各工具里只留一份链接") {
+	if !tt.HasText("收进 2 个技能，各工具里只留一份链接") {
 		t.Fatalf("a tool's own offered to take in: %q", tt.Texts())
 	}
 	if err := tt.Click("skill-creator"); err != nil {
