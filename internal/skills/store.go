@@ -76,6 +76,7 @@ func Adopt(env Env, e *Entry, tool string) (Undo, error) {
 	}
 	type moved struct{ from, to string }
 	var alike []moved
+	var left []string
 	for id, o := range e.Copies {
 		if o == c || o.Target != "" || treeSum(o.Path) != sum {
 			continue
@@ -85,10 +86,13 @@ func Adopt(env Env, e *Entry, tool string) (Undo, error) {
 				alike = append(alike, moved{o.Path, to})
 			} else {
 				_ = moveDir(to, o.Path)
+				left = append(left, o.Path)
 			}
+		} else {
+			left = append(left, o.Path)
 		}
 	}
-	return func() error {
+	undo := func() error {
 		for _, m := range alike {
 			_ = os.Remove(m.from)
 			_ = moveDir(m.to, m.from)
@@ -99,7 +103,25 @@ func Adopt(env Env, e *Entry, tool string) (Undo, error) {
 			}
 		}
 		return moveDir(dst, c.Path)
-	}, nil
+	}
+	if len(left) > 0 {
+		slices.Sort(left)
+		return undo, &Left{Paths: left}
+	}
+	return undo, nil
+}
+
+// Left is what Adopt says of a skill taken in whose copies alike in other
+// tools stay folders of their own, not links: Windows refused to put them
+// away (a virus scanner holding a file just written past retried's waits;
+// TestSkillsTakeAll on CI's, 0.117.6). The taking in stands, its Undo
+// given with it, and nothing is lost: the next scan finds those copies
+// alike (Same), which the plan offers to make links again. Said, so that
+// no notice claims only links are left where they are not.
+type Left struct{ Paths []string }
+
+func (l *Left) Error() string {
+	return fmt.Sprintf("%d 份一样的复制正被占用，还没换成链接", len(l.Paths))
 }
 
 // GiveBack undoes a taking in, as Adopt's way back does once the app

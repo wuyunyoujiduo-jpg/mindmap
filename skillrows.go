@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -281,6 +282,10 @@ func (a *app) skillMenu(m *ui.Menu, e *skills.Entry) {
 // the way back.
 func (a *app) skillDo(done string, op func() (skills.Undo, error)) bool {
 	undo, err := op()
+	if l := (*skills.Left)(nil); errors.As(err, &l) { // done, but for copies that stay folders
+		done += "；" + l.Error() + "，过一会儿在技能页里再换"
+		err = nil
+	}
 	if err != nil {
 		a.tell("没做成：" + err.Error())
 		a.skillsRescan()

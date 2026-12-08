@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -83,7 +84,7 @@ func (a *app) skillsPlanned() skillsPlan {
 		owner := skillOwner(r, e)
 		take = append(take, func() (skills.Undo, error) { return skills.Adopt(env, e, owner) })
 	}
-	add(len(take), "收进 %d 个技能，各工具里只留一份链接", false, take)
+	add(len(take), "收进 %d 个技能"+onlyLinks, false, take)
 	// What another computer linked and this one has not.
 	var here []func() (skills.Undo, error)
 	for _, e := range r.Entries {
@@ -112,6 +113,10 @@ func (a *app) skillsPlanned() skillsPlan {
 	}
 	return p
 }
+
+// onlyLinks is what a taking in says it leaves in the tools' folders,
+// taken out of what is said where a copy stayed a folder (skills.Left).
+const onlyLinks = "，各工具里只留一份链接"
 
 // skillsOptimize does all of the plan in one click, with one 撤销: the
 // user asked for one key that mends everything (0.100.6), where a card
@@ -239,10 +244,14 @@ func skillOwner(r *skills.Report, e *skills.Entry) string {
 // and how many failed, and takes them all back by one 撤销.
 func (a *app) skillsBatch(done string, ops []func() (skills.Undo, error)) {
 	var undos []skills.Undo
-	failed := 0
+	failed, left := 0, 0
 	var first error
 	for _, op := range ops {
 		u, err := op()
+		if l := (*skills.Left)(nil); errors.As(err, &l) { // done, but for copies that stay folders
+			left += len(l.Paths)
+			err = nil
+		}
 		if err != nil {
 			failed++
 			if first == nil {
@@ -254,6 +263,10 @@ func (a *app) skillsBatch(done string, ops []func() (skills.Undo, error)) {
 	}
 	a.skillsRescan()
 	msg := fmt.Sprintf(done, len(undos))
+	if left > 0 {
+		// Not only links: said so, and how they become links yet.
+		msg = strings.Replace(msg, onlyLinks, "", 1) + fmt.Sprintf("；%d 份一样的复制正被占用，还没换成链接，过一会儿再点一键优化", left)
+	}
 	if failed > 0 {
 		msg += fmt.Sprintf("；%d 个没做成：%v", failed, first)
 	}

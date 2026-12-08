@@ -263,7 +263,9 @@ func TestSkillsTakeAll(t *testing.T) {
 				if dirThere(p) {
 					t.Fatalf("%s kept beside ~/.agents/skills", p)
 				}
-			} else if !isLink(p) { // what the app said of it tells why (a Windows runner's scanner held one)
+			} else if !isLink(p) && !(strings.Contains(a.notice, "正被占用") && dirThere(p)) {
+				// A copy a Windows runner's scanner held past every wait
+				// stays a folder, which the app must say (skills.Left).
 				t.Fatalf("%s not a link; said %q", p, a.notice)
 			}
 		}
@@ -481,4 +483,26 @@ func TestSkillsMigrate(t *testing.T) {
 func fileThere(p string) bool {
 	fi, err := os.Stat(p)
 	return err == nil && !fi.IsDir()
+}
+
+// A taking in that left a copy a folder (skills.Left) is done, with its
+// 撤销, and its notice does not claim only links are left in the tools.
+func TestSkillsBatchSaysWhatWasLeft(t *testing.T) {
+	a, _ := newTestApp(t)
+	undone := false
+	a.skillsBatch("一键优化做了 %d 处：收进 1 个技能"+onlyLinks, []func() (skills.Undo, error){
+		func() (skills.Undo, error) {
+			return func() error { undone = true; return nil }, &skills.Left{Paths: []string{"/x/.kiro/skills/pdf"}}
+		},
+	})
+	if strings.Contains(a.notice, onlyLinks) || !strings.Contains(a.notice, "1 份一样的复制正被占用") || strings.Contains(a.notice, "没做成") {
+		t.Fatalf("said %q", a.notice)
+	}
+	if a.noticeUndo == nil {
+		t.Fatal("no 撤销")
+	}
+	a.noticeUndo()
+	if !undone {
+		t.Fatal("撤销 did not undo it")
+	}
 }

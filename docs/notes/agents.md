@@ -45,7 +45,15 @@ Code: `mcp.go`, `internal/mcp`, `hook.go`, `agents.go`; `skillsview.go`, `skillr
   `TestMoveDirPutsBackWhatItCannotDelete` refuse as Windows does on any
   system (`osRename`, `osRemoveAll`, `onWindows`). The waits are on the
   window's work (`skillsBatch` runs there), seconds only where Windows
-  refuses. Since
+  refuses. Even 2.75 s were passed on CI's (0.117.6): a copy alike held
+  past every wait stays a folder, nothing lost, and the taking in is
+  done all the same; what was wrong was the notice, which said only
+  links were left. `Adopt` now gives its way back with a `*skills.Left`
+  naming those copies, and `skillsBatch` and `skillDo` say them (…正被占用，
+  还没换成链接) in place of `onlyLinks`: the next scan finds them alike
+  (Same) and offers, and on opening does, the links
+  (`TestAdoptSaysWhatItLeft`, `TestSkillsBatchSaysWhatWasLeft`;
+  `TestSkillsTakeAll` takes a folder left only where it was said). Since
   0.100.7 (the user's choice) the store is `~/.agents/skills`, the
   agents' common place (`skillsStore`), which Codex reads itself
   (`Env.Reads`, a copy `Native`: no link, which would have it read a

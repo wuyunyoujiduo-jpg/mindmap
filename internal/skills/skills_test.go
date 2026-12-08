@@ -1,6 +1,7 @@
 package skills
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -585,6 +586,39 @@ func TestAdoptWaitsOutWindows(t *testing.T) {
 	}
 	if _, ok := linkTarget(gb); !ok {
 		t.Fatalf("the copy alike left unlinked after %d tries", tries)
+	}
+}
+
+// A copy alike held past every wait stays a folder, and Adopt says so
+// (Left) with its way back: the notice claimed only links were left, and
+// TestSkillsTakeAll on CI's Windows found one that was not (0.117.6).
+func TestAdoptSaysWhatItLeft(t *testing.T) {
+	w := newWorld(t)
+	cb := skill(t, filepath.Join(w.home, ".claude", "skills"), "review", "reviews")
+	gb := skill(t, filepath.Join(w.home, ".grok", "skills"), "review", "reviews")
+	windowsHeld(t, func(op, p string) bool { return p == gb })
+	undo, err := Adopt(w.env, Scan(w.env).Entry("g/review"), "claude")
+	var left *Left
+	if !errors.As(err, &left) || len(left.Paths) != 1 || left.Paths[0] != gb {
+		t.Fatalf("said %v", err)
+	}
+	if undo == nil {
+		t.Fatal("no way back of what was done")
+	}
+	if _, ok := linkTarget(cb); !ok {
+		t.Fatal("the tool's own not linked")
+	}
+	if _, ok := linkTarget(gb); ok {
+		t.Fatal("a link where it said a folder stayed")
+	}
+	if _, err := os.Stat(filepath.Join(gb, "SKILL.md")); err != nil {
+		t.Fatal("the copy left is not whole:", err)
+	}
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := linkTarget(cb); ok {
+		t.Fatal("undone, and still a link")
 	}
 }
 
