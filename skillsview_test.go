@@ -263,8 +263,8 @@ func TestSkillsTakeAll(t *testing.T) {
 				if dirThere(p) {
 					t.Fatalf("%s kept beside ~/.agents/skills", p)
 				}
-			} else if !isLink(p) {
-				t.Fatalf("%s not a link", p)
+			} else if !isLink(p) { // what the app said of it tells why (a Windows runner's scanner held one)
+				t.Fatalf("%s not a link; said %q", p, a.notice)
 			}
 		}
 	}

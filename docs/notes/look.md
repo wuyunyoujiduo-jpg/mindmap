@@ -177,3 +177,13 @@ with room at its right for the scrollbar, which lay over the cards. A group
 of rows (`rowsField`) is a white card with a hairline, its name a
 `partName`: no longer a pale block, as the user's rule of cards of a kind
 on the leaf asks.
+
+搜索全部 (0.117.6, draft https://claude.ai/artifact/8kr92okqg1oxGia6c967c2):
+the field is the window's head, bare at 16 with the glyph before it and the
+scopes (全部 ⌘K / 导图 ⌘P / 所有导图 ⌘⇧F, `paletteScopes`) at its end, a
+hairline under; what is found stands under the head of its kind with how
+many (`partName` and a mono count), the chosen row a list's (tint and bar),
+a command's keys a `kbd`; the list is 340 high whatever it holds, so the
+window, which a dialog centers, does not move as words are typed; the keys
+at the foot as `kbd`s with the count at the right. A phone keeps
+`searchBox` and no foot.

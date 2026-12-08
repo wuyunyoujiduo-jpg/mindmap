@@ -717,12 +717,23 @@ func (a *app) paletteView() {
 				placeholder = "搜索导图、主题、随记，或输入命令"
 			}
 		}
-		ui.Column().Style(style.Width(width), style.Gap(8)).Children(func() {
+		t := themeNow(c)
+		// Built to the draft of 0.117.5: the field bare on the window's
+		// head with the scopes at its end, a hairline under; what is found
+		// under the head of its kind, the one chosen as a list's; the keys
+		// at the foot. The list keeps its height, so the window does not
+		// move as words are typed.
+		ui.Column().Style(style.Width(width)).Children(func() {
 			var in ui.Element
 			if narrowLayout { // the app's field of search, the page's width
 				in = searchBox("palette-query", &a.paletteQuery, placeholder, "搜索", "", width).AutoFocus()
 			} else {
-				in = textInput(&a.paletteQuery).Placeholder(placeholder).Key("palette-query").AutoFocus().Style(style.FontSize(15))
+				ui.Row().Style(style.Height(46), style.Gap(10), style.Align(style.Center), style.Width(style.Fill), style.Padding(0, 0, 6)).Children(func() {
+					glyph(iconSearch, 16, faint(t))
+					in = textInputBase(&a.paletteQuery).Placeholder(placeholder).Key("palette-query").Label("搜索").AutoFocus().Style(style.FontSize(16), style.Grow(1), style.Basis(0), style.MinWidth(0))
+					a.paletteScopes(t)
+				})
+				ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(hairline(t)))
 			}
 			in.OnChange(func() {
 				defer touch()
@@ -746,47 +757,68 @@ func (a *app) paletteView() {
 				run(a.paletteIndex)
 				touch()
 			})
-			scrollView().Key("palette-list").Style(style.MaxHeight(tall)).Children(func() {
-				ui.Column().Style(style.Gap(1)).Children(func() {
+			list := scrollView().Key("palette-list")
+			if narrowLayout {
+				list.Style(style.MaxHeight(tall), style.Margin(8, 0, 0))
+			} else {
+				list.Style(style.Height(340))
+			}
+			list.Children(func() {
+				ui.Column().Style(style.Gap(1), style.Padding(4, 0, 8)).Children(func() {
 					for i, it := range items {
-						row := ui.Row().Key(fmt.Sprint("item", i)).Style(style.Padding(8, 12), style.Gap(10), style.Radius(radiusRow), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(it.title)
-						if i == a.paletteIndex {
-							row.Style(style.Background(style.Palette.Accent.Alpha(0.14)))
+						if i == 0 || items[i-1].kind != it.kind { // the head of a kind: its name and how many
+							n := 0
+							for _, o := range items[i:] {
+								if o.kind != it.kind {
+									break
+								}
+								n++
+							}
+							ui.Row().Key(fmt.Sprint("kind", i)).Style(style.Gap(8), style.Align(style.Center), style.Margin(10, 14, 4)).Children(func() {
+								partName(it.kind)
+								mono(ui.Textf("%d", n).Style(style.FontSize(11), style.TextColor(faint(t))))
+							})
+						}
+						on := i == a.paletteIndex
+						row := ui.Row().Key(fmt.Sprint("item", i)).Style(style.MinHeight(40), style.Padding(6, 12, 6, 14), style.Gap(10), style.Radius(radiusRow), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(it.title)
+						if on {
+							row.Style(style.Background(chosen(t)))
 							if a.paletteShown != i { // moved to by the keys
 								reveal(row, ui.ScrollIntoViewOptions{})
 								a.paletteShown = i
 							}
 						} else {
-							row.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
+							row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.04))))
 						}
 						row.OnClick(func() {
 							run(i)
 							touch()
 						})
 						row.Children(func() {
-							ui.Text(it.kind).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Width(30), style.NoShrink(true))
+							if on { // as a list's row chosen: a bar of the accent at its edge
+								ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(13), style.Radius(2), style.Background(style.Palette.Accent), style.Width(3), style.Height(14)).PassThrough(true)
+							}
 							if it.task != nil { // a task: ticked off and put on tomorrow here
 								task := *it.task
 								a.taskCircle(task, 16)
-								ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-									ui.Text(it.title).Style(style.FontSize(14), style.MaxLines(1))
-									ui.Text(it.detail).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.MaxLines(1))
-								})
+								paletteLines(it, t)
 								ghostButton("明天", "改到明天").Label("改到明天 " + task.node.Title).OnClick(func() {
 									d := today(a.now()).AddDate(0, 0, 1)
 									a.later(func() { a.moveTaskDay(task, &d) }) // said, with the way back
 								})
 								return
 							}
+							ui.Box().Style(style.Width(16), style.NoShrink(true), style.Align(style.Center)).PassThrough(true).Children(func() {
+								mapDot(faint(t), 6)
+							})
 							if it.kind == "命令" { // a command, with its keys at the end
-								ui.Text(it.title).Style(style.FontSize(14), style.Grow(1))
-								ui.Text(it.detail).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoWrap(true))
+								ui.Text(it.title).Style(style.FontSize(14), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
+								if it.detail != "" {
+									kbd(it.detail)
+								}
 								return
 							}
-							ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-								ui.Text(it.title).Style(style.FontSize(14), style.MaxLines(1))
-								ui.Text(it.detail).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.MaxLines(1))
-							})
+							paletteLines(it, t)
 						})
 					}
 					if len(items) == 0 {
@@ -794,14 +826,69 @@ func (a *app) paletteView() {
 						if a.paletteMode == paletteSearch && strings.TrimSpace(a.paletteQuery) == "" {
 							msg = "输入关键词，在文件夹里所有导图中查找"
 						}
-						ui.Text(msg).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.Margin(8, 10))
+						ui.Text(msg).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.Margin(12, 14))
 					}
 				})
 			})
 			if !onPhone { // a keyboard's keys
-				ui.Text("↑↓ 选择 · ↩ 执行 · Esc 关闭 · ⌘K 全部 · ⌘P 导图 · ⌘⇧F 搜索所有导图").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+				ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(hairline(t)))
+				ui.Row().Style(style.Gap(14), style.Align(style.Center), style.Padding(12, 0, 0)).Children(func() {
+					for _, k := range [][2]string{{"↑↓", "选择"}, {"↩", "打开"}, {"esc", "关闭"}} {
+						ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+							kbd(k[0])
+							ui.Text(k[1]).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
+						})
+					}
+					ui.Box().Style(style.Grow(1))
+					mono(ui.Textf("%d 项", len(items)).Style(style.FontSize(11), style.TextColor(faint(t))))
+				})
 			}
 		})
+	})
+}
+
+// paletteScopes are where the palette looks, at its field's end: all,
+// the maps, every map's topics, each with its keys; the one it looks in
+// on the accent's tint. None in its other modes, which ask for one thing.
+func (a *app) paletteScopes(t *ui.Theme) {
+	if a.paletteMode != paletteAll && a.paletteMode != paletteMaps && a.paletteMode != paletteSearch {
+		return
+	}
+	ui.Row().Style(style.Gap(2), style.NoShrink(true)).Children(func() {
+		for _, sc := range []struct {
+			mode       int
+			name, keys string
+		}{{paletteAll, "全部", "⌘K"}, {paletteMaps, "导图", "⌘P"}, {paletteSearch, "所有导图", "⌘⇧F"}} {
+			on := a.paletteMode == sc.mode
+			b := ui.Row().Key("scope:"+sc.name).Style(style.Height(26), style.Padding(0, 9), style.Gap(6), style.Radius(radiusRow), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(sc.name).Tooltip(sc.name + "（" + sc.keys + "）")
+			if on {
+				b.Style(style.Background(chosen(t)))
+			} else {
+				b.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.04))))
+			}
+			b.OnClick(func() {
+				a.paletteMode, a.paletteIndex = sc.mode, 0
+			})
+			b.Children(func() {
+				txt := ui.Text(sc.name).Style(style.FontSize(textCaption + 0.5)).PassThrough(true)
+				if on {
+					txt.Style(style.FontWeight(600), style.TextColor(style.Palette.Accent))
+				} else {
+					txt.Style(style.TextColor(style.Palette.TextMuted))
+				}
+				mono(ui.Text(sc.keys).Style(style.FontSize(10.5), style.TextColor(faint(t)))).PassThrough(true)
+			})
+		}
+	})
+}
+
+// paletteLines are a line's title and where it is, under it, faint.
+func paletteLines(it paletteItem, t *ui.Theme) {
+	ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).PassThrough(true).Children(func() {
+		ui.Text(it.title).Style(style.FontSize(14), style.MaxLines(1))
+		if it.detail != "" {
+			ui.Text(it.detail).Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.MaxLines(1))
+		}
 	})
 }
 
