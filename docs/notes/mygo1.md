@@ -47,6 +47,12 @@ drags, the scrolls) gets signals of its own, and leaves the bridge.
   (`SetTextSelection` commits first). `asTyped`, `commitTyping`
   (bridge.go; `docs/notes/phone.md`, 0.117.2).
 
+- What an element opens (a menu drawn in the window, the drawer) is not
+  inside it: its `ObserveInput` sees nothing there, and a press in it is
+  not `held`. The drawer is a layer the app makes, and is `observed`; a
+  menu is MyGo's, and the views wait while one shows (`menuShows`,
+  0.117.3).
+
 ## How a part is brought over (the bridge's words)
 
 What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:

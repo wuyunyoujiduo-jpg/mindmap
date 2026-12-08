@@ -295,7 +295,7 @@ func (a *app) projectsView() {
 						}
 					})
 				}
-				a.rowMore(hover, "导图菜单", func(m *ui.Menu) { a.mapMenu(m, path) })
+				a.rowMore(hover, "导图菜单", path, func(m *ui.Menu) { a.mapMenu(m, path) })
 			})
 		})
 	}
@@ -374,12 +374,12 @@ func (a *app) projectsView() {
 				}
 				if a.projFolder != "" { // the folder shown: rename, move, delete
 					path := a.projFolder
-					iconButton(iconMore, "文件夹菜单", "这个文件夹：重命名、移动、删除…", 32, true).Menu(func(m *ui.Menu) { a.folderMenu(m, path) })
+					withMenu(iconButton(iconMore, "文件夹菜单", "这个文件夹：重命名、移动、删除…", 32, true), "folder-menu:"+path, func(m *ui.Menu) { a.folderMenu(m, path) })
 				}
 				if narrowLayout { // a phone's is the ＋ of its top row (phoneTop)
 					return
 				}
-				accentButton("＋ 新建", "新建导图、文件夹，或导入").Label("新建").Menu(func(m *ui.Menu) {
+				withMenu(accentButton("＋ 新建", "新建导图、文件夹，或导入").Label("新建"), "places-new", func(m *ui.Menu) {
 					m.Item("新建导图").Shortcut(ui.Cmd, ui.KeyN).OnClick(func() {
 						defer touch()
 						a.later(func() { a.newMapIn(at.Path) })

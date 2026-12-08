@@ -432,7 +432,7 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 					a.later(func() { a.openLink(link) })
 				})
 			} else {
-				mark.Menu(func(m *ui.Menu) {
+				withMenu(mark, "links:"+n.ID, func(m *ui.Menu) {
 					for _, l := range links {
 						_, label := a.linkLabel(l)
 						if strings.HasPrefix(label, "（") { // gone

@@ -439,7 +439,7 @@ func (a *app) taskMapMenu(items []taskItem) {
 	if a.tasks.onMap != "" {
 		label = mapName(a.tasks.onMap)
 	}
-	dropButton("tasks-map", label, "按导图筛选", "只看一张导图的任务").Menu(func(m *ui.Menu) {
+	withMenu(dropButton("tasks-map", label, "按导图筛选", "只看一张导图的任务"), "tasks-map", func(m *ui.Menu) {
 		m.Item("全部导图").Checked(a.tasks.onMap == "").OnClick(func() {
 			defer touch()
 			a.tasks.onMap = ""

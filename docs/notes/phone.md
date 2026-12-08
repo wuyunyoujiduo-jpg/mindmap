@@ -126,8 +126,34 @@ Code: `phone.go`, `phonesettings.go`, `apkupdate.go`, `resume.go`, `internal/apk
   browser commits a composition on blur). `TestPhoneKeysTypedAsIs`,
   `TestPhoneSaveWhileComposing` (`tt.Tester.Compose`). The phone never
   downloaded with OSS chosen for this: its AccessKey ID was never kept.
-- `TestPhoneTaps`' list moves between runs (0.117.2: 100 lines, some
-  twenty unlike the run before): a tap that ticks a task is kept on the
-  disk, so the next state reads it ticked, and the keys of a page under
-  another (今天 under the settings, a task's) are listed and tapped
-  through the page over them. It is read line by line against the page.
+- `TestPhoneTaps` is steady and runs in CI (0.117.3; it listed a hundred
+  lines that moved from run to run, read as noise twice). What made it
+  move: a tap's change kept on the disk (a task ticked) and package maps
+  of what is open (`menusOpen`, `datePicks`, `sheetsOpen`, `picks`,
+  `circleTicked`) outlived an app into the next; each tap is now of a
+  fresh app, `newTestApp` empties those maps. What it read wrong: a
+  change to a map not open (重复 每天 in a task's detail) showed in no
+  word, so the maps on the disk and each element's chosen state are in
+  what it compares; a page's keys under another (今天 under the
+  settings, 收集's under a clip) were tapped through it, so a state
+  names the one under it, whose keys, by name, are tapped there; a group
+  that holds keys was tapped in the room between two. What rightly does
+  nothing is listed in `rightly`, each with why, and the counts by
+  `countShown`. What it then found, all real:
+  - Every key with a `Menu` did nothing on a phone (新建, every ⋯ and ▾:
+    任务菜单, 资料菜单, 导图颜色, 切换导图, 开始时间, 重复方式, 提醒时间),
+    a finger's tap and a click alike: a phone's menus are drawn in the
+    window (`SetMenuPresentation`), and one was closed by its key made
+    anew as the tap let go. `withMenu` (bridge_collect.go) gives a
+    phone's the kept `Open` of `phoneMenuLook`, as 更多 had had since
+    0.108 alone. A key of a menu is the element's own among those shown
+    (a row's path, a clip's id): one key shared opens them all.
+  - No item of a phone's menu did anything to a finger, 更多's neither,
+    only to a click of one frame: a press in the menu is not seen
+    (`ObserveInput` sees nothing of what an element opens), so it was
+    not `held` and the views were made anew under the finger, the row
+    with them. While a phone's menu shows the views wait (`menuShows`, 20
+    s at most), and are made as it goes (`menuGone`).
+    `TestPhoneMenusByFinger`.
+  - `iconButton` off (撤销 with nothing to undo) was only faded: it is
+    `Disabled` now, its look kept (`DimDisabled(false)`).

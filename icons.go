@@ -377,7 +377,11 @@ func iconButtonInk(ic icon, label, tip string, size float32, enabled bool, ink s
 	col := ink
 	var pt *pointer
 	if !enabled {
+		// Off, as it looks: a screen reader and a finger's tap are told so
+		// (撤销 with nothing to undo was a key that did nothing, the taps'
+		// sweep, 0.117.3); its faded ink is the look, not a half opacity.
 		col = style.Palette.Text.Alpha(0.3)
+		b.Disabled(true).DimDisabled(false)
 	} else { // a breath of the accent, the icon in it (0.114)
 		b.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.09))), style.Pressed(style.Background(style.Palette.Accent.Alpha(0.16))))
 		pt = pointedAt(b)

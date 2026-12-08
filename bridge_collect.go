@@ -84,6 +84,20 @@ func menuOpen(key string) *ui.Signal[bool] {
 
 var menusOpen = map[string]*ui.Signal[bool]{}
 
+// withMenu makes el a menu button that build fills: the system's menu on
+// a desktop, and on a phone one drawn in the window (phoneMenuLook), open
+// as long as menuOpen(key) says, key being el's alone among the buttons
+// shown. A phone's plain Menu, drawn in the window too (view's
+// SetMenuPresentation), was closed by its button made anew as the tap
+// let go: 新建, every ⋯ and every ▾ of a menu did nothing on a phone, a
+// finger's tap and a click alike (0.117.3, the taps' sweep).
+func withMenu(el ui.Element, key string, build func(m *ui.Menu)) ui.Element {
+	if onPhone {
+		return el.PopoverMenuButton(build, phoneMenuLook(key))
+	}
+	return el.Menu(build)
+}
+
 // stableStr is key's kept string, set to v.
 func stableStr(key, v string) *string {
 	p := stableText[key]

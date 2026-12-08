@@ -99,7 +99,7 @@ func (a *app) taskDetail(it taskItem) {
 			}
 			// All that can be done with it, as its row's menu (0.114.1): what
 			// was keys in its sections stood there for one task in a hundred.
-			iconButton(iconMore, "任务菜单", "改日期、优先级、移到导图、存为随记…", 26, true).Menu(func(m *ui.Menu) { a.taskMenu(m, it) })
+			withMenu(iconButton(iconMore, "任务菜单", "改日期、优先级、移到导图、存为随记…", 26, true), "task-menu:"+it.key(), func(m *ui.Menu) { a.taskMenu(m, it) })
 			iconButton(iconClose, "关闭详情", "关闭", 26, true).OnClick(func() {
 				a.saveTaskDrafts()
 				a.tasks.sel, a.tasks.draftOf = "", ""
@@ -253,7 +253,7 @@ func (a *app) remindProp(it taskItem) {
 		if task.Remind != "" && !slices.Contains(remindTimes[:3], task.Remind) {
 			more = strings.TrimPrefix(task.Remind, "0")
 		}
-		dropButton("remind-more", more, "提醒时间", "别的时间").Menu(func(m *ui.Menu) {
+		withMenu(dropButton("remind-more", more, "提醒时间", "别的时间"), "remind-more", func(m *ui.Menu) {
 			for _, r := range remindTimes[3:] {
 				m.Item(strings.TrimPrefix(r, "0")).Checked(task.Remind == r).OnClick(func() {
 					defer touch()
@@ -367,7 +367,7 @@ func (a *app) timeProp(it taskItem) {
 		if task.Time != "" {
 			from = strings.TrimPrefix(task.Time, "0")
 		}
-		dropButton("time-from", from, "开始时间", "从几点开始").Menu(func(m *ui.Menu) {
+		withMenu(dropButton("time-from", from, "开始时间", "从几点开始"), "time-from", func(m *ui.Menu) {
 			for _, part := range []struct {
 				name     string
 				from, to int
@@ -404,7 +404,7 @@ func (a *app) timeProp(it taskItem) {
 		if task.EndTime != "" {
 			until = strings.TrimPrefix(task.EndTime, "0")
 		}
-		dropButton("time-until", until, "结束时间", "做多久").Menu(func(m *ui.Menu) {
+		withMenu(dropButton("time-until", until, "结束时间", "做多久"), "time-until", func(m *ui.Menu) {
 			begin := clockMinutes(task.Time)
 			for _, l := range spanLengths {
 				if begin+l >= 24*60 {
@@ -563,7 +563,7 @@ func (a *app) repeatProp(it taskItem) {
 		if kind >= kindWorkdays {
 			more = kinds[kind]
 		}
-		dropButton("repeat", more, "重复方式", "工作日、每月、每年，或自己定").Menu(func(m *ui.Menu) {
+		withMenu(dropButton("repeat", more, "重复方式", "工作日、每月、每年，或自己定"), "repeat-more", func(m *ui.Menu) {
 			for _, i := range []int{kindWorkdays, kindLegal, kindMonth, kindYear, kindOwn} {
 				name := kinds[i]
 				switch i {

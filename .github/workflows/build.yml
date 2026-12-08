@@ -93,6 +93,9 @@ jobs:
         env:
           MINDMAP_EMBED_MODEL: ${{ runner.temp }}/embed/mindmap-embed.bin
           MINDMAP_EMBED_REF: ${{ runner.temp }}/embed/reference.json
+          # A finger's tap on every key of a phone's pages (TestPhoneTaps):
+          # steady since 0.117.3, some thirty seconds.
+          MINDMAP_TAPS: "1"
 
   # The tests on a Mac and on Windows, whenever the apps are built: said,
   # and holding nothing back (desktop-tests.yml).

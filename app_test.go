@@ -138,6 +138,15 @@ func newTestApp(t testing.TB) (*app, *tester) {
 	homeAt(t, t.TempDir())
 	dir := t.TempDir()
 	clock = func() time.Time { return testNow }
+	// Every menu closed: one left open by a test before opened again in
+	// this app over what it taps (menuOpen is the package's).
+	menusOpen = map[string]*ui.Signal[bool]{}
+	// And what else is kept open by key for the package, not the app: a
+	// date's calendar, a sheet, a click on a segment, a circle's fill.
+	datePicks = map[string]*datePick{}
+	sheetsOpen = map[string]*bool{}
+	picks = map[string]int{}
+	circleTicked = map[string]time.Time{}
 	// No day's backup of its own: a test of backups asks for one.
 	a := newApp(&fakePlatform{}, config{Dir: dir, PanelOpen: true, BackupOff: true})
 	a.noLocalModel = true // the built-in model only where a test asks for it

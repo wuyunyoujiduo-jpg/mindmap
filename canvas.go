@@ -648,7 +648,7 @@ func (a *app) canvasArea() {
 			iconButton(iconTarget, "回到中心", "回到中心 ⌘⇧0", 28, true).OnClick(func() {
 				a.recenter()
 			})
-			iconButton(iconLevels, "层级", "折叠 / 展开到第几层", 28, true).Menu(a.levelMenu)
+			withMenu(iconButton(iconLevels, "层级", "折叠 / 展开到第几层", 28, true), "levels", a.levelMenu)
 			a.taskFilterKey()
 			// While a picture is being written its key waits, in its place
 			// and of its size (wait.go: one action, on its key).
@@ -657,7 +657,7 @@ func (a *app) canvasArea() {
 					ui.Spinner().Style(style.Width(13), style.Height(13))
 				})
 			} else {
-				iconButton(iconDownload, "导出", "导出图片、Markdown、XMind…", 28, true).Menu(a.exportMenu)
+				withMenu(iconButton(iconDownload, "导出", "导出图片、Markdown、XMind…", 28, true), "export", a.exportMenu)
 			}
 		})
 		a.lensBar()
@@ -936,7 +936,7 @@ func (a *app) taskFilterKey() {
 	if a.taskFilter != taskFilterNone {
 		b.Style(style.Background(style.Palette.Accent.Alpha(0.18)))
 	}
-	b.Menu(func(m *ui.Menu) {
+	withMenu(b, "task-filter", func(m *ui.Menu) {
 		for i, name := range names {
 			m.Item(name).Checked(a.taskFilter == i).OnClick(func() {
 				defer touch()

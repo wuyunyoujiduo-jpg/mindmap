@@ -378,12 +378,12 @@ func (a *app) toolbar() {
 				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Shrink(1), s.MinWidth(0)).Children(func() {
 					// The map's color, which a click changes.
 					dot := ui.Box().Key("map-color").Style(s.Width(14), s.Height(14)).Style(s.Radius(5), s.Background(a.mapColor(a.path)), s.NoShrink(true), s.Cursor(s.CursorPointer)).Label("导图颜色").Tooltip("这张导图的颜色：它的任务、从它来的东西都带这个颜色")
-					dot.Menu(a.mapColorMenu)
+					withMenu(dot, "map-color", a.mapColorMenu)
 					// The map's name switches maps: those opened last, the list,
 					// a new one.
 					name := ui.Row().Key("map-switch").Style(s.Gap(4), s.Align(s.Center), s.Radius(6), s.Padding(1, 4), s.Margin(0, 0, 0, -4), s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer)).Label("切换导图").Tooltip("切换到其他导图")
 					name.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))))
-					name.Menu(a.mapSwitchMenu)
+					withMenu(name, "map-switch", a.mapSwitchMenu)
 					name.Children(func() {
 						ui.Text(mapName(a.path)).Style(s.FontWeight(700), s.LetterSpacing(-0.3), s.FontSize(textTitle), s.SingleLine(true), s.MaxWidth(220), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
 						chevron(s.Palette.TextMuted)
@@ -627,7 +627,7 @@ func (a *app) viewTabs(room float32) {
 			w, _ := a.measureText(0, ui.Span{Text: v.name, Style: s.Of(s.FontSize(textSmall), s.FontWeight(700))})
 			widest = max(widest, w)
 		}
-		tab("more", more, on).Style(s.MinWidth(2*pad + widest + 5 + 10)).Style(s.Justify(s.Center)).Label("更多视图").Menu(func(m *ui.Menu) {
+		withMenu(tab("more", more, on).Style(s.MinWidth(2*pad+widest+5+10)).Style(s.Justify(s.Center)).Label("更多视图"), "view-more", func(m *ui.Menu) {
 			for _, v := range moreViews {
 				m.Item(v.name).Checked(a.mode == v.mode).OnClick(func() {
 					defer touch()

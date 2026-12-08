@@ -56,7 +56,7 @@ func (a *app) mapTree() {
 					sideLine()
 				}
 				treeHead("tree-head", "目录", func() {
-					iconButtonInk(iconPlus, "目录新建", "新建导图、文件夹", 26, true, s.Palette.TextMuted).Menu(func(m *ui.Menu) {
+					withMenu(iconButtonInk(iconPlus, "目录新建", "新建导图、文件夹", 26, true, s.Palette.TextMuted), "tree-new", func(m *ui.Menu) {
 						m.Item("新建导图").OnClick(func() {
 							defer touch()
 							a.later(func() { a.newMapIn(a.treeFolder()) })
@@ -177,7 +177,7 @@ func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col
 			ui.Box().Style(s.Margin(0, 4, 0, 0), s.NoShrink(true)).PassThrough(true).Children(func() { sideCount(count, on, false) })
 		}
 		if menu != nil {
-			a.rowMore(hover, "目录菜单", menu)
+			a.rowMore(hover, "目录菜单", path, menu)
 		}
 	})
 	return row
@@ -315,7 +315,7 @@ func (a *app) folderSwitch(wide bool) {
 	}
 	hoverLook(where)
 	where.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))))
-	where.Menu(func(m *ui.Menu) {
+	withMenu(where, "folder-switch", func(m *ui.Menu) {
 		m.Item("打开其他文件夹…").Shortcut(ui.Cmd, ui.KeyO).OnClick(func() {
 			defer touch()
 			a.pickWorkspace()

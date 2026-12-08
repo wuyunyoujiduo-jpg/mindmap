@@ -46,7 +46,7 @@ func (a *app) aiPanel() {
 					}
 				})
 			}
-			iconButton(iconMore, "AI 菜单", "以前的对话、AI 设置", 28, !ai.busy).Menu(func(m *ui.Menu) {
+			withMenu(iconButton(iconMore, "AI 菜单", "以前的对话、AI 设置", 28, !ai.busy), "ai-menu", func(m *ui.Menu) {
 				a.chatsMenu(m)
 				m.Separator()
 				m.Item("AI 设置").OnClick(func() {
@@ -493,7 +493,7 @@ func (a *app) scopeChip() {
 	ai := &a.ai
 	chip := ui.Row().Key("ai-scope").Style(style.Gap(4), style.Padding(3, 8), style.Radius(999), style.Align(style.Center), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Cursor(style.CursorPointer)).Label("AI 范围").Tooltip("AI 能看到的内容：" + aiScopes[ai.scope].desc)
 	chip.Style(style.Background(style.Palette.Surface), style.Hover(style.Background(style.Palette.SurfaceHover)))
-	chip.Menu(func(m *ui.Menu) {
+	withMenu(chip, "ai-scope", func(m *ui.Menu) {
 		for i, s := range aiScopes {
 			m.Item(s.name + "  ·  " + s.desc).Checked(ai.scope == i).OnClick(func() {
 				defer touch()

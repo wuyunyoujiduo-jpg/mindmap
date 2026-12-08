@@ -345,7 +345,7 @@ func (a *app) diaHead(f *diaFile) {
 			Text.Alpha(0))).Label("这张导图的图解").Tooltip("换一组图解，或看这张导图画过的全部")
 		hoverLook(name)
 		name.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.06))))
-		name.Menu(func(m *ui.Menu) {
+		withMenu(name, "dia-set", func(m *ui.Menu) {
 			for _, o := range a.mapDias() {
 				n := a.file.Node(o.Node)
 				label := n.Title
@@ -403,7 +403,7 @@ func (a *app) diaHead(f *diaFile) {
 		busy := a.diaBusy != ""
 		again := busyKey("重画", "照现在的导图再画一遍", busy, true, false)
 		busyClick(again, busy, true, func() { a.drawDia(f.Node, f.Told) })
-		iconButton(iconMore, "图解的更多操作", "更多", 30, true).Menu(func(m *ui.Menu) {
+		withMenu(iconButton(iconMore, "图解的更多操作", "更多", 30, true), "dia-more", func(m *ui.Menu) {
 			m.Item("回到导图").OnClick(func() {
 				defer touch()
 				a.later(a.closeDia)

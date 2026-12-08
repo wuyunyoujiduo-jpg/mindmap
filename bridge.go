@@ -54,8 +54,42 @@ var (
 	pressDeferred bool
 )
 
-// held tells whether the pointer is held down.
-func held() bool { return pointerDown && time.Since(pressAt) < 20*time.Second }
+// held tells whether the pointer is held down, or a phone's menu shows.
+func held() bool {
+	return pointerDown && time.Since(pressAt) < 20*time.Second || menuShows()
+}
+
+// menuShows tells whether a menu drawn in the window shows (withMenu,
+// phoneMenuLook): a press in it is not seen (ObserveInput sees nothing
+// of what an element opens), and a finger's tap on its row was lost to
+// the views made anew under it, the row made anew with them: every item
+// of a phone's menus did nothing but to a click of one frame (0.117.3).
+// The views wait till it is gone (menuGone), a while at most.
+var menuSince time.Time
+
+func menuShows() bool {
+	open := false
+	for _, sig := range menusOpen {
+		open = open || sig.Peek()
+	}
+	switch {
+	case !open:
+		menuSince = time.Time{}
+	case menuSince.IsZero():
+		menuSince = time.Now()
+	}
+	return open && time.Since(menuSince) < 20*time.Second
+}
+
+// menuGone makes what waited for the menu of open as it goes.
+func menuGone(open *ui.Signal[bool]) {
+	ui.Effect(func() {
+		if !open.Get() && pressDeferred && !held() {
+			pressDeferred = false
+			touch()
+		}
+	})
+}
 
 // touch asks for the views to be made anew, after what runs now.
 func touch() {

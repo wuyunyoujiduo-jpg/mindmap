@@ -48,7 +48,7 @@ func (a *app) skillDetail(e *skills.Entry) {
 			ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 				ui.Text(e.Name).Style(s.Font("monospace"), s.FontSize(17), s.FontWeight(700), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Selectable()
 				more := iconButton(iconMore, "操作 "+e.Name, "在编辑器中打开、引用到导图、停用、删除…", 28, true)
-				more.Menu(func(m *ui.Menu) { a.skillMenu(m, e) })
+				withMenu(more, "skill-menu:"+e.Key, func(m *ui.Menu) { a.skillMenu(m, e) })
 				iconButton(iconClose, "关闭", "关闭（Esc）", 28, true).OnClick(func() {
 					a.skills.sel = ""
 				})

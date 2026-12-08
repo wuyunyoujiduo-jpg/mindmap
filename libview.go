@@ -963,7 +963,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 		iconButton(iconShare, "分享卡片", "生成分享卡片", 28, true).OnClick(func() {
 			a.openCard(clip)
 		})
-		iconButton(iconMore, "资料菜单", "更多", 28, true).Menu(func(m *ui.Menu) { a.clipMenu(m, clip) })
+		withMenu(iconButton(iconMore, "资料菜单", "更多", 28, true), "clip-menu:"+clip.ID, func(m *ui.Menu) { a.clipMenu(m, clip) })
 		if !a.barOpen && a.videoBig == "" && !a.richOffering() { // the video larger closes first, the offers at the caret go first
 			ui.Shortcut(0, ui.KeyEscape, func() {
 				defer touch()

@@ -592,7 +592,7 @@ func (a *app) waitingCard(w waitingItem, i int) {
 				}
 				drawIcon(p, r, 15, iconMore, ink)
 			})
-			more.Menu(func(m *ui.Menu) { a.waitingMenu(m, w, has) })
+			withMenu(more, "waiting-menu:"+key, func(m *ui.Menu) { a.waitingMenu(m, w, has) })
 		})
 		words, site := titleAndSite(full)
 		var tags []string // those its words do not already say

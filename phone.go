@@ -243,7 +243,7 @@ func (a *app) phoneTop() {
 		})
 		ui.Spacer()
 		if a.place() == placeMaps {
-			iconButton(iconPlus, "新建", "新建导图或文件夹", 34, true).Menu(func(m *ui.Menu) {
+			withMenu(iconButton(iconPlus, "新建", "新建导图或文件夹", 34, true), "phone-new", func(m *ui.Menu) {
 				m.Item("新建导图").OnClick(func() {
 					defer touch()
 					a.later(func() { a.newMapIn(cmpOr(a.projFolder, a.dir)) })
@@ -788,8 +788,10 @@ func (a *app) phoneBack() {
 // phoneMenuLook is a menu's look on a phone, drawn in the window (view
 // sets every menu so): a card of the app's corners, rows a finger's height.
 func phoneMenuLook(key string) ui.PopoverMenuButtonOptions {
+	open := menuOpen(key)
+	menuGone(open)
 	return ui.PopoverMenuButtonOptions{
-		Open:  menuOpen(key), // open as the views are made anew
+		Open:  open, // open as the views are made anew
 		Panel: s.Of(s.Radius(14), s.Padding(6), s.MinWidth(176)),
 		Item:  s.Of(s.Padding(11, 14), s.Radius(10)),
 	}

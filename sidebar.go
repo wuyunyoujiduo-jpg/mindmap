@@ -34,13 +34,13 @@ func (a *app) pickWorkspace() {
 }
 
 // rowMore is the "···" of a row of the list, shown while the pointer is on
-// the row: its menu, which a right click opens too.
-func (a *app) rowMore(hover bool, label string, menu func(m *ui.Menu)) {
+// the row: its menu, which a right click opens too; key is the row's.
+func (a *app) rowMore(hover bool, label, key string, menu func(m *ui.Menu)) {
 	more := iconButton(iconMore, label, "重命名、移动、删除…", 22, true)
 	if !hover {
 		more.Style(s.Width(0)).Style(ui.LiveOpacity(float32(0))) // no room taken, and its menu, if open, stays
 	}
-	more.Menu(menu)
+	withMenu(more, "row-more:"+key, menu)
 }
 
 // trashWord is where what is deleted goes, by the name the system has for
@@ -512,7 +512,7 @@ func (a *app) tagRow(tag string, count int) {
 			if !hover {
 				more.Style(ui.LiveOpacity(float32(0))) // its menu, if open, stays
 			}
-			more.Menu(menu)
+			withMenu(more, "tag-menu:"+tag, menu)
 		})
 	})
 }

@@ -81,7 +81,7 @@ func (a *app) nodeBar(r layout.Result, depth int) {
 				}
 			})
 		}
-		iconButton(iconMore, "更多操作", "概要、关联线、复制…", 30, true).Menu(func(m *ui.Menu) {
+		withMenu(iconButton(iconMore, "更多操作", "概要、关联线、复制…", 30, true), "node-more", func(m *ui.Menu) {
 			a.nodeMenu(m, n, depth)
 		})
 	})

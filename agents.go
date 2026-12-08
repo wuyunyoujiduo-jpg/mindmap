@@ -290,7 +290,7 @@ func (a *app) agentRow(it agentItem, now time.Time) {
 			dots = style.Palette.Text
 		}
 		more.Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 15, iconMore, dots) })
-		more.Menu(func(m *ui.Menu) { a.agentMenu(m, it) })
+		withMenu(more, "agent:"+it.path+e.At.String(), func(m *ui.Menu) { a.agentMenu(m, it) })
 	})
 }
 
