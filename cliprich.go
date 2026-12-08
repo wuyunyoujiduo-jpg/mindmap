@@ -33,6 +33,7 @@ type clipDoc struct {
 	doc     *richtext.Document
 	ver     uint64 // the document's version kept
 	save    func() // keeps what changed in the document, at once
+	saveNow func() // save's work, its reads followed
 
 	caretPick // what a [[ or a # before the caret offers (richOffers)
 
@@ -224,11 +225,12 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 			read := parseClipText(text, a.refLabel)
 			d = &clipDoc{id: clip.ID, src: text, doc: richtext.NewDocument(read)}
 			d.doc.SetSelection(read.Len(), read.Len()) // typing goes on at the end
-			d.ver = d.doc.Version()
+			d.ver = ui.Untrack(d.doc.Version)
 			a.clipDocs[w.key] = d
 		}
 	}
-	d.save = func() {
+	d.save = func() { ui.Untrack(func() struct{} { d.saveNow(); return struct{}{} }) } // read as made too: once, on purpose
+	d.saveNow = func() {
 		v := d.doc.Version()
 		if v == d.ver {
 			return
@@ -253,7 +255,7 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 		wrap.Style(style.Grow(1)).Style(style.Margin(0))
 	}
 	wrap.Children(func() {
-		followDoc(d.doc, false)
+		followDoc(d.doc, true)
 		caretAt, caretOK := d.doc.CaretRect()
 		contentH, contentOK := d.doc.ContentHeight()
 		ed = richtext.Editor(d.doc, richtext.EditorOptions{
@@ -293,7 +295,7 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 			h, ok := contentH, contentOK
 			if !ok { // its first frame: a line a paragraph, as it will about be
 				h = 16
-				for range d.doc.Text().Paragraphs() {
+				for range ui.Untrack(d.doc.Text).Paragraphs() {
 					h += line
 				}
 			}
@@ -318,7 +320,7 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 		case d.offerOf != "":
 			a.caretOfferList(w.key, d, at)
 		case !w.wide:
-			if anchor, caret := d.doc.Selection(); anchor != caret || d.linking {
+			if anchor, caret := docSelection(d.doc); anchor != caret || d.linking {
 				// Away from what is selected: over it selected upward,
 				// under it selected down.
 				pl := ui.Placement{Side: ui.SideTop, Offset: 8}
@@ -326,7 +328,9 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 					pl.Side = ui.SideBottom
 				}
 				ui.AttachTo(at, pl, func(ui.Element) {
-					a.formatBar(w.key+"-fmt", d, func() { a.markRich(clip, w, d) })
+					// Made after the region, outside it: what it reads of the
+					// words is read once, on purpose (followDoc makes it anew).
+					ui.Untrack(func() ui.Element { return a.formatBar(w.key+"-fmt", d, func() { a.markRich(clip, w, d) }) })
 				})
 			}
 		}
@@ -393,6 +397,12 @@ func (a *app) picturesOut(doc *richtext.Document) bool {
 // text offers: tags only where the words' tags are read (tags), and never
 // the clip self.
 func (a *app) richOffers(doc *richtext.Document, p *caretPick, tags bool, self string) {
+	// Worked out as the views are made: read once, on purpose (followDoc
+	// makes them anew).
+	ui.Untrack(func() struct{} { a.richOffersNow(doc, p, tags, self); return struct{}{} })
+}
+
+func (a *app) richOffersNow(doc *richtext.Document, p *caretPick, tags bool, self string) {
 	anchor, caret := doc.Selection()
 	if anchor != caret || !p.focused {
 		p.offer("", nil, 0, 0)
@@ -702,7 +712,7 @@ func (a *app) formatBar(key string, d *clipDoc, mark func()) ui.Element {
 		}
 		// What is selected a password: in dots, and sealed with a second
 		// password set (markSecret), as the field of plain words has it.
-		if anchor, caret := d.doc.Selection(); mark != nil && anchor != caret {
+		if anchor, caret := docSelection(d.doc); mark != nil && anchor != caret {
 			ui.Box().Style(style.Width(1), style.Height(18)).Style(style.Margin(0, 3), style.Background(style.Palette.Text.Alpha(0.1)))
 			k := ui.Box().Key("mark").Style(style.Height(28), style.Padding(0, 8), style.Radius(radiusSmall), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
 				Text.Alpha(0))).KeepFocus().

@@ -22,7 +22,7 @@ func (a *app) libraryView() {
 	sel := l.Find(a.libSel)
 	if wide := l.Find(a.collect.wide); wide != nil && wide == sel && !narrowLayout && wideKind(wide) {
 		// The clip written in a wide column, in the place of the wall.
-		root.Children(func() { a.clipWide(wide) })
+		root.Children(func() { region("clip-wide", nil, func() { a.clipWide(wide) }) })
 		a.libraryDialogs()
 		return
 	}
@@ -33,7 +33,11 @@ func (a *app) libraryView() {
 		ui.Row().Style(style.Grow(1), style.Align(style.Stretch)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 				// The wall takes the room there is: more columns in a wide window.
-				pageColumn("lib-column", true).Style(style.MaxWidth(100000)).Children(func() { a.libraryColumn() })
+				// Made anew as the clips change, not as one is written in
+				// (libColumnKey): the clip's own column is its own part.
+				pageColumn("lib-column", true).Style(style.MaxWidth(100000)).Children(func() {
+					region("lib-column", a.libColumnKey, a.libraryColumn)
+				})
 			})
 			if a.growShown() {
 				// A branch being grown of the tag chosen, in the clip's place.
@@ -46,13 +50,22 @@ func (a *app) libraryView() {
 				// The clip chosen, in a column at the page's right.
 				sheet("clip-sheet", 420, func() { a.libSel = "" }, func() {
 					scrollView().Key("clip-detail:"+sel.ID).Style(style.Grow(1), style.Basis(0), style.Gap(12)).Style(style.Padding(14, 18, 20)).Children(func() {
-						a.clipDetail(sel)
+						region("clip-detail", nil, func() { a.clipDetail(sel) })
 					})
 				})
 			}
 		})
 	})
 	a.libraryDialogs()
+}
+
+// libColumnKey is what makes the library's column anew of what changes at
+// a nudge: the clips (their version: a clip written in is kept, and
+// counted, as the typing pauses), the window's width, the map's edits
+// (what links to a clip). The rest of what it shows is fields the net under the keys
+// follows (statemark).
+func (a *app) libColumnKey() any {
+	return [5]any{a.lib, a.lib.Version, len(a.lib.Clips), a.winW, a.edits} // a map's edits: the links to the clips
 }
 
 // libraryColumn is the library but the clip chosen: its heading, the line

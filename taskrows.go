@@ -198,7 +198,7 @@ func (a *app) removeTask(it taskItem) (back func(), err error) {
 // taskRowBody is a task's row itself.
 func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	task := it.node.Task
 	key, label := "task:", "任务 "
 	if once {

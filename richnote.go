@@ -96,7 +96,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 			a.saveNoteDoc(d, n)
 			nudge() // its topic's look changed with it (topicItem)
 		},
-	}).Key(place + "-rich").Style(s.Overflow(s.Clip)).Style(s.Height(noteHeight(d.doc.Text(), size)))
+	}).Key(place + "-rich").Style(s.Overflow(s.Clip)).Style(s.Height(noteHeight(ui.Untrack(d.doc.Text), size)))
 	// In the app's look, as area: a pale shade, white with the accent's
 	// line and halo while written in.
 	th := themeNow(c)

@@ -25,7 +25,7 @@ var weekdays = []string{"周日", "周一", "周二", "周三", "周四", "周�
 // pops in.
 func softTag(text string) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	bg, ink := s.Palette.Accent.Alpha(0.1), t.Accent.MixOklab(t.Text, 0.25)
 	return ui.Box().Key("tag:"+text).Style(s.Height(24), s.Padding(0, 8), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.Background(bg), s.NoShrink(true)).Children(func() {
 		ui.Text(text).Style(s.FontSize(textSmall), s.TextColor(ink), s.NoWrap(true))

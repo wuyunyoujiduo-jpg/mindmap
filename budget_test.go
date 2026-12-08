@@ -6,6 +6,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -112,6 +113,32 @@ func TestActionBudgets(t *testing.T) {
 		{"click a line of 大纲", func() { tt.ClickAt(topic("大纲 主题 0-4 写几个字")) }, cost{}},
 		{"type a letter in 大纲", func() { tt.Type("w") }, cost{made: 100, shaped: 25}},
 		{"go to 导图", func() { a.mode = viewMap; touch(); tt.Frame() }, cost{}},
+		{"go to 今天", func() { a.goToday(); touch(); tt.Frame() }, cost{}},
+		{"click 今天's line", func() {
+			if err := tt.Click("添加任务"); err != nil {
+				t.Fatal(err)
+			}
+		}, cost{}},
+		{"type a letter in 今天's line", func() { tt.Type("v") }, cost{made: 160, shaped: 40}},
+		{"open a clip", func() {
+			for i := range 300 {
+				if _, err := a.addClipText("一条收集 "+strconv.Itoa(i)+" 写了几句话，长一点", "手动"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cl, err := a.addClipText("登录接口要改", "手动")
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.showClip(cl.ID)
+			touch()
+			tt.Frame()
+			if err := tt.Click("资料内容"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+		}, cost{}},
+		{"type a letter in the clip", func() { tt.Type("u") }, cost{made: 120, shaped: 30}}, // beside 300 clips
 		{"go to 收集", func() { a.showLibrary(); touch(); tt.Frame() }, cost{}},
 		{"go to 项目", func() { a.showProjects(); touch(); tt.Frame() }, cost{}},
 	}
@@ -154,5 +181,11 @@ func TestActionBudgets(t *testing.T) {
 	}
 	if os.Getenv("MINDMAP_BUDGET") != "" {
 		fmt.Print(out.String())
+	}
+	// What the views read of a signal, they follow, or read once on
+	// purpose (ui.Untrack): MyGo's check, which the real app logs.
+	if u := tt.Untracked(); len(u) > 0 {
+		slices.Sort(u)
+		t.Errorf("read outside any binding: %q", slices.Compact(u))
 	}
 }

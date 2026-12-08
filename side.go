@@ -319,7 +319,7 @@ func (a *app) todaySide() {
 				// What is left to do, as every row's count; under the
 				// pointer, in the count's own room, the key to its map (a
 				// phone need not be as this is, the user said).
-				th := c.Theme()
+				th := themeNow(c)
 				if !hot || direct { // at the row's edge, as the lists' counts above; a row that goes to its map needs no key to it
 					if n == 0 { // nothing to do: nothing said, its room kept
 						ui.Box().Style(style.Width(sideCountWide), style.Height(sideCountTall)).Style(style.NoShrink(true)).PassThrough(true)

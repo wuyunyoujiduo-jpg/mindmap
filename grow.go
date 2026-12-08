@@ -150,7 +150,7 @@ func (a *app) growKey() {
 	if a.libTag == "" || a.libReview != reviewOff {
 		return
 	}
-	t := c.Theme()
+	t := themeNow(c)
 	g := &a.collect.grow
 	s := a.growLook()
 	label := "长成分支"

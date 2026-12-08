@@ -186,13 +186,23 @@ func (a *app) view() {
 	})
 }
 
+// placeKey makes a place's page anew: 收集's as its clips change (its
+// column and the clip chosen are parts of their own), the others at each
+// change still (the bridge's way).
+func (a *app) placeKey() any {
+	if a.projOpen || a.skillsOpen || a.tasks.open {
+		return redraw.Peek()
+	}
+	return [6]any{a.lib, a.lib.Version, len(a.lib.Clips), a.winW, a.winH, a.edits}
+}
+
 // pageView is the page beside the directory: a place's, or a map's.
 func (a *app) pageView() {
 	// Every page is on the leaf's white.
 	page := ui.Row().Key("page").Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(0), s.Align(s.Stretch))
 	page.Children(func() {
 		if a.libOpen {
-			region("place", nil, func() {
+			region("place", a.placeKey, func() {
 				if a.projOpen {
 					a.projectsView()
 				} else if a.skillsOpen {

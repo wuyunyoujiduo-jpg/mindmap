@@ -325,3 +325,20 @@ as one version once the bridge is gone.
   keys typed next go there: Enter on the left column's list renames the
   map (`tree.go`), as Finder's does, and a map was renamed so. Check each
   click before the keys.
+- 收集's page is parts too: the place keyed by the clips' version, the
+  window and the map's edits (`placeKey`), its column so (`libColumnKey`),
+  the clip chosen and the clip written wide each a part made at each
+  change. A clip's words are counted in the library's version as the
+  typing pauses: its card on the wall follows then. A letter in a clip
+  beside 300 clips made 518 anew, now 60.
+- `ui.Untrack` round a part does not reach the `Children` made in it,
+  nor what is attached to it (`AttachTo`): a rich text's words read there
+  are read with `ui.Untrack` where they are read (`docSelection`,
+  `richOffers`, `d.save`), and the theme with `themeNow`, never
+  `c.Theme()`. `TestActionBudgets` fails on any read outside a binding
+  (`Tester.Untracked`), as the real app's log names them. MyGo names the
+  first frame outside itself, which for a rich text is `richtext`'s own:
+  to find the app's line, a copy of MyGo with `untrackedAt` printing the
+  whole stack, by `go mod edit -replace`, for the while.
+- The real app's `--settle` can wait its 10 s on 今天 and 收集 with no
+  redraw asked (counted by each `ask`): so it did before 0.119 too.

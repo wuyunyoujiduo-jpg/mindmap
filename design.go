@@ -143,7 +143,7 @@ type figureCell struct {
 // what tail builds at its end (今天's 收工).
 func figureStrip(cells []figureCell, tail func()) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	strip := ui.Row().Key("figures").Style(s.Width(s.Fill), s.NoShrink(true), s.Align(s.Stretch), s.Radius(radiusRow+2), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Border), s.Overflow(s.Clip))
 	strip.Children(func() {
@@ -913,7 +913,7 @@ func quietThemes(c *ui.Context) *ui.Theme {
 		themesSet[c] = groundKey
 		c.SetThemes(quietTheme(ui.LightTheme()), quietTheme(ui.DarkTheme()))
 	}
-	return c.Theme()
+	return themeNow(c)
 }
 
 var themesSet = map[*ui.Context]string{}
@@ -974,7 +974,7 @@ func tinted(t *ui.Theme, col s.Color) (bg, ink s.Color) {
 // as a segmented control; it gives the one clicked, else the one chosen.
 func tabGroup(key string, names []string, chosenTab int) int {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	out := picked(key, chosenTab)
 	well(ui.Row().Key(key).Style(s.Padding(2), s.Gap(2), s.Radius(radiusPill), s.NoShrink(true)), t).Children(func() {
 		for i, name := range names {

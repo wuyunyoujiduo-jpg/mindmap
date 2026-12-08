@@ -147,9 +147,17 @@ func typedText(v *string) string {
 // change, which its editor changes itself: what shows by them (the keys
 // of a selection, what is offered at the caret) follows, as each frame
 // made it before 1.0.
+// docSelection is d's selection as the views are made: read once, on
+// purpose, followDoc making them anew as it changes.
+func docSelection(d *richtext.Document) (anchor, caret int) {
+	ui.Untrack(func() struct{} { anchor, caret = d.Selection(); return struct{}{} })
+	return
+}
+
 func followDoc(d *richtext.Document, keyed bool) {
-	v := d.Version()
-	from, to := d.Selection()
+	v := ui.Untrack(d.Version) // as it is made: the effect follows it after
+	from, to := 0, 0
+	ui.Untrack(func() struct{} { from, to = d.Selection(); return struct{}{} })
 	ui.Effect(func() {
 		nv := d.Version()
 		nf, nt := d.Selection()

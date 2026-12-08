@@ -38,7 +38,7 @@ const (
 // then *d is that day, with the time of day it had.
 func (a *app) dateField(key, label string, d *time.Time) bool {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	text := fmt.Sprintf("%d月%d日 %s", d.Month(), d.Day(), weekdays[d.Weekday()])
 	if d.Year() != a.now().Year() {
 		text = fmt.Sprintf("%d年%s", d.Year(), text)

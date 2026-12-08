@@ -139,7 +139,7 @@ func recordedAccel(mods ui.Modifiers, key ui.Key) (string, bool) {
 // recording, so that pressing it is recorded rather than run.
 func (a *app) shortcutField(name, value, def string, set func(acc string) error, pause func()) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	recording := a.recordingKey == name
 	current := value
 	if current == "" {

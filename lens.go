@@ -647,7 +647,7 @@ func (a *app) overLensRow() bool {
 // it, and a lens moves nothing.
 func (a *app) lensCount(n *model.Node, box [4]float32, left bool, count int) {
 	c := ui.Current()
-	t := c.Theme()
+	t := themeNow(c)
 	cam := a.cam()
 	z := cam.Zoom
 	text := fmt.Sprint(count)
