@@ -205,7 +205,12 @@ func (a *app) aiPanel() {
 				model, _, _ := strings.Cut(providerModelName(a.cfg), "（")
 				ui.Text("用 "+model).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0)).
 					Tooltip("用设置里配置的模型：" + providerModelName(a.cfg) + "（在 AI 设置里更换）")
-				inkButton("发送", !ai.busy && (strings.TrimSpace(ai.draft) != "" || len(ai.attach) > 0)).OnClick(func() {
+				// A phone's keyboard may hold the last word still, which
+				// the views do not show till it is given (fieldsBefore):
+				// the key takes a tap there with no words seen, keeps the
+				// focus and takes them (commitTyping), as 记下 does.
+				inkButton("发送", !ai.busy && (strings.TrimSpace(ai.draft) != "" || len(ai.attach) > 0 || onPhone)).KeepFocus().OnClick(func() {
+					commitTyping(&ai.draft)
 					a.later(a.aiSend)
 				})
 			})
@@ -412,7 +417,7 @@ func (a *app) aiSettings() {
 				Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		}
 		ui.Field("API Key", func() {
-			textInput(&ai.keyDraft).Password(true).Placeholder(placeholder).Key("key" + a.cfg.AIProvider)
+			asTyped(textInput(&ai.keyDraft)).Password(true).Placeholder(placeholder).Key("key" + a.cfg.AIProvider)
 		})
 		if ai.keyDraft == "" && os.Getenv(envKey) != "" {
 			ui.Text("未填写时使用环境变量 "+envKey+"。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
@@ -445,7 +450,7 @@ func (a *app) aiSettings() {
 			})
 		})
 		ui.Field("接口地址（可选）", func() {
-			textInput(&ai.baseDraft).Placeholder(base).Key("base" + a.cfg.AIProvider)
+			asTyped(textInput(&ai.baseDraft)).Keyboard(ui.KeyboardURL).Placeholder(base).Key("base" + a.cfg.AIProvider)
 		})
 		ui.Text("使用代理或中转服务时填写，留空使用官方地址。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		ui.Text("API Key 保存在本机的应用配置文件中（仅当前用户可读）。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))

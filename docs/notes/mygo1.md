@@ -39,6 +39,14 @@ drags, the scrolls) gets signals of its own, and leaves the bridge.
   press repaints (`Repaint`) and moves the cursor's signal, and remakes
   nothing (`internal/screenshot`, whose toolbar's keys took no click).
 
+- A composition goes with the focus (`textEdit.blur`, 1.0.0-beta.6): what
+  an input method holds is dropped, not committed, and no handler of the
+  app's runs before. What the app can do: ask the keyboard for no
+  suggestions (`Autocorrect(false)`), keep the focus on a key that acts
+  on the words (`KeepFocus`) and commit them there with a selection set
+  (`SetTextSelection` commits first). `asTyped`, `commitTyping`
+  (bridge.go; `docs/notes/phone.md`, 0.117.2).
+
 ## How a part is brought over (the bridge's words)
 
 What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:

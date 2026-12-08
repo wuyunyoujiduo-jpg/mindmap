@@ -670,7 +670,7 @@ func (a *app) syncSettings() {
 				ui.Link("打开 OSS 控制台", "").Style(s.FontSize(textSmall)).OnClick(func() {
 					a.plat.OpenURL("https://oss.console.aliyun.com/bucket")
 				})
-				textInput(&a.syncDrafts[5]).Placeholder("Bucket名.oss-cn-hangzhou.aliyuncs.com/MyMind").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss").Label("OSS 地址").Style(s.Width(240)).
+				asTyped(textInput(&a.syncDrafts[5])).Keyboard(ui.KeyboardURL).Placeholder("Bucket名.oss-cn-hangzhou.aliyuncs.com/MyMind").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss").Label("OSS 地址").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 			setLine()
@@ -678,12 +678,12 @@ func (a *app) syncSettings() {
 				ui.Link("创建 AccessKey", "").Style(s.FontSize(textSmall)).OnClick(func() {
 					a.plat.OpenURL("https://ram.console.aliyun.com/users")
 				})
-				textInput(&a.syncDrafts[6]).Placeholder("LTAI…").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss-key").Label("OSS AccessKey ID").Style(s.Width(240)).
+				asTyped(textInput(&a.syncDrafts[6])).Placeholder("LTAI…").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss-key").Label("OSS AccessKey ID").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 			setLine()
 			setRowSays("AccessKey Secret", "只存在这台设备上", "", func() {
-				textInput(&a.syncDrafts[7]).Password(true).Placeholder("创建时只显示一次").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss-secret").Label("OSS AccessKey Secret").Style(s.Width(240)).
+				asTyped(textInput(&a.syncDrafts[7])).Password(true).Placeholder("创建时只显示一次").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss-secret").Label("OSS AccessKey Secret").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 		})
@@ -693,12 +693,12 @@ func (a *app) syncSettings() {
 		jianguo := strings.Contains(a.syncDrafts[2], "jianguoyun.com")
 		rowsField("WebDAV", "坚果云、群晖、Nextcloud 这类网盘都可以，填它的 WebDAV 地址。坚果云的密码要用应用密码：坚果云网页版 → 账户信息 → 安全选项 → 第三方应用管理 → 添加应用。", func() {
 			setRowSays("地址", "文件夹不在会自动建", davURLWrong(a.syncDrafts[2]), func() {
-				textInput(&a.syncDrafts[2]).Placeholder(davDefault).OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav").Label("WebDAV 地址").Style(s.Width(240)).
+				asTyped(textInput(&a.syncDrafts[2])).Keyboard(ui.KeyboardURL).Placeholder(davDefault).OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav").Label("WebDAV 地址").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 			setLine()
 			setRowSays("账号", "坚果云填登录用的邮箱或手机号", "", func() {
-				textInput(&a.syncDrafts[3]).Placeholder("you@example.com").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-user").Label("WebDAV 账号").Style(s.Width(240)).
+				asTyped(textInput(&a.syncDrafts[3])).Keyboard(ui.KeyboardEmail).Placeholder("you@example.com").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-user").Label("WebDAV 账号").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 			setLine()
@@ -712,7 +712,7 @@ func (a *app) syncSettings() {
 						a.plat.OpenURL("https://www.jianguoyun.com/#/safety")
 					})
 				}
-				textInput(&a.syncDrafts[4]).Password(true).Placeholder(pwHint).OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-password").Label("WebDAV 密码").Style(s.Width(240)).
+				asTyped(textInput(&a.syncDrafts[4])).Password(true).Placeholder(pwHint).OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-password").Label("WebDAV 密码").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 		})
@@ -722,7 +722,7 @@ func (a *app) syncSettings() {
 				ui.Link("新建仓库", "").Style(s.FontSize(textSmall)).OnClick(func() {
 					a.plat.OpenURL("https://github.com/new")
 				})
-				textInput(&a.syncDrafts[0]).Placeholder("用户名/仓库名").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-repo").Label("同步仓库").Style(s.Width(240)).
+				asTyped(textInput(&a.syncDrafts[0])).Placeholder("用户名/仓库名").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-repo").Label("同步仓库").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 			setLine()
@@ -730,7 +730,7 @@ func (a *app) syncSettings() {
 				ui.Link("创建令牌", "").Style(s.FontSize(textSmall)).OnClick(func() {
 					a.plat.OpenURL("https://github.com/settings/personal-access-tokens/new")
 				})
-				textInput(&a.syncDrafts[1]).Password(true).Placeholder("github_pat_…").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-token").Label("同步令牌").Style(s.Width(240)).
+				asTyped(textInput(&a.syncDrafts[1])).Password(true).Placeholder("github_pat_…").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-token").Label("同步令牌").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 		})

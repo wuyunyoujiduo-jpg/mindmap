@@ -437,6 +437,17 @@ func textInput(v *string) *ui.TextInputElement {
 	return t
 }
 
+// asTyped is a field of a key, an address or an account, taken as it is
+// typed: no suggestions and no capitals of an on-screen keyboard. A
+// keyboard that suggests holds the word being typed as a composition,
+// and Android's give all of a key with no space in it so; MyGo drops a
+// composition as the field loses the focus (textEdit.blur), and an
+// AccessKey typed on a phone was gone with a tap elsewhere (0.117.2).
+// Without suggestions the keyboard gives each letter as it is typed.
+func asTyped(t *ui.TextInputElement) *ui.TextInputElement {
+	return t.Autocorrect(false).Capitalize(ui.CapitalizeNone)
+}
+
 // textInputBase is ui.TextInputBase of the app's string.
 func textInputBase(v *string) *ui.TextInputElement {
 	t := ui.TextInputBase(bound(v))
@@ -482,6 +493,41 @@ func fieldsBefore() (composing bool) {
 	}
 	st.from, st.to = st.el.TextSelection()
 	return false
+}
+
+// typing tells whether a keyboard composes in the field of *v, its words
+// not yet given: a key that acts on them keeps the focus (KeepFocus) and
+// takes them with commitTyping, as MyGo drops a composition with the
+// focus (asTyped).
+func typing(v *string) bool {
+	st := fields[v]
+	return st != nil && focusField == v && st.el != nil && st.el.Valid() && st.el.Composing()
+}
+
+// commitTyping makes what a keyboard composes in the field of *v its
+// words, the caret after them: an English word Gboard holds until a
+// space, as the phone's 记下 is tapped (0.117.2).
+func commitTyping(v *string) {
+	if !typing(v) {
+		return
+	}
+	st := fields[v]
+	from, to := st.el.TextSelection()
+	n := len([]rune(*v))
+	setSel := func(from, to int) {
+		switch t := st.el.(type) {
+		case *ui.TextInputElement:
+			t.SetTextSelection(from, to)
+		case *ui.TextAreaElement:
+			t.SetTextSelection(from, to)
+		}
+	}
+	setSel(from, to) // a selection set ends the composition, keeping it
+	if w := st.sig.Peek(); w != *v {
+		*v = w
+	}
+	d := len([]rune(*v)) - n
+	setSel(from+d, to+d)
 }
 
 // fillBox fills what it is in.

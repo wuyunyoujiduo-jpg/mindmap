@@ -88,6 +88,7 @@ func (a *app) writeCard(w writeCard) {
 			lines = w.lines
 		}
 		save := func() {
+			commitTyping(w.draft)
 			if strings.TrimSpace(*w.draft) != "" {
 				w.save()
 				touch()
@@ -225,9 +226,14 @@ func (a *app) writeCard(w writeCard) {
 				Text.Alpha(0.12))).Label(w.sendLabel).Tooltip(cmpOr(w.sendLabel, "记下")).
 				Style(easeLook)
 			press(send, 0.94)
+			// A keyboard may hold the words still (an English word Gboard
+			// gives at a space), which go with the focus: the field keeps
+			// it, and save takes them (commitTyping). The views are not made
+			// anew while it composes (fieldsBefore), so the key takes a tap
+			// with no words seen too, and save leaves an empty line be.
+			send.KeepFocus().OnClick(save)
 			if text != "" {
 				jewel(send, t, true).Style(style.Cursor(style.CursorPointer))
-				send.OnClick(save)
 				press(send, 0.94)
 			}
 			send.Children(func() { glyph(iconSend, 16, style.Hex("#FFFFFF")) })

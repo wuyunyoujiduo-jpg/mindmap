@@ -109,3 +109,25 @@ Code: `phone.go`, `phonesettings.go`, `apkupdate.go`, `resume.go`, `internal/apk
   lists of a place is looked at, not counted against the run before.
   What it lists still: figures and the place shown (nothing to do), and a
   row's swiped keys (完成, 明天), hidden under the row its tap hits.
+- What a keyboard composes goes with the focus (0.117.2, the user's: "手机端
+  的accessKey 填写了 一失去焦点数据就没了"): MyGo's `textEdit.blur` empties
+  the composition as the focus leaves, before any handler of the app's
+  (`setFocus`, then `onFocus(false)`), and the field's value holds none
+  of it. An Android keyboard that suggests holds the word being typed as
+  a composition until a space: all of an AccessKey, the last English
+  word of a line. A field of a key, an address or an account is
+  `asTyped` (bridge.go: `Autocorrect(false)`, no capitals), and the
+  keyboard then gives each letter as typed; 记下 and the AI's 发送
+  `KeepFocus` and take what is composed first (`commitTyping`: a
+  selection set commits it). The views are not made anew while a
+  keyboard composes (`fieldsBefore`), so such a key takes a tap with no
+  words seen. Other fields, a topic's title on the canvas among them,
+  still lose a word held as they lose the focus: MyGo's to mend (a
+  browser commits a composition on blur). `TestPhoneKeysTypedAsIs`,
+  `TestPhoneSaveWhileComposing` (`tt.Tester.Compose`). The phone never
+  downloaded with OSS chosen for this: its AccessKey ID was never kept.
+- `TestPhoneTaps`' list moves between runs (0.117.2: 100 lines, some
+  twenty unlike the run before): a tap that ticks a task is kept on the
+  disk, so the next state reads it ticked, and the keys of a page under
+  another (今天 under the settings, a task's) are listed and tapped
+  through the page over them. It is read line by line against the page.

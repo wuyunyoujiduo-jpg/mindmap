@@ -498,15 +498,15 @@ func (a *app) embedSettings() {
 		})
 		setLine()
 		setRow("接口地址", "", func() {
-			textInput(&d[0]).Placeholder("如 http://localhost:11434/v1").Key("embed-url").Label("向量接口地址").Style(s.Width(280))
+			asTyped(textInput(&d[0])).Keyboard(ui.KeyboardURL).Placeholder("如 http://localhost:11434/v1").Key("embed-url").Label("向量接口地址").Style(s.Width(280))
 		})
 		setLine()
 		setRow("API Key", "Ollama 不需要", func() {
-			textInput(&d[1]).Password(true).Placeholder("sk-…").Key("embed-key").Label("向量 API Key").Style(s.Width(280))
+			asTyped(textInput(&d[1])).Password(true).Placeholder("sk-…").Key("embed-key").Label("向量 API Key").Style(s.Width(280))
 		})
 		setLine()
 		setRow("模型", "", func() {
-			textInput(&d[2]).Placeholder("如 bge-m3").Key("embed-model").Label("向量模型").Style(s.Width(280))
+			asTyped(textInput(&d[2])).Placeholder("如 bge-m3").Key("embed-model").Label("向量模型").Style(s.Width(280))
 		})
 		setLine()
 		ui.Column().Style(s.Padding(12, 0), s.Width(s.Fill)).Children(func() {
