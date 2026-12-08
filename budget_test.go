@@ -94,17 +94,30 @@ func TestActionBudgets(t *testing.T) {
 			tt.Type("x")
 		}, cost{made: 200, shaped: 50}},
 		{"Escape", func() { tt.Key(0, ui.KeyEscape) }, cost{made: 160, shaped: 40}},
-		{"open a note", func() {
-			a.file.Walk(func(n *model.Node) { // a topic with a note, by its mark (noteMark's click)
-				if n.Title == "主题 2-0 写几个字" {
-					a.noteEditing = n.ID
+		{"open a note", func() { // by its mark, as the user does (noteMark)
+			el, _ := tt.Find("主题 2-0 写几个字")
+			for range 20 { // scrolled into view
+				if el.Y > 150 && el.Y < 600 {
+					break
 				}
-			})
-			touch()
-			tt.Frame()
+				dy := float32(-60)
+				if el.Y > 600 {
+					dy = 60
+				}
+				tt.Scroll(ui.Point{X: 700, Y: 400}, 0, dy)
+				el, _ = tt.Find("主题 2-0 写几个字")
+			}
+			for dx := float32(10); a.noteEditing == "" && dx < 50; dx += 4 { // its mark, at its right end
+				tt.ClickAt(ui.Point{X: el.X + el.W - dx, Y: el.Y + el.H/2})
+			}
+			if a.noteEditing == "" {
+				t.Fatalf("no note open: %+v", el)
+			}
+			tt.Frame() // the frame the app makes next: its editor's focus told
 		}, cost{}},
-		{"type a letter in the note", func() { tt.Type("y") }, cost{made: 160, shaped: 40}},
-		{"close the note", func() { tt.Key(0, ui.KeyEscape) }, cost{made: 80, shaped: 20}},
+		{"type a letter in the note", func() { tt.Type("y") }, cost{made: 200, shaped: 50}},
+		{"type another in the note", func() { tt.Type("y") }, cost{made: 160, shaped: 40}},
+		{"close the note", func() { tt.Key(0, ui.KeyEscape) }, cost{made: 100, shaped: 25}},
 		{"scroll the canvas", func() { tt.Scroll(ui.Point{X: 700, Y: 400}, 0, 40) }, cost{made: 80, shaped: 20}},
 		{"Tab: a child topic", func() {
 			tt.ClickAt(topic("主题 2-4 写几个字"))
