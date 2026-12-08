@@ -72,6 +72,7 @@ func (a *app) barCard(text string) {
 				placeholder: "写随记、加任务，或者问 AI…",
 				sendLabel:   "记下", fileLabel: "加图片", save: a.saveHomeLine, lines: 1, over: !narrowLayout, // on a phone, in its sheet (phoneBar)
 				focused: func() { a.barOpen = true },
+				hint:    barHint(),
 				esc: func() {
 					if strings.TrimSpace(a.homeDraft) == "" {
 						a.barOpen = false
@@ -120,7 +121,7 @@ func (a *app) barCard(text string) {
 					case linkInTitle.MatchString(text):
 						label = "收藏链接"
 					}
-					chip := softTag(label).Style(s.Cursor(s.CursorPointer)).Label("记为什么").Tooltip(tip)
+					chip := kindChip(label, a.barTask(text) || label != "记为 随记").Label("记为什么").Tooltip(tip)
 					chip.OnClick(func() {
 						if a.barTask(text) {
 							a.barKind = barThought
@@ -157,6 +158,33 @@ func (a *app) barCard(text string) {
 			}
 		}()
 	}()
+}
+
+// barHint is the faint line under the bar's words while there are none:
+// what else it takes than a thought. Not on a phone, whose bar is short.
+func barHint() string {
+	if narrowLayout {
+		return ""
+	}
+	return "以「明天」「周五」开头是任务，贴链接是收藏，以 ? 开头是问 AI"
+}
+
+// kindChip says what the bar's words are kept as, and a click changes it:
+// a thought quiet, in the muted words; a task or a link in the accent on
+// its tint, as what the words have become.
+func kindChip(label string, marked bool) ui.Element {
+	t := themeNow(ui.Current())
+	ink, bg := s.Palette.TextMuted, s.Palette.Accent.Alpha(0)
+	if marked {
+		ink, bg = t.Accent, s.Palette.Accent.Alpha(0.075)
+	}
+	b := ui.Box().Key("tag:"+label).Style(s.Height(26), s.Padding(0, 8), s.Radius(7), s.Align(s.Center), s.Justify(s.Center), s.Background(bg), s.NoShrink(true), s.Cursor(s.CursorPointer)).Style(easeLook)
+	hoverLook(b)
+	b.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.1))))
+	b.Children(func() {
+		ui.Text(label).Style(s.FontSize(textCaption), s.TextColor(ink), s.NoWrap(true)).PassThrough(true)
+	})
+	return press(b, 0.96)
 }
 
 // What the bar keeps its words as, when chosen by hand; else by the words

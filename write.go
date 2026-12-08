@@ -31,12 +31,13 @@ type writeCard struct {
 	esc                     func()                 // told when Escape is pressed in it
 	over                    bool                   // it lies over the page: lifted
 	inline                  bool                   // one line with its tools at its end, growing down as it is written
+	hint                    string                 // a faint line under the words while there are none: what the field takes
 }
 
 func (a *app) writeCard(w writeCard) {
 	c := ui.Current()
 	t := themeNow(c)
-	box := ui.Column().Key(w.key).Style(style.Radius(radiusCard), style.Padding(10, 10, 8, 14), style.Gap(2), style.Width(style.Fill), style.NoShrink(true), style.Background(cardColor(t)), style.BorderWidth(1.5), style.BorderColor(style.Palette.
+	box := ui.Column().Key(w.key).Style(style.Radius(radiusCard+2), style.Padding(14, 14, 10, 18), style.Gap(2), style.Width(style.Fill), style.NoShrink(true), style.Background(cardColor(t)), style.BorderWidth(1.5), style.BorderColor(style.Palette.
 		Text.Alpha(0))).Style(easeLook)
 	if w.inline {
 		box.Style(style.Radius(radiusPill)).Style(style.Padding(2.5, 4.5, 2.5, 12.5)).Style(style.Gap(0)).Style(style.MinHeight(36)).Style(style.Justify(style.Center))
@@ -100,7 +101,7 @@ func (a *app) writeCard(w writeCard) {
 				field.OnPaste(w.paste)
 			}
 			in := field.Key(w.key+"-input").
-				Style(style.FontSize(textTitle), style.LineHeight(1.5), style.Width(style.Fill)).Label(w.label)
+				Style(style.FontSize(15), style.LineHeight(1.6), style.Width(style.Fill)).Label(w.label)
 			if w.inline {
 				in.Style(style.FontSize(textBody)).Style(style.Grow(1)).Style(style.Basis(0)).Style(style.MinWidth(60)).Style(style.Margin(0, 0, 4.5))
 			}
@@ -144,7 +145,7 @@ func (a *app) writeCard(w writeCard) {
 			in.OnShortcut(ui.Cmd, ui.KeyEnter, save)
 		}
 		text := strings.TrimSpace(*w.draft)
-		size := float32(32)
+		size := float32(28)
 		if w.inline {
 			size = 28
 		}
@@ -155,9 +156,12 @@ func (a *app) writeCard(w writeCard) {
 
 				hoverLook(b)
 				b.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.05))))
-				ink := style.Palette.TextMuted
+				// Quiet till pointed at: in the ink and bold they were a row of
+				// black marks over the words, which the user found no
+				// invitation to write (0.118.2).
+				ink := faint(t)
 				if hovered(b) {
-					ink = style.Palette.Text
+					ink = ink2(t)
 				}
 				b.OnClick(func() {
 					click()
@@ -165,10 +169,13 @@ func (a *app) writeCard(w writeCard) {
 					touch()
 				})
 				b.Children(func() {
-					if mark != "" {
-						ui.Text(mark).Style(style.FontSize(16), style.FontWeight(700), style.TextColor(ink)).PassThrough(true)
-					} else {
-						glyph(ic, 17, ink)
+					switch {
+					case mark == "B":
+						ui.Text(mark).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(ink)).PassThrough(true)
+					case mark != "":
+						mono(ui.Text(mark).Style(style.FontSize(13), style.TextColor(ink)).PassThrough(true))
+					default:
+						glyph(ic, 15, ink)
 					}
 				})
 			}
@@ -188,9 +195,6 @@ func (a *app) writeCard(w writeCard) {
 					}
 				})
 			})
-			if !w.inline {
-				ui.Box().Style(style.Width(1), style.Height(16), style.Margin(0, 4), style.Background(hairline(t)))
-			}
 			tool("加粗", "B", 0, "加粗：在要加粗的字前后各加一次（**粗体**）", func() { *w.draft += "**" })
 			tool("圆点列表", "", iconLevels, "列表：每行一个点", func() { line("- ") })
 			tool("编号列表", "1.", 0, "编号列表：1. 2. 3.", func() {
@@ -202,9 +206,6 @@ func (a *app) writeCard(w writeCard) {
 				}
 				line(fmt.Sprintf("%d. ", n))
 			})
-			if !w.inline {
-				ui.Box().Style(style.Width(1), style.Height(16), style.Margin(0, 4), style.Background(hairline(t)))
-			}
 			tool("引用", "[[", 0, "链接到随记、资料、导图、导图里的主题或 AI 技能：写 [[ 再写几个字，从列出的里面选", func() { add("[[") })
 			if a.listener != nil && w.key == "home-line" { // a phone's (voice.go)
 				label := "说一条随记"
@@ -222,8 +223,9 @@ func (a *app) writeCard(w writeCard) {
 		sendKey := func() {
 			// What it does, not the key that does it too: the keys are the
 			// cheat sheet's (shortcuts), and a phone has none.
-			send := ui.Box().Key("send").Style(style.Width(52-(32-size)*2), style.Height(size)).Style(style.NoShrink(true), style.Radius(radiusPill), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
-				Text.Alpha(0.12))).Label(w.sendLabel).Tooltip(cmpOr(w.sendLabel, "记下")).
+			// Small and pale while there is nothing to keep: a gray block
+			// as large as a key weighed on an empty card.
+			send := ui.Box().Key("send").Style(style.Width(size+6), style.Height(size)).Style(style.NoShrink(true), style.Radius(radiusPill), style.Align(style.Center), style.Justify(style.Center), style.Background(blockFill(t))).Label(w.sendLabel).Tooltip(cmpOr(w.sendLabel, "记下")).
 				Style(easeLook)
 			press(send, 0.94)
 			// A keyboard may hold the words still (an English word Gboard
@@ -236,7 +238,13 @@ func (a *app) writeCard(w writeCard) {
 				jewel(send, t, true).Style(style.Cursor(style.CursorPointer))
 				press(send, 0.94)
 			}
-			send.Children(func() { glyph(iconSend, 16, style.Hex("#FFFFFF")) })
+			send.Children(func() {
+				if text != "" {
+					glyph(iconSend, 14, style.Hex("#FFFFFF"))
+				} else {
+					glyph(iconSend, 14, faint(t))
+				}
+			})
 		}
 		if w.inline {
 			// One row, the tools at the foot of the words as these grow;
@@ -250,10 +258,16 @@ func (a *app) writeCard(w writeCard) {
 			})
 		} else {
 			input()
-			ui.Row().Key("tools").Style(style.Gap(6), style.Align(style.Center), style.Width(style.Fill), style.Wrap(true), style.GapY(4)).Children(func() {
+			if w.hint != "" && text == "" {
+				ui.Text(w.hint).Style(style.FontSize(textCaption), style.LineHeight(1.5), style.TextColor(faint(t)))
+			}
+			// The tools at the left, quiet; at the right what the words are
+			// kept as, by the key that keeps them.
+			ui.Row().Key("tools").Style(style.Gap(2), style.Align(style.Center), style.Width(style.Fill), style.Wrap(true), style.GapY(4), style.Margin(8, 0, 0)).Children(func() {
 				tools()
-				reads()
 				ui.Spacer()
+				reads()
+				ui.Box().Style(style.Width(4))
 				sendKey()
 			})
 		}

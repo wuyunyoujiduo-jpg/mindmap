@@ -75,7 +75,16 @@ Code: `design.go`, `icons.go`, `view.go`, `side.go`, `bar.go`, `write.go`; `DESI
   keys, `caretPick`, `offerList`; what is linked to says so in turn, `refIndex`:
   `wikilinks.go`),
   floating forward of the page, its edge drawn (`floated`), so that
-  nothing moves. A tag on it says what the words are kept as, a thought
+  nothing moves. Open, it invites words (0.118.2, draft
+  https://claude.ai/artifact/RDnLCBxwL8muZJ6TdfSxD9; the user found it
+  "让人没有输入的欲望": the tools a row of black bold marks, a gray
+  block for a send key, 记为 among the tools): the words at 15, a faint
+  line under them while there are none says what else it takes
+  (`barHint`); the tools at the left in the faint ink, # 1. [[ in the
+  mono, no rules between them, the ink2 when pointed at; at the right
+  what the words are kept as (`kindChip`: a thought in the muted words,
+  a task or a link in the accent on its tint) by a small send key, pale
+  till there are words, then the accent. A tag on it says what the words are kept as, a thought
   or a task, and a click changes it (`barTask`: on 今天 a plain line is
   a task). It keeps a thought, a task
   (and how it repeats), a link; shows what there is already as it is
