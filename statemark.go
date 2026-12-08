@@ -39,7 +39,7 @@ var hotFields = map[string]bool{
 	"relTo": true, "wheelLeft": true, "wheelAt": true, "outlineLetGo": true,
 	// Worked out as the views are made.
 	"boxes": true, "progress": true, "vp": true, "drawn": true,
-	"layered": true, "origin": true, "lensShown": true, "lensQuiet": true,
+	"layered": true, "origin": true, "topicSites": true, "lensShown": true, "lensQuiet": true,
 	"summaryTopics": true, "canvas": true, "canvasBar": true,
 	"layerS": true, "layerO": true, "drawnCam": true, "pending": true,
 	"frameN": true, "winW": true, "winH": true, "lastTheme": true,

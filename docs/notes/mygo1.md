@@ -305,3 +305,8 @@ as one version once the bridge is gone.
 - Rows of a `ui.For` are made outside any region: what they read as
   they are made is read under `ui.Untrack` (on purpose: their items
   follow it), else MyGo's check says it is read once and never again.
+- Hover is a nudge (`hoverOf`): a part's key carries what of it is under
+  the pointer (`keyed.hover`, `hoversOf` of the part's name), and a
+  topic's row its own (`topicItem.hover`, from `a.topicSites`), so the
+  note's peek comes and goes with its topic alone, and a pointer over a
+  topic that shows nothing for it makes nothing (it made all before).

@@ -707,6 +707,7 @@ func (a *app) canvasLive() {
 		}))
 		layer.Children(func() {
 			sites := listSites()
+			a.topicSites = sites
 			ui.For(func() []topicItem { return a.topicItems(state.Get()) }, func(it topicItem) string { return it.id }, func(it topicItem) {
 				defer rowSites(sites, it.id)()
 				a.origin = [2]float32{}
@@ -784,6 +785,7 @@ type topicItem struct {
 	noteOpen bool
 	noteIn   bool   // its note's editor has the focus (keepFocus): its offers of [[ show
 	note     [3]any // and its version and caret (noteDocKey)
+	hover    string // what of it is under the pointer (hoversOf): its note's mark shows the note
 	carry    bool
 	over     bool
 	dim, lit bool
@@ -846,6 +848,7 @@ func (a *app) topicItems(st *canvasState) []topicItem {
 		if it.noteOpen {
 			it.note = a.noteDocKey("popover")
 		}
+		it.hover = hoversOf(a.topicSites + "/row:" + n.ID)
 		items = append(items, it)
 	})
 	return items

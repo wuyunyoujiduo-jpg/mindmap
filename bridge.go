@@ -2,6 +2,7 @@ package main
 
 import (
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -107,9 +108,6 @@ func touch() {
 // are made anew only if theirs changed. The pointer's and the keys'
 // catch-all (observed), a topic chosen, a letter typed.
 func nudge() { ask() }
-
-// frozen, set by a test, are regions held as if keyed.
-var frozen = map[string]bool{}
 
 // touchTrace, set by a test, hears each touch.
 var touchTrace func()
@@ -361,13 +359,10 @@ func region(name string, key func() any, view func()) {
 	win := regionWin
 	ui.DynamicOn(func() any {
 		n := redraw.Get()
-		if key == nil && !frozen[name] {
+		if key == nil {
 			return n
 		}
-		if key == nil {
-			return keyed{epoch, nil}
-		}
-		return keyed{epoch, ui.Untrack(key)}
+		return keyed{epoch, ui.Untrack(key), hoversOf(win + "/" + name)}
 	}, func(any) {
 		inRegion(win+"/"+name, view)
 		if after := afterBuilds[win]; after != nil {
@@ -395,6 +390,21 @@ func regionOn(name string, key func() any, view func()) {
 type keyed struct {
 	epoch int
 	key   any
+	hover string // what of its own is under the pointer (hoversOf)
+}
+
+// hoversOf is what is under the pointer of what the region or row named
+// made itself (hovered), not of the regions and rows in it: a key of
+// its, so that a hover makes anew no more than the part it shows in.
+func hoversOf(name string) string {
+	var in []string
+	for id, on := range hoverIn {
+		if on && id[:max(strings.LastIndexByte(id, ':'), 0)] == name {
+			in = append(in, id)
+		}
+	}
+	slices.Sort(in)
+	return strings.Join(in, " ")
 }
 
 // afterBuilds are what follows a region made, by its window (afterBuild).
@@ -819,14 +829,14 @@ func hoverOf(el ui.Element, id string) bool {
 		entered = entered || in
 		if hoverIn[id] != in {
 			hoverIn[id] = in
-			touch()
+			nudge() // in the key of the part it was made in (hoversOf)
 		}
 	})
 	if hoverIn[id] {
 		ui.Current().After(hoverSure, func() {
 			if !entered && hoverMade[id] == made && hoverIn[id] {
 				hoverIn[id] = false
-				touch()
+				nudge()
 			}
 		})
 	}

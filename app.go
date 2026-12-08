@@ -648,6 +648,7 @@ type app struct {
 	drawn          *canvasState // what the canvas showed as of the last change (canvasPrep)
 	layered        bool         // its topics on a layer the camera moves (canvasLive), not placed by it
 	origin         [2]float32   // where a topic's box is placed from as it is made: the camera, or the layer's corner
+	topicSites     string       // the name the canvas's rows are made under (rowSites), for their hovers
 	layerS         float32
 	layerO         [2]float32
 	tagDraft       string                   // a tag being typed in the node panel
