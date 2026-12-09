@@ -284,12 +284,14 @@ func (a *app) agentRow(it agentItem, now time.Time) {
 			Text.Alpha(0))).Label("操作 " + e.Text).Tooltip("打开、删去…")
 
 		hoverLook(more)
-		dots := style.Palette.TextMuted.Alpha(0.7)
-		if hovered(more) {
-			more.Style(style.Background(style.Palette.Text.Alpha(0.06)))
-			dots = style.Palette.Text
-		}
-		more.Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, 15, iconMore, dots) })
+		more.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.06))))
+		more.Draw(func(p *ui.Painter, r ui.Rect) { // read first under the pointer, as it is painted
+			dots := style.Palette.TextMuted.Alpha(0.7)
+			if p.Hovered() {
+				dots = style.Palette.Text
+			}
+			drawIcon(p, r, 15, iconMore, dots)
+		})
 		withMenu(more, "agent:"+it.path+e.At.String(), func(m *ui.Menu) { a.agentMenu(m, it) })
 	})
 }

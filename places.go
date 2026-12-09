@@ -251,7 +251,10 @@ func (a *app) projectsView() {
 				a.later(func() { _ = a.open(path) })
 			}
 		})
-		hover := hovered(el)
+		// Its ⋯ shows as it is pointed at, by a style (groupMore): the
+		// card was made anew as the pointer came and went, and with it the
+		// page of cards (0.119.3).
+		el.Group()
 		contextMenu(el, func(m *ui.Menu) { a.mapMenu(m, path) })
 		n := counts[path]
 		// The map itself, small: its face, by which it is told from the others.
@@ -282,12 +285,12 @@ func (a *app) projectsView() {
 					}
 					ui.Text(strings.Join(says, " · ")).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Width(s.Fill)).PassThrough(true)
 				})
-				if a.starred(path) && !hover {
-					ui.Text("★").Style(s.FontSize(textSmall), s.TextColor(faint(themeNow(ui.Current())))).PassThrough(true)
+				if a.starred(path) {
+					ui.Text("★").Style(s.FontSize(textSmall), s.TextColor(faint(themeNow(ui.Current()))), awayOnHover(6)).PassThrough(true)
 				}
-				if n.total > 0 && !hover { // how far its tasks are, as a ring
+				if n.total > 0 { // how far its tasks are, as a ring
 					done := float32(n.done) / float32(n.total)
-					ui.Box().Style(s.Width(18), s.Height(18)).Style(s.NoShrink(true)).PassThrough(true).Draw(func(pt *ui.Painter, r ui.Rect) {
+					ui.Box().Style(s.Width(18), s.Height(18)).Style(s.NoShrink(true), awayOnHover(6)).PassThrough(true).Draw(func(pt *ui.Painter, r ui.Rect) {
 						cx, cy, rad := r.X+r.W/2, r.Y+r.H/2, float32(7)
 						pt.StrokePath(new(ui.Path).Circle(cx, cy, rad), 2.5, s.Palette.Text.Alpha(0.09))
 						if done > 0 {
@@ -295,7 +298,7 @@ func (a *app) projectsView() {
 						}
 					})
 				}
-				a.rowMore(hover, "导图菜单", path, func(m *ui.Menu) { a.mapMenu(m, path) })
+				groupMore("导图菜单", path, func(m *ui.Menu) { a.mapMenu(m, path) })
 			})
 		})
 	}

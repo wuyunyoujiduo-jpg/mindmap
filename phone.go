@@ -409,6 +409,13 @@ func (a *app) phoneKinds() {
 	})
 }
 
+// phoneFootKey is what of the hot fields the keys over a phone's canvas
+// show: the topic chosen (as it is: a task or not), the one written in,
+// many chosen, a lens quiet. The topic carried is the net's (carry).
+func (a *app) phoneFootKey() any {
+	return [5]any{a.selected, a.editing, len(a.multi), a.lensQuiet, a.edits}
+}
+
 // phoneCanvasFoot is the foot of a map's canvas on a phone: with a topic
 // chosen, its keys in a bar floating over the canvas, a finger's size
 // each (a topic under it, one beside it, its words, a task, its details

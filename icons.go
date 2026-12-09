@@ -75,6 +75,16 @@ func glyph(ic icon, size float32, col style.Color) ui.Element {
 		Draw(func(p *ui.Painter, r ui.Rect) { drawIcon(p, r, size, ic, col) })
 }
 
+// hoverGlyph is glyph in rest's ink, and in lit's while the group round it
+// is pointed at (Element.Group, GroupHover): one over the other, the
+// view not made anew as the pointer comes.
+func hoverGlyph(ic icon, size float32, rest, lit style.Color) ui.Element {
+	return ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true)).PassThrough(true).Children(func() {
+		glyph(ic, size, rest).Style(style.GroupHover(style.Opacity(0)))
+		glyph(ic, size, lit).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Opacity(0), style.GroupHover(style.Opacity(1)))
+	})
+}
+
 // drawIcon draws an icon in the square of side s centered in r.
 func drawIcon(p *ui.Painter, r ui.Rect, s float32, ic icon, col style.Color) {
 	cx, cy := r.X+r.W/2, r.Y+r.H/2

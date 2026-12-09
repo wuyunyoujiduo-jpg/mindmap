@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -482,6 +483,26 @@ func (a *app) tagCaretOffers(part string) []caretOffer {
 		out = append(out, caretOffer{name: "#" + tag, where: where, tag: tag})
 	}
 	return out
+}
+
+// clipDocsKey is what of a clip's editors (clipDocs) its details show by
+// them: each one's words (their version) and selection, the focus (as
+// it comes: what was worked out by the focus it had is made again then,
+// not at the first letter, which kept what was typed as if left), what
+// is offered at the caret, the link being asked for. They nudge as these
+// change (followDoc), and the details are made anew of them: the bar of
+// formats over what is chosen, a picture taken out of the words.
+func (a *app) clipDocsKey(id string) string {
+	var b strings.Builder
+	for _, k := range slices.Sorted(maps.Keys(a.clipDocs)) {
+		d := a.clipDocs[k]
+		if d.id != id {
+			continue
+		}
+		from, to := docSelection(d.doc)
+		fmt.Fprintf(&b, "%s %d %d %d %v %v %q %d %d %v %v %q|", k, ui.Untrack(d.doc.Version), from, to, focusIn["rich:"+k], d.focused, d.offerOf, d.pick, len(d.offers), d.linking, d.typing, d.address)
+	}
+	return b.String()
 }
 
 // richOffering tells whether offers show at a caret, of a clip's words,

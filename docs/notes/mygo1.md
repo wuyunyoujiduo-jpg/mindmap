@@ -211,6 +211,10 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   taken in one frame where `ui.Instant` is called in a watch of
   `c.Theme()`; the app's views are made anew on it (`bridge.go`), so it
   needs nothing of that.
+- beta.9 (0.119.3): native sheets (`mygo.PresentSheet`), a blur in any
+  window, toggle groups' members, the wheel's ease, a touch's
+  `takesVerticalDrag`, Linux's choice of GPU: nothing the app needed;
+  all its checks and the real app held as they were.
 
 ## Driving the real app (mygo-automation, 0.117.9)
 
@@ -440,3 +444,56 @@ found by the keys.
   let go, as a Mac. A new menu is given by `withMenu` or `contextMenu`,
   never `el.Menu` or `el.ContextMenu` itself. A failed trash says why in
   a toast, not in the map's head, which 项目 does not show.
+
+## What was left of the bridge's ways, read again (0.119.3)
+
+The user asked, after the menus of 0.119.2, what else did not keep to
+1.0's rules. Three kinds were found and mended; what is left is below.
+
+- **A press whose release is not seen.** Besides the system's menus:
+  a release outside the window goes to the element pressed, not over
+  the root (`ObserveInput` sees a release only where the pointer is),
+  and a press on a bar that moves the window (`DragWindow`) is the
+  window server's, which takes the release. Either left `pointerDown`
+  set, and every redraw waited for the next click, or 20 s. MyGo gives
+  no pressed state, but it tells an `OnPointerMove` only while it holds
+  no press: the first move after is the press's end (`movedFree`), heard
+  on `observed`'s roots and on the canvas, which has a move handler of
+  its own (only the innermost one hears a move). `TestPressEndsUnseen`.
+  The press hold itself stays: a pressed element made anew loses its
+  press (MyGo clears `pressed` as a node goes), and with it the click.
+- **Regions with no key** (`region(name, nil, …)`) were made anew at
+  every redraw: a hover or a key anywhere remade 看板 (74 elements),
+  概览 (52), 项目's page (76, its key was `redraw.Peek()`), the clip's
+  details. Each has a key of the hot fields it shows (`mapViewKey`,
+  `projectsKey`, `clipLookKey`, `phoneFootKey`); the rest is the net's.
+  A clip's details follow its editors by `clipDocsKey`: their version,
+  selection and focus, as `noteDocKey` does a note's. Without the focus
+  in it, the first letter typed after a click remade the details with a
+  stale focus, which kept what was typed as if the field were left, and
+  remade the window (1409 elements a letter). `MINDMAP_WHOLE=1` found
+  the misses; the budget holds a nudge on 项目, 看板 and 概览 at 1.
+- **Hover by remaking.** `hovered()` remade the part it is in as the
+  pointer came and went; the rows of the left column and the cards of
+  项目 are not parts of their own, so each hover remade the whole column,
+  or the page of cards (28–46 elements in a test, more with more maps).
+  They are groups now (`Element.Group`), and what shows under the
+  pointer is a style (`s.GroupHover`): the name read first, the ⋯ in the
+  room of the count and the star (`groupMore`, `awayOnHover(gap)`: width
+  0 and a margin of minus the row's gap, so the row is as it was), the
+  key to a map over its count. What is drawn lit under the pointer reads
+  it as it is painted (`Painter.Hovered`, the top row's `kubaiKey`), or is
+  two marks one over the other (`hoverGlyph`). A state taken from a hover
+  remake by accident shows then: a phone's drawer was put away by its
+  row's tap only because the row's hover remade the layer; it is in the
+  layer's key now (`drawerChosenAgain`).
+- What is left on purpose: `hovered()` where the hover makes something
+  (a video's player on its card, a note shown by its mark, 图解's lines
+  of the box pointed at), and in parts of their own (a card of the wall,
+  the history's rows, the jobs' cards). The app's state is still fields
+  followed by the net (statemark) rather than signals, and the long
+  lists (收集's wall) build every card; both are the next steps of the
+  rewrite, each a version of its own.
+- A key given twice under one parent is what MyGo warns of in the log
+  ("given twice under one parent"): `rowsField` with no name gave
+  "field:" to each card of the sync's switch; it gives no key now.

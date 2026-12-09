@@ -467,7 +467,7 @@ func (a *app) skillsSide() {
 			if count > 0 {
 				n = fmt.Sprint(count)
 			}
-			row := sideRowTrail("part:"+id, name, n, on, sideIcon(icon), func(bool) {
+			row := sideRowTrail("part:"+id, name, n, on, sideIcon(icon), func() {
 				if n != "" {
 					sideCount(n, on, danger && !on)
 				}
@@ -513,7 +513,7 @@ func (a *app) skillsSide() {
 			if in, takes := a.skills.hooks[tl.ID]; takes {
 				tip += map[bool]string{true: " · 已连接 MyMind", false: " · 还没连接 MyMind"}[in]
 			}
-			row := sideRow("tool:"+tl.ID, tl.Name, fmt.Sprint(counts[tl.ID]), on, func(bool) {
+			row := sideRow("tool:"+tl.ID, tl.Name, fmt.Sprint(counts[tl.ID]), on, func() {
 				ui.Box().Style(style.Width(sideIconSize), style.Height(22)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).PassThrough(true).Children(func() { toolMark(tl, 18) })
 			}).Tooltip(tip)
 			row.OnClick(func() {
@@ -541,7 +541,7 @@ func (a *app) skillsSide() {
 			for i, tl := range empty {
 				names[i] = tl.Name
 			}
-			more := sideRow("tools-more", name, "", false, func(bool) {
+			more := sideRow("tools-more", name, "", false, func() {
 				ui.Box().Style(style.Width(sideIconSize), style.Height(22)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).PassThrough(true).Children(func() { chevron(faint(themeNow(c))) })
 			}).Tooltip(strings.Join(names, "、"))
 			more.OnClick(func() {

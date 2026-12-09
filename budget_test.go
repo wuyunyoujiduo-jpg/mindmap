@@ -212,6 +212,25 @@ func TestActionBudgets(t *testing.T) {
 		{"type a letter in the clip", func() { tt.Type("u") }, cost{made: 120, shaped: 30}}, // beside 300 clips
 		{"go to 收集", func() { a.showLibrary(); touch(); tt.Frame() }, cost{}},
 		{"go to 项目", func() { a.showProjects(); touch(); tt.Frame() }, cost{}},
+		// A nudge with nothing changed, as a key or a hover elsewhere: the
+		// page was made anew at each, 76 elements on 项目, 74 on 看板 (0.119.3).
+		{"a nudge on 项目", func() { nudge(); tt.Frame() }, cost{made: 1, shaped: 1}},
+		// Its ⋯ shows by a style (groupMore): the page of cards was made
+		// anew as the pointer came onto one.
+		{"pointer onto a card on 项目", func() {
+			for _, in := range tt.AccessAll() {
+				if in.Name == "预算" && in.Bounds.H > 100 {
+					tt.MoveTo(in.Bounds.Center())
+					tt.Frame()
+					return
+				}
+			}
+			t.Fatal("no card of 预算 on 项目")
+		}, cost{made: 1, shaped: 1}},
+		{"go to 看板", func() { a.libOpen = false; a.mode = viewBoard; touch(); tt.Frame() }, cost{}},
+		{"a nudge on 看板", func() { nudge(); tt.Frame() }, cost{made: 1, shaped: 1}},
+		{"go to 概览", func() { a.mode = viewOverview; touch(); tt.Frame() }, cost{}},
+		{"a nudge on 概览", func() { nudge(); tt.Frame() }, cost{made: 1, shaped: 1}},
 	}
 	var out strings.Builder
 	why := os.Getenv("MINDMAP_BUDGET") == "why" // what touched, and which parts were made anew

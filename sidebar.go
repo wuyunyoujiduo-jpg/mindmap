@@ -33,14 +33,23 @@ func (a *app) pickWorkspace() {
 	})
 }
 
-// rowMore is the "···" of a row of the list, shown while the pointer is on
-// the row: its menu, which a right click opens too; key is the row's.
-func (a *app) rowMore(hover bool, label, key string, menu func(m *ui.Menu)) {
+// groupMore is the "···" of a row of a list, or of a card, shown while
+// the pointer is on it: its menu, which a right click opens too; key is
+// the row's. The row is a group (Element.Group), and the ⋯ shows by a
+// style of its own (GroupHover), the row not made anew, as MyGo 1.0 has a
+// row's actions show; at rest it takes no room, and its menu, if open,
+// stays.
+func groupMore(label, key string, menu func(m *ui.Menu)) {
 	more := iconButton(iconMore, label, "重命名、移动、删除…", 22, true)
-	if !hover {
-		more.Style(s.Width(0)).Style(ui.LiveOpacity(float32(0))) // no room taken, and its menu, if open, stays
-	}
+	more.Style(s.Width(0), s.Opacity(0), s.GroupHover(s.Width(22), s.Opacity(1)))
 	withMenu(more, "row-more:"+key, menu)
+}
+
+// awayOnHover is what a group's row shows at rest and gives up its room
+// for as the row is pointed at, to its ⋯ (groupMore): the row's gap
+// before it taken back with it.
+func awayOnHover(gap float32) s.Attr {
+	return s.GroupHover(s.Width(0), s.Opacity(0), s.Margin(0, 0, 0, -gap))
 }
 
 // trashWord is where what is deleted goes, by the name the system has for
@@ -495,7 +504,7 @@ func (a *app) tagRow(tag string, count int) {
 		})
 	}
 	contextMenu(row, menu)
-	hover := hovered(row)
+	row.Group() // under the pointer, by styles (GroupHover): the column was made anew as it came
 	row.Children(func() {
 		ui.Box().Style(s.Width(8), s.Height(8)).Style(s.Radius(999), s.Background(tagColor(tag)))
 		text := ui.Text(tag).Style(s.FontSize(13), s.Grow(1), s.SingleLine(true))
@@ -505,13 +514,11 @@ func (a *app) tagRow(tag string, count int) {
 		// Under the pointer its count gives way to the ⋯, which lies over
 		// the row's end and takes no room of it: the row is as it was.
 		if count > 0 {
-			ui.Text(fmt.Sprint(count)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Opacity(float32(1-b2f(hover))))
+			ui.Text(fmt.Sprint(count)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.GroupHover(s.Opacity(0)))
 		}
 		ui.Box().Key("more").Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(2), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			more := iconButton(iconMore, "标签菜单 "+tag, "重命名、改颜色、删除…", 22, true)
-			if !hover {
-				more.Style(ui.LiveOpacity(float32(0))) // its menu, if open, stays
-			}
+			more.Style(s.Opacity(0), s.GroupHover(s.Opacity(1))) // its menu, if open, stays
 			withMenu(more, "tag-menu:"+tag, menu)
 		})
 	})

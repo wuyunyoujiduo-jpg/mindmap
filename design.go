@@ -1269,7 +1269,14 @@ func button(text string) ui.Element {
 func rowsField(title, note string, body func()) ui.Element {
 	c := ui.Current()
 	t := themeNow(c)
-	return ui.Column().Key("field:"+title).Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
+	col := ui.Column()
+	if title != "" {
+		// A field without a name is told by its place: the switch of the
+		// sync has one a kind, and one key for them all was given twice
+		// under one parent, which MyGo 1.0 warns of.
+		col.Key("field:" + title)
+	}
+	return col.Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
 		if title != "" {
 			// A group's name: a part's, in the monospace (partName).
 			partName(title).Style(s.Margin(0, 4))

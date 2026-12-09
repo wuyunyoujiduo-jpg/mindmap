@@ -44,7 +44,9 @@ func (a *app) sidePane(key string, body, foot func()) {
 
 // sideRow is a row of the left column: what lead builds, a name, a count
 // at its end; the one shown is on a shade. The caller acts on its click.
-func sideRow(key, name, count string, on bool, lead func(hot bool)) ui.Element {
+// The row is a group (Element.Group): what shows under the pointer shows
+// by styles (GroupHover), the column not made anew as it comes (0.119.3).
+func sideRow(key, name, count string, on bool, lead func()) ui.Element {
 	return sideRowTrail(key, name, count, on, lead, nil)
 }
 
@@ -53,9 +55,9 @@ func sideRow(key, name, count string, on bool, lead func(hot bool)) ui.Element {
 const sideMaps = 4 // four of three lines each (0.114) where six were of one
 
 // sideRowTrail is sideRow with what trail builds at its end in the count's
-// place, told whether the row is pointed at: a key that shows only then;
-// with no trail, the count. It is the one body of the two.
-func sideRowTrail(key, name, count string, on bool, lead, trail func(hot bool)) ui.Element {
+// place, what shows under the pointer by GroupHover (a key that shows only
+// then); with no trail, the count. It is the one body of the two.
+func sideRowTrail(key, name, count string, on bool, lead, trail func()) ui.Element {
 	return sideRowSub(key, name, sideSub{}, count, on, lead, trail)
 }
 
@@ -72,7 +74,7 @@ type sideSub struct {
 
 // sideRowSub is sideRowTrail with a line under the name, small and faint:
 // a project's next step on 今天 (0.113). The row is taller for it.
-func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trail func(hot bool)) ui.Element {
+func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trail func()) ui.Element {
 	c := ui.Current()
 	t := themeNow(c)
 	height := float32(treeRowTall) // as the directory's rows (tree.go), the column's figures and words of one size
@@ -83,7 +85,7 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 	row.Style(style.Gap(8)).Style(style.Radius(radiusRow)).Style(style.Align(style.Center)).Style(style.Width(style.Fill)).
 		Style(style.Cursor(style.CursorPointer)).Label(name).Style(style.Background(style.Palette.Text.Alpha(0)))
 	hoverLook(row)
-	hov := hovered(row)
+	row.Group()
 	if on {
 		row.Style(style.Background(chosen(t)))
 	} else {
@@ -102,7 +104,7 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 		switch {
 		case trail != nil:
 			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-				trail(hov)
+				trail()
 			})
 		case count != "" && count != "0":
 			sideCount(count, on, false)
@@ -119,9 +121,9 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 			ui.Column().Style(style.Gap(5), style.Grow(1), style.MinWidth(0)).PassThrough(true).Children(func() {
 				ui.Row().Style(style.Height(20), style.Gap(8), style.Align(style.Center)).PassThrough(true).Children(func() {
 					if lead != nil {
-						lead(on || hov)
+						lead()
 					}
-					sideName(name, on, hov, t)
+					sideName(name, on, t)
 					trailOf()
 				})
 				if sub.bar {
@@ -150,9 +152,9 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 			ui.Box().Key("bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(height/2-7), style.Radius(2), style.Background(style.Palette.Accent)).Style(style.Width(3), style.Height(14)).PassThrough(true)
 		}
 		if lead != nil {
-			lead(on || hov)
+			lead()
 		}
-		sideName(name, on, hov, t)
+		sideName(name, on, t)
 		trailOf()
 	})
 	return row
@@ -162,7 +164,7 @@ func sideRowSub(key, name string, sub sideSub, count string, on bool, lead, trai
 // (treeRow): read second until it is chosen or pointed at, the one chosen
 // in the accent; a tag's # faint, in the monospace, its name the thing
 // read (0.116.1: 「全局都要按这个克制科技风改」).
-func sideName(name string, on, hov bool, t *ui.Theme) {
+func sideName(name string, on bool, t *ui.Theme) {
 	ui.Row().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3), style.Align(style.Center)).PassThrough(true).Children(func() {
 		if rest, ok := strings.CutPrefix(name, "#"); ok && rest != "" {
 			mono(ui.Text("#").Style(style.FontSize(textSmall), style.TextColor(faint(t)), style.NoShrink(true))).PassThrough(true)
@@ -172,8 +174,8 @@ func sideName(name string, on, hov bool, t *ui.Theme) {
 		switch {
 		case on:
 			txt.Style(style.FontWeight(600), style.TextColor(style.Palette.Accent))
-		case !hov:
-			txt.Style(style.TextColor(ink2(t))) // read second, until it is chosen or pointed at
+		default: // read second, until it is chosen or pointed at
+			txt.Style(style.TextColor(ink2(t)), style.GroupHover(style.TextColor(style.Palette.Text)))
 		}
 	})
 }
@@ -216,7 +218,7 @@ const sideIconSize = 22
 // user chose has them: the icons, in the accent's lavender down the
 // column, were what most set it apart from the draft. Kept a name for
 // the callers, it draws nothing.
-func sideIcon(name string) func(bool) {
+func sideIcon(name string) func() {
 	c := ui.Current()
 	_, _ = c, name
 	return nil
@@ -251,7 +253,7 @@ func (a *app) todaySide() {
 			})
 			// What is late, alone, under today's: there only when something is.
 			if l.view == tasksToday && (counts[tasksLate] != "" || a.tasks.view == tasksLate) {
-				late := sideRowTrail("list:late", "已逾期", "", noMap && a.tasks.view == tasksLate, sideIcon("alarm-clock"), func(bool) {
+				late := sideRowTrail("list:late", "已逾期", "", noMap && a.tasks.view == tasksLate, sideIcon("alarm-clock"), func() {
 					sideCount(counts[tasksLate], noMap && a.tasks.view == tasksLate, true)
 				})
 				late.Label("已逾期 " + counts[tasksLate]).OnClick(func() {
@@ -309,37 +311,48 @@ func (a *app) todaySide() {
 					sub.text, sub.live = it.node.Title, it.node.Task.Status == model.StatusDoing
 				}
 			}
-			row := sideRowSub("map:"+path, mapName(path), sub, "", a.tasks.onMap == path, func(bool) {
+			row := sideRowSub("map:"+path, mapName(path), sub, "", a.tasks.onMap == path, func() {
 				// Its color, a small square: how far it is is the line under
 				// its name. A ring round a dot said it before (and, before
 				// that, a ring, a count and an arrow in a row, three marks
 				// the user found not good to look at).
 				ui.Box().Style(style.Width(8), style.Height(8)).Style(style.Radius(2), style.NoShrink(true), style.Background(col)).PassThrough(true)
-			}, func(hot bool) {
+			}, func() {
 				// What is left to do, as every row's count; under the
 				// pointer, in the count's own room, the key to its map (a
-				// phone need not be as this is, the user said).
+				// phone need not be as this is, the user said). Both are
+				// made, the one shown by the row's hover (GroupHover).
 				th := themeNow(c)
-				if !hot || direct { // at the row's edge, as the lists' counts above; a row that goes to its map needs no key to it
+				count := func() {
 					if n == 0 { // nothing to do: nothing said, its room kept
 						ui.Box().Style(style.Width(sideCountWide), style.Height(sideCountTall)).Style(style.NoShrink(true)).PassThrough(true)
 						return
 					}
 					sideCount(fmt.Sprint(n), a.tasks.onMap == path, false)
+				}
+				if direct || narrowLayout || onPhone { // a row that goes to its map needs no key to it; a finger hovers not
+					count()
 					return
 				}
-				key := ui.Box().Key("to-map").Style(style.Width(sideCountWide), style.Height(sideCountTall)).Style(style.Radius(sideCountTall/2), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Background(style.Palette.
-					Text.Alpha(0))).Label("打开导图 " + mapName(path)).Tooltip("打开这张导图")
-				hoverLook(key)
-				ink := ink2(th)
-				if hovered(key) {
-					key.Style(style.Background(style.Palette.Accent.Alpha(0.14)))
-					ink = style.Palette.Accent
-				}
-				press(key, 0.9)
-				key.Children(func() { glyph(iconForward, 11, ink) })
-				key.OnClick(func() { // to its map, not to its tasks
-					a.later(func() { _ = a.open(path) })
+				ui.Box().Key("count-or-key").Style(style.NoShrink(true)).Children(func() {
+					ui.Box().Style(style.GroupHover(style.Opacity(0))).PassThrough(true).Children(count)
+					key := ui.Box().Key("to-map").Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Width(sideCountWide), style.Height(sideCountTall)).
+						Style(style.Radius(sideCountTall/2), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.Text.Alpha(0))).
+						Style(style.Opacity(0), style.GroupHover(style.Opacity(1)), style.Hover(style.Background(style.Palette.Accent.Alpha(0.14)))).
+						Label("打开导图 " + mapName(path)).Tooltip("打开这张导图")
+					hoverLook(key)
+					pt := pointedAt(key)
+					press(key, 0.9)
+					key.Draw(func(p *ui.Painter, r ui.Rect) {
+						ink := ink2(th)
+						if pt.hot {
+							ink = style.Palette.Accent
+						}
+						drawIcon(p, r, 11, iconForward, ink)
+					})
+					key.OnClick(func() { // to its map, not to its tasks
+						a.later(func() { _ = a.open(path) })
+					})
 				})
 			})
 			if direct {

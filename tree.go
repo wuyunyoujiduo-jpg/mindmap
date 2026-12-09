@@ -118,7 +118,10 @@ func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col
 	row := ui.Row().Style(s.Height(treeRowTall), s.Padding(0, 4, 0, treeLeadX(depth)), s.Gap(8), s.Radius(radiusRow), s.Align(s.Center), s.Width(s.Fill), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 		Text.Alpha(0))).Label(name)
 	hoverLook(row)
-	hover := hovered(row)
+	// What the pointer over it shows, it shows by styles (GroupHover): its
+	// name read first, its ⋯ in the room of its count and star. The column
+	// was made anew as the pointer came and went (0.119.3).
+	row.Group()
 	if on {
 		row.Style(s.Background(chosen(t)))
 	} else {
@@ -149,10 +152,16 @@ func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col
 		case iconFolder:
 			open := path != "" && a.folderOpen(path)
 			ink := faint(t)
-			if on || hover {
+			if on {
 				ink = ink2(t)
 			}
 			lead.Draw(func(p *ui.Painter, r ui.Rect) { treeChevron(p, r, open, ink) })
+			if !on { // under the pointer, in ink2 over it
+				lead.Children(func() {
+					ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(treeLead), s.Height(treeLead), s.Opacity(0), s.GroupHover(s.Opacity(1))).PassThrough(true).
+						Draw(func(p *ui.Painter, r ui.Rect) { treeChevron(p, r, open, ink2(t)) })
+				})
+			}
 		default: // 全部导图: every map, a square of none
 			lead.Children(func() {
 				ui.Box().Style(s.Width(7), s.Height(7), s.Radius(2), s.BorderWidth(1.2), s.BorderColor(faint(t))).PassThrough(true)
@@ -166,19 +175,24 @@ func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col
 		switch {
 		case on:
 			txt.Style(s.FontWeight(600), s.TextColor(s.Palette.Accent))
-		case !hover:
-			txt.Style(s.TextColor(ink2(t))) // read second, until it is chosen or pointed at
+		default:
+			txt.Style(s.TextColor(ink2(t)), s.GroupHover(s.TextColor(s.Palette.Text))) // read second, until it is chosen or pointed at
 		}
-		if path != "" && a.starred(path) && !hover && !a.treeQuick { // under 快捷访问 the star says nothing
-			ui.Text("★").Style(s.FontSize(9.5), s.TextColor(faint(t)), s.Margin(0, 6, 0, 0)).PassThrough(true)
+		if path != "" && a.starred(path) && !a.treeQuick { // under 快捷访问 the star says nothing
+			ui.Text("★").Style(s.FontSize(9.5), s.TextColor(faint(t)), s.Margin(0, 6, 0, 0), awayOnHover(8)).PassThrough(true)
 		}
 		// Its count as every count of the left column (sideCount); none
-		// for a folder that holds nothing.
-		if count != "" && count != "0" && !(hover && menu != nil) {
-			ui.Box().Style(s.Margin(0, 4, 0, 0), s.NoShrink(true)).PassThrough(true).Children(func() { sideCount(count, on, false) })
+		// for a folder that holds nothing. Under the pointer the ⋯ takes
+		// its room.
+		if count != "" && count != "0" {
+			box := ui.Box().Style(s.Margin(0, 4, 0, 0), s.NoShrink(true)).PassThrough(true)
+			if menu != nil {
+				box.Style(awayOnHover(8))
+			}
+			box.Children(func() { sideCount(count, on, false) })
 		}
 		if menu != nil {
-			a.rowMore(hover, "目录菜单", path, menu)
+			groupMore("目录菜单", path, menu)
 		}
 	})
 	return row

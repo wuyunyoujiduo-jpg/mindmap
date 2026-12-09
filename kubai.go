@@ -73,11 +73,15 @@ func kubaiIcon(name string, size float32, on bool) ui.Element {
 
 // kubaiIconOf is kubaiIcon, gray at rest when quiet.
 func kubaiIconOf(name string, size float32, on, quiet bool) ui.Element {
-	c := ui.Current()
 	box := ui.Box().Key("kubai:"+name).Style(s.Width(size), s.Height(size)).Style(s.NoShrink(true)).PassThrough(true)
-	// Lit or not at once: made anew with the view at each change
-	// (bridge.go), it has no frame before to cross-fade from.
-	k := b2f(on)
+	paint := kubaiPaint(name, quiet)
+	return box.Draw(func(p *ui.Painter, r ui.Rect) { paint(p, r, on) })
+}
+
+// kubaiPaint draws the icon name in r, lit or at rest: soft, or gray when
+// quiet. Lit or not at once, with no cross-fade.
+func kubaiPaint(name string, quiet bool) func(p *ui.Painter, r ui.Rect, on bool) {
+	c := ui.Current()
 	rest, lit := kubaiBitmap(name), kubaiBitmap(name+"-on")
 	dim := float32(1)
 	if quiet {
@@ -86,7 +90,8 @@ func kubaiIconOf(name string, size float32, on, quiet bool) ui.Element {
 			dim = 0.6 // gray on the dark row is nearly white: held back
 		}
 	}
-	return box.Draw(func(p *ui.Painter, r ui.Rect) {
+	return func(p *ui.Painter, r ui.Rect, on bool) {
+		k := b2f(on)
 		for _, l := range []struct {
 			b *ui.Bitmap
 			a float32
@@ -97,7 +102,7 @@ func kubaiIconOf(name string, size float32, on, quiet bool) ui.Element {
 			w, h := l.b.Size()
 			p.ImageRegion(l.b, ui.Rect{W: float32(w), H: float32(h)}, r, ui.ImageOptions{Tint: s.RGBA(255, 255, 255, l.a)})
 		}
-	})
+	}
 }
 
 // kubaiKey is a key of the top row that is one of these icons: lit under
@@ -107,14 +112,18 @@ func kubaiKey(name, label, tip string, open, quiet bool) ui.Element {
 	b := ui.Box().Key("key:"+label).Style(s.Width(keyHeight), s.Height(keyHeight)).Style(s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(s.Palette.
 		Text.Alpha(0))).Label(label).Tooltip(tip)
 	hoverLook(b)
-	hot := hovered(b)
-	switch {
-	case open:
+	if open {
 		b.Style(s.Background(s.Palette.Accent.Alpha(0.12)))
-	case hot: // a breath of the accent (0.114)
-		b.Style(s.Background(s.Palette.Accent.Alpha(0.08)))
+	} else { // a breath of the accent (0.114)
+		b.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.08))))
 	}
 	press(b, 0.92)
-	b.Children(func() { kubaiIconOf(name, 26, hot || open, quiet) })
+	// Lit under the pointer as it is painted (Painter.Hovered): the top
+	// row was made anew as the pointer came and went (0.119.3).
+	paint := kubaiPaint(name, quiet)
+	const size = 26
+	b.Draw(func(p *ui.Painter, r ui.Rect) {
+		paint(p, ui.Rect{X: r.X + (r.W-size)/2, Y: r.Y + (r.H-size)/2, W: size, H: size}, open || p.Hovered())
+	})
 	return b
 }

@@ -50,7 +50,8 @@ func liveWindows() []*ui.Context {
 // While the pointer is held down, nothing is made anew: the element
 // pressed would go, and with it the click, or the drag it began. What asks
 // for it then is done as the pointer is let go (pressDeferred). A press
-// not seen to end is taken as ended after a while.
+// not seen to end is taken as ended as the pointer moves with nothing
+// pressed (movedFree), or after a while.
 var (
 	pointerDown   bool
 	pressAt       time.Time
@@ -89,6 +90,20 @@ func pressTaken() {
 	if pressDeferred {
 		pressDeferred = false
 		touch()
+	}
+}
+
+// movedFree is told of the pointer moving with nothing pressed, as MyGo
+// 1.0 tells an OnPointerMove (never while it holds a press): a press held
+// is over, its release seen or not. A release outside the window goes to
+// the element pressed, not over the window's root, where observed would
+// see it; a press on a bar that moves the window (DragWindow) is the
+// window server's, which takes its release. The views waited for either
+// till the next click, or 20 s (0.119.3). observed's roots hear the
+// moves, and the canvas, which hears its own: the innermost alone does.
+func movedFree() {
+	if pointerDown {
+		pressTaken()
 	}
 }
 
@@ -541,6 +556,7 @@ func readOnce[T comparable](r ui.Reader[T]) T {
 // seen till the next input.
 func observed(el ui.Element) ui.Element {
 	c := ui.Current()
+	el.OnPointerMove(func(float32, float32) { movedFree() })
 	return el.ObserveInput(func(ev ui.InputEvent) {
 		redrawCtx.Store(c)
 		switch ev.Kind {

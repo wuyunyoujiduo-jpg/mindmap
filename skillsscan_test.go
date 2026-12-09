@@ -153,8 +153,11 @@ func TestSkillShownMasked(t *testing.T) {
 		t.Fatalf("shown: %q", texts)
 	}
 	// What a frame shows is the scan's: the entry's text changed since,
-	// the page shows what was made of it then.
+	// the page made anew shows what was made of it then. (A scan gives a
+	// report of its own, which the page follows; one changed in place, as
+	// here, it follows when made anew.)
 	e.Raw, e.Description = "别的 "+key, "别的 "+key
+	redrawNow()
 	tt.Frame()
 	texts = strings.Join(tt.Texts(), "\n")
 	if strings.Contains(texts, key) || !strings.Contains(texts, "带上 ••••") {

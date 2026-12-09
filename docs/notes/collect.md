@@ -1,6 +1,6 @@
 # 收集: clips, secrets, the editor, what comes in
 
-Code: `libview.go`, `clips.go`, `memos.go`, `thumbs.go`, `video.go`, `internal/library`; `vault.go`, `internal/vault`; `cliprich.go`, `cliptext.go`; `share.go`, `ocr.go`, `voice.go`, `notesimport.go`, `calendar.go`.
+Code: `libview.go`, `clipdetail.go` (one clip's page, moved out at 0.119.3), `clips.go`, `memos.go`, `thumbs.go`, `video.go`, `internal/library`; `vault.go`, `internal/vault`; `cliprich.go`, `cliptext.go`; `share.go`, `ocr.go`, `voice.go`, `notesimport.go`, `calendar.go`.
 
 - 收集 (`libview.go`): notes and clips, a wall of cards that
   stand apart on the white page, each white with a hairline

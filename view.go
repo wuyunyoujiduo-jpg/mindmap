@@ -96,7 +96,7 @@ func (a *app) view() {
 	afterBuilds[regionWin] = a.afterBuild
 	t := a.lastTheme
 	if a.presenting && a.doc != nil {
-		region("present", nil, a.presentView)
+		region("present", a.mapViewKey, a.presentView)
 		return
 	}
 	// Selected text shows in the accent color, strong enough on the
@@ -138,7 +138,7 @@ func (a *app) view() {
 				})
 			})
 			if narrowLayout {
-				region("phone-foot", nil, func() {
+				region("phone-foot", func() any { return nil }, func() { // what it shows is fields the net follows, and its field's words
 					if !a.presenting && a.libOpen && !a.phoneCovered() {
 						// At the foot on a phone: the bar to write in, and the places.
 						a.phoneBar()
@@ -150,8 +150,11 @@ func (a *app) view() {
 			}
 		})
 		// Of the hot fields, the focus (its editor's offers) and the
-		// notice, shown once as a toast (toasts).
-		region("over", func() any { return [2]any{focusKey(), a.noticeAt} }, func() {
+		// notice, shown once as a toast (toasts); and a phone's drawer's
+		// row of what the page shows, tapped, which puts it away (it was
+		// made anew by the row's hover till 0.119.3, the row's look now
+		// a style of its).
+		region("over", func() any { return [3]any{focusKey(), a.noticeAt, drawerChosenAgain} }, func() {
 			if narrowLayout {
 				a.phoneDrawer()
 				a.phoneBack()
@@ -192,16 +195,40 @@ func (a *app) view() {
 }
 
 // placeKey makes a place's page anew: 收集's as its clips change (its
-// column and the clip chosen are parts of their own), the others at each
-// change still (the bridge's way).
+// column and the clip chosen are parts of their own), 项目's as the maps
+// and their tasks do, 技能's as the fields the net follows do (it shows
+// no hot one). 项目 and 技能 were made anew at each redraw, a hover or a
+// key anywhere: some 76 elements a nudge (0.119.3).
 func (a *app) placeKey() any {
-	if a.tasks.open && !a.projOpen && !a.skillsOpen {
+	switch {
+	case a.projOpen:
+		return a.projectsKey()
+	case a.skillsOpen:
+		return [2]any{a.winW, a.winH}
+	case a.tasks.open:
 		return a.todayKey()
 	}
-	if a.projOpen || a.skillsOpen {
-		return redraw.Peek()
-	}
 	return [7]any{a.lib, a.lib.Version, len(a.lib.Clips), a.winW, a.winH, a.edits, a.filesSaved}
+}
+
+// projectsKey is what of the hot fields 项目 shows: the maps' list
+// (filesSaved, the list read anew being the net's), their tasks gathered
+// (serial) as of the day (what is late), the open map's face (edits),
+// the window's size. The other maps' faces are read by the index, which
+// the net follows (memo).
+func (a *app) projectsKey() any {
+	a.taskItems()
+	return [6]any{a.tasks.serial, today(a.now()), a.winW, a.winH, a.edits, a.filesSaved}
+}
+
+// mapViewKey is what of the hot fields a map's other views show (看板,
+// 时间线, 概览, 图解, and the map presented): the map and its edits, the
+// topic chosen and the one written in, the maps' list (图解's), and the
+// day (what is late, what was drawn 今天). They were made anew at each
+// redraw: a hover or a key anywhere remade the board's 74 elements
+// (0.119.3). The rest they show is fields the net follows (statemark).
+func (a *app) mapViewKey() any {
+	return [9]any{a.doc, a.edits, a.selected, len(a.multi), a.editing, a.reveal, a.lensRoot, a.filesSaved, today(a.now())}
 }
 
 // todayKey makes 今天's page anew of what changes at a nudge: the tasks
@@ -254,7 +281,7 @@ func (a *app) pageView() {
 			})
 			switch {
 			case a.doc == nil:
-				region("empty", nil, a.empty)
+				region("empty", func() any { return nil }, a.empty)
 			case a.mode == viewOutline:
 				// Its lines follow the map by their items (outlineItem).
 				region("outline", func() any { return a.doc }, func() {
@@ -264,13 +291,13 @@ func (a *app) pageView() {
 					})
 				})
 			case a.mode == viewBoard:
-				region("board", nil, a.boardView)
+				region("board", a.mapViewKey, a.boardView)
 			case a.mode == viewTimeline:
-				region("timeline", nil, a.timelineView)
+				region("timeline", a.mapViewKey, a.timelineView)
 			case a.mode == viewOverview:
-				region("overview", nil, a.overviewView)
+				region("overview", a.mapViewKey, a.overviewView)
 			case a.mode == viewDiagram:
-				region("diagram", nil, a.diagramView)
+				region("diagram", a.mapViewKey, a.diagramView)
 			default:
 				a.canvasView()
 			}
@@ -573,10 +600,7 @@ func (a *app) toolbar() {
 						if dir := filepath.Dir(a.path); room >= 700 && dir != a.dir && inside(a.path, a.dir) {
 							where := ui.Row().Key("map-folder").Style(s.Gap(4), s.Align(s.Center), s.Cursor(s.CursorPointer), s.Shrink(1), s.MinWidth(0)).
 								Label("所在文件夹 " + a.relDir(a.path)).Tooltip("这张导图在文件夹「" + a.relDir(a.path) + "」里：去看这个文件夹的导图")
-							ink := s.Palette.TextMuted
-							if hovered(where) {
-								ink = s.Palette.Text
-							}
+							where.Group() // read first under the pointer, by styles (GroupHover)
 							where.OnClick(func() {
 								a.later(func() {
 									a.showProjects()
@@ -584,22 +608,24 @@ func (a *app) toolbar() {
 								})
 							})
 							where.Children(func() {
-								glyph(iconFolder, 11, ink)
-								ui.Text(strings.ReplaceAll(a.relDir(a.path), string(filepath.Separator), " › ")).Style(s.FontSize(textCaption), s.TextColor(ink), s.NoWrap(true), s.MaxWidth(150), s.Ellipsis("…")).PassThrough(true)
+								hoverGlyph(iconFolder, 11, s.Palette.TextMuted, s.Palette.Text)
+								ui.Text(strings.ReplaceAll(a.relDir(a.path), string(filepath.Separator), " › ")).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.GroupHover(s.TextColor(s.Palette.Text)), s.NoWrap(true), s.MaxWidth(150), s.Ellipsis("…")).PassThrough(true)
 								ui.Text("·").Style(s.FontSize(textCaption), s.TextColor(faint(t))).PassThrough(true)
 							})
 						}
 						// A click on how saving goes shows the versions kept.
 						st := ui.Box().Key("save-status").Style(s.Cursor(s.CursorPointer)).Label("历史版本").
 							Tooltip("自动保存，无需手动保存 · 查看历史版本")
-						if col == s.Palette.TextMuted && hovered(st) {
-							col = s.Palette.Text
+						lit := s.Attr{}
+						if col == s.Palette.TextMuted {
+							st.Group()
+							lit = s.GroupHover(s.TextColor(s.Palette.Text))
 						}
 						st.OnClick(func() {
 							a.later(a.openHistory)
 						})
 						st.Children(func() {
-							ui.Text(status).Style(s.FontSize(textCaption), s.TextColor(col), s.NoWrap(true), s.MaxWidth(240), s.Ellipsis("…")).PassThrough(true)
+							ui.Text(status).Style(s.FontSize(textCaption), s.TextColor(col), lit, s.NoWrap(true), s.MaxWidth(240), s.Ellipsis("…")).PassThrough(true)
 						})
 					})
 				}

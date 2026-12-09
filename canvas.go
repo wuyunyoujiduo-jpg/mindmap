@@ -397,7 +397,7 @@ func (a *app) canvasView() {
 				// A phone's keys over the canvas, beside it and not in it:
 				// in it, under its finger's moves, 更多's menu showed a
 				// moment and went on the user's phone (0.108.11).
-				region("phone-canvas-foot", nil, a.phoneCanvasFoot)
+				region("phone-canvas-foot", a.phoneFootKey, a.phoneCanvasFoot)
 			}
 		})
 		region("sheet-tabs", func() any { return a.fileLook() }, a.sheetTabs)
@@ -975,6 +975,7 @@ func (a *app) canvasEvents(cv ui.Element, shown *model.Document) {
 	}
 	cv.OnHover(func(in bool) { a.overCanvas = in })
 	cv.OnPointerMove(func(x, y float32) {
+		movedFree() // the root's is not told while the canvas is
 		a.pointer = [2]float32{x, y}
 		if a.relFrom != "" { // the line being drawn follows the pointer
 			a.relTo = &[2]float32{a.vp.X + x, a.vp.Y + y}
