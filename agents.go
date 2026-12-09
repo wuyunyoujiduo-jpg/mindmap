@@ -253,7 +253,7 @@ func (a *app) agentRow(it agentItem, now time.Time) {
 	row.OnClick(func() {
 		a.later(func() { a.openAgentItem(it) })
 	})
-	row.ContextMenu(func(m *ui.Menu) { a.agentMenu(m, it) })
+	contextMenu(row, func(m *ui.Menu) { a.agentMenu(m, it) })
 	row.Children(func() {
 		// Its kind, a small tablet of one width: a decision's in the accent,
 		// being what is looked for here.

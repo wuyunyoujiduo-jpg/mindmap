@@ -262,7 +262,7 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 			a.tasks.reveal = ""
 		}
 	}
-	row.ContextMenu(func(m *ui.Menu) { a.taskMenu(m, it) })
+	contextMenu(row, func(m *ui.Menu) { a.taskMenu(m, it) })
 	table := a.tasks.table
 	row.Children(func() {
 		if once { // done that time: a mark, not a key (the task to tick is in its list)

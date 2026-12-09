@@ -115,7 +115,7 @@ func (a *app) skillRow(e *skills.Entry, marksW float32, wide bool) {
 			a.skills.sel = e.Key
 		}
 	})
-	row.ContextMenu(func(m *ui.Menu) { a.skillMenu(m, e) })
+	contextMenu(row, func(m *ui.Menu) { a.skillMenu(m, e) })
 	row.Children(func() {
 		ui.Column().Style(style.Gap(2), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).PassThrough(true).Children(func() {
 			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {

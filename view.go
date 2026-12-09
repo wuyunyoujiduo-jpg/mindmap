@@ -736,7 +736,7 @@ func (a *app) viewTabs(room float32) {
 			dropButton("view-pick", name, "视图", "切换视图").PopoverMenuButton(views, phoneMenuLook("view-pick"))
 			return
 		}
-		ui.MenuButton(name, views).Label("视图").Style(s.NoShrink(true))
+		ui.MenuButton(name, menuTakesPress(views)).Label("视图").Style(s.NoShrink(true))
 		return
 	}
 	well(ui.Row().Key("view-tabs").Style(s.Padding(2), s.Gap(2), s.Radius(radiusPill), s.NoShrink(true)), t).Children(func() {

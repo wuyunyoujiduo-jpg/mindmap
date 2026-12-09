@@ -1033,7 +1033,7 @@ func (a *app) markKey(clip *library.Clip, field string, in ui.Element, f secretF
 	do := func(m mark) {
 		a.later(func() { a.markSecret(f, m, set) })
 	}
-	in.ContextMenu(func(m *ui.Menu) {
+	contextMenu(in, func(m *ui.Menu) {
 		m.EditItems()
 		m.Separator()
 		if chosen.un {

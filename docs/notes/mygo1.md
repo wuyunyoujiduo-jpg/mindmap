@@ -425,3 +425,18 @@ found by the keys.
   only undo. The map's undo and redo are the window's shortcuts too
   (`ui.Shortcut`), which a focused field or the canvas takes first
   (`TestUndoWhereverTheFocus`).
+- Every item of a menu showed nothing till the next click on a Mac,
+  found at 0.119.1 (移到废纸篓 on 项目's card trashed the map and seemed
+  to do nothing). MyGo 1.0 opens a menu button's menu, and a
+  context menu, as the pointer goes down; the menu takes the press from
+  the element, and the system's menu takes its release in a loop of its
+  own. MyGo tells observers a press canceled only while it holds one, so
+  `observed` never saw the release: `pointerDown` stayed, `held()` held
+  every redraw (up to 20 s). Every menu's build ends the press
+  (`menuTakesPress`, in `withMenu`, `contextMenu` for every context menu,
+  the view picker's `ui.MenuButton`), and a drag of data out of the
+  window ends it as the drag does (`dragOut`). A test's menu does not
+  take the release: `TestDeleteMapFromCard` presses the ⋯ and does not
+  let go, as a Mac. A new menu is given by `withMenu` or `contextMenu`,
+  never `el.Menu` or `el.ContextMenu` itself. A failed trash says why in
+  a toast, not in the map's head, which 项目 does not show.

@@ -3,8 +3,12 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
@@ -141,4 +145,81 @@ func TestFloatingTaskToMemo(t *testing.T) {
 		}
 	}
 	t.Fatal("a floating topic's task is not in the lists")
+}
+
+// A map is put in the trash from its card's ··· on 项目, the pointer gone
+// off the card into the menu (the card made anew without its ···); and
+// one whose file is gone says so and leaves the list, as one the trash
+// refuses says why, not nothing (the user's "点移到废纸篓没反应", 0.119.1).
+func TestDeleteMapFromCard(t *testing.T) {
+	a, tt := newTestApp(t)
+	dir := filepath.Join(a.dir, "AI")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	paths := []string{filepath.Join(dir, model.FileName("新导图")), filepath.Join(dir, model.FileName("另一张"))}
+	for _, p := range paths {
+		if err := model.NewFile(mapName(p)).Save(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.refreshFiles()
+	a.showProjects()
+	touch()
+	tt.Frame()
+	trash := func(name string) {
+		t.Helper()
+		var card ui.Rect
+		for _, in := range tt.AccessAll() {
+			if in.Name == name && in.Bounds.X > 250 && in.Bounds.H > 100 {
+				card = in.Bounds
+			}
+		}
+		if card.W == 0 {
+			t.Fatalf("no card of %q", name)
+		}
+		tt.MoveTo(ui.Point{X: card.X + 20, Y: card.Y + 20})
+		tt.Frame()
+		var more ui.Rect
+		for _, in := range tt.AccessAll() {
+			b := in.Bounds
+			if in.Name == "导图菜单" && b.W > 0 && b.X > card.X && b.X < card.X+card.W && b.Y > card.Y && b.Y < card.Y+card.H {
+				more = b
+			}
+		}
+		// Pressed and not let go, as on a Mac: the menu opens as the
+		// pointer goes down, and the system's menu takes the release.
+		tt.Press(ui.Point{X: more.X + more.W/2, Y: more.Y + more.H/2}, 0)
+		tt.MoveTo(ui.Point{X: 5, Y: 5}) // into the menu, off the card
+		tt.Frame()
+		if err := tt.ChooseMenuItem("移到" + trashWord()); err != nil {
+			t.Fatalf("%v: menu %q", err, tt.Menu())
+		}
+		tt.Frame()
+	}
+	shown := func(name string) bool {
+		for _, in := range tt.AccessAll() {
+			if in.Name == name && in.Bounds.X > 250 && in.Bounds.H > 100 {
+				return true
+			}
+		}
+		return false
+	}
+	trash("新导图")
+	if !modTime(paths[0]).IsZero() || !strings.Contains(a.notice, "移到") {
+		t.Fatalf("not trashed: there %v, told %q", !modTime(paths[0]).IsZero(), a.notice)
+	}
+	// Shown at once, not at the next click: the card gone, its 撤销 there.
+	if shown("新导图") || !tt.HasText("撤销") {
+		t.Fatalf("the page shows nothing of it: card %v, 撤销 %v", shown("新导图"), tt.HasText("撤销"))
+	}
+	// The system's menu's release, which observed never sees.
+	tt.CancelPress()
+	if err := os.Remove(paths[1]); err != nil { // by another program, the list not yet read again
+		t.Fatal(err)
+	}
+	trash("另一张")
+	if !strings.Contains(a.notice, "已经不在") || slices.ContainsFunc(a.files, func(f model.FileInfo) bool { return f.Path == paths[1] }) {
+		t.Fatalf("a map gone: told %q, listed %v", a.notice, a.files)
+	}
 }

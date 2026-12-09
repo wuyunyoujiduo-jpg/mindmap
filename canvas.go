@@ -608,7 +608,7 @@ func (a *app) canvasBox(st *canvasState, now func() *canvasState) ui.Element {
 	if !exporting && shown == a.doc && !narrowLayout {
 		// Not on a phone: there a finger held on the canvas is a topic
 		// being taken up (carryTopic), which a long press's menu would end.
-		cv.ContextMenu(a.canvasMenu)
+		contextMenu(cv, a.canvasMenu)
 	}
 	cv.Draw(func(p *ui.Painter, rect ui.Rect) {
 		st := now()

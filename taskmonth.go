@@ -193,7 +193,7 @@ func (a *app) taskChip(it taskItem, span bool) {
 	}
 	onDouble(chip, func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
 	chip.OnClick(func() { a.showTask(it) })
-	chip.ContextMenu(func(m *ui.Menu) { a.taskMenu(m, it) })
+	contextMenu(chip, func(m *ui.Menu) { a.taskMenu(m, it) })
 	when := ""
 	if it.node.Task.Due != nil {
 		when = it.node.Task.Span()

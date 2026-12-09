@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -922,10 +924,20 @@ func (a *app) deleteMap(path string) {
 		a.flush() // as it is, to be put back as it was: renamed after its title, maybe
 		path, a.dirty = a.path, false
 	}
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		// Gone already, by another program or a sync: the list follows.
+		a.refreshFiles()
+		a.tell("「" + mapName(path) + "」已经不在这里了，列表已更新")
+		return
+	}
 	kept := a.keepAside(a.mapSide(path))
 	at, err := a.plat.TrashKept(path)
 	if err != nil {
-		a.saveErr = err.Error()
+		// Said where it was asked, as a toast: the map's head, where a
+		// save's error shows, is not on 项目's page, and nothing seemed
+		// to happen (0.119.1).
+		log.Printf("移到%s失败：%s：%v", trashWord(), path, err)
+		a.tell("没能把「" + mapName(path) + "」移到" + trashWord() + "：" + err.Error())
 		return
 	}
 	a.removeMapMeta(path)

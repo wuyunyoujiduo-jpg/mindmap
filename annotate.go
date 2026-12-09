@@ -594,7 +594,7 @@ func (a *app) relationHandle() {
 			}
 		})
 	})
-	h.ContextMenu(func(m *ui.Menu) {
+	contextMenu(h, func(m *ui.Menu) {
 		m.Item("删除关联线").OnClick(func() {
 			defer touch()
 			a.later(func() { a.removeRelation(rel.ID) })

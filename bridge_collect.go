@@ -111,7 +111,7 @@ func withMenu(el ui.Element, key string, build func(m *ui.Menu)) ui.Element {
 	if onPhone {
 		return el.PopoverMenuButton(build, phoneMenuLook(key))
 	}
-	return el.Menu(build)
+	return el.Menu(menuTakesPress(build))
 }
 
 // stableStr is key's kept string, set to v.

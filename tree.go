@@ -130,7 +130,7 @@ func (a *app) treeRow(depth int, name, count, path string, on bool, ic icon, col
 		}
 	})
 	if menu != nil {
-		row.ContextMenu(menu)
+		contextMenu(row, menu)
 	}
 	row.Children(func() {
 		// What it hangs from: a hairline down from each folder it is in.

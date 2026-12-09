@@ -229,7 +229,7 @@ func (a *app) taskCard(tn model.TaskNode, showStatus bool) {
 		a.canvas.Focus()
 	})
 	faded(card, 0.4)
-	card.ContextMenu(func(m *ui.Menu) {
+	contextMenu(card, func(m *ui.Menu) {
 		a.selectTask(tn)
 		m.Item("在导图中显示").OnClick(func() {
 			defer touch()

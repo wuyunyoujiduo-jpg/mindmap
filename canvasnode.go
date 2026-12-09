@@ -168,7 +168,7 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 			el.Style(ui.LiveOpacity(0.35)) // taken up: its ghost follows the finger (phoneCanvasFoot)
 		}
 		if !narrowLayout { // a phone's long press takes the topic up; its menu is the bar's ⋯
-			el.ContextMenu(func(m *ui.Menu) { a.nodeMenu(m, n, depth) })
+			contextMenu(el, func(m *ui.Menu) { a.nodeMenu(m, n, depth) })
 		}
 	}
 
@@ -223,7 +223,7 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 					})
 				})
 			})
-			mk.ContextMenu(func(menu *ui.Menu) {
+			contextMenu(mk, func(menu *ui.Menu) {
 				menu.Item("移除「" + markerName(m) + "」").OnClick(func() {
 					defer touch()
 					a.later(func() { a.toggleMarker(n, m) })

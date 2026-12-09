@@ -716,11 +716,11 @@ func (a *app) clipRow(clip *library.Clip) {
 	kcol := clipColor(clip.Kind)
 	look := cardOf(clip, a.libQuery)
 	row := ui.Column().Style(style.Width(style.Fill), style.Padding(16, 18), style.Gap(12), style.Radius(radiusCard), style.Cursor(style.CursorPointer)).
-		Label("资料 " + look.label).Drag(clipDrag{clip.ID}).
+		Label("资料 "+look.label).Drag(clipDrag{clip.ID}).
 		// With its words too, so that it reaches a map open in a window
 		// of its own (MyGo gives the value to the typed drops of the
 		// process's other windows), and another app as text.
-		DragData(transfer.TextData(look.label))
+		DragData(transfer.TextData(look.label), dragOut())
 	// A white card, as all are: a note is its text, the others have their
 	// kind's icon by their title.
 	wallCard(row, t)
@@ -738,7 +738,7 @@ func (a *app) clipRow(clip *library.Clip) {
 			a.libSel, a.libTagText = clip.ID, ""
 		}
 	})
-	row.ContextMenu(func(m *ui.Menu) { a.clipMenu(m, clip) })
+	contextMenu(row, func(m *ui.Menu) { a.clipMenu(m, clip) })
 	row.Children(func() {
 		if memo {
 			ui.Column().Style(style.Gap(6), style.Width(style.Fill)).PassThrough(true).Children(func() {
@@ -1286,7 +1286,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 					defer touch()
 					a.libTag = tag
 				})
-				chip.ContextMenu(func(m *ui.Menu) {
+				contextMenu(chip, func(m *ui.Menu) {
 					m.Item("移除标签").OnClick(func() {
 						defer touch()
 						off()

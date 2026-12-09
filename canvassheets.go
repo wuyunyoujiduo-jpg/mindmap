@@ -125,7 +125,7 @@ func (a *app) sheetTab(d *model.Document) {
 		// opens a menu: there the menu (and its 左移, 右移) is the way.
 		a.sheetTabDrag(tab, s.Palette.Accent, id, i)
 	}
-	tab.ContextMenu(func(m *ui.Menu) {
+	contextMenu(tab, func(m *ui.Menu) {
 		m.Item("重命名").OnClick(func() {
 			defer touch()
 			a.renamingSheet, a.sheetTitle = id, a.sheetName(id)

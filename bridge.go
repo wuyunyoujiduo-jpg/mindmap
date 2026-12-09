@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -59,6 +60,49 @@ var (
 // held tells whether the pointer is held down, or a phone's menu shows.
 func held() bool {
 	return pointerDown && time.Since(pressAt) < 20*time.Second || menuShows()
+}
+
+// menuTakesPress is build as a menu opens: on a desktop the system's
+// menu takes the press that opened it into a loop of its own. MyGo 1.0
+// opens a menu button's menu, and a context menu, as the pointer goes
+// down, takes the press from the element (no click follows), and tells a
+// press canceled only while it holds one: no release came to observed,
+// and the views waited for it (held), up to 20 s. An item chosen showed
+// nothing till the next click: 移到废纸篓 on 项目 trashed the map, and
+// neither the card going nor its 撤销 showed (0.119.1). On a phone the
+// menus are drawn in the window, the release comes, and menuShows holds
+// the views while one shows.
+func menuTakesPress(build func(m *ui.Menu)) func(m *ui.Menu) {
+	return func(m *ui.Menu) {
+		if !onPhone {
+			pressTaken()
+		}
+		build(m)
+	}
+}
+
+// pressTaken ends the press that something of the system's took, whose
+// release observed will not see: a system's menu (menuTakesPress), a drag
+// out of the window (dragOut). What waited for it is made.
+func pressTaken() {
+	pointerDown = false
+	if pressDeferred {
+		pressDeferred = false
+		touch()
+	}
+}
+
+// dragOut is the options of a drag of data to other apps and windows:
+// the system's drag takes the release in a loop of its own, as a
+// system's menu does, and the press ends as the drag does.
+func dragOut() transfer.DragOptions {
+	return transfer.DragOptions{Done: func(transfer.Result) { pressTaken() }}
+}
+
+// contextMenu gives el a context menu that build fills, the press it
+// opens on taken (menuTakesPress): every context menu of the app's.
+func contextMenu(el ui.Element, build func(m *ui.Menu)) ui.Element {
+	return el.ContextMenu(menuTakesPress(build))
 }
 
 // menuShows tells whether a menu drawn in the window shows (withMenu,

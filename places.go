@@ -252,7 +252,7 @@ func (a *app) projectsView() {
 			}
 		})
 		hover := hovered(el)
-		el.ContextMenu(func(m *ui.Menu) { a.mapMenu(m, path) })
+		contextMenu(el, func(m *ui.Menu) { a.mapMenu(m, path) })
 		n := counts[path]
 		// The map itself, small: its face, by which it is told from the others.
 		face := a.mapFaceOf(path)
@@ -312,7 +312,7 @@ func (a *app) projectsView() {
 		press(b, 0.96)
 		if path != "" {
 			a.dropOnFolder(b, path)
-			b.ContextMenu(func(m *ui.Menu) { a.folderMenu(m, path) })
+			contextMenu(b, func(m *ui.Menu) { a.folderMenu(m, path) })
 		} else { // onto 全部: out of its folder
 			dropped(b, func(d fileDrag) {
 				if d.Path != "" {

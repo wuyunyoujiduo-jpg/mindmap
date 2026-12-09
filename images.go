@@ -234,7 +234,7 @@ func (a *app) lightboxView() {
 		if b != nil {
 			img := shown
 			pic := ui.Image(b).Fit(ui.Contain).Key("large").Style(s.Width(iw*k), s.Height(ih*k)).Style(s.Radius(8)).Label("大图：" + n.Title)
-			pic.ContextMenu(func(m *ui.Menu) { a.imageMenu(m, img) })
+			contextMenu(pic, func(m *ui.Menu) { a.imageMenu(m, img) })
 		}
 		overlay.OnShortcut(ui.Cmd, ui.KeyC, func() {
 			defer touch()

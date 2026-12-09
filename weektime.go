@@ -630,7 +630,7 @@ func (a *app) weekBlock(w weekTask, d time.Time) {
 		b.Style(style.Background(bg.Alpha(0.35))).Style(style.BorderColor(a.mapColor(it.path).Alpha(0.4))).Label("到时再做 " + it.node.Title)
 	} else {
 		b.Label("任务 " + it.node.Title).Drag(taskDrag{it.path, it.node.ID})
-		b.ContextMenu(func(m *ui.Menu) { a.taskMenu(m, it) })
+		contextMenu(b, func(m *ui.Menu) { a.taskMenu(m, it) })
 	}
 	if a.tasks.sel == it.key() && !w.ghost {
 		b.Style(style.Background(bg.MixOklab(ink, 0.12)))

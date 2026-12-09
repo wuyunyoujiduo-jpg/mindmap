@@ -308,7 +308,7 @@ func (a *app) templateCard(tp template, t *ui.Theme) {
 		})
 	}
 	if tp.path != "" {
-		card.ContextMenu(menu)
+		contextMenu(card, menu)
 	}
 	line := s.Palette.Text.Alpha(0.2)
 	card.Children(func() {

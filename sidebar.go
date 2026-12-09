@@ -494,7 +494,7 @@ func (a *app) tagRow(tag string, count int) {
 			a.later(func() { a.deleteTag(tag) })
 		})
 	}
-	row.ContextMenu(menu)
+	contextMenu(row, menu)
 	hover := hovered(row)
 	row.Children(func() {
 		ui.Box().Style(s.Width(8), s.Height(8)).Style(s.Radius(999), s.Background(tagColor(tag)))

@@ -492,7 +492,7 @@ func (a *app) waitingLine(w waitingItem, rail bool) {
 			}
 		})
 	})
-	row.ContextMenu(func(m *ui.Menu) { a.waitingMenu(m, w, has) })
+	contextMenu(row, func(m *ui.Menu) { a.waitingMenu(m, w, has) })
 	row.Children(func() {
 		if w.task != nil {
 			a.taskCircle(*w.task, 15)
@@ -567,7 +567,7 @@ func (a *app) waitingCard(w waitingItem, i int) {
 	// with it under the pointer, where the AI would put it under the words.
 	card := wallCard(ui.Column().Key("waiting:"+key).Style(s.Padding(14, 14, 18, 20), s.Gap(6), s.Radius(radiusCard), s.Width(s.Fill)).Label("记下的 "+text), t).
 		Style(rowMotion).Style(s.Cursor(s.CursorPointer))
-	card.ContextMenu(func(m *ui.Menu) { a.waitingMenu(m, w, has) })
+	contextMenu(card, func(m *ui.Menu) { a.waitingMenu(m, w, has) })
 	card.OnClick(func() {
 		a.later(func() { a.openWaiting(w) })
 	})
