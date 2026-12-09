@@ -686,6 +686,22 @@ func (a *app) canvasWhole() {
 	})
 }
 
+// boxShift is the move at paint of what a topic's row made at built, to
+// where the topic is now (boxNow): its row is not made anew for it.
+func (a *app) boxShift(id string, built layout.Rect) func() style.Transform {
+	now, z := a.boxNow, a.cam().Zoom
+	return func() style.Transform {
+		if now == nil {
+			return style.Transform{}
+		}
+		b, ok := now(id)
+		if !ok {
+			return style.Transform{}
+		}
+		return style.Transform{X: (b.X - built.X) * z, Y: (b.Y - built.Y) * z}
+	}
+}
+
 // canvasLive is the canvas of the app's window: its topics rows kept by
 // their IDs (ui.For), each made anew only as what it shows changes
 // (topicItem), on a layer the camera moves at paint (LivePose): a click,
@@ -708,12 +724,23 @@ func (a *app) canvasLive() {
 		layer.Children(func() {
 			sites := listSites()
 			a.topicSites = sites
+			// A topic moved, as one before it was taken away or put in, is
+			// not made anew: its row is moved at paint, from where it was
+			// made to where it is (boxShift; its item has its size alone).
+			a.boxNow = func(id string) (layout.Rect, bool) {
+				b, ok := state.Get().r.Boxes[id]
+				return b, ok
+			}
 			ui.For(func() []topicItem { return a.topicItems(state.Get()) }, func(it topicItem) string { return it.id }, func(it topicItem) {
 				defer rowSites(sites, it.id)()
 				a.origin = [2]float32{}
+				box := it.box
+				if b, ok := state.Peek().r.Boxes[it.id]; ok {
+					box = b
+				}
 				// What it reads as it is made is in its item, followed by the
 				// items: read once, on purpose.
-				ui.Untrack(func() struct{} { a.nodeView(it.node, it.depth, it.box, it.accent); return struct{}{} })
+				ui.Untrack(func() struct{} { a.nodeView(it.node, it.depth, box, it.accent); return struct{}{} })
 			})
 		})
 		regionOn("canvas-over", func() any { return a.overKey(state.Get()) }, func() { a.canvasOver(state.Peek()) })
@@ -827,8 +854,12 @@ func (a *app) topicItems(st *canvasState) []topicItem {
 		}
 		depth = a.drawnDepth(st, n, depth)
 		p := a.parts(n)
+		size := box
+		if a.layered { // where it is, its row is moved to (boxShift)
+			size.X, size.Y = 0, 0
+		}
 		it := topicItem{
-			id: n.ID, node: n, look: n.Look(), depth: depth, box: box, accent: a.topicAccent(st, n),
+			id: n.ID, node: n, look: n.Look(), depth: depth, box: size, accent: a.topicAccent(st, n),
 			zoom: z, epoch: st.epoch, style: a.doc.Style, shape: a.drawnStructure(),
 			sel: a.isSelected(n.ID), editing: n.ID == a.editing, quiet: depth == 0 && a.lensQuiet,
 			noteOpen: a.noteEditing == n.ID, noteIn: a.noteEditing == n.ID && focusIn["note:popover"], carry: a.carry == n.ID, over: a.carryOver == n.ID && a.carry != "",
@@ -845,8 +876,8 @@ func (a *app) topicItems(st *canvasState) []topicItem {
 		if it.editing {
 			it.edit, it.compose = a.editText, a.editComposing
 		}
-		if it.noteOpen {
-			it.note = a.noteDocKey("popover")
+		if it.noteOpen { // written in by it: its words are the editor's (LookNoteAside)
+			it.look, it.note = n.LookNoteAside(), a.noteDocKey("popover")
 		}
 		it.hover = hoversOf(a.topicSites + "/row:" + n.ID)
 		items = append(items, it)

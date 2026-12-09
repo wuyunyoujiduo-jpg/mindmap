@@ -531,6 +531,7 @@ type app struct {
 	bitmaps      map[string]*ui.Bitmap // pictures of nodes, by file, decoded once
 	pictureBusy  map[string]bool       // the pictures being read (filePicture)
 	collect      collectState          // more of 收集's state (libview.go)
+	clipTyping   typed                 // what was typed in a clip's details and is not kept yet (collecttyped.go)
 	lightbox     string                // the node whose picture shows large
 	ai           aiState
 	aiOpen       bool // the panel shows the assistant
@@ -646,10 +647,11 @@ type app struct {
 	pinchStep      bool // a step came since the last frame
 	pinchAt        time.Time
 	drawnCam       *camera
-	drawn          *canvasState // what the canvas showed as of the last change (canvasPrep)
-	layered        bool         // its topics on a layer the camera moves (canvasLive), not placed by it
-	origin         [2]float32   // where a topic's box is placed from as it is made: the camera, or the layer's corner
-	topicSites     string       // the name the canvas's rows are made under (rowSites), for their hovers
+	drawn          *canvasState                        // what the canvas showed as of the last change (canvasPrep)
+	layered        bool                                // its topics on a layer the camera moves (canvasLive), not placed by it
+	boxNow         func(id string) (layout.Rect, bool) // where a topic is now, its row moved to it at paint (boxShift)
+	origin         [2]float32                          // where a topic's box is placed from as it is made: the camera, or the layer's corner
+	topicSites     string                              // the name the canvas's rows are made under (rowSites), for their hovers
 	layerS         float32
 	layerO         [2]float32
 	tagDraft       string                   // a tag being typed in the node panel
@@ -1116,6 +1118,19 @@ func (a *app) tick() {
 	logStart("第一帧")
 	c := ui.Current()
 	now := a.now()
+	// What the tick changes (a file changed outside read, the day come,
+	// a save) is done as the views are asked for, after the net looked at
+	// the handlers' changes: it looks at the tick's here, or the parts
+	// made next take the change for theirs and show what was before
+	// (MINDMAP_WHOLE's check, TestTasksGatheredWhenAMapChanges).
+	if _, ok := marked[a]; ok {
+		before := a.marks(nil)
+		defer func() {
+			if !slices.Equal(before, a.marks(nil)) {
+				changedAside()
+			}
+		}()
+	}
 	if !a.dirty {
 		a.unsaved = time.Time{}
 	} else if a.unsaved.IsZero() {
@@ -1161,6 +1176,11 @@ func (a *app) tick() {
 			a.boardTick(now)
 			a.autoAnalyzeMaps()
 			a.keysBack()
+			// The maps' files looked at and their tasks gathered here, by the
+			// tick, and not at the view's first read of them: what changed is
+			// the tick's change, which it tells (above), and the parts that
+			// show the tasks are made anew with it.
+			a.taskItems()
 		}
 	}
 	// A file changed outside is read when the title being typed on the

@@ -247,6 +247,7 @@ func TestCardFollowsTheClip(t *testing.T) {
 
 	// Edited, with no save between: the card is of the words as they are.
 	note.Text = "家里的 wifi 在楼下\npassword: hunter2hunter2"
+	a.clipTyped(note, "text") // as its field says each letter
 	check("a secret typed, not kept yet", note, "password: "+dots, "hunter2", true)
 	a.saveClip(note)
 	check("kept", note, "password: "+dots, "hunter2", true)
@@ -263,8 +264,10 @@ func TestCardFollowsTheClip(t *testing.T) {
 
 	// The line under a link's name: its description, else its text.
 	link.Text = "接口用 sk-abcdefghijklmnopqrstuvwx 调"
+	a.clipTyped(link, "text")
 	check("a key in a page", link, "接口用 "+dots, "sk-abc", true)
 	link.Desc = "一份接口文档"
+	a.clipTyped(link, "desc")
 	check("its description first", link, "一份接口文档", "sk-abc", true)
 	link.Desc, link.Text = "", "一页正文"
 	a.saveClip(link)

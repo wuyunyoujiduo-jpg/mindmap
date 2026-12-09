@@ -51,7 +51,7 @@ func (a *app) mutate(key string, fn func()) {
 
 func (a *app) undo() {
 	if s, ok := a.hist.Undo(a.state()); ok {
-		a.restore(s)
+		a.restoreStep(s)
 		a.dirty, a.changed = true, a.now()
 		a.movesFollow() // a branch moved to another map is taken out of it
 	}
@@ -59,7 +59,7 @@ func (a *app) undo() {
 
 func (a *app) redo() {
 	if s, ok := a.hist.Redo(a.state()); ok {
-		a.restore(s)
+		a.restoreStep(s)
 		a.dirty, a.changed = true, a.now()
 		a.movesFollow()
 	}
@@ -67,6 +67,18 @@ func (a *app) redo() {
 
 func (a *app) state() model.State {
 	return model.State{File: a.file, Sheet: a.doc.ID, Selected: a.selected}
+}
+
+// restoreStep shows a step of the history undone or made again, in the
+// file shown (Adopt): its topics the same things, a topic's row is made
+// anew only if the step changed it, not the whole window with every topic
+// (0.119.1).
+func (a *app) restoreStep(s model.State) {
+	if a.file != nil && s.File != nil {
+		a.file.Adopt(s.File)
+		s.File = a.file
+	}
+	a.restore(s)
 }
 
 // restore shows a state of the history, or a file read again.

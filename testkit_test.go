@@ -73,6 +73,7 @@ func (t *tester) Frame() {
 	t.Tester.Frame()
 	t.Tester.Frame() // what the making posted for after it (keepField)
 	t.settle()       // and what it asked for: a box laid out that the view reads (keepBox)
+	t.checkWhole()
 }
 
 // clickWith clicks the text s with mods held, as 0.11's ClickWith.

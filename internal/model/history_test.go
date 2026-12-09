@@ -77,3 +77,37 @@ func TestHistoryBudget(t *testing.T) {
 		t.Fatalf("%d steps of a small map", h.Steps())
 	}
 }
+
+// A step undone into the file it was of keeps its canvases and topics
+// (Adopt): those the step left as they were are the same things, those it
+// changed the same things changed, and the file is the step's whole.
+func TestAdoptKeepsTheTopics(t *testing.T) {
+	f := NewFile("项目")
+	d := f.Sheets[0]
+	a, b := NewNode("甲"), NewNode("乙")
+	d.Root.Children = []*Node{a, b}
+	h := NewHistory(50)
+	h.Record(State{File: f, Sheet: d.ID})
+	b.Title = "乙改了"
+	c := NewNode("丙")
+	b.Children = append(b.Children, c)
+	s, ok := h.Undo(State{File: f, Sheet: d.ID})
+	if !ok {
+		t.Fatal("no step")
+	}
+	f.Adopt(s.File)
+	if f.Sheets[0] != d || d.Root.Children[0] != a || d.Root.Children[1] != b {
+		t.Fatal("the canvas or its topics are others")
+	}
+	if b.Title != "乙" || len(b.Children) != 0 {
+		t.Fatalf("not the step's: %q, %d under it", b.Title, len(b.Children))
+	}
+	s, _ = h.Redo(State{File: f, Sheet: d.ID})
+	f.Adopt(s.File)
+	if d.Root.Children[1] != b || b.Title != "乙改了" || len(b.Children) != 1 || b.Children[0].Title != "丙" {
+		t.Fatalf("redone: %q, %v", b.Title, b.Children)
+	}
+	if b.Children[0] == c {
+		t.Fatal("a topic the file had not is the step's own")
+	}
+}

@@ -99,7 +99,6 @@ func touch() {
 	if touchTrace != nil {
 		touchTrace()
 	}
-	wholeAsked = true
 	ask()
 }
 
@@ -159,9 +158,12 @@ func ask() {
 // flushAsked makes what was asked: all at a touch, the keys looked at
 // again at a nudge.
 func flushAsked() {
-	if wholeAsked || unmarkedChange() { // what changed is more than the keys tell (statemark.go)
+	if wholeAsked {
 		redrawNow()
 		return
+	}
+	if unmarkedChange() { // a field no key names changed (statemark.go): the parts that follow them all
+		printsGen++
 	}
 	focusFns = map[ui.Element]*[]func(bool){}
 	pointerFns = map[ui.Element]*[]func(ui.PointerEvent){}
@@ -362,9 +364,9 @@ func region(name string, key func() any, view func()) {
 	ui.DynamicOn(func() any {
 		n := redraw.Get()
 		if key == nil {
-			return n
+			return n // a part without a key of its own: anew at each redraw
 		}
-		return keyed{epoch, ui.Untrack(key), hoversOf(win + "/" + name), wordsOf(win + "/" + name)}
+		return keyed{epoch, printsGen, woken[win+"/"+name], ui.Untrack(key), hoversOf(win + "/" + name), wordsOf(win + "/" + name)}
 	}, func(any) {
 		inRegion(win+"/"+name, view)
 		if after := afterBuilds[win]; after != nil {
@@ -388,9 +390,25 @@ func regionOn(name string, key func() any, view func()) {
 	})
 }
 
-// keyed is a region's key with the epoch: a touch makes it anew.
+// printsGen counts the changes of the app's fields that no part's key
+// names (the net, statemark.go): every part follows them, as the whole
+// window was made anew for them before.
+var printsGen int
+
+// changedAside makes anew the parts that follow the fields no key names,
+// for a change the net does not see: made as the views are (the tick's,
+// run by the redraw after the net looked), the making after takes it in.
+func changedAside() {
+	printsGen++
+	nudge()
+}
+
+// keyed is a region's key with the epoch (a whole remake, a test's), and
+// the fields no key names (printsGen).
 type keyed struct {
 	epoch int
+	gen   int
+	woke  int // the waits it asked for that are over (wake)
 	key   any
 	hover string // what of its own is under the pointer (hoversOf)
 	words string // the words of the fields it made (wordsOf)
@@ -462,10 +480,11 @@ func themeNow(c *ui.Context) *ui.Theme { return ui.Untrack(c.Theme) }
 // followed (mygo vet).
 func readOnce[T comparable](r ui.Reader[T]) T {
 	v := r.Peek()
+	again := partAnew() // the part that read it
 	ui.Watch(r.Get, func(now, _ T) {
 		if now != v {
 			v = now
-			touch()
+			again()
 		}
 	})
 	return v
@@ -832,12 +851,28 @@ func winSize(c *ui.Context) (float32, float32) {
 	return s.Width, s.Height
 }
 
-// wakeAt is when the views are to be made anew by a wait asked of them.
+// wakeAt is when the parts are to be made anew by a wait asked of them.
 var wakeAt time.Time
 
-// wake makes the views anew in d, as c.After(d) asked a frame then: one
-// wait for the soonest asked, not one more at every time they are made.
+// wakeFor are the parts that asked for a wait not yet over (wake), and
+// woken counts the waits over of each, and the boxes it read that
+// changed (boxOf): its key's (keyed), so that the part that looked at the
+// time or the box is made anew as it changes, no more.
+var (
+	wakeFor = map[string]bool{}
+	woken   = map[string]int{}
+)
+
+// wake makes the part being made anew in d, as c.After(d) asked a frame
+// then: one wait for the soonest asked, not one more at every time they
+// are made. A part made by a list's row is its list's region's.
 func wake(c *ui.Context, d time.Duration) {
+	name, _, _ := strings.Cut(siteWin, "/row:")
+	if name == "" {
+		wholeAsked = true // asked outside the parts: all
+	} else {
+		wakeFor[name] = true
+	}
 	at := time.Now().Add(d)
 	if !wakeAt.IsZero() && !wakeAt.After(at) && wakeAt.After(time.Now()) {
 		return
@@ -847,6 +882,10 @@ func wake(c *ui.Context, d time.Duration) {
 		if !wakeAt.After(time.Now().Add(time.Millisecond)) {
 			wakeAt = time.Time{}
 		}
+		for name := range wakeFor { // one made anew early asks again
+			woken[name]++
+		}
+		clear(wakeFor)
 		touch()
 	})
 }
@@ -974,14 +1013,63 @@ func keepBox(name string, el ui.Element) ui.Element {
 		}
 		if b := el.Bounds(); b != boxes[name] {
 			boxes[name] = b
+			for part := range boxReaders[name] { // the parts laid out by it
+				woken[part]++
+			}
 			touch()
 		}
 	})
 	return el
 }
 
-// boxOf is the box kept of name, zero before it was laid out.
-func boxOf(name string) ui.Rect { return boxes[name] }
+// boxOf is the box kept of name, zero before it was laid out. The part
+// being made that reads it is made anew as it changes (keepBox).
+func boxOf(name string) ui.Rect {
+	if building {
+		part, _, _ := strings.Cut(siteWin, "/row:")
+		if boxReaders[name] == nil {
+			boxReaders[name] = map[string]bool{}
+		}
+		boxReaders[name][part] = true
+	}
+	return boxes[name]
+}
+
+// boxReaders are the parts that read each box kept (boxOf).
+var boxReaders = map[string]map[string]bool{}
+
+// partAnew is what makes the part being made anew later, as what it was
+// made by and finds only once laid out changes (an editor's height by its
+// words, fitTo): MyGo 1.0 makes a part once, where 0.11 made it each frame.
+func partAnew() func() {
+	name, _, _ := strings.Cut(siteWin, "/row:")
+	if name == "" {
+		return func() { wholeAsked = true; touch() }
+	}
+	return func() {
+		woken[name]++
+		nudge()
+	}
+}
+
+// fitTo makes the part being made anew once el is laid out, if measure
+// then says other than used: a height the part set by what was known
+// before (the first frame's guess), mended at once.
+func fitTo(el ui.Element, used float32, measure func() (float32, bool)) {
+	again := partAnew()
+	size := el.Size()
+	ui.Effect(func() {
+		if sz := size.Get(); sz.Width <= 0 && sz.Height <= 0 {
+			return
+		}
+		var h float32
+		var ok bool
+		ui.Untrack(func() struct{} { h, ok = measure(); return struct{}{} })
+		if ok && h != used {
+			again()
+		}
+	})
+}
 
 // resetBridge forgets what the bridge keeps of the windows made so far,
 // for a test's new one: what it keeps of a window lasts as the app does,
@@ -989,13 +1077,15 @@ func boxOf(name string) ui.Rect { return boxes[name] }
 func resetBridge() {
 	for _, m := range []func(){
 		func() { clear(siteCount) }, func() { clear(afterBuilds) }, func() { clear(scrolls) }, func() { clear(fields) },
-		func() { clear(hoverIn) }, func() { clear(binds) }, func() { clear(boxes) },
+		func() { clear(hoverIn) }, func() { clear(binds) }, func() { clear(boxes) }, func() { clear(boxReaders) }, func() { clear(woken) }, func() { clear(wakeFor) },
 		func() { clear(focusIn) }, func() { clear(stableText) }, func() { clear(picks) },
 		func() { clear(themesSet) }, func() { clear(chains) }, func() { clear(scrollPends) }, func() { clear(windowFlags) }, func() { clear(menusOpen) }, func() { clear(focusHad) },
 	} {
 		m()
 	}
 	focusField = nil
+	wakeAt, wholeAsked = time.Time{}, false
+	liveFrom.at = time.Time{}
 	// The signals the windows share, which hold what reads them: an old
 	// test's views would last as long as they.
 	redraw = ui.NewSignal(0)

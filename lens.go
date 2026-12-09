@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuyunyoujiduo-jpg/mindmap/internal/layout"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
 )
 
@@ -658,9 +659,12 @@ func (a *app) lensCount(n *model.Node, box [4]float32, left bool, count int) {
 	if left {
 		x = o[0] + box[0]*z - bw*0.55
 	}
-	ui.Box().Key("lens-count:"+n.ID).Style(style.Position(style.Absolute), style.Left(x), style.Top(o[1]+box[1]*z-bh*0.5), style.Radius(bh/2), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
-		Background), style.BorderWidth(1), style.BorderColor(hairline(t))).Style(style.Width(bw), style.Height(bh)).
-		PassThrough(true).Label(fmt.Sprintf("%d 条来源", count)).Children(func() {
+	tab := ui.Box().Key("lens-count:"+n.ID).Style(style.Position(style.Absolute), style.Left(x), style.Top(o[1]+box[1]*z-bh*0.5), style.Radius(bh/2), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
+		Background), style.BorderWidth(1), style.BorderColor(hairline(t))).Style(style.Width(bw), style.Height(bh))
+	if a.layered { // with its topic, moved since it was made (boxShift)
+		tab.Style(style.Pose(a.boxShift(n.ID, layout.Rect{X: box[0], Y: box[1], W: box[2], H: box[3]})))
+	}
+	tab.PassThrough(true).Label(fmt.Sprintf("%d 条来源", count)).Children(func() {
 		ui.Text(text).Style(style.FontSize(10*z), style.FontWeight(700), style.TextColor(teal(t).MixOklab(t.Text, 0.35)), style.FontFeatures("tnum"), style.NoWrap(true))
 	})
 }

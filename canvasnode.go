@@ -33,8 +33,12 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 		x, y := cam.X+box.X*z, cam.Y+box.Y*z
 		el.Style(style.Pose(style.Transform{X: a.layerO[0] + (sc-1)*x, Y: a.layerO[1] + (sc-1)*y, Scale: sc, OriginX: style.Frac(0), OriginY: style.Frac(0)})) // 1.0: a pose has its own origin, the middle unless set
 	} else if a.layered {
-		id := n.ID
-		el.Style(style.Pose(func() style.Transform { return floatPose(id) }))
+		id, shift := n.ID, a.boxShift(n.ID, box)
+		el.Style(style.Pose(func() style.Transform {
+			t, s := floatPose(id), shift()
+			t.X, t.Y = t.X+s.X, t.Y+s.Y
+			return t
+		}))
 	} else {
 		id := n.ID
 		el.Style(style.Pose(func() style.Transform { return livePose(id) }))
@@ -469,6 +473,9 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 		}
 		btn := ui.Box().Key("fold:"+n.ID).Style(style.Position(style.Absolute), style.Left(foldX), style.Top(o[1]+(box.Y+box.H/2)*z-s/2), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
 			Background), style.BorderWidth(1), style.BorderColor(accent), style.Cursor(style.CursorPointer)).Style(style.Width(s), style.Height(s))
+		if a.layered {
+			btn.Style(style.Pose(a.boxShift(n.ID, box)))
+		}
 		text := "−"
 		if n.Collapsed {
 			text = strconv.Itoa(len(n.Children))

@@ -184,3 +184,62 @@ func (h *History) CanUndo() bool { return len(h.undo) > 0 }
 
 // CanRedo reports whether there is an undone change to redo.
 func (h *History) CanRedo() bool { return len(h.redo) > 0 }
+
+// Adopt makes f what from is, keeping f's canvases and topics that from
+// has too (by their IDs) as they are, things of their own, each given
+// from's contents: what an app holds of them by them (the views made of
+// a topic, MyGo's keyed rows) stays theirs. A step undone took the whole
+// map anew, every topic another, and the window was made anew with it.
+// from is f's after: it is not to be used on its own.
+func (f *File) Adopt(from *File) {
+	nodes := map[string]*Node{}
+	docs := map[string]*Document{}
+	for _, d := range f.Sheets {
+		docs[d.ID] = d
+		d.Walk(func(n, _ *Node, _ int) bool {
+			if _, ok := nodes[n.ID]; !ok {
+				nodes[n.ID] = n
+			}
+			return true
+		})
+	}
+	used := map[*Node]bool{}
+	var adopt func(n *Node) *Node
+	adopt = func(n *Node) *Node {
+		if n == nil {
+			return nil
+		}
+		kids := make([]*Node, len(n.Children))
+		for i, c := range n.Children {
+			kids[i] = adopt(c)
+		}
+		if n.Children == nil {
+			kids = nil
+		}
+		old := nodes[n.ID]
+		if old == nil || used[old] { // new, or its ID taken twice: from's own
+			n.Children = kids
+			return n
+		}
+		used[old] = true
+		*old = *n
+		old.Children = kids
+		return old
+	}
+	sheets := make([]*Document, len(from.Sheets))
+	usedDoc := map[*Document]bool{}
+	for i, d := range from.Sheets {
+		d.Root = adopt(d.Root)
+		for j, n := range d.Floating {
+			d.Floating[j] = adopt(n)
+		}
+		if old := docs[d.ID]; old != nil && !usedDoc[old] {
+			usedDoc[old] = true
+			*old = *d
+			d = old
+		}
+		sheets[i] = d
+	}
+	*f = *from
+	f.Sheets = sheets
+}

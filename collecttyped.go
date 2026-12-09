@@ -30,6 +30,7 @@ type typed struct {
 	at    time.Time       // when the last letter came
 	first time.Time       // and the first not kept (autosaveMost)
 	field string          // and the field it was typed in
+	n     int             // the letters come, which the cards follow (libColumnKey)
 }
 
 // clipTyped takes a clip as changed by a letter typed in a field of its
@@ -39,7 +40,7 @@ func (a *app) clipTyped(clip *library.Clip, field string) {
 		a.saveClip(clip)
 		return
 	}
-	t := &a.collect.typed
+	t := &a.clipTyping
 	if t.ids == nil {
 		t.ids = map[string]bool{}
 	}
@@ -47,6 +48,7 @@ func (a *app) clipTyped(clip *library.Clip, field string) {
 		t.first = a.now()
 	}
 	t.ids[clip.ID], t.at, t.field = true, a.now(), field
+	t.n++
 }
 
 // typedLeft keeps what was typed in a field of a clip's details once the
@@ -54,17 +56,17 @@ func (a *app) clipTyped(clip *library.Clip, field string) {
 // focus as the bridge keeps it, a field made anew having it given back
 // only after the view is made.
 func (a *app) typedLeft(clip *library.Clip, field string, focused bool) {
-	if t := &a.collect.typed; t.ids[clip.ID] && t.field == field && !focused {
+	if t := &a.clipTyping; t.ids[clip.ID] && t.field == field && !focused {
 		a.later(a.keepTyped)
 	}
 }
 
 // waitsTyped tells whether a clip has letters typed and not kept yet.
-func (a *app) waitsTyped(id string) bool { return a.collect.typed.ids[id] }
+func (a *app) waitsTyped(id string) bool { return a.clipTyping.ids[id] }
 
 // keepTyped keeps now what was typed and is not kept yet.
 func (a *app) keepTyped() {
-	t := &a.collect.typed
+	t := &a.clipTyping
 	if len(t.ids) == 0 || a.lib == nil {
 		return
 	}
@@ -81,7 +83,7 @@ func (a *app) keepTyped() {
 // it was typed in is no more the one shown; it runs at every frame.
 func (a *app) typedDue(now time.Time) {
 	c := ui.Current()
-	t := &a.collect.typed
+	t := &a.clipTyping
 	if len(t.ids) == 0 {
 		return
 	}

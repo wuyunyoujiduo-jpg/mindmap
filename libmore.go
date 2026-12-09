@@ -198,7 +198,10 @@ func (a *app) searchQueryVector() {
 		return
 	}
 	a.qPending[q] = true
-	a.embedQueries([]string{q}, func() { delete(a.qPending, q) })
+	// Asked after the views are made (later), not as they are: what comes
+	// back, at once where the work is quick, is then a handler's change,
+	// and the column shows it (MINDMAP_WHOLE's check).
+	a.later(func() { a.embedQueries([]string{q}, func() { delete(a.qPending, q) }) })
 }
 
 // relatedSection lists the clips like the one shown.

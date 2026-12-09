@@ -31,9 +31,10 @@ import (
 type clipDoc struct {
 	id, src string // the clip, and its words as read or last written
 	doc     *richtext.Document
-	ver     uint64 // the document's version kept
-	save    func() // keeps what changed in the document, at once
-	saveNow func() // save's work, its reads followed
+	ver     uint64  // the document's version kept
+	save    func()  // keeps what changed in the document, at once
+	fitH    float32 // how tall its words measured last (fitTo)
+	saveNow func()  // save's work, its reads followed
 
 	caretPick // what a [[ or a # before the caret offers (richOffers)
 
@@ -265,6 +266,10 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 			OnLink:   func(url string) { a.later(func() { a.openLink(url) }) },
 			TagStyle: func(string) style.Attr { return style.TextColor(style.Palette.Accent) },
 			OnKey:    func(k ui.Key, m ui.Modifiers) bool { return a.caretKey(d, k, m) },
+			// Kept as it changes, not as the details are made after it:
+			// what follows the clip's words by its key (the tags in the
+			// left column, sideKey) sees them changed with the letter.
+			OnChange: func() { d.save() },
 			Theme:    &richtext.Theme{Link: style.Palette.Accent},
 			// A #tag typed shows as one at once, as one chosen does: the
 			// words were tagged by it already (memoText), and a tag that
@@ -292,14 +297,27 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 			ed.Style(style.Grow(1)).Style(style.Basis(0)).Style(style.MinHeight(160)).Style(style.Background(style.Palette.Text.Alpha(0))).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0)))
 		} else {
 			line := w.size * 1.5
+			fit := func(h float32) float32 { return min(max(h, line*float32(w.minLines)+16), line*float32(w.maxLines)+16) }
 			h, ok := contentH, contentOK
+			if !ok && d.fitH > 0 { // made anew: as it measured last
+				h, ok = d.fitH, true
+			}
 			if !ok { // its first frame: a line a paragraph, as it will about be
 				h = 16
 				for range ui.Untrack(d.doc.Text).Paragraphs() {
 					h += line
 				}
 			}
-			ed.Style(style.Height(min(max(h, line*float32(w.minLines)+16), line*float32(w.maxLines)+16)))
+			ed.Style(style.Height(fit(h)))
+			// Mended once laid out, as its words measure (the guess of
+			// its first frame stood till the details were made again).
+			fitTo(ed, fit(h), func() (float32, bool) {
+				ch, ok := d.doc.ContentHeight()
+				if ok {
+					d.fitH = ch
+				}
+				return fit(ch), ok
+			})
 		}
 		// The caret, for what shows by it: where the editor shown till now
 		// had it, as the new one is laid out only after this.
@@ -408,9 +426,7 @@ func (a *app) richOffersNow(doc *richtext.Document, p *caretPick, tags bool, sel
 		p.offer("", nil, 0, 0)
 		return
 	}
-	text := doc.Text()
-	start, _ := text.ParagraphRange(caret)
-	before := text.Slice(start, caret).PlainText()
+	before := beforeCaret(doc, caret)
 	if part, _, ok := linkBegun(before); ok {
 		p.offer("[["+part, a.linkCaretOffers(part, self), caret-utf8.RuneCountInString(part)-2, caret)
 	} else if part, ok := hashBegun(before); ok && tags {
@@ -418,6 +434,30 @@ func (a *app) richOffersNow(doc *richtext.Document, p *caretPick, tags bool, sel
 	} else {
 		p.offer("", nil, 0, 0)
 	}
+}
+
+// beforeCaret is the words of caret's paragraph before it.
+func beforeCaret(doc *richtext.Document, caret int) string {
+	text := doc.Text()
+	start, _ := text.ParagraphRange(caret)
+	return text.Slice(start, caret).PlainText()
+}
+
+// caretBegun is what the words before doc's caret are to offer for, as
+// richOffersNow finds it ("[[part", "#part" with tags), or "": what the
+// parts that show the offers follow (noteDocKey), not each letter.
+func caretBegun(doc *richtext.Document, p *caretPick, tags bool) string {
+	anchor, caret := doc.Selection()
+	if anchor != caret || !p.focused {
+		return ""
+	}
+	before := beforeCaret(doc, caret)
+	if part, _, ok := linkBegun(before); ok {
+		return "[[" + part
+	} else if part, ok := hashBegun(before); ok && tags {
+		return "#" + part
+	}
+	return ""
 }
 
 // linkCaretOffers are what [[part offers, but self.

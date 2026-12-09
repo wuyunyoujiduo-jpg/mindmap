@@ -23,19 +23,23 @@ import (
 type noteDoc struct {
 	id, src   string
 	doc       *richtext.Document
-	waiting   bool // some of its pictures were still being read when it was made
-	caretPick      // what a [[ before the caret offers (richOffers)
+	waiting   bool    // some of its pictures were still being read when it was made
+	size      float32 // its letters' size (noteHeight)
+	caretPick         // what a [[ before the caret offers (richOffers)
 }
 
-// noteDocKey is the version and caret of the note's editor of place, in
-// the keys of the parts that show it (its [[ offers follow the caret).
+// noteDocKey is what the parts that show the note's editor of place
+// follow of it as it is written in: its height, and what a [[ before the
+// caret offers (its list under it), not each letter, which the editor
+// shows itself. Made anew at each, the editor lost the keys to the canvas
+// for a frame at each letter, the bar and all over it made anew twice.
 func (a *app) noteDocKey(place string) [3]any {
 	d := a.noteDocs[place]
 	if d == nil {
 		return [3]any{}
 	}
-	from, to := d.doc.Selection()
-	return [3]any{d.doc.Version(), from, to}
+	text := d.doc.Text()
+	return [3]any{noteHeight(text, d.size), caretBegun(d.doc, &d.caretPick, false), d.pick}
 }
 
 // tableLine is a Markdown table's divider: the editor has no tables (it
@@ -85,6 +89,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 			}, func() { a.saveNoteDoc(d, n) })
 		})
 	}
+	d.size = size
 	followDoc(d.doc, true)
 	ed := richtext.Editor(d.doc, richtext.EditorOptions{
 		Label: "备注内容", Placeholder: placeholder, FontSize: size,

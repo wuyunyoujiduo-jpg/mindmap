@@ -83,7 +83,7 @@ func (a *app) checkLibrary() {
 	if mt.Equal(a.libMod) || a.libWorking != "" {
 		return
 	}
-	if len(a.collect.typed.ids) > 0 { // what was typed is kept first, not read over
+	if len(a.clipTyping.ids) > 0 { // what was typed is kept first, not read over
 		a.keepTyped()
 		mt = modTime(dir)
 	}

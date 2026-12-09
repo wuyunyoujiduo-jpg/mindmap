@@ -43,10 +43,16 @@ var hotFields = map[string]bool{
 	"boxes": true, "progress": true, "vp": true, "drawn": true,
 	"layered": true, "origin": true, "topicSites": true, "notice": true, "noticeAt": true, "noticeAct": true, "noticeUndo": true, "noticeToasted": true, "outlineSites": true, "lensShown": true, "lensQuiet": true,
 	"summaryTopics": true, "canvas": true, "canvasBar": true,
-	"layerS": true, "layerO": true, "drawnCam": true, "pending": true,
+	"layerS": true, "layerO": true, "boxNow": true, "drawnCam": true, "pending": true,
 	"frameN": true, "winW": true, "winH": true, "lastTheme": true,
 	"vidFrame": true, "diaIDsKey": true, "diaIDsOf": true, "measured": true,
 	"sideItems": true, "sideDrawn": true, "editW": true, "refs": true,
+	// What is typed in a clip: its details follow it by themselves, the
+	// wall by its count (libColumnKey), the left column by its look
+	// (typedLook); its editor's own (clipDocs), as the note's.
+	"clipTyping": true, "clipDocs": true,
+	// The tick's own times, of when it last looked: shown nowhere.
+	"checked": true, "trayAt": true, "unsaved": true,
 }
 
 // marked are the apps whose fields are printed, and their prints as of
@@ -141,7 +147,7 @@ func printValue(h *maphash.Hash, v reflect.Value, depth int) {
 		word(uint64(v.Pointer()))
 	case reflect.Pointer:
 		word(uint64(v.Pointer()))
-		if depth > 0 && !v.IsNil() && v.Elem().Kind() == reflect.Struct && !heavy[v.Elem().Type()] {
+		if depth > 0 && !v.IsNil() && !heavy[v.Elem().Type()] { // a window's flag (windowFlag) is a *bool
 			printValue(h, v.Elem(), depth-1)
 		}
 	case reflect.Interface:

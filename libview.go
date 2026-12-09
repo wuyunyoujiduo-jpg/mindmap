@@ -65,7 +65,17 @@ func (a *app) libraryView() {
 // (what links to a clip). The rest of what it shows is fields the net under the keys
 // follows (statemark).
 func (a *app) libColumnKey() any {
-	return [5]any{a.lib, a.lib.Version, len(a.lib.Clips), a.winW, a.edits} // a map's edits: the links to the clips
+	// A map's edits: the links to the clips. What is typed in a clip and
+	// not yet kept is its card's alone (cardKey).
+	return [5]any{a.lib, a.lib.Version, len(a.lib.Clips), a.winW, a.edits}
+}
+
+// cardKey is what makes a card of the wall anew by itself, the column
+// not: its clip's words as the card has them (cardOf, worked out anew as
+// they change), its tags and whether it has a secret, as a letter is
+// typed in its details. All else it shows makes the column anew.
+func (a *app) cardKey(clip *library.Clip) any {
+	return [3]any{cardOf(clip, a.libQuery), clip.Secret(), strings.Join(clip.Tags, "\x00")}
 }
 
 // libraryColumn is the library but the clip chosen: its heading, the line
@@ -286,7 +296,7 @@ func (a *app) clipWall(hits []library.Hit) {
 						if clip.Kind == kindMap {
 							ui.Box().Key(clip.ID).Style(style.Width(style.Fill)).Children(func() { a.mapRow(clip) })
 						} else {
-							a.clipRow(clip)
+							region("card:"+clip.ID, func() any { return a.cardKey(clip) }, func() { a.clipRow(clip) })
 						}
 					}
 				})
@@ -416,8 +426,6 @@ type collectState struct {
 	// What was worked out of a text the details show, by what it is of,
 	// kept while the text is the same (same).
 	sames map[string]sameAs
-	// What was typed in a clip's details and is not kept yet (typed.go).
-	typed typed
 	// The maps as they were when what is worked out of them was
 	// (mapsState), the thoughts' links (refs.go) and the material of the
 	// open map.
@@ -926,7 +934,7 @@ func clipCopyText(c *library.Clip) string {
 }
 
 func (a *app) saveClip(c *library.Clip) {
-	delete(a.collect.typed.ids, c.ID) // what was typed in it is kept with the rest
+	delete(a.clipTyping.ids, c.ID) // what was typed in it is kept with the rest
 	if err := a.lib.Save(c, a.now()); err != nil {
 		a.libFail("没有存下：" + err.Error())
 	}

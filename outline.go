@@ -169,9 +169,12 @@ func (a *app) outlineHead(empty bool) {
 			defer nudge() // its row follows the title (outlineItem)
 			a.mutate("title:"+root.ID, func() { root.Title = *title })
 		})
-		if a.outlineFocus == root.ID {
-			a.selected = root.ID
-		}
+		onFocus(in, func(on bool) {
+			if on && a.outlineFocus == root.ID && a.selected != root.ID {
+				a.selected = root.ID
+				nudge()
+			}
+		})
 		in.OnShortcut(0, ui.KeyDown, down)
 	})
 	ui.Box().Style(s.Height(8))
@@ -455,8 +458,16 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 			*title = strings.ReplaceAll(strings.ReplaceAll(*title, "\r", ""), "\n", " ") // a title is one line
 			a.mutate("title:"+n.ID, func() { n.Title = *title })
 		})
+		// The line written in is the topic chosen, as it gets the focus: so
+		// the right column shows it (said by a handler, not as the line is
+		// made: a part made before it would not see it).
+		onFocus(in, func(on bool) {
+			if on && a.outlineFocus == n.ID && !a.outlineBlock && (a.selected != n.ID || a.multi != nil) {
+				a.selected, a.multi = n.ID, nil
+				nudge()
+			}
+		})
 		if a.outlineFocus == n.ID && !a.outlineBlock {
-			a.selected, a.multi = n.ID, nil
 			a.titleTagOffer(in, "outline:"+n.ID, *title, func(part, tag string) { a.takeFieldTag(n, part, tag) })
 		}
 		a.fieldTitleTags(in, "outline:"+n.ID, n, *title, false)

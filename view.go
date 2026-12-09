@@ -1,9 +1,12 @@
 package main
 
 import (
+	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -126,7 +129,7 @@ func (a *app) view() {
 			}
 			page.Style(s.Grow(1)).Style(s.Basis(0)).Style(s.MinHeight(0)).Children(func() {
 				ui.Row().Key("columns").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
-					region("side", func() any { return [2]any{a.dirty, a.fileLook()} }, func() {
+					region("side", a.sideKey, func() {
 						if a.sideShown() {
 							a.sideColumn()
 						}
@@ -320,6 +323,31 @@ type panelKey struct {
 	file                                             uint64
 	lensRoot, noteIn                                 bool
 	note                                             [3]any
+}
+
+// sideKey is what the left column shows by: the maps' (fileLook), and
+// 收集's kinds and their counts (the library's version).
+func (a *app) sideKey() any {
+	var tasks [2]any
+	if a.libOpen && a.place() == placeToday { // its counts: the tasks gathered, and the minute (what is late, what is today)
+		a.taskItems()
+		tasks = [2]any{a.tasks.serial, a.now().Truncate(time.Minute)}
+	}
+	return [6]any{a.dirty, a.fileLook(), a.lib, a.lib.Version, a.typedLook(), tasks}
+}
+
+// typedLook is what the left column shows of the clips being typed in
+// and not yet kept (collecttyped.go): their tags, and whether each has a
+// secret (含密钥 at its first letter); not each letter, which made the
+// column anew at each.
+func (a *app) typedLook() string {
+	var b strings.Builder
+	for _, id := range slices.Sorted(maps.Keys(a.clipTyping.ids)) {
+		if cl := a.lib.Find(id); cl != nil && (cl.Secret() || len(cl.Tags) > 0) { // none: as the column has it
+			fmt.Fprintf(&b, "%s %v %q;", id, cl.Secret(), cl.Tags)
+		}
+	}
+	return b.String()
 }
 
 func (a *app) pageKey() any {

@@ -498,12 +498,12 @@ func (a *app) libSide() {
 // task 进行中). A ring grows from it and fades, three times, then the dot
 // is still; with the motion turned off it is still from the first.
 // liveBreath is a breath of liveDot's, and liveFrom when its breaths
-// began: at the touch they are counted from.
+// began: at the change of the app's state they are counted from.
 const liveBreath = 1800 * time.Millisecond
 
 var liveFrom struct {
-	epoch int
-	at    time.Time
+	epoch, gen int
+	at         time.Time
 }
 
 func liveDot(key string, col style.Color) {
@@ -511,11 +511,12 @@ func liveDot(key string, col style.Color) {
 	var loop *ui.Animated
 	// Three breaths, then still: a loop drew the whole window sixty times
 	// a second while 今天 lay open, idle (0.115.2, TestLiveDotRests). They
-	// are counted from the page drawn anew (a touch, epoch), not from the
+	// are counted from the app's state changed (what the user did, the
+	// fields no key names, printsGen; all made anew, epoch), not from the
 	// dot made: 今天 is made again at each nudge, the 2 s look's among
 	// them, and its dots breathed from the start each time, never still.
-	if liveFrom.epoch != epoch || liveFrom.at.IsZero() {
-		liveFrom.epoch, liveFrom.at = epoch, ui.Current().Now()
+	if liveFrom.epoch != epoch || liveFrom.gen != printsGen || liveFrom.at.IsZero() {
+		liveFrom.epoch, liveFrom.gen, liveFrom.at = epoch, printsGen, ui.Current().Now()
 	}
 	left := 3*liveBreath - ui.Current().Now().Sub(liveFrom.at)
 	if !motionOff && left > 0 {

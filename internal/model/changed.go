@@ -15,7 +15,10 @@ var printSeed = maphash.MakeSeed()
 
 // print is the topic's title, note, task, tags and links as one number.
 // Where it stands, how it looks and whether it is folded are not of it.
-func (n *Node) print() uint64 {
+func (n *Node) print() uint64 { return n.printOf(true) }
+
+// printOf is print, the note's words in it, or whether it has one.
+func (n *Node) printOf(noteWords bool) uint64 {
 	var h maphash.Hash
 	h.SetSeed(printSeed)
 	word := func(s string) {
@@ -35,7 +38,11 @@ func (n *Node) print() uint64 {
 		h.Write(b[:])
 	}
 	word(n.Title)
-	word(n.Note)
+	if noteWords {
+		word(n.Note)
+	} else if n.Note != "" {
+		word("\x00note")
+	}
 	for _, t := range n.Tags {
 		word(t)
 	}
@@ -112,10 +119,17 @@ func (f *File) ChangedAt(n *Node) time.Time {
 // folded and how many topics are under it. A view of it made anew only
 // as its look changes (the canvas's topics, MyGo 1.0's For) follows it
 // without each edit saying what it touched.
-func (n *Node) Look() uint64 {
+func (n *Node) Look() uint64 { return n.look(true) }
+
+// LookNoteAside is Look but for the note's words, of which only whether
+// there are any: a topic's look while its note is written in by it, in an
+// editor that shows its words itself.
+func (n *Node) LookNoteAside() uint64 { return n.look(false) }
+
+func (n *Node) look(noteWords bool) uint64 {
 	var h maphash.Hash
 	h.SetSeed(printSeed)
-	p := n.print()
+	p := n.printOf(noteWords)
 	var b [8]byte
 	for i := range b {
 		b[i] = byte(p >> (8 * i))
