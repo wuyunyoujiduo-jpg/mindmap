@@ -63,26 +63,23 @@ func faded(el ui.Element, by float32) ui.Element {
 // Escape, submit on Return, outside on a press outside it, each then
 // having the views made anew. A nil one is not listened for.
 func fieldEnds(in ui.Element, esc, submit, outside func()) {
-	run := func(fn func()) func() {
-		return func() {
-			fn()
-			touch()
-		}
-	}
+	// Each given straight to its handler: so the parts a region follows
+	// (tools/declwrites) are not what they do, run later.
 	if esc != nil {
-		in.OnShortcut(0, ui.KeyEscape, run(esc))
+		in.OnShortcut(0, ui.KeyEscape, func() { esc(); touch() })
 	}
 	if submit != nil {
 		in.OnKey(func(ev ui.KeyEvent) bool {
 			if ev.Mods == 0 && ev.Key == ui.KeyEnter {
-				run(submit)()
+				submit()
+				touch()
 				return true
 			}
 			return false
 		})
 	}
 	if outside != nil {
-		in.OnPressOutside(run(outside))
+		in.OnPressOutside(func() { outside(); touch() })
 	}
 }
 

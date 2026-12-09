@@ -110,7 +110,7 @@ func (a *app) tasksView() {
 				if !plain && !narrowLayout { // a phone's is the bar at the window's foot (phoneBar)
 					// onto the day chosen; a list's, onto its own. A part of its
 					// own: a letter typed in it makes the line anew, not the page.
-					region("today-add", focusKey, func() { a.tasksAdd(a.now()) })
+					region(inServices|inCfg|inLib|inTasks|inViews, "today-add", focusKey, func() { a.tasksAdd(a.now()) })
 				}
 			})
 			if calendar {

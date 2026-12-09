@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -167,7 +168,44 @@ func newTestApp(t testing.TB) (*app, *tester) {
 	}
 	tt := newAppTester(a, 1280, 800)
 	undeclaredFails(t)
+	ownedFails(t, tt)
 	return a, tt
+}
+
+// ownedFails fails t on a signal written while a view was made, which
+// MyGo's check logs in the real app: a write belongs in a handler
+// (a toast is posted), or its signal says it may be (OwnedWrite).
+// MyGo's own is left: PassThrough, as it is made under the pointer, finds
+// the hover anew there and then, and shows a tooltip (beta.9's
+// inputmore.go and tooltip.go), told at the line that called it.
+func ownedFails(t testing.TB, tt *tester) {
+	t.Cleanup(func() {
+		var ws []string
+		for _, w := range tt.OwnedWrites() {
+			if !passThroughAt(w) {
+				ws = append(ws, w)
+			}
+		}
+		if len(ws) > 0 {
+			slices.Sort(ws)
+			t.Errorf("a signal written as a view was made: %q", slices.Compact(ws))
+		}
+	})
+}
+
+// passThroughAt tells a place (file:line) whose line calls PassThrough.
+func passThroughAt(at string) bool {
+	i := strings.LastIndexByte(at, ':')
+	if i < 0 {
+		return false
+	}
+	n, err := strconv.Atoi(at[i+1:])
+	b, rerr := os.ReadFile(at[:i])
+	if err != nil || rerr != nil {
+		return false
+	}
+	lines := strings.Split(string(b), "\n")
+	return n >= 1 && n <= len(lines) && strings.Contains(lines[n-1], ".PassThrough(")
 }
 
 // undeclaredFails fails t on what the app wrote of its state and did not

@@ -94,7 +94,7 @@ func (a *app) outlineView() {
 	a.outlineDrag()
 	if narrowLayout {
 		// Its own part: the focus moves by a nudge, the outline kept.
-		region("outline-keys", func() any { return [2]any{a.outlineFocus, a.edits} }, a.outlineKeys)
+		region(inMap|inLib, "outline-keys", func() any { return [2]any{a.outlineFocus, a.edits} }, a.outlineKeys)
 	}
 }
 

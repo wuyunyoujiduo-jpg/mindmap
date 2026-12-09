@@ -4,8 +4,12 @@
 //
 //	go run ./tools/declwrites
 //
+// It writes in too the parts each region follows, what its view reads:
+// region(inLib|inCfg, …) (reads.go).
+//
 // With -check it changes nothing and fails where a function's line is not
-// what it writes (CI's test job). -v lists the writes it could not place.
+// what it writes, or a region's parts what it reads (CI's test job). -v
+// lists the writes it could not place.
 //
 // A write is an assignment, ++ or --, delete or clear, & taken, or a
 // method of another package's called with a pointer, on what is reached
@@ -26,6 +30,7 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"math/bits"
 	"os"
 	"path/filepath"
 	"slices"
@@ -37,6 +42,8 @@ import (
 var (
 	check   = flag.Bool("check", false, "change nothing: fail where a function's line is not what it writes")
 	verbose = flag.Bool("v", false, "list the writes that could not be placed")
+	whyAt   = flag.String("why-at", "", "with -why, how a region reaches the call at file:line")
+	why     = flag.Bool("why", false, "list, of each region, the calls of functions kept somewhere that make it follow every part")
 )
 
 func main() {
@@ -68,6 +75,9 @@ func main() {
 	unplaced := map[string]bool{}
 	noAt := map[token.Pos]string{}
 	methodValues := map[token.Pos]string{}
+	// What each region's view reads (reads.go), of every system's build.
+	follows := map[token.Pos]uint32{}
+	regionCalls := map[token.Pos]*ast.CallExpr{}
 	for _, goos := range []string{"linux", "darwin", "windows", "android"} {
 		ctx := build.Default
 		ctx.GOOS, ctx.CgoEnabled = goos, true
@@ -107,6 +117,31 @@ func main() {
 				w.body(fd.Body, writes, bodies)
 			}
 		}
+		newReader(fset, info, pkg, s, files).regionSites(files, follows, regionCalls)
+	}
+	if *why {
+		count := map[string]int{}
+		for _, us := range whys {
+			seen := map[string]bool{}
+			for _, u := range us {
+				p := fset.Position(u)
+				k := fmt.Sprintf("%s:%d", filepath.Base(p.Filename), p.Line)
+				if !seen[k] {
+					seen[k] = true
+					count[k]++
+				}
+			}
+		}
+		var ks []string
+		for k := range count {
+			ks = append(ks, k)
+		}
+		sort.Slice(ks, func(i, j int) bool {
+			return count[ks[i]] > count[ks[j]] || count[ks[i]] == count[ks[j]] && ks[i] < ks[j]
+		})
+		for _, k := range ks {
+			fmt.Printf("%3d regions: %s\n", count[k], k)
+		}
 	}
 	if *verbose {
 		var us []string
@@ -124,6 +159,15 @@ func main() {
 		name := fset.File(pos).Name()
 		byFile[name] = append(byFile[name], pos)
 	}
+	regionsIn := map[string][]token.Pos{}
+	for pos := range regionCalls {
+		name := fset.File(pos).Name()
+		regionsIn[name] = append(regionsIn[name], pos)
+		if _, ok := byFile[name]; !ok {
+			byFile[name] = nil
+		}
+	}
+	all := uint32(1)<<len(st.parts) - 1
 	var wrong []string
 	changed := 0
 	for name, poss := range byFile {
@@ -154,6 +198,29 @@ func main() {
 				at := fset.Position(body.Lbrace).Offset + 1
 				edits = append(edits, edit{at, at, "defer wrote(" + want + ");"})
 			}
+		}
+		for _, pos := range regionsIn[name] {
+			c := regionCalls[pos]
+			want := st.expr(follows[pos])
+			switch m := follows[pos]; {
+			case m == all:
+				want = "allParts"
+			case m == 0:
+				want = "0"
+			case bits.OnesCount32(m) > len(st.parts)/2: // what it does not follow, the shorter
+				if out := all &^ m; bits.OnesCount32(out) == 1 {
+					want = "allParts &^ " + st.expr(out)
+				} else {
+					want = "allParts &^ (" + st.expr(out) + ")"
+				}
+			}
+			from, to := fset.Position(c.Args[0].Pos()).Offset, fset.Position(c.Args[0].End()).Offset
+			have := string(src[from:to])
+			if strings.ReplaceAll(have, " ", "") == strings.ReplaceAll(want, " ", "") {
+				continue
+			}
+			wrong = append(wrong, fmt.Sprintf("%s:%d: the region follows %q, its view reads %q", name, fset.Position(pos).Line, have, want))
+			edits = append(edits, edit{from, to, want})
 		}
 		if len(edits) == 0 || *check {
 			continue

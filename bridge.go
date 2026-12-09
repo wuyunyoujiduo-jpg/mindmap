@@ -421,10 +421,12 @@ func madeAnew() func() bool {
 func listSites() string { return siteWin }
 
 // region makes view in a part of the window that is made anew only as
-// what key returns changes, MyGo 1.0's DynamicOn: key runs at each change
-// of the app's state, and is to be cheap. A nil key makes it anew at each
-// (the bridge's way, for a part not yet given one).
-func region(name string, key func() any, view func()) {
+// what key returns changes, or a part of the state it follows (0.120:
+// what view reads, as tools/declwrites works it out and writes it in),
+// MyGo 1.0's DynamicOn: key runs at each change of the app's state, and
+// is to be cheap. A nil key makes it anew at each (the bridge's way, for
+// a part not yet given one).
+func region(follows part, name string, key func() any, view func()) {
 	win := regionWin
 	ui.DynamicOn(func() any {
 		n := redraw.Get()
@@ -433,7 +435,7 @@ func region(name string, key func() any, view func()) {
 		}
 		var k any
 		asViews(func() { k = ui.Untrack(key) }) // what a key works out (caches) is the views'
-		return keyed{epoch, printsGen, woken[win+"/"+name], k, hoversOf(win + "/" + name), wordsOf(win + "/" + name)}
+		return keyed{epoch, gens(follows), woken[win+"/"+name], k, hoversOf(win + "/" + name), wordsOf(win + "/" + name)}
 	}, func(any) {
 		inRegion(win+"/"+name, view)
 		settleBuilt() // what the making itself wrote (caches) is no change of a handler's
@@ -458,7 +460,7 @@ func regionOn(name string, key func() any, view func()) {
 }
 
 // keyed is a region's key with the epoch (a whole remake, a test's), and
-// the fields no key names (printsGen).
+// the changes of the parts it follows (gens).
 type keyed struct {
 	epoch int
 	gen   int
@@ -712,7 +714,10 @@ func bound(v *string) *ui.Signal[string] {
 	defer wrote(inLib)
 	st := fields[v]
 	if st == nil {
-		st = &fieldState{sig: ui.NewSignal(*v)}
+		// A mirror of the app's words, set as the field is made when the
+		// app changed them (MyGo's editor's mirror): what writes it is
+		// the bridge's, not a handler's, so it says it may be written there.
+		st = &fieldState{sig: ui.NewSignal(*v).OwnedWrite()}
 		fields[v] = st
 	}
 	if st.sig.Peek() != *v { // set by the app since
@@ -1059,7 +1064,7 @@ var binds = map[any]any{}
 func bind[T comparable](v *T) *ui.Signal[T] {
 	sig, _ := binds[v].(*ui.Signal[T])
 	if sig == nil {
-		sig = ui.NewSignal(*v)
+		sig = ui.NewSignal(*v).OwnedWrite() // a mirror of *v, as bound's
 		binds[v] = sig
 	}
 	if sig.Peek() != *v {

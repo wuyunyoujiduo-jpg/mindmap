@@ -110,7 +110,7 @@ func (a *app) view() {
 	afterBuilds[regionWin] = a.afterBuild
 	t := a.lastTheme
 	if a.presenting && a.doc != nil {
-		region("present", a.mapViewKey, a.presentView)
+		region(inServices|inMap|inDia|inLib|inViews, "present", a.mapViewKey, a.presentView)
 		return
 	}
 	// Selected text shows in the accent color, strong enough on the
@@ -125,7 +125,7 @@ func (a *app) view() {
 		// white leaf everything else is on, cut into columns by thin lines:
 		// what of the place shows, the page, what is chosen.
 		ui.Column().Key("main").Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
-			region("bar", focusKey, func() { // of the hot fields, the focus: its editor's offers show while it has it
+			region(allParts&^(inSync|inPlugins|inMeasure), "bar", focusKey, func() { // of the hot fields, the focus: its editor's offers show while it has it
 				switch {
 				case a.second:
 					a.secondBar()
@@ -143,16 +143,16 @@ func (a *app) view() {
 			}
 			page.Style(s.Grow(1)).Style(s.Basis(0)).Style(s.MinHeight(0)).Children(func() {
 				ui.Row().Key("columns").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
-					region("side", a.sideKey, func() {
+					region(allParts&^(inDia|inAI|inPlugins|inWindows|inMeasure), "side", a.sideKey, func() {
 						if a.sideShown() {
 							a.sideColumn()
 						}
 					})
-					region("page", a.pageKey, a.pageView)
+					region(allParts&^(inTasks|inAI|inSync|inPlugins|inWindows|inMeasure), "page", a.pageKey, a.pageView)
 				})
 			})
 			if narrowLayout {
-				region("phone-foot", func() any { return nil }, func() { // what it shows is fields the net follows, and its field's words
+				region(allParts&^(inSync|inPlugins|inMeasure), "phone-foot", func() any { return nil }, func() { // what it shows is fields the net follows, and its field's words
 					if !a.presenting && a.libOpen && !a.phoneCovered() {
 						// At the foot on a phone: the bar to write in, and the places.
 						a.phoneBar()
@@ -168,7 +168,7 @@ func (a *app) view() {
 		// row of what the page shows, tapped, which puts it away (it was
 		// made anew by the row's hover till 0.119.3, the row's look now
 		// a style of its).
-		region("over", func() any { return [3]any{focusKey(), a.noticeAt, drawerChosenAgain} }, func() {
+		region(allParts&^inMeasure, "over", func() any { return [3]any{focusKey(), a.noticeAt, drawerChosenAgain} }, func() {
 			defer wrote(inPlace)
 			if narrowLayout {
 				a.phoneDrawer()
@@ -262,7 +262,7 @@ func (a *app) pageView() {
 	page := ui.Row().Key("page").Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(0), s.Align(s.Stretch))
 	page.Children(func() {
 		if a.libOpen {
-			region("place", a.placeKey, func() {
+			region(allParts&^(inAI|inPlugins|inMeasure), "place", a.placeKey, func() {
 				if a.projOpen {
 					a.projectsView()
 				} else if a.skillsOpen {
@@ -286,7 +286,7 @@ func (a *app) pageView() {
 				ui.Shortcut(ui.Cmd, ui.KeyZ, func() { a.undo(); touch() })
 				ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyZ, func() { a.redo(); touch() })
 			}
-			region("map-head", a.mapHeadKey, func() {
+			region(allParts&^(inTasks|inSkills|inSync|inPlugins|inWindows|inMeasure), "map-head", a.mapHeadKey, func() {
 				a.toolbar()
 				if a.doc == nil || a.mode != viewMap && a.mode != viewOutline && a.mode != viewDiagram {
 					ui.Divider() // the map and the outline are the page itself
@@ -296,23 +296,23 @@ func (a *app) pageView() {
 			})
 			switch {
 			case a.doc == nil:
-				region("empty", func() any { return nil }, a.empty)
+				region(0, "empty", func() any { return nil }, a.empty)
 			case a.mode == viewOutline:
 				// Its lines follow the map by their items (outlineItem).
-				region("outline", func() any { return a.doc }, func() {
+				region(inServices|inCfg|inMap|inLib|inPlace|inViews, "outline", func() any { return a.doc }, func() {
 					ui.Column().Style(s.Grow(1)).Children(func() {
 						a.outlineView()
-						region("sheet-tabs", func() any { return a.fileLook() }, a.sheetTabs)
+						region(inMap|inLib|inViews, "sheet-tabs", func() any { return a.fileLook() }, a.sheetTabs)
 					})
 				})
 			case a.mode == viewBoard:
-				region("board", a.mapViewKey, a.boardView)
+				region(inServices|inCfg|inMap|inLib|inPlace|inViews, "board", a.mapViewKey, a.boardView)
 			case a.mode == viewTimeline:
-				region("timeline", a.mapViewKey, a.timelineView)
+				region(inServices|inCfg|inMap|inPlace|inViews, "timeline", a.mapViewKey, a.timelineView)
 			case a.mode == viewOverview:
-				region("overview", a.mapViewKey, a.overviewView)
+				region(inServices|inCfg|inMap|inLib|inViews, "overview", a.mapViewKey, a.overviewView)
 			case a.mode == viewDiagram:
-				region("diagram", a.mapViewKey, a.diagramView)
+				region(inServices|inCfg|inMaps|inMap|inDia|inLib|inPlace|inViews, "diagram", a.mapViewKey, a.diagramView)
 			default:
 				a.canvasView()
 			}
@@ -320,7 +320,7 @@ func (a *app) pageView() {
 		if narrowLayout {
 			// From the foot, over the canvas, which a finger pulls away (phone.go).
 			if a.panelShown() {
-				region("panel", a.panelKey, func() {
+				region(allParts&^(inTasks|inSync|inPlugins|inMeasure), "panel", a.panelKey, func() {
 					defer wrote(inPlace)
 					mobile.Sheet(bind(&a.panelSheet), mobile.SheetOptions{Detents: []float32{0.6, 0.92}, Label: "主题面板"}, func() {
 						col := observed(ui.Column().Key("panel-sheet").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false))
@@ -330,7 +330,7 @@ func (a *app) pageView() {
 				})
 			}
 		} else if a.panelShown() {
-			region("panel", a.panelKey, func() {
+			region(allParts&^(inTasks|inSync|inPlugins|inMeasure), "panel", a.panelKey, func() {
 				a.panelResizer()
 				a.panel()
 			})

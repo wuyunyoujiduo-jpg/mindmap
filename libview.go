@@ -23,7 +23,9 @@ func (a *app) libraryView() {
 	sel := l.Find(a.libSel)
 	if wide := l.Find(a.collect.wide); wide != nil && wide == sel && !narrowLayout && wideKind(wide) {
 		// The clip written in a wide column, in the place of the wall.
-		root.Children(func() { region("clip-wide", func() any { return a.clipLookKey(wide) }, func() { a.clipWide(wide) }) })
+		root.Children(func() {
+			region(allParts&^(inDia|inAI|inSync|inPlugins|inWindows|inMeasure), "clip-wide", func() any { return a.clipLookKey(wide) }, func() { a.clipWide(wide) })
+		})
 		a.libraryDialogs()
 		return
 	}
@@ -37,7 +39,7 @@ func (a *app) libraryView() {
 				// Made anew as the clips change, not as one is written in
 				// (libColumnKey): the clip's own column is its own part.
 				pageColumn("lib-column", true).Style(style.MaxWidth(100000)).Children(func() {
-					region("lib-column", a.libColumnKey, a.libraryColumn)
+					region(inServices|inCfg|inMaps|inMap|inLib|inPlugins|inMemo|inViews, "lib-column", a.libColumnKey, a.libraryColumn)
 				})
 			})
 			if a.growShown() {
@@ -51,7 +53,7 @@ func (a *app) libraryView() {
 				// The clip chosen, in a column at the page's right.
 				sheet("clip-sheet", 420, func() { defer wrote(inLib); a.libSel = "" }, func() {
 					scrollView().Key("clip-detail:"+sel.ID).Style(style.Grow(1), style.Basis(0), style.Gap(12)).Style(style.Padding(14, 18, 20)).Children(func() {
-						region("clip-detail", func() any { return a.clipLookKey(sel) }, func() { a.clipDetail(sel) })
+						region(allParts&^(inDia|inAI|inSync|inPlugins|inWindows|inMeasure), "clip-detail", func() any { return a.clipLookKey(sel) }, func() { a.clipDetail(sel) })
 					})
 				})
 			}
@@ -321,7 +323,7 @@ func (a *app) wallColumn(k int, clips []*library.Clip, gap float32, sites string
 		if clip.Kind == kindMap {
 			ui.Box().Key(clip.ID).Style(style.Width(style.Fill)).Children(func() { a.mapRow(clip) })
 		} else {
-			region("card:"+clip.ID, func() any { return a.cardKey(clip) }, func() { a.clipRow(clip) })
+			region(inServices|inCfg|inMaps|inMap|inLib|inSkills|inMemo|inViews, "card:"+clip.ID, func() any { return a.cardKey(clip) }, func() { a.clipRow(clip) })
 		}
 	}).MadeWhileShown(func(*library.Clip) bool { return true }).EstimatedRowHeight(150).
 		// Room in each row for the ring of the card chosen (chosenCard), drawn

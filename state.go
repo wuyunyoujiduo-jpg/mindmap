@@ -26,8 +26,11 @@ import (
 // writes, and CI's test job checks them (go run ./tools/declwrites
 // -check). A nudge prints only the parts written since the last; the
 // parts made print only what they wrote of their own (caches). What a
-// test finds changed and not said fails it (noteUndeclared); the app
-// looks once a second for what was not said, and takes it in.
+// test finds changed and not said fails it (undeclaredFails); the app
+// looks once a second for what was not said, and takes it in. A region
+// of the window follows the parts its view reads, which the tool works
+// out too: region(inMap|inLib, …), made anew as one of them changes
+// (gens), not at every change of any.
 
 // part is a set of the parts of the app's state.
 type part uint32
@@ -272,13 +275,25 @@ func printParts(m part, names bool) (changed part, fields []string) {
 	return changed, fields
 }
 
-// printsGen counts the changes of the parts of the state that no key of
-// a part made names: every part made follows them, as the whole window
-// was made anew for them before 0.119. partGen counts each part's.
+// printsGen counts the changes of the state that no key of a part made
+// names, of any part (a dot's breaths, liveDot); partGen counts each
+// part's, which the regions follow (gens).
 var (
 	printsGen int
 	partGen   [partCount]int
 )
+
+// gens counts the changes of the parts m: a region's key, made anew as
+// one of them changes.
+func gens(m part) int {
+	n := 0
+	for b := range partGen {
+		if m&(1<<b) != 0 {
+			n += partGen[b]
+		}
+	}
+	return n
+}
 
 // changedParts takes in the parts that changed: the parts made follow.
 func changedParts(m part) {
@@ -345,7 +360,7 @@ func changedAside() {
 
 // undeclaredCheck is set by the tests: every part not said written is
 // printed again at each nudge and each making, and a change found is
-// noted (noteUndeclared) and taken in.
+// noted (undeclared, which the test fails on: undeclaredFails) and taken in.
 var undeclaredCheck bool
 
 // undeclared are the fields found changed and not said, by where.

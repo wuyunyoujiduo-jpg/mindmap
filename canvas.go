@@ -398,10 +398,10 @@ func (a *app) canvasView() {
 				// A phone's keys over the canvas, beside it and not in it:
 				// in it, under its finger's moves, 更多's menu showed a
 				// moment and went on the user's phone (0.108.11).
-				region("phone-canvas-foot", a.phoneFootKey, a.phoneCanvasFoot)
+				region(inServices|inMap|inPlace|inViews, "phone-canvas-foot", a.phoneFootKey, a.phoneCanvasFoot)
 			}
 		})
-		region("sheet-tabs", func() any { return a.fileLook() }, a.sheetTabs)
+		region(inMap|inLib|inViews, "sheet-tabs", func() any { return a.fileLook() }, a.sheetTabs)
 	})
 }
 
@@ -427,7 +427,7 @@ func (a *app) canvasArea() {
 		a.canvasWhole()
 		return
 	}
-	region("canvas", func() any {
+	region(allParts&^(inTasks|inAI|inSync|inPlugins|inWindows|inMeasure), "canvas", func() any {
 		return canvasKey{a.doc, a.focusNode(), narrowLayout && a.pinching}
 	}, func() {
 		if narrowLayout && a.pinching {

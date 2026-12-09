@@ -874,15 +874,19 @@ func (a *app) toasts() {
 		return
 	}
 	a.noticeToasted = a.noticeAt
-	if undo := a.noticeUndo; undo != nil {
-		c.ToastAction(a.notice, cmpOr(a.noticeAct, "撤销"), func() { undo() })
-		return
-	}
-	if failing(a.notice) { // a cross on red: every toast had the check of what went well (0.114.1)
-		c.AddToast(ui.Toast{Title: a.notice, Type: "error"})
-		return
-	}
-	c.Toast(a.notice)
+	// Shown as a handler's, posted: a toast writes the window's signals,
+	// which a view as it is made only reads (MyGo's check, 0.120).
+	msg, act, undo := a.notice, cmpOr(a.noticeAct, "撤销"), a.noticeUndo
+	c.Post(func() {
+		switch {
+		case undo != nil:
+			c.ToastAction(msg, act, func() { undo() })
+		case failing(msg): // a cross on red: every toast had the check of what went well (0.114.1)
+			c.AddToast(ui.Toast{Title: msg, Type: "error"})
+		default:
+			c.Toast(msg)
+		}
+	})
 }
 
 // failing tells a notice of what did not go, by the app's words for it.

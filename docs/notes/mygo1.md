@@ -530,3 +530,83 @@ The user asked, after the menus of 0.119.2, what else did not keep to
   by remaking all (the net saw `grabs` change), a frame of the whole
   window each. Building a card in a list's row came after that step, and
   the grab it asked for waited for the next input (`TestVideoSeenByTheAI`).
+
+## The state in parts, each write said (0.120)
+
+- The app's state is sixteen parts (`state.go`: `inServices` … `inViews`,
+  each field of the app's in one, the package's maps of the views in
+  `inViews`). A function that writes a part says so at its head, as a
+  store's Update does: `defer wrote(inLib | inMap)`. The lines are
+  `tools/declwrites`'s, from what each function writes (an assignment,
+  ++, delete, clear, & taken, another package's method with a pointer,
+  through an interface); run it after a change, and CI's test job runs
+  it with `-check`. A function literal says its own: a handler made in
+  a view says what it writes as it runs.
+- A write through a pointer to a word, a number, a flag or a time (a
+  field bound: `bound`, `bind`, `switchRow`, the date picker) says where,
+  by hand: `defer wroteAt(v)`, which finds the part by the address. The
+  tool fails where one is missing. A method that writes given as a value
+  (`a.plat.ShowCapture` as a menu's func) is put in a function literal:
+  given, it would write where it is called, which says nothing.
+- A write is a handler's (`dirtyParts`: the next nudge prints those
+  parts, and a change is a change of theirs, `partGen`) or the views'
+  as they are made (`builtParts`: caches, taken in as they are, no
+  change; `building`, or `aside` for what runs as the views do: a key,
+  the flush's `ui.Flush`, `pre` after the tick). The tick runs as a
+  handler (`aside = 0` round it): what it changes is shown.
+- A check runs only once nothing is being made (`notMaking`): a function
+  says what it wrote as it returns, so one still running, under a part
+  being made, has not said it yet.
+- What the prints do not go into (`heavy`): another app (`main`: its
+  frame count changed every frame, and the map window's app, printing
+  it, was remade without end till the tests ran out of memory), the
+  map's tree, the history (held by `hist`, a hot field, as well as
+  `hists`). What points into the state may be another part's too (memo
+  held the library): a write through a pointer adds the parts its type
+  is in.
+- A field's words are left out of their part's print while a field shows
+  them (`owned`: the region's key has them, `wordsOf`); as the field goes
+  they are printed again, which `wordsAnew` says as the part's
+  (`wroteAt`), and `bound` as it takes them: the 今天 page made anew as
+  收集 found the task's title "written and not said".
+- The tests fail on what was written and not said (`undeclaredFails`,
+  "made: tasks"); the tester takes in what a test itself writes before
+  each input (`tester.in`). `MINDMAP_WROTE=<field> go test -run <test> .`
+  finds it: at each `wrote` it prints which of the field's own fields
+  changed since the one before, and the two places. The app looks once a
+  second for what was not said (`safetyNet`), logs it ("状态改了而没有说")
+  and takes it in.
+- A region follows the parts its view reads, its first argument:
+  `region(inMap|inLib|inViews, "sheet-tabs", …)`, made anew as one of
+  them changes (`gens`), not at every change of any (`printsGen`, which
+  only the live dot counts by now). The tool writes it in too, from what
+  the view and all it calls read; what a handler reads is not (an
+  argument to an `On…` of MyGo's, `ObserveInput`, `Shortcut`, `Post`…;
+  one kept in a struct of the app's or a field, or appended; a branch
+  `if !building`, `later`'s), nor what a region in it reads. A function
+  called through a field or a variable is what the app sets it to, and a
+  parameter what its callers give; one the tool cannot tell (a range's,
+  a function given as a value and called with what is not seen) makes
+  the region follow every part. `go run ./tools/declwrites -check -why`
+  lists those calls; `-why-at file:line` how a region reaches one. Of
+  27 regions none follows all now; the tick after a save made 49
+  elements and not 423 (`TestActionBudgets`), and the AI's words as they
+  come, the sync's steps and a download no longer make the page anew.
+  `MINDMAP_WHOLE=1` holds the parts made against the whole made anew.
+- A helper that hands its function on through one of its own
+  (`fieldEnds`'s `run(esc)`) is read as running it: give it straight to
+  the handler (`OnShortcut(…, func() { esc(); touch() })`).
+- What a view writes of a signal as it is made, MyGo logs ("writes a
+  signal while a component's body, a memo or an effect runs"), and the
+  tests now fail on it (`ownedFails`, `tt.OwnedWrites`; the real app's
+  log showed four, which no test had looked at). A toast is posted
+  (`toasts`: `c.Post`), as a handler's; the signal of a field's words
+  (`bound`) and of a flag (`bind`) is a mirror of the app's value, set
+  as the view is made when the app changed it, and says so
+  (`OwnedWrite()`, as MyGo's editor's `mirror`). MyGo's own is left out
+  of the check: `PassThrough(true)` made under the pointer finds the hover
+  anew there and then and shows a tooltip (beta.9's `inputmore.go`,
+  `tooltip.go`), told at the line of ours that called it
+  (`passThroughAt`). Where a write is not known, a copy of MyGo with
+  `debug.Stack()` in `reportOwnedWrite` and `go mod edit -replace` shows
+  its stack (put `go.mod` back after).

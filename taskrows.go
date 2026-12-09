@@ -121,7 +121,7 @@ func (a *app) taskRowAs(it taskItem, overdue, once bool) {
 	if once {
 		name = "once:" + it.key()
 	}
-	region(name, func() any { return a.taskRowKey(it, overdue) }, func() { a.taskRowPart(it, overdue, once) })
+	region(inServices|inMap|inLib|inTasks|inMemo|inViews, name, func() any { return a.taskRowKey(it, overdue) }, func() { a.taskRowPart(it, overdue, once) })
 }
 
 // taskRowKey is what of the hot fields a task's row shows: its topic as
