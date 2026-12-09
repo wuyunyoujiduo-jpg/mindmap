@@ -473,6 +473,19 @@ The user asked, after the menus of 0.119.2, what else did not keep to
   stale focus, which kept what was typed as if the field were left, and
   remade the window (1409 elements a letter). `MINDMAP_WHOLE=1` found
   the misses; the budget holds a nudge on 项目, 看板 and 概览 at 1.
+- **What lived by being asked for at each redraw.** The video players
+  were closed when a frame had not asked for them (`sweepVideos`, by
+  `used`): right while every part was made anew at each nudge, wrong
+  once the clip's details had a key. The details' player was closed at
+  the first nudge that did not remake them, which macOS's and Windows'
+  players give as they open: `TestVideoClip` failed on CI only, Linux's
+  player here telling of nothing. A player is held now for as long as
+  the part that made it lasts (`held`, by `ui.OnCleanup` in `videoOf`),
+  and the test nudges the details three times. A thing kept for the
+  parts that show it is kept by their lifetime, not by their being made:
+  look for `used`/`frame` marks before a part is given a key (the
+  pictures' `frame` only spares from eviction, and a picture on screen
+  is held by its element).
 - **Hover by remaking.** `hovered()` remade the part it is in as the
   pointer came and went; the rows of the left column and the cards of
   项目 are not parts of their own, so each hover remade the whole column,

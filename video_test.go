@@ -67,6 +67,18 @@ func TestVideoClip(t *testing.T) {
 		t.Fatal("it plays before it is asked to")
 	}
 	snapshot(t, tt, "video-detail")
+	// Kept while the details show it, though they are not made anew: a
+	// nudge (a key, a hover, the player's own frames) remakes nothing of
+	// them. Till 0.119.3 it was closed at the first such frame, on macOS
+	// and Windows, whose players tell of their frames as they open.
+	shown := a.vids["play:"+clip.ID]
+	for range 3 {
+		nudge()
+		tt.Frame()
+	}
+	if a.vids["play:"+clip.ID] != shown {
+		t.Fatal("the details' player closed while they show it")
+	}
 	if a.vids["play:"+clip.ID].broken() == nil {
 		if err := tt.Click("放大"); err != nil {
 			t.Fatal(err)

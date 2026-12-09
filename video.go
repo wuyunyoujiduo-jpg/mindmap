@@ -51,7 +51,8 @@ func clipKindLabel(c *library.Clip) string {
 type vidPlayer struct {
 	p      *ui.VideoPlayer
 	err    error
-	used   int  // the frame it was last shown in
+	used   int  // the frame it was last asked for in
+	held   int  // the parts made that show it, till each goes (ui.OnCleanup)
 	posed  bool // its first picture shows, held: what a card shows at rest
 	played bool // played by the user: no more held at its first picture
 	seen   vidState
@@ -127,14 +128,21 @@ func (a *app) videoOf(key, path string) *vidPlayer {
 		a.vids[key] = v
 	}
 	v.used = a.vidFrame
+	v.held++
+	ui.OnCleanup(func() { v.held-- })
 	return v
 }
 
-// sweepVideos closes the players not shown in the frame before: called as
-// a frame begins.
+// sweepVideos closes the players that no part shows now: called as a
+// frame begins. A part is not made anew at each frame, as the bridge's
+// were till 0.119.3: its player is held for as long as the part lasts
+// (videoOf's ui.OnCleanup), not for as long as it is asked for in each
+// frame, which closed the details' player at the first frame that did
+// not make them anew (a key of the clip's page, 0.119.3; TestVideoClip
+// on macOS, whose player tells of its frames as it opens).
 func (a *app) sweepVideos() {
 	for k, v := range a.vids {
-		if v.used < a.vidFrame {
+		if v.held <= 0 && v.used < a.vidFrame {
 			if v.p != nil {
 				v.p.Close()
 			}
