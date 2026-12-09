@@ -111,6 +111,27 @@ func (a *app) doneRow(it taskItem) { a.taskRowAs(it, false, !it.done()) }
 // to tick it off, to the left to put it on tomorrow or delete it, each
 // said with its 撤销.
 func (a *app) taskRowAs(it taskItem, overdue, once bool) {
+	if !once {
+		a.tasks.rowsNow = append(a.tasks.rowsNow, it.key())
+	}
+	// A part of its own: the pointer over it, its menu, a change of its
+	// own make it anew, not the page (its key, taskRowKey).
+	name := "row:" + it.key()
+	if once {
+		name = "once:" + it.key()
+	}
+	region(name, func() any { return a.taskRowKey(it, overdue) }, func() { a.taskRowPart(it, overdue, once) })
+}
+
+// taskRowKey is what of the hot fields a task's row shows: its topic as
+// it looks, whether it is the one shown or among those chosen, the day
+// (what is late, today). The rest makes the page anew (todayKey) or is
+// fields the net follows.
+func (a *app) taskRowKey(it taskItem, overdue bool) any {
+	return [6]any{it.node, it.node.Look(), it.where, overdue, today(a.now()), a.tasks.sel == it.key() || a.tasks.picked[it.key()]}
+}
+
+func (a *app) taskRowPart(it taskItem, overdue, once bool) {
 	if !narrowLayout || once {
 		a.taskRowBody(it, overdue, once)
 		return
@@ -225,9 +246,6 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 		a.unpick()
 		a.showTask(it)
 	})
-	if !once {
-		a.tasks.rowsNow = append(a.tasks.rowsNow, it.key())
-	}
 	if a.tasks.picked[it.key()] && !once {
 		row.Style(style.Background(chosen(t))).Style(style.Radius(radiusRow)).Style(style.BorderColor(style.Palette.Text.Alpha(0))).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: chosenLine(t), Inset: true}))
 	}

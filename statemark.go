@@ -51,8 +51,13 @@ var hotFields = map[string]bool{
 	// wall by its count (libColumnKey), the left column by its look
 	// (typedLook); its editor's own (clipDocs), as the note's.
 	"clipTyping": true, "clipDocs": true,
+	// The maps' list and the save's own (app.save): the parts that show
+	// the list follow filesSaved, the head savedAt; a list read anew is
+	// memo.scans, which the net follows. The rest is shown nowhere.
+	"tree": true, "files": true, "filesSaved": true, "savedAt": true,
+	"modTime": true, "base": true, "dirSeen": true,
 	// The tick's own times, of when it last looked: shown nowhere.
-	"checked": true, "trayAt": true, "unsaved": true,
+	"checked": true, "index": true, "tasksLooked": true, "tasksGathered": true, "trayAt": true, "unsaved": true,
 }
 
 // marked are the apps whose fields are printed, and their prints as of
@@ -214,14 +219,19 @@ func unmarkedChange() bool {
 		if markTrace == nil {
 			return true
 		}
-		t := reflect.TypeFor[app]()
-		var names []string
-		for k, i := range markFields {
-			if k < len(m) && now[k] != m[k] {
-				names = append(names, t.Field(i).Name)
-			}
-		}
-		markTrace(names)
+		markTrace(markNames(m, now))
 	}
 	return changed
+}
+
+// markNames are the fields whose prints differ in was and now.
+func markNames(was, now []uint64) []string {
+	t := reflect.TypeFor[app]()
+	var names []string
+	for k, i := range markFields {
+		if k < len(was) && k < len(now) && now[k] != was[k] {
+			names = append(names, t.Field(i).Name)
+		}
+	}
+	return names
 }

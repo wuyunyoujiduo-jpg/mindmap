@@ -94,6 +94,7 @@ func (a *app) taskDetail(it taskItem) {
 			a.taskCircle(it, 20)
 			in := inlineInput(&a.tasks.title, textTitle, true, "任务名", "任务名").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0))
 			fieldEnds(in, nil, a.saveTaskDrafts, nil)
+			a.leftSaves(in, a.saveTaskDrafts)
 			if !fieldFocused(&a.tasks.title) && (strings.TrimSpace(a.tasks.title) != strings.TrimSpace(a.tasks.titleWas) || it.node.Title != a.tasks.titleWas) {
 				a.later(a.saveTaskDrafts)
 			}
@@ -131,7 +132,8 @@ func (a *app) taskDetail(it taskItem) {
 					a.remindProp(it)
 				})
 				section(iconPencil, "备注", nil, func() {
-					areaFace(textAreaBase(&a.tasks.note).Lines(3, 14).Placeholder("写点细节、链接、想法…").Element).Style(style.FontSize(textBody), style.Width(style.Fill)).Label("任务备注")
+					note := areaFace(textAreaBase(&a.tasks.note).Lines(3, 14).Placeholder("写点细节、链接、想法…").Element).Style(style.FontSize(textBody), style.Width(style.Fill)).Label("任务备注")
+					a.leftSaves(note, a.saveTaskDrafts)
 					if !fieldFocused(&a.tasks.note) && (a.tasks.note != a.tasks.noteWas || it.node.Note != a.tasks.noteWas) {
 						a.later(a.saveTaskDrafts)
 					}
@@ -850,4 +852,15 @@ func toggleDay(days []int, d int) []int {
 		return slices.DeleteFunc(slices.Clone(days), func(x int) bool { return x == d })
 	}
 	return append(slices.Clone(days), d)
+}
+
+// leftSaves keeps what was written in el as the focus leaves it: told by
+// the focus, as the page is not made anew for it (0.119.1). The check as
+// it is made stays, for a field made anew without it.
+func (a *app) leftSaves(el ui.Element, save func()) {
+	onFocus(el, func(in bool) {
+		if !in {
+			a.later(save)
+		}
+	})
 }

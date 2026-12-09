@@ -195,10 +195,23 @@ func (a *app) view() {
 // column and the clip chosen are parts of their own), the others at each
 // change still (the bridge's way).
 func (a *app) placeKey() any {
-	if a.projOpen || a.skillsOpen || a.tasks.open {
+	if a.tasks.open && !a.projOpen && !a.skillsOpen {
+		return a.todayKey()
+	}
+	if a.projOpen || a.skillsOpen {
 		return redraw.Peek()
 	}
-	return [6]any{a.lib, a.lib.Version, len(a.lib.Clips), a.winW, a.winH, a.edits}
+	return [7]any{a.lib, a.lib.Version, len(a.lib.Clips), a.winW, a.winH, a.edits, a.filesSaved}
+}
+
+// todayKey makes 今天's page anew of what changes at a nudge: the tasks
+// gathered (their serial: a map's edits, a file read again), the minute
+// (what is late, the hours' line of now), the window's size; the line
+// to add a task is a part of its own, which follows the focus.
+// The rest it shows is fields the net follows (statemark).
+func (a *app) todayKey() any {
+	a.taskItems()
+	return [5]any{a.tasks.serial, a.now().Truncate(time.Minute), a.winW, a.winH, a.edits}
 }
 
 // pageView is the page beside the directory: a place's, or a map's.
@@ -224,6 +237,13 @@ func (a *app) pageView() {
 		// of a long name is to cut the name short, not to push its keys
 		// over the right column.
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			// The map's undo, wherever the focus is not taken by what has
+			// it (a field's own words, the canvas's keys): after Escape on
+			// the canvas nothing has it, and ⌘Z did nothing (0.119).
+			if a.doc != nil {
+				ui.Shortcut(ui.Cmd, ui.KeyZ, func() { a.undo(); touch() })
+				ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyZ, func() { a.redo(); touch() })
+			}
 			region("map-head", a.mapHeadKey, func() {
 				a.toolbar()
 				if a.doc == nil || a.mode != viewMap && a.mode != viewOutline && a.mode != viewDiagram {
@@ -297,9 +317,9 @@ func (a *app) fileLook() uint64 {
 // unsaved, the undo's keys, its canvases' names.
 func (a *app) mapHeadKey() any {
 	if a.hist == nil {
-		return [4]any{a.dirty, false, false, a.fileLook()}
+		return [5]any{a.dirty, false, false, a.fileLook(), a.savedAt}
 	}
-	return [4]any{a.dirty, a.hist.CanUndo(), a.hist.CanRedo(), a.fileLook()}
+	return [5]any{a.dirty, a.hist.CanUndo(), a.hist.CanRedo(), a.fileLook(), a.savedAt}
 }
 
 // panelKey is what of the hot fields the topic's column shows: the topic
@@ -333,7 +353,7 @@ func (a *app) sideKey() any {
 		a.taskItems()
 		tasks = [2]any{a.tasks.serial, a.now().Truncate(time.Minute)}
 	}
-	return [6]any{a.dirty, a.fileLook(), a.lib, a.lib.Version, a.typedLook(), tasks}
+	return [7]any{a.dirty, a.fileLook(), a.lib, a.lib.Version, a.typedLook(), tasks, a.filesSaved}
 }
 
 // typedLook is what the left column shows of the clips being typed in

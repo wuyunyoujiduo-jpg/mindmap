@@ -37,9 +37,9 @@ func (a *app) pickClick(it taskItem) bool {
 		if from == "" {
 			from = a.tasks.sel
 		}
-		i, j := slices.Index(a.tasks.rowsWas, from), slices.Index(a.tasks.rowsWas, k)
+		i, j := slices.Index(a.tasks.rowsNow, from), slices.Index(a.tasks.rowsNow, k)
 		if i >= 0 && j >= 0 {
-			for _, r := range a.tasks.rowsWas[min(i, j) : max(i, j)+1] {
+			for _, r := range a.tasks.rowsNow[min(i, j) : max(i, j)+1] {
 				a.tasks.picked[r] = true
 			}
 		} else {
@@ -75,10 +75,10 @@ func (a *app) pickedItems(all []taskItem) []taskItem {
 		}
 	}
 	order := func(it taskItem) int {
-		if i := slices.Index(a.tasks.rowsWas, it.key()); i >= 0 {
+		if i := slices.Index(a.tasks.rowsNow, it.key()); i >= 0 {
 			return i
 		}
-		return len(a.tasks.rowsWas)
+		return len(a.tasks.rowsNow)
 	}
 	slices.SortStableFunc(out, func(x, y taskItem) int { return order(x) - order(y) })
 	return out

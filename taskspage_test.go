@@ -140,6 +140,28 @@ func TestTasksPage(t *testing.T) {
 		t.Fatalf("month: %q", tt.Texts())
 	}
 	snapshot(t, tt, "tasks-month")
+	// 今天 is the way back from another month, before the arrows; on this
+	// one it is not there, beside 列表 as one more of the tabs.
+	if _, ok := tt.Find("回到今天"); ok {
+		t.Fatal("今天 on today's month")
+	}
+	if err := tt.Click("下一个"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	back, ok := tt.Find("回到今天")
+	prev, _ := tt.Find("上一个")
+	if !ok || back.X > prev.X {
+		t.Fatalf("今天 away from today: %v, the arrow %v", back, prev)
+	}
+	snapshot(t, tt, "tasks-month-away")
+	if err := tt.Click("回到今天"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := tt.Find("回到今天"); ok || today(a.tasks.day).Month() != testNow.Month() {
+		t.Fatalf("not back on today's month: %v", a.tasks.day)
+	}
 	a.tasks.view = tasksDay
 	tt.Frame()
 	snapshot(t, tt, "tasks-day")

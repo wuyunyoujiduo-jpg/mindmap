@@ -121,3 +121,13 @@ Code: `taskspage.go` (the page), `taskitems.go`, `taskrows.go`, `taskdetail.go`,
   order); a starred row of 快捷访问 does not, nor a phone's. The rows are
   44 high for it: `TestTodaySideProjects` holds that 全部项目 stays in an
   800-high window.
+- The calendar's 今天 (回到今天, `calendarNav`) shows only while the day,
+  week or month shown is away from today's, before the arrows, and the
+  arrows and the tabs keep their places: beside 列表 日 周 月 it read as
+  one of them, and on today's month it did nothing (the user's "今天和列表
+  有点奇怪", 0.119.1; `TestTasksPage`).
+- The list's rows are each a part, keyed by its topic's look, its place,
+  whether late, the day and whether chosen (`taskRowKey`); the line to add
+  a task one of its own, which follows the focus. A letter typed there
+  made 今天's page anew, now 5. The details save the title and the note
+  as they are left (`leftSaves`), not as the page is made.

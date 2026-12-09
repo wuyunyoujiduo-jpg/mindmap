@@ -728,7 +728,7 @@ func pick(key string, i int) {
 func picked(key string, at int) int {
 	if i, ok := picks[key]; ok {
 		delete(picks, key)
-		touch() // what the caller sets now shows in the next
+		partAnew()() // what the caller sets now shows as its part is made again
 		return i
 	}
 	return at

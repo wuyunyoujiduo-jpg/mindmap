@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"hash/maphash"
 	"slices"
 	"strings"
 	"time"
@@ -26,14 +27,16 @@ type tasksState struct {
 	// repeatOwn is the task whose repeat is being made up in its details.
 	repeatOwn string
 	items     []taskItem
-	// read is when the items were gathered, and gathered the same: what
-	// sets read to another time has them gathered again. of is what they
-	// were gathered of, looked when every map's file was last looked at,
-	// and serial counts the gatherings, for what is worked out of them.
-	read, gathered time.Time
-	of             tasksOf
-	looked         lookedAt
-	serial         int
+	// read is what has them gathered again when set to another time: the
+	// app's tasksGathered holds the read they were gathered at, and of
+	// what, with when every map's file was last looked at (tasksLooked),
+	// times of the tick's shown nowhere. serial counts the gatherings
+	// that found the items changed (print, of the items and their looks),
+	// for what is worked out of them: a save, which has the maps looked
+	// at anew, gathers the same items and leaves it.
+	read   time.Time
+	print  uint64
+	serial int
 	// remindOwn is the task whose time to remind at is being written,
 	// remindText what is written, remindBad that it was not understood.
 	remindOwn, remindText string
@@ -212,8 +215,8 @@ func (a *app) openTasks() {
 // (tasks.read set to another time); else they stand, frame after frame.
 // What is given is not to be changed in place.
 func (a *app) taskItems() []taskItem {
-	if at := a.looked(); at != a.tasks.looked || at.tick.IsZero() {
-		a.tasks.looked = at
+	if at := a.looked(); at != a.tasksLooked || at.tick.IsZero() {
+		a.tasksLooked = at
 		for _, fi := range a.files {
 			if fi.Path != a.path {
 				a.indexed(fi.Path)
@@ -221,11 +224,13 @@ func (a *app) taskItems() []taskItem {
 		}
 	}
 	of := tasksOf{a.memo.maps, a.memo.scans, a.edits, a.path}
-	if of == a.tasks.of && a.tasks.read.Equal(a.tasks.gathered) && !a.tasks.read.IsZero() {
+	if g := &a.tasksGathered; of == g.of && a.tasks.read.Equal(g.read) && !a.tasks.read.IsZero() {
 		return a.tasks.items
 	}
-	a.tasks.of, a.tasks.read, a.tasks.gathered = of, a.now(), a.now()
-	a.tasks.serial++
+	if a.tasks.read.IsZero() {
+		a.tasks.read = a.now()
+	}
+	a.tasksGathered = tasksGathered{of, a.tasks.read}
 	var items []taskItem
 	for _, fi := range a.files {
 		f := a.file
@@ -253,8 +258,36 @@ func (a *app) taskItems() []taskItem {
 		}
 		return int(y.node.Task.Priority) - int(x.node.Task.Priority)
 	})
-	a.tasks.items = items
-	return items
+	if p := itemsPrint(items); p != a.tasks.print || a.tasks.serial == 0 {
+		a.tasks.print = p
+		a.tasks.serial++
+		a.tasks.items = items
+	}
+	return a.tasks.items
+}
+
+// tasksGathered is what the tasks were last gathered of (taskItems).
+type tasksGathered struct {
+	of   tasksOf
+	read time.Time
+}
+
+// itemsPrint is one number of the items, in their order, with their
+// topics' looks: the same for items gathered again of what is unchanged.
+func itemsPrint(items []taskItem) uint64 {
+	var h maphash.Hash
+	h.SetSeed(markSeed)
+	for _, it := range items {
+		h.WriteString(it.path)
+		h.WriteByte(0)
+		h.WriteString(it.sheet)
+		h.WriteByte(0)
+		h.WriteString(it.where)
+		h.WriteByte(0)
+		maphash.WriteComparable(&h, it.node)
+		maphash.WriteComparable(&h, it.node.Look())
+	}
+	return h.Sum64()
 }
 
 // editTask changes a task in its map, saved as an edit of it, and tells

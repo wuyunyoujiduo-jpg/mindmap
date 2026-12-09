@@ -366,7 +366,8 @@ bridge's own removal.
   nudge: the net makes all anew only for a field no key follows. A child
   added by Tab made 511 anew, now 173; Enter kept 416, now 106; a drag,
   with its toast (the notice hot, in the over part's key), 419, now 255.
-  Undo still makes all: the map is a copy restored.
+  Undo still made all at 0.119.0: the map was a copy restored (0.119.1:
+  adopted, below).
 - The tick's look every 2 s (a file changed outside) and the autosave's
   wait were wakes, each a touch: the window made all anew every 2 s,
   idle. They nudge now (`lookIn`): what the look changes, the net makes
@@ -377,3 +378,50 @@ bridge's own removal.
   field's word that it had come was of the field made before. A field
   sent the focus is the field's at once (`sendFocus`), and what had it
   lets go. `TestActionBudgets` types in the bar after the canvas's keys.
+
+## No whole remake at a touch (0.119.1)
+
+The epoch and `wholeAsked` are left only for what asks a whole remake by
+name (`redrawNow`); a touch is a redraw like a nudge, and what changed is
+found by the keys.
+
+- `printsGen` is in every part's key: the net (`unmarkedChange`) bumps it
+  when a field that is not hot changed, and only then is all made anew.
+  A hot field is followed by the keys of the parts that show it, or is
+  shown nowhere. The tick's own changes are made after the net looked:
+  it compares the prints itself and bumps by `changedAside`, or the
+  parts made next show what was before.
+- What the tick and the save only keep account of is hot, or the window
+  is made whole at each: every 2 s the tasks' look at the maps' files
+  (`tasksLooked`, `index`, `tasksGathered`), and a save's `modTime`,
+  `base`, `dirSeen`, `savedAt`, `files`, `tree`. The head keys on
+  `savedAt`; the maps' list read anew is `memo.scans`, which the net
+  follows, and a save noted in it `filesSaved`, in the side's and 收集's
+  keys. The tasks' `serial` counts only gatherings whose items differ
+  (`itemsPrint`, with the topics' looks): a save gathered the same items
+  and made all anew. A tick at rest makes nothing, a save 54
+  (`TestActionBudgets`: "a tick at rest", "the save after a pause").
+  The net prints the tick's fields as it does a nudge's
+  (`MINDMAP_BUDGET=why`: "tick:"). In a test the clock is set once: a
+  new `a.now` func is a field changed.
+- A part that measures or waits remakes itself, not the window:
+  `wake` and `boxOf`/`keepBox` and `readOnce` record the part they were
+  read in (`partAnew`, the site up to `/row:`) and bump its count
+  (`woken`), in its key. A height measured after it is shown is
+  `fitTo(el, used, measure)`.
+- A save made as a view is made is not seen by the keys: what is typed is
+  kept at the event (`OnChange`, a field's `onFocus` as it is left,
+  `leftSaves`).
+- Undo adopts the copy into the map (`File.Adopt`): the topics keep their
+  pointers and only those that changed are made anew (130, was all). A
+  topic moved by a change of another is moved at paint (`boxShift`, the
+  box now from `state.Peek`), its row kept.
+- `MINDMAP_WHOLE=1 go test .` makes, after each frame of every test, the
+  window whole beside the window made by keys, and fails where they
+  differ: a part whose key misses what it shows. Run it after any key is
+  changed (some tests that count frames are left out, `wholeSkip`).
+- ⌘Z did nothing after Escape on the canvas, since 0.119.0: Escape with
+  nothing to let go lets the canvas's focus go, and its keys were the
+  only undo. The map's undo and redo are the window's shortcuts too
+  (`ui.Shortcut`), which a focused field or the canvas takes first
+  (`TestUndoWhereverTheFocus`).

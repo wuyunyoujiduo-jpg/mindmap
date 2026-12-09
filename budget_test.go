@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -61,6 +62,7 @@ func budgetMap(t *testing.T) (*app, *tester) {
 		t.Fatal(err)
 	}
 	a.refreshFiles()
+	a.foldersTouched() // as a running app has them: its saves are noted, not read anew
 	if err := a.open(path); err != nil {
 		t.Fatal(err)
 	}
@@ -83,6 +85,15 @@ func TestActionBudgets(t *testing.T) {
 			t.Fatalf("no %q: %q", title, tt.Texts())
 		}
 		return ui.Point{X: el.X + el.W/2, Y: el.Y + el.H/2}
+	}
+	// later lets the time go by, as the ticks see it.
+	at := a.now()
+	a.now = func() time.Time { return at }
+	later := func(d time.Duration) {
+		at = at.Add(d)
+		tt.Advance(d)
+		nudge()
+		tt.Frame()
 	}
 	actions := []action{
 		{"nothing changed (touch)", func() { touch(); tt.Frame() }, cost{}},
@@ -125,6 +136,19 @@ func TestActionBudgets(t *testing.T) {
 		}, cost{made: 300, shaped: 80}},
 		{"type its title", func() { tt.Type("子") }, cost{}},
 		{"Enter: kept", func() { tt.Key(0, ui.KeyEnter) }, cost{made: 200, shaped: 50}},
+		{"the save after a pause", func() {
+			if !a.dirty {
+				t.Fatal("nothing to save")
+			}
+			later(autosaveDelay + time.Millisecond)
+			if a.dirty {
+				t.Fatal("not saved")
+			}
+		}, cost{made: 160, shaped: 40}},
+		// The map's first save moves it to the head of the maps' list,
+		// and the tasks of a day with it: gathered again at the next look.
+		{"the tick after it", func() { later(2 * time.Second) }, cost{}},
+		{"a tick at rest", func() { later(2 * time.Second) }, cost{made: 1, shaped: 1}},
 		{"Enter: a sibling", func() { tt.Key(0, ui.KeyEnter) }, cost{}},
 		{"Escape again", func() { tt.Key(0, ui.KeyEscape) }, cost{}},
 		{"undo", func() { tt.Key(ui.Cmd, ui.KeyZ) }, cost{}},
@@ -223,5 +247,36 @@ func TestActionBudgets(t *testing.T) {
 	if u := tt.Untracked(); len(u) > 0 {
 		slices.Sort(u)
 		t.Errorf("read outside any binding: %q", slices.Compact(u))
+	}
+}
+
+// ⌘Z undoes one step of the map whether the canvas has the focus or
+// nothing has: after Escape on the canvas nothing had, and it did nothing
+// (0.119); with the canvas's own key and the window's, not two.
+func TestUndoWhereverTheFocus(t *testing.T) {
+	a, tt := budgetMap(t)
+	el, _ := tt.Find("主题 2-4 写几个字")
+	tt.ClickAt(ui.Point{X: el.X + el.W/2, Y: el.Y + el.H/2})
+	n, _ := a.selectedNode()
+	for _, title := range []string{"一", "二"} {
+		a.mutate(n.ID, func() { n.Title = title })
+		a.lastEdit = "" // each a step of its own
+		tt.Frame()
+	}
+	if f := fmt.Sprint(focusKey()); !strings.HasPrefix(f, "[canvas") {
+		t.Fatalf("the canvas has not the focus: %v", f)
+	}
+	tt.Key(ui.Cmd, ui.KeyZ)
+	if n, _ = a.selectedNode(); n == nil || n.Title != "一" {
+		t.Fatalf("one ⌘Z on the canvas: %v", n)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Key(ui.Cmd, ui.KeyZ)
+	if n, _ = a.doc.Find(n.ID); n == nil || n.Title != "主题 2-4 写几个字" {
+		t.Fatalf("⌘Z after Escape: %v", n)
+	}
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyZ)
+	if n, _ = a.doc.Find(n.ID); n == nil || n.Title != "一" {
+		t.Fatalf("⇧⌘Z: %v", n)
 	}
 }

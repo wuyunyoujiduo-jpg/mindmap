@@ -155,25 +155,30 @@ type app struct {
 	// what a change of the file made outside is merged against
 	// (mergeOutside). dirSeen is when each folder of the maps was written
 	// in, as save last saw (foldersTouched).
-	base      *model.File
-	dirSeen   map[string]time.Time
-	dirty     bool
-	changed   time.Time // of the last unsaved change
-	unsaved   time.Time // since when there is a change unsaved (tick)
-	checked   time.Time // when the file was last checked for outside changes
-	saveErr   string
-	savedAt   time.Time // when this run last saved the map
-	hist      *model.History
-	hists     map[string]*model.History // of the maps opened, while the app runs
-	histAt    map[string]time.Time      // each as its file was when it was left (restoreView)
-	histUsed  []string                  // the maps left with steps kept, the last left last (histMaps)
-	views     map[string]*fileView      // how each map was left
-	versions  versions.Store            // past versions of the maps
-	lastSnap  map[string]time.Time      // when each map was last kept as a version
-	conflict  bool                      // the file changed outside while the map had unsaved changes
-	broken    string                    // a map that would not open, whose versions brokenBar offers
-	brokenErr string
-	lastEdit  string // the key of the last coalesced edit (see mutate)
+	base    *model.File
+	dirSeen map[string]time.Time
+	dirty   bool
+	changed time.Time // of the last unsaved change
+	unsaved time.Time // since when there is a change unsaved (tick)
+	checked time.Time // when the file was last checked for outside changes
+	// tasksLooked is when taskItems last looked at every map's file.
+	tasksLooked lookedAt
+	// filesSaved counts the saves noted in the maps' list (noteSaved).
+	filesSaved    int
+	tasksGathered tasksGathered
+	saveErr       string
+	savedAt       time.Time // when this run last saved the map
+	hist          *model.History
+	hists         map[string]*model.History // of the maps opened, while the app runs
+	histAt        map[string]time.Time      // each as its file was when it was left (restoreView)
+	histUsed      []string                  // the maps left with steps kept, the last left last (histMaps)
+	views         map[string]*fileView      // how each map was left
+	versions      versions.Store            // past versions of the maps
+	lastSnap      map[string]time.Time      // when each map was last kept as a version
+	conflict      bool                      // the file changed outside while the map had unsaved changes
+	broken        string                    // a map that would not open, whose versions brokenBar offers
+	brokenErr     string
+	lastEdit      string // the key of the last coalesced edit (see mutate)
 
 	// Selection and in-place editing.
 	selected  string
@@ -1014,6 +1019,7 @@ func (a *app) foldersTouched() bool {
 // noteSaved has the maps' list say the open map was written just now,
 // first of its folder, without the folders being read again.
 func (a *app) noteSaved() {
+	a.filesSaved++
 	var touch func(f *model.Folder) bool
 	touch = func(f *model.Folder) bool {
 		for i := range f.Files {
@@ -1126,7 +1132,10 @@ func (a *app) tick() {
 	if _, ok := marked[a]; ok {
 		before := a.marks(nil)
 		defer func() {
-			if !slices.Equal(before, a.marks(nil)) {
+			if now := a.marks(nil); !slices.Equal(before, now) {
+				if markTrace != nil {
+					markTrace(append([]string{"tick:"}, markNames(before, now)...))
+				}
 				changedAside()
 			}
 		}()

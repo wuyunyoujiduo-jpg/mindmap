@@ -68,7 +68,6 @@ func (a *app) tasksView() {
 	if a.tasks.onMap != "" {
 		items = slices.DeleteFunc(slices.Clone(all), func(it taskItem) bool { return it.path != a.tasks.onMap })
 	}
-	now := a.now()
 	// The page's column, as every page's: its heading, the line to add a
 	// task, then the lists with the week beside them. The week and the
 	// month take the page's width under the heading. The details of the
@@ -108,7 +107,9 @@ func (a *app) tasksView() {
 			top.Children(func() {
 				a.tasksHead(all)
 				if !plain && !narrowLayout { // a phone's is the bar at the window's foot (phoneBar)
-					a.tasksAdd(now) // onto the day chosen; a list's, onto its own
+					// onto the day chosen; a list's, onto its own. A part of its
+					// own: a letter typed in it makes the line anew, not the page.
+					region("today-add", focusKey, func() { a.tasksAdd(a.now()) })
 				}
 			})
 			if calendar {
@@ -485,16 +486,33 @@ func (a *app) calendarNav() {
 	default:
 		label = fmt.Sprintf("%d年%d月", d.Year(), d.Month())
 	}
+	// 今天 only away from it, before the arrows: next to the tabs of how
+	// the tasks show, it read as one more of them (列表 日 周 月), and on
+	// the day, week or month of today it did nothing (the user's, 0.119.1).
+	// The arrows and the tabs keep their places: the head's name takes the
+	// room it leaves.
+	now := today(a.now())
+	away := false
+	switch a.tasks.view {
+	case tasksDay:
+		away = !today(d).Equal(now)
+	case tasksWeek:
+		away = !a.weekOf(d).Equal(a.weekOf(now))
+	default:
+		away = d.Year() != now.Year() || d.Month() != now.Month()
+	}
 	ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
+		if away {
+			ghostButton("今天", "回到今天").Label("回到今天").Style(style.Margin(0, 4, 0, 0)).OnClick(func() {
+				a.tasks.day = now
+			})
+		}
 		iconButton(iconBack, "上一个", "往前", 26, true).OnClick(func() {
 			step(-1)
 		})
 		ui.Text(label).Style(style.FontSize(textBody), style.FontWeight(700), style.MinWidth(120), style.TextAlign(style.Center))
 		iconButton(iconForward, "下一个", "往后", 26, true).OnClick(func() {
 			step(1)
-		})
-		ghostButton("今天", "回到今天").OnClick(func() {
-			a.tasks.day = today(a.now())
 		})
 	})
 	// ← and → go back and forth, while nothing is written in.
