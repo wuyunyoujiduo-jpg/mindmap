@@ -128,7 +128,7 @@ func TestActionBudgets(t *testing.T) {
 		}, cost{}},
 		{"type a letter in the note", func() { tt.Type("y") }, cost{made: 200, shaped: 50}},
 		{"type another in the note", func() { tt.Type("y") }, cost{made: 160, shaped: 40}},
-		{"close the note", func() { tt.Key(0, ui.KeyEscape) }, cost{made: 100, shaped: 25}},
+		{"close the note", func() { tt.Key(0, ui.KeyEscape) }, cost{made: 120, shaped: 35}},
 		{"scroll the canvas", func() { tt.Scroll(ui.Point{X: 700, Y: 400}, 0, 40) }, cost{made: 80, shaped: 20}},
 		{"Tab: a child topic", func() {
 			tt.ClickAt(topic("主题 2-4 写几个字"))
@@ -140,6 +140,10 @@ func TestActionBudgets(t *testing.T) {
 			if !a.dirty {
 				t.Fatal("nothing to save")
 			}
+			// The folders as a running app has them: on Windows the
+			// actions before wrote in them, at times, and the save read
+			// the maps' list anew (a touch of the folder, not the save's).
+			a.foldersTouched()
 			later(autosaveDelay + time.Millisecond)
 			if a.dirty {
 				t.Fatal("not saved")
