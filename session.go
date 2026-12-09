@@ -28,11 +28,15 @@ const (
 	histMaps  = 3
 )
 
-func newHistory() *model.History { return model.NewHistory(histSteps).Budget(histBytes, histKeep) }
+func newHistory() *model.History {
+
+	return model.NewHistory(histSteps).Budget(histBytes, histKeep)
+}
 
 // keepHistory keeps the open map's steps for when it is come back to, and
 // forgets those of the maps left longest ago.
 func (a *app) keepHistory() {
+	defer wrote(inMaps)
 	a.hists[a.path] = a.hist
 	if a.histAt == nil {
 		a.histAt = map[string]time.Time{}
@@ -89,6 +93,7 @@ func loadViews() map[string]*fileView {
 }
 
 func (a *app) saveViews() {
+	defer wrote(inMaps)
 	p := viewsPath()
 	if p == "" {
 		return
@@ -108,6 +113,7 @@ func (a *app) saveViews() {
 
 // rememberView keeps how the open map is left, and its history.
 func (a *app) rememberView() {
+	defer wrote(inMaps | inMap | inLib)
 	if a.file == nil || a.path == "" || a.doc == nil {
 		return
 	}
@@ -130,6 +136,7 @@ func (a *app) rememberView() {
 // restoreView shows the map just opened as it was left: its canvas, view,
 // cameras and history. A map never opened starts on its first canvas.
 func (a *app) restoreView(f *model.File) {
+	defer wrote(inMaps | inMap | inLib | inPlace)
 	a.cams = map[string]*camera{}
 	// Its steps are of the file as it was left. Changed since by an agent
 	// or the sync, they are of another content: undone, the map was put
@@ -173,6 +180,7 @@ func (a *app) restoreView(f *model.File) {
 
 // renameViews follows a map, or a folder of maps, to its new path.
 func (a *app) renameViews(follow func(string) string) {
+	defer wrote(inMaps)
 	views, hists := map[string]*fileView{}, map[string]*model.History{}
 	for p, v := range a.views {
 		views[follow(p)] = v

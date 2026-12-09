@@ -30,6 +30,7 @@ const placeSystem = "你帮用户把收件箱里的任务归到合适的导图�
 
 // suggestPlaces asks the AI where the open tasks of the inbox belong.
 func (a *app) suggestPlaces() {
+	defer wrote(inTasks)
 	if a.tasks.placing {
 		return
 	}
@@ -58,6 +59,7 @@ func (a *app) suggestPlaces() {
 	}
 	a.tasks.placing, a.tasks.placeErr = true, ""
 	a.askPlaces("任务", titles, topics, func(got map[int]taskPlace, err error) {
+		defer wrote(inTasks)
 		a.tasks.placing = false
 		if err != nil {
 			a.tasks.placeErr = err.Error()
@@ -76,6 +78,7 @@ func (a *app) suggestPlaces() {
 // placeTopics are the topics the AI chooses from: of every map but the
 // inbox, its central topic and the two levels below it.
 func (a *app) placeTopics() []taskPlace {
+	defer wrote(inMap)
 	var topics []taskPlace
 	for _, fi := range a.files {
 		if fi.Path == a.inboxPath() {
@@ -159,6 +162,7 @@ func (a *app) askPlaces(what string, items []string, topics []taskPlace, done fu
 
 // takePlace moves a task where the AI suggested.
 func (a *app) takePlace(it taskItem) {
+	defer wrote(inTasks)
 	p, ok := a.tasks.places[it.node.ID]
 	if !ok {
 		return
@@ -170,6 +174,7 @@ func (a *app) takePlace(it taskItem) {
 // moveTaskUndoably moves a task under a topic of a map and says so, with
 // the way to take it back: under the topic it was under before.
 func (a *app) moveTaskUndoably(it taskItem, toPath, toID, label string) {
+	defer wrote(inTasks)
 	back, err := a.moveTaskBack(it, toPath, toID)
 	if err != nil {
 		a.tell("没有移过去：" + err.Error())
@@ -192,6 +197,7 @@ func (a *app) moveTaskUndoably(it taskItem, toPath, toID, label string) {
 // take it back, under the topic it was under before and where among the
 // others (nil if it was under none).
 func (a *app) moveTaskBack(it taskItem, toPath, toID string) (func(), error) {
+	defer wrote(inMap)
 	was, at := "", -1
 	src := a.file
 	if it.path != a.path {
@@ -250,6 +256,7 @@ func (a *app) takeAllPlaces() { a.takePlaces(true, true) }
 
 // takePlaces takes the places the AI offered, of tasks, of clips or both.
 func (a *app) takePlaces(tasks, clips bool) {
+	defer wrote(inLib | inTasks | inMemo)
 	n := 0
 	var backs []func()
 	for _, it := range a.taskItems() {
@@ -290,6 +297,7 @@ func (a *app) takePlaces(tasks, clips bool) {
 // another map, or of its own, each map saved as an edit of it. The node
 // keeps its ID, so that what links to it follows.
 func (a *app) moveNodeAcross(fromPath, id, toPath, toID string) error {
+	defer wrote(inMap)
 	src := a.file
 	if fromPath != a.path {
 		src = a.indexed(fromPath)
@@ -323,7 +331,7 @@ func (a *app) moveNodeAcross(fromPath, id, toPath, toID string) error {
 		target.Collapsed = false
 		return nil
 	}
-	defer func() { a.tasks.read = a.tasks.read.AddDate(-1, 0, 0) }()
+	defer func() { defer wrote(inTasks); a.tasks.read = a.tasks.read.AddDate(-1, 0, 0) }()
 	if fromPath == toPath {
 		return a.editMapAt(fromPath, "移动任务", func(f *model.File) error {
 			if err := take(f); err != nil {
@@ -381,6 +389,7 @@ func (a *app) placeBar(open int) {
 				a.later(func() { a.takePlaces(true, false) })
 			})
 			addButton("不用了", "不采纳这些建议").OnClick(func() {
+				defer wrote(inTasks)
 				a.tasks.places = nil
 			})
 		default:
@@ -442,6 +451,7 @@ func askJSON(ctx context.Context, cfg config, send aiSender, sendDS deepseekSend
 // suggestClipPlaces asks where the clips belong: those of them no topic
 // links to yet, the first 40.
 func (a *app) suggestClipPlaces(clips []*library.Clip) {
+	defer wrote(inLib | inMemo)
 	if a.clipPlacing {
 		return
 	}
@@ -481,6 +491,7 @@ func (a *app) suggestClipPlaces(clips []*library.Clip) {
 	}
 	a.clipPlacing, a.clipPlaceErr = true, ""
 	a.askPlaces("资料", items, topics, func(got map[int]taskPlace, err error) {
+		defer wrote(inLib)
 		a.clipPlacing = false
 		if err != nil {
 			a.clipPlaceErr = err.Error()
@@ -516,6 +527,7 @@ func (a *app) takeClipPlace(cl *library.Clip) bool {
 // for it, and gives the way to take it back: the topic made goes; the clip
 // was never moved.
 func (a *app) placeClip(cl *library.Clip) (func(), error) {
+	defer wrote(inLib | inMemo)
 	p := a.clipPlaces[cl.ID]
 	delete(a.clipPlaces, cl.ID)
 	n := model.NewNode(firstSentence(cl.Label()))
@@ -583,6 +595,7 @@ func (a *app) clipPlaceBar() {
 				})
 			})
 			addButton("不用了", "不采纳这些建议").OnClick(func() {
+				defer wrote(inLib)
 				a.clipPlaces = nil
 			})
 		default:
@@ -598,6 +611,7 @@ func (a *app) clipPlaceBar() {
 				})
 			}
 			addButton("知道了", "").OnClick(func() {
+				defer wrote(inLib)
 				a.clipPlaceErr = ""
 			})
 		}
@@ -613,11 +627,13 @@ func (a *app) clipPlaceLine(cl *library.Clip) {
 	}
 
 	ui.Row().Key("clip-place:"+cl.ID).Style(style.Gap(6), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+		defer wrote(inLib | inMemo)
 		ui.Text("→ "+p.label).Style(style.FontSize(textSmall), style.TextColor(style.Palette.Accent), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		ghostButton("放过去", "在「"+p.label+"」下加一个主题，链接到它").Label("放过去 " + cl.Label()).OnClick(func() {
 			a.later(func() { a.takeClipPlace(cl) })
 		})
 		iconButton(iconClose, "不放 "+cl.Label(), "不采纳这个建议", 22, true).OnClick(func() {
+			defer wrote(inLib)
 			delete(a.clipPlaces, cl.ID)
 		})
 	})

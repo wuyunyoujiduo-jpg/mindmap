@@ -47,6 +47,7 @@ const remindedOwn = "own:"
 // remindedOf brings what was reminded of today to hand: as kept, on the
 // day's first asking.
 func (a *app) remindedOf(day time.Time) {
+	defer wrote(inTasks)
 	if a.reminded == nil || !a.remindedDay.Equal(day) {
 		a.reminded, a.remindedDay = remindedLoad(day), day
 		a.tasks.dueSeen = nil
@@ -56,6 +57,7 @@ func (a *app) remindedOf(day time.Time) {
 // remindOwn marks a task as made or changed here today (remindedOwn), by
 // its key.
 func (a *app) remindOwn(key string) {
+	defer wrote(inTasks)
 	if a.cfg.NoReminders {
 		return
 	}
@@ -120,6 +122,7 @@ func remindedSave(day time.Time, said map[string]bool) {
 
 // reminderCheck shows the reminders not shown today, at most once a minute.
 func (a *app) reminderCheck() {
+	defer wrote(inServices | inTasks)
 	if a.now().Sub(a.remindedAt) < time.Minute {
 		return
 	}
@@ -238,6 +241,7 @@ func remindTime(due time.Time, r string) (time.Time, bool) {
 // what it was given last; off the window's thread, the system asking the
 // user the first time.
 func (a *app) handAlarms(list []alarms.Alarm) {
+	defer wrote(inTasks)
 	if a.handed == nil {
 		a.handed = alarmsLoad()
 	}
@@ -251,7 +255,8 @@ func (a *app) handAlarms(list []alarms.Alarm) {
 	}
 	a.alarmsBusy = true
 	sent := key.String()
-	a.async(func() (any, error) { return a.plat.SetAlarms(list), nil }, func(v any, _ error) {
+	a.async(func() (any, error) { defer wrote(inServices); return a.plat.SetAlarms(list), nil }, func(v any, _ error) {
+		defer wrote(inTasks)
 		a.alarmsBusy, a.alarmsKey = false, sent
 		if ok, _ := v.(bool); !ok {
 			a.handed = map[string]time.Time{} // the app reminds of all, as it runs
@@ -287,6 +292,7 @@ func (a *app) handedAhead() map[string]time.Time {
 // handedAt tells whether the system was given a task's reminder at r on
 // the day, and so showed it.
 func (a *app) handedAt(it taskItem, r string, day time.Time) bool {
+	defer wrote(inTasks)
 	if a.handed == nil {
 		a.handed = alarmsLoad()
 	}
@@ -330,6 +336,7 @@ const alarmPrefix = "mymind.alarm|"
 // openNotified opens what a notification clicked was of (Notify's id):
 // today's list, a task chosen in it, a clip in 收集, a file in its folder.
 func (a *app) openNotified(id string) {
+	defer wrote(inServices | inTasks)
 	id = strings.TrimPrefix(id, alarmPrefix) // one the system was handed (handAlarms)
 	kind, what, _ := strings.Cut(id, ":")
 	switch kind {

@@ -25,6 +25,7 @@ const skillScheme = "skill:"
 // skillNamed is the skill of a name: every session's first, else a
 // plugin's or a tool's own; nil with none, or with no scan yet.
 func (a *app) skillNamed(name string) *skills.Entry {
+	defer wrote(inLib | inSkills)
 	r := a.skills.report
 	if r == nil {
 		return nil
@@ -75,6 +76,7 @@ func (a *app) skillsToLink() bool {
 // showSkill shows a skill in 技能, its details open: where a link to it
 // goes. Before the first scan is in, it is chosen when the scan comes.
 func (a *app) showSkill(name string) {
+	defer wrote(inMap | inSkills)
 	if a.skills.report != nil && a.skillNamed(name) == nil {
 		a.saveErr = "链接的技能已不存在：" + name
 		return
@@ -99,6 +101,7 @@ func (a *app) skillBacklinks(name string) []backlink {
 
 // skillPlace asks which topic is to link to a skill.
 func (a *app) skillPlace(e *skills.Entry) {
+	defer wrote(inMap)
 	a.attachRef = skillScheme + e.Name
 	a.openPalette(paletteAttach)
 }

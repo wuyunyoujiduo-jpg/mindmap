@@ -18,6 +18,7 @@ import (
 // layoutFloating lays out the floating topics, each as a little map of its
 // own at its place, and adds them to the canvas's layout.
 func (a *app) layoutFloating(r layout.Result, measure layout.Measure, o layout.Options) layout.Result {
+	defer wrote(inLib | inMemo)
 	root, ok := r.Boxes[a.doc.Root.ID]
 	if !ok || len(a.doc.Floating) == 0 {
 		return r
@@ -97,6 +98,7 @@ func (a *app) canvasMenu(m *ui.Menu) {
 	m.Item("从收集放一条…").Disabled(a.lib == nil).OnClick(func() {
 		defer touch()
 		a.later(func() {
+			defer wrote(inMap)
 			if at, ok := a.canvasPoint(x, y); ok {
 				a.openPalette(paletteClip)
 				a.floatAt = &at
@@ -108,12 +110,14 @@ func (a *app) canvasMenu(m *ui.Menu) {
 // addFloatingClip puts a clip on the canvas as a floating topic that links
 // to it, at a place: what is collected stays in 收集.
 func (a *app) addFloatingClip(id string, at model.Point) {
+	defer wrote(inLib | inMemo)
 	cl := a.lib.Find(id)
 	if cl == nil {
 		return
 	}
 	var n *model.Node
 	a.mutate("", func() {
+		defer wrote(inLib | inMemo)
 		n = a.doc.AddFloating(firstSentence(cl.Label()), at)
 		n.Links = []string{clipScheme + cl.ID}
 	})
@@ -357,11 +361,13 @@ func (a *app) floatNode(n *model.Node) {
 // Relations: a node's menu starts one, and a click on another ends it.
 
 func (a *app) startRelation(n *model.Node) {
+	defer wrote(inMap)
 	a.relFrom, a.relTo = n.ID, nil
 	a.tell("点击另一个主题，连上关联线（Esc 取消）")
 }
 
 func (a *app) endRelation(to string) {
+	defer wrote(inMap)
 	from := a.relFrom
 	a.relFrom, a.relTo = "", nil
 	if from == "" || from == to {

@@ -56,16 +56,18 @@ func (a *app) shotKey() string {
 
 // screenshot takes one from inside the app, the window stepping aside so
 // that what is behind it can be framed.
-func (a *app) screenshot() { a.plat.Screenshot(true) }
+func (a *app) screenshot() { defer wrote(inServices); a.plat.Screenshot(true) }
 
 // showShotAlert says what kept a screenshot from being taken; settings
 // offers the system's settings of screen recording.
 func (a *app) showShotAlert(title, msg string, settings bool) {
+	defer wrote(inWindows)
 	a.shotAlert, a.shotAlertTitle, a.shotAlertMsg, a.shotAlertSettings = true, title, msg, settings
 }
 
 // shotAlertView is that message.
 func (a *app) shotAlertView() {
+	defer wrote(inWindows)
 	if !a.shotAlert {
 		return
 	}
@@ -74,12 +76,13 @@ func (a *app) shotAlertView() {
 		return
 	}
 	ui.AlertDialog(bind(&a.shotAlert), a.shotAlertTitle, a.shotAlertMsg, ui.AlertButton{Label: "以后再说"},
-		ui.AlertButton{Label: "打开系统设置", OnClick: a.plat.OpenShotSettings})
+		ui.AlertButton{Label: "打开系统设置", OnClick: func() { defer wrote(inServices); a.plat.OpenShotSettings() }})
 }
 
 // keepShot does what was chosen with a screenshot: into the library, where
 // it is shown when the shot was taken from the app, or onto the clipboard.
 func (a *app) keepShot(png []byte, act screenshot.Action, fromApp bool) {
+	defer wrote(inServices | inLib | inMemo)
 	switch act {
 	case screenshot.Library:
 		clip, err := a.addClipImage(png, "截图")
@@ -105,6 +108,7 @@ func (a *app) shotSettings() {
 	rowsField("截图", "屏幕定格后直接框选，可拖动、拉边调整；框选后加框线、箭头、画笔、文字，可选颜色。✓ 或双击复制到剪贴板，书签按钮存到收集。", func() {
 		setRow("截一张", "从这里开始，或者用上面的截图快捷键", func() {
 			button("试一下").OnClick(func() {
+				defer wrote(inWindows)
 				a.settingsOpen = false
 				a.later(a.screenshot)
 			})
@@ -120,7 +124,7 @@ func (a *app) shotSettings() {
 			}
 			button("让菜单展开时也能截图…").Tooltip("需要「输入监控」权限：只用来在菜单展开时认出截图快捷键").OnClick(func() {
 				screenshot.RequestKeys()
-				a.later(func() { a.plat.SetShotKey(a.shotKey()) })
+				a.later(func() { defer wrote(inServices); a.plat.SetShotKey(a.shotKey()) })
 			})
 		})
 	})

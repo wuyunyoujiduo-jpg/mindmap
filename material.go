@@ -28,6 +28,7 @@ func (a *app) materialRef(c *library.Clip) string {
 // materialLines are the material, a line each, for the AI: its title,
 // what it is, its tags, and its link at the end.
 func (a *app) materialLines(clips []*library.Clip) (string, []string) {
+	defer wrote(inLib | inMemo)
 	var b strings.Builder
 	var refs []string
 	for _, c := range clips {
@@ -70,6 +71,7 @@ func (a *app) listedMaterial() []*library.Clip {
 
 // aiMaterialToMap has the AI arrange material into a new map, linking it.
 func (a *app) aiMaterialToMap(name string, clips []*library.Clip) {
+	defer wrote(inAI)
 	if len(clips) == 0 {
 		a.libFail("没有资料可以整理。")
 		return
@@ -83,6 +85,7 @@ func (a *app) aiMaterialToMap(name string, clips []*library.Clip) {
 // aiMergeMaterial has the AI put material into the open map, where each
 // belongs.
 func (a *app) aiMergeMaterial(clips []*library.Clip) {
+	defer wrote(inPlace)
 	if a.doc == nil {
 		a.libFail("先打开要并入的导图。")
 		return
@@ -103,6 +106,7 @@ func (a *app) aiMergeMaterial(clips []*library.Clip) {
 func (a *app) keepMaterial(f *model.File, given []string) {
 	used := map[string]bool{}
 	f.Walk(func(n *model.Node) {
+		defer wrote(inLib | inMemo)
 		var keep []string
 		for _, l := range n.Links {
 			if id, ok := strings.CutPrefix(l, clipScheme); ok && a.lib.Find(id) == nil {
@@ -163,6 +167,7 @@ type aiAction struct {
 // collectActions are what the AI makes of what is collected: the rows of
 // its panel on 收集.
 func (a *app) collectActions() []aiAction {
+	defer wrote(inLib | inMemo)
 	var out []aiAction
 	if k := len(a.lib.Unorganized()); k > 0 && a.libWorking == "" {
 		out = append(out, aiAction{iconSparkle, fmt.Sprintf("整理 %d 条还没整理的资料", k), a.organizeAll})

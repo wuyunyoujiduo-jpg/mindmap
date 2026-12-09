@@ -86,6 +86,7 @@ func readTaskLine(line string, now time.Time, day *time.Time, at, till string) t
 
 // span is when in its day the task is: 9:00–10:30, 9:00, or nothing.
 func (tl taskLine) span() string {
+	defer wrote(inMap | inLib)
 	if tl.due == nil {
 		return ""
 	}
@@ -107,6 +108,7 @@ func (tl taskLine) day(now time.Time) string {
 
 // when says when the task is, whole: 明天 9:00，每周五; 没定日期.
 func (tl taskLine) when(now time.Time) string {
+	defer wrote(inLib)
 	s := tl.day(now)
 	if s == "" {
 		s = "没定日期"
@@ -166,6 +168,7 @@ func (a *app) addTasks(lines []string, day *time.Time) {
 // putTask makes the task a line says, in the inbox, and tells what it
 // read and whether it was made.
 func (a *app) putTask(line string, day *time.Time, at, till string) (taskLine, bool) {
+	defer wrote(inTasks)
 	tl := readTaskLine(line, a.now(), day, at, till)
 	if tl.title == "" {
 		return tl, false
@@ -275,6 +278,7 @@ var notClock = regexp.MustCompile(`^(?:前|后|内|钟|左右|多|建议|意见|
 
 // cutClock is readClock, with the time's words as the line had them.
 func cutClock(line string) (rest, from, until string, nextDay bool, words string) {
+	defer wrote(inLib)
 	for _, m := range remindWord.FindAllStringSubmatchIndex(line, -1) {
 		w := clockAt(line, m)
 		before := line[:m[0]]
@@ -517,6 +521,7 @@ var repeatCount = regexp.MustCompile(`^每(?:周|星期|礼拜|个?月|年)\s*(?
 // day it falls on, nil where that is the line's own day or today; rep is
 // nil where the line says none.
 func parseRepeat(line string, now time.Time) (rest string, rep *model.Repeat, first *time.Time) {
+	defer wrote(inLib)
 	s := strings.TrimSpace(line)
 	if repeatCount.MatchString(s) {
 		return line, nil, nil

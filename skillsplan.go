@@ -24,6 +24,7 @@ type skillsPlan struct {
 
 // skillsPlanned is the plan of the scan shown.
 func (a *app) skillsPlanned() skillsPlan {
+	defer wrote(inLib | inSkills)
 	r := a.skills.report
 	env := a.skills.env
 	var p skillsPlan
@@ -238,7 +239,7 @@ func (a *app) skillsSuggest() {
 				ui.Box().Style(s.Height(1), s.Margin(0, 0, 0, 18), s.Background(hairline(t)))
 			}
 			row("look", fmt.Sprintf("还有 %d 个要你看一眼", look), []string{"格式不对、和全局同名、内容和 MyMind 的不一样、像含密钥：这些得你来定。"},
-				"去看看", "", false, func() { a.skills.side, a.skills.tool, a.skills.sel = "needs", "", "" })
+				"去看看", "", false, func() { defer wrote(inSkills); a.skills.side, a.skills.tool, a.skills.sel = "needs", "", "" })
 		}
 	})
 }

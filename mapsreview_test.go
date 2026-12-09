@@ -10,8 +10,8 @@ import (
 
 // What a second reading of the maps' mending found.
 
-// inMap tells whether a map's file has a topic of an ID.
-func inMap(t *testing.T, path, id string) bool {
+// mapHasTopic tells whether a map's file has a topic of an ID.
+func mapHasTopic(t *testing.T, path, id string) bool {
 	t.Helper()
 	f, err := model.Load(path)
 	if err != nil {
@@ -54,7 +54,7 @@ func TestCutPastedIntoAnotherMapIsACopy(t *testing.T) {
 	if a.file.Node(id) == nil {
 		t.Fatal("the cut is not undone")
 	}
-	if inMap(t, other, id) {
+	if mapHasTopic(t, other, id) {
 		t.Fatal("the same ID is in both maps")
 	}
 
@@ -83,7 +83,7 @@ func TestMoveFollowsItsOwnStep(t *testing.T) {
 	a.selectNode(id)
 	a.moveToMap(b, "", bKid.ID)
 	a.undo()
-	if !here() || inMap(t, b, id) {
+	if !here() || mapHasTopic(t, b, id) {
 		t.Fatal("the move is not undone on both sides")
 	}
 	a.selectNode(id)
@@ -92,16 +92,16 @@ func TestMoveFollowsItsOwnStep(t *testing.T) {
 	a.mutate("", func() { other.Title = "后端服务" })
 	a.undo()
 	tt.Frame()
-	if inMap(t, b, id) {
+	if mapHasTopic(t, b, id) {
 		t.Fatal("an undo of another change put the branch deleted here into the other map")
 	}
 	a.undo() // the deletion
-	if !here() || inMap(t, b, id) {
-		t.Fatalf("the deletion undone: here %v, there %v", here(), inMap(t, b, id))
+	if !here() || mapHasTopic(t, b, id) {
+		t.Fatalf("the deletion undone: here %v, there %v", here(), mapHasTopic(t, b, id))
 	}
 	a.redo() // deleted again: not moved
-	if here() || inMap(t, b, id) {
-		t.Fatalf("the deletion made again: here %v, there %v", here(), inMap(t, b, id))
+	if here() || mapHasTopic(t, b, id) {
+		t.Fatalf("the deletion made again: here %v, there %v", here(), mapHasTopic(t, b, id))
 	}
 	a.undo()
 
@@ -114,8 +114,8 @@ func TestMoveFollowsItsOwnStep(t *testing.T) {
 	a.undo()
 	a.redo()
 	tt.Frame()
-	if here() || inMap(t, b, id) || !inMap(t, c, id) {
-		t.Fatalf("here %v, in the first map %v, in the second %v", here(), inMap(t, b, id), inMap(t, c, id))
+	if here() || mapHasTopic(t, b, id) || !mapHasTopic(t, c, id) {
+		t.Fatalf("here %v, in the first map %v, in the second %v", here(), mapHasTopic(t, b, id), mapHasTopic(t, c, id))
 	}
 }
 
@@ -137,22 +137,22 @@ func TestMoveFollowedAcrossARename(t *testing.T) {
 			renamed = f.Path
 		}
 	}
-	if renamed == "" || !inMap(t, renamed, id) {
+	if renamed == "" || !mapHasTopic(t, renamed, id) {
 		t.Fatal("the other map is not renamed with the branch in it")
 	}
 	a.undo()
-	if a.file.Node(id) == nil || inMap(t, renamed, id) {
+	if a.file.Node(id) == nil || mapHasTopic(t, renamed, id) {
 		t.Fatal("the other map renamed, an undo left the branch in both maps")
 	}
 	// The toast's 撤销 with the branch back already: nothing is done, and
 	// no step made whose undo would put it into the other map as well.
 	steps := a.hist.Steps()
 	back()
-	if a.hist.Steps() != steps || a.file.Node(id) == nil || inMap(t, renamed, id) {
+	if a.hist.Steps() != steps || a.file.Node(id) == nil || mapHasTopic(t, renamed, id) {
 		t.Fatal("撤销 of a move undone already did something")
 	}
 	a.redo()
-	if a.file.Node(id) != nil || !inMap(t, renamed, id) {
+	if a.file.Node(id) != nil || !mapHasTopic(t, renamed, id) {
 		t.Fatal("made again, the branch is not in the map renamed")
 	}
 	// This map renamed, and the toast's 撤销.
@@ -163,8 +163,8 @@ func TestMoveFollowedAcrossARename(t *testing.T) {
 	}
 	back()
 	a.flush()
-	if a.file.Node(id) == nil || inMap(t, renamed, id) {
-		t.Fatalf("this map renamed, 撤销: here %v, there %v", a.file.Node(id) != nil, inMap(t, renamed, id))
+	if a.file.Node(id) == nil || mapHasTopic(t, renamed, id) {
+		t.Fatalf("this map renamed, 撤销: here %v, there %v", a.file.Node(id) != nil, mapHasTopic(t, renamed, id))
 	}
 }
 
@@ -197,7 +197,7 @@ func TestMoveUndoneBringsWhatWasChangedThere(t *testing.T) {
 	if got == nil || got.Title != "前端（改过）" || a.file.Node(added.ID) == nil {
 		t.Fatal("the branch is back as it was moved, not as the other map had it")
 	}
-	if inMap(t, b, id) || inMap(t, b, added.ID) {
+	if mapHasTopic(t, b, id) || mapHasTopic(t, b, added.ID) {
 		t.Fatal("the branch stayed in the other map")
 	}
 	if !strings.Contains(a.notice, "改过") {
@@ -205,7 +205,7 @@ func TestMoveUndoneBringsWhatWasChangedThere(t *testing.T) {
 	}
 	// Made again, it goes as it is now.
 	a.redo()
-	if a.file.Node(id) != nil || !inMap(t, b, added.ID) {
+	if a.file.Node(id) != nil || !mapHasTopic(t, b, added.ID) {
 		t.Fatal("made again, the topic added there is lost")
 	}
 	a.undo()

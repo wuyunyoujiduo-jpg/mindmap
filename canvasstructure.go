@@ -37,6 +37,7 @@ func (a *app) structureRoom(room float32) {
 // structure, from pictures of each, and its colors; in less room it says
 // the structure alone, and in less yet only draws it.
 func (a *app) structurePicker(room float32) {
+	defer wrote(inMap)
 	c := ui.Current()
 	t := themeNow(c)
 	// A key as the others of the bar: the structure drawn small, its name,
@@ -46,6 +47,7 @@ func (a *app) structurePicker(room float32) {
 		btn.Style(style.Background(style.Palette.Text.Alpha(0.1)))
 	}
 	btn.OnClick(func() {
+		defer wrote(inMap)
 		a.structureOpen = !a.structureOpen
 	})
 	btn.Children(func() {
@@ -69,6 +71,7 @@ func (a *app) structurePicker(room float32) {
 					card.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 				}
 				card.OnClick(func() {
+					defer wrote(inMap)
 					defer touch()
 					a.structureOpen = false
 					a.setStructure(st)
@@ -109,11 +112,13 @@ func (a *app) structurePicker(room float32) {
 		})
 		ui.Row().Style(style.Gap(4)).Style(style.Padding(6, 4, 2)).Children(func() {
 			ghostButton("画布", "分支线、字体、背景等更多画布设置").OnClick(func() {
+				defer wrote(inMap)
 				defer touch()
 				a.structureOpen = false
 				a.panelOn(tabCanvas)
 			})
 			ghostButton("演说", "演说模式的幻灯片和讲稿").OnClick(func() {
+				defer wrote(inMap)
 				defer touch()
 				a.structureOpen = false
 				a.panelOn(tabPresent)

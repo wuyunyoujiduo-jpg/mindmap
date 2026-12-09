@@ -65,6 +65,7 @@ func proposeEditsTool() anthropic.BetaToolUnionParam {
 // answerProposal applies or discards the proposal of message i, and
 // prepares the tool result the next request starts with.
 func (a *app) answerProposal(i int, apply bool) {
+	defer wrote(inLib | inAI)
 	ai := &a.ai
 	m := &ai.msgs[i]
 	if m.state != proposalPending {
@@ -139,6 +140,8 @@ func (a *app) applyEdits(ops []aiEdit, base *model.Baseline) (int, error) {
 // editFile makes the edits on a file, stopping at the first that fails.
 // It returns the edits with the IDs of the nodes they made or changed.
 func editFile(f *model.File, in []aiEdit) ([]aiEdit, error) {
+	defer wrote(inLib)
+
 	ops := slices.Clone(in)
 	refs := map[string]string{} // ref -> the ID of the node added
 	resolve := func(id string) string {

@@ -249,6 +249,7 @@ func (a *app) todaySide() {
 		noMap := a.tasks.onMap == ""
 		for _, l := range taskLists {
 			sideRow("list:"+l.name, l.name, counts[l.view], noMap && a.tasks.view == l.view, sideIcon(l.icon)).OnClick(func() {
+				defer wrote(inTasks)
 				a.tasks.view, a.tasks.onMap = l.view, ""
 			})
 			// What is late, alone, under today's: there only when something is.
@@ -257,11 +258,13 @@ func (a *app) todaySide() {
 					sideCount(counts[tasksLate], noMap && a.tasks.view == tasksLate, true)
 				})
 				late.Label("已逾期 " + counts[tasksLate]).OnClick(func() {
+					defer wrote(inTasks)
 					a.tasks.view, a.tasks.onMap = tasksLate, ""
 				})
 			}
 		}
 		sideRow("list:review", "本周回顾", "", noMap && a.tasks.view == tasksReview, sideIcon("history")).Tooltip("这周做完的、拖着的、记下的").OnClick(func() {
+			defer wrote(inTasks)
 			a.tasks.view, a.tasks.onMap = tasksReview, ""
 		})
 		// What the AI agents reported, there once any has; its count is
@@ -277,6 +280,7 @@ func (a *app) todaySide() {
 		}
 		if n := len(a.waiting()); n > 0 || a.tasks.view == tasksWaiting {
 			sideRow("list:waiting", "等着归位", fmt.Sprint(n), noMap && a.tasks.view == tasksWaiting, sideIcon("import")).OnClick(func() {
+				defer wrote(inTasks)
 				a.tasks.view, a.tasks.onMap = tasksWaiting, "" // of no one project, as the lists
 			})
 		}
@@ -371,6 +375,7 @@ func (a *app) todaySide() {
 				row.OnClick(func() { a.later(func() { _ = a.open(path) }) })
 			} else {
 				row.OnClick(func() {
+					defer wrote(inTasks)
 					defer touch()
 					if a.tasks.onMap == path {
 						a.tasks.onMap = ""
@@ -433,6 +438,7 @@ func (a *app) todaySide() {
 			}
 			ui.Box().Style(style.Padding(2, 10)).Children(func() {
 				textLink(word, "全部项目").OnClick(func() {
+					defer wrote(inTasks)
 					a.tasks.allMaps = !a.tasks.allMaps
 				})
 			})
@@ -445,6 +451,7 @@ func (a *app) todaySide() {
 func (a *app) libSide() {
 	l := a.lib
 	a.sidePane("lib-side", func() {
+		defer wrote(inLib | inMemo)
 		for _, k := range []struct {
 			kind       int
 			name, icon string
@@ -459,31 +466,37 @@ func (a *app) libSide() {
 			on := a.libKind == k.kind && a.libReview == reviewOff
 			row := sideRow("kind:"+k.name, k.name, fmt.Sprint(n), on, sideIcon(k.icon))
 			row.OnClick(func() {
+				defer wrote(inLib)
 				a.libKind, a.libReview = k.kind, reviewOff
 			})
 		}
 		sideLine()
 		if hasStarred(l) {
 			sideRow("cat:★", "星标", "", a.libCat == "★", sideIcon("star")).OnClick(func() {
+				defer wrote(inLib)
 				a.libCat, a.libReview = toggled(a.libCat, "★"), reviewOff
 			})
 		}
 		if k := a.secretCount(); k > 0 || a.libCat == secretCat {
 			sideRow("cat:secret", "含密钥", fmt.Sprint(k), a.libCat == secretCat, sideIcon("key-round")).
 				Tooltip("里面有看起来像密钥或密码的内容：已遮住，在这里集中清理").Label(fmt.Sprintf("含密钥 %d", k)).OnClick(func() {
+				defer wrote(inLib)
 				a.libCat, a.libReview = toggled(a.libCat, secretCat), reviewOff
 			})
 		}
 		if k := len(l.Unorganized()); k > 0 {
 			sideRow("cat:-", "未整理", fmt.Sprint(k), a.libCat == "-", sideIcon("archive")).Label(fmt.Sprintf("未整理 %d", k)).OnClick(func() {
+				defer wrote(inLib)
 				a.libCat, a.libReview = toggled(a.libCat, "-"), reviewOff
 			})
 		}
 		// Looking back at the old notes, as flomo does.
 		sideRow("review:daily", "每日回顾", "", a.libReview == reviewDaily, sideIcon("history")).Tooltip("几条以前的随记，每天换").OnClick(func() {
+			defer wrote(inLib)
 			a.libReview, a.libSel = reviewDaily, ""
 		})
 		sideRow("review:walk", "随机漫步", "", a.libReview == reviewWalk, sideIcon("shuffle")).Tooltip("一次看一条以前的随记").OnClick(func() {
+			defer wrote(inLib)
 			a.libReview, a.libSel = reviewWalk, ""
 		})
 		if tags := a.clipTags(); len(tags) > 0 {
@@ -500,6 +513,7 @@ func (a *app) libSide() {
 				dropped(row, func(d clipDrag) { a.later(func() { a.tagClipUndoably(d.id, name) }) })
 				dropLook[clipDrag](row, nil, style.Background(style.Palette.Accent.Alpha(0.14)))
 				row.OnClick(func() {
+					defer wrote(inLib)
 					a.libTag, a.libReview = toggled(a.libTag, name), reviewOff
 				})
 			}
@@ -600,6 +614,7 @@ type clipDrag struct{ id string }
 // dropTaskOnMap moves a task dragged on a project of the left column to
 // that map, under its center, with the way back.
 func (a *app) dropTaskOnMap(d taskDrag, path string) {
+	defer wrote(inMap)
 	f := a.file
 	if path != a.path {
 		f = a.indexed(path)
@@ -615,6 +630,7 @@ func (a *app) dropTaskOnMap(d taskDrag, path string) {
 
 // tagClipUndoably gives a clip a tag and says so, with the way back.
 func (a *app) tagClipUndoably(id, tag string) {
+	defer wrote(inLib | inMemo)
 	cl := a.lib.Find(id)
 	if cl == nil {
 		return
@@ -626,6 +642,7 @@ func (a *app) tagClipUndoably(id, tag string) {
 	cl.Tags = append(slices.Clone(cl.Tags), tag)
 	a.saveClip(cl)
 	a.tellUndo("已加上 #"+tag, func() {
+		defer wrote(inLib | inMemo)
 		if cl := a.lib.Find(id); cl != nil {
 			cl.Tags = slices.DeleteFunc(slices.Clone(cl.Tags), func(s string) bool { return s == tag })
 			a.saveClip(cl)
@@ -643,6 +660,7 @@ const secretCat = "\x00secret"
 // library, every clip was tried by the rules again at each change of it,
 // and a secret typed was not counted till the clip was kept.
 func (a *app) secretCount() int {
+	defer wrote(inLib | inMemo)
 	n := 0
 	for _, cl := range a.lib.Clips {
 		if cl.Secret() {
@@ -656,6 +674,7 @@ func (a *app) secretCount() int {
 // counted once for a state of the library: they were counted at every
 // frame, a pass over all the clips for each kind.
 func (a *app) kindCounts() map[int]int {
+	defer wrote(inLib)
 	k := &a.collect.kinds
 	if k.lib != a.lib || k.version != a.lib.Version || k.n == nil {
 		*k = kindsCounted{lib: a.lib, version: a.lib.Version, n: map[int]int{}}
@@ -681,6 +700,7 @@ type kindsCounted struct {
 // (what waits, the inbox, the review, what is late) on all of its tasks
 // instead, as the left column and the menu over the list both do.
 func (a *app) chooseMap(path string) {
+	defer wrote(inTasks)
 	a.tasks.onMap = path
 	if a.tasks.view == tasksWaiting || a.tasks.view == tasksInbox || a.tasks.view == tasksReview || a.tasks.view == tasksLate {
 		a.tasks.view = tasksAll

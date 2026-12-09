@@ -138,6 +138,7 @@ func (a *app) outlineKeys() {
 // outlineList is where the list of a canvas's outline is scrolled to,
 // each canvas its own.
 func (a *app) outlineList(id string) *ui.ScrollState {
+	defer wrote(inMap)
 	if a.outlineLists == nil || len(a.outlineLists) > 64 && a.outlineLists[id] == nil { // of canvases long left
 		a.outlineLists = map[string]*ui.ScrollState{}
 	}
@@ -198,6 +199,7 @@ func (a *app) outlineHead(empty bool) {
 // it is let go (bridge.go's held), when this ends it: there, or, the line
 // it began on gone from view, wherever.
 func (a *app) outlineDrag() {
+	defer wrote(inMap)
 	if a.outlineDragFrom == "" || held() {
 		return
 	}
@@ -244,6 +246,7 @@ func (a *app) outlineWords(n *model.Node) *string {
 
 // outlineRects reads where the lines built are, in the window.
 func (a *app) outlineRects() {
+	defer wrote(inMap)
 	a.outlineRowAt = make(map[string]ui.Rect, len(outlineEls))
 	for id, el := range outlineEls {
 		if el.Valid() {
@@ -256,6 +259,7 @@ func (a *app) outlineRects() {
 // window: onto others it selects the lines whole; back on the line, its
 // text is selected again.
 func (a *app) outlineLineDrag(rows []outlineRow, from string, y float32) {
+	defer wrote(inMap)
 	a.outlineDragY = y
 	a.outlineRects()
 	over := a.outlineRowUnder(y)
@@ -286,6 +290,7 @@ var outlineNow = &outlineState{}
 
 // outlinePrep works out what the outline shows.
 func (a *app) outlinePrep() *outlineState {
+	defer wrote(inMap)
 	rows := outlineRows(a.doc)
 	if a.outlineBlock && (a.outlineIndex(rows, a.outlineAnchor) < 0 || a.outlineIndex(rows, a.outlineEnd) < 0) {
 		a.outlineBlock = false // lines deleted, or folded away
@@ -428,6 +433,7 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 		}
 		if n.Image != nil {
 			ui.Box().Style(s.Cursor(s.CursorPointer)).Tooltip("查看图片").Label("查看图片").Children(func() { glyph(iconImage, 15, s.Palette.TextMuted) }).OnClick(func() {
+				defer wrote(inMap)
 				a.lightbox = n.ID
 			})
 		}
@@ -454,6 +460,7 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 			in.Style(s.TextColor(s.Palette.TextMuted))
 		}
 		in.OnChange(func() {
+			defer wroteAt(title)
 			defer nudge()                                                                // its row follows the title (outlineItem)
 			*title = strings.ReplaceAll(strings.ReplaceAll(*title, "\r", ""), "\n", " ") // a title is one line
 			a.mutate("title:"+n.ID, func() { n.Title = *title })
@@ -483,6 +490,7 @@ func (a *app) outlineLine(rows []outlineRow, i int) {
 		// A drag from the line selects lines whole (outlineDrag): pressed
 		// as it begins, the field holding the pointer wherever it goes.
 		onPointer(in, func(ev ui.PointerEvent) {
+			defer wrote(inMap)
 			switch ev.Kind {
 			case ui.PointerPress:
 				if ev.Button == 0 {
@@ -621,6 +629,7 @@ func (a *app) outlineRowUnder(y float32) string {
 // outlineSelect selects the lines from one to another, whole: they are
 // the nodes selected, which copy, cut and delete together.
 func (a *app) outlineSelect(rows []outlineRow, from, to string) {
+	defer wrote(inMap)
 	i, j := a.outlineIndex(rows, from), a.outlineIndex(rows, to)
 	if i < 0 || j < 0 {
 		return
@@ -647,6 +656,7 @@ func (a *app) outlineBlockKeys(col ui.Element, rows []outlineRow) {
 	// ⌘C, ⌘X and ⌘A come as the Edit menu's commands, which take the keys
 	// first, as Delete may.
 	handleInput(col, func(ev ui.InputEvent) bool {
+		defer wrote(inMap)
 		if ev.Kind != ui.InputCommand || !a.outlineBlock {
 			return false
 		}
@@ -670,6 +680,7 @@ func (a *app) outlineBlockKeys(col ui.Element, rows []outlineRow) {
 	}, a.stepEnds) // the list's own observer, which this one takes the place of
 	end := a.outlineIndex(rows, a.outlineEnd)
 	edit := func(id string) {
+		defer wrote(inMap)
 		a.outlineBlock, a.multi, a.selected = false, nil, id
 		a.outlineFocus = id
 	}
@@ -691,12 +702,14 @@ func (a *app) outlineBlockKeys(col ui.Element, rows []outlineRow) {
 	})
 	on(ui.Cmd, ui.KeyC, func() { a.copyNodes(false) })
 	on(ui.Cmd, ui.KeyX, func() {
+		defer wrote(inMap)
 		a.copyNodes(true)
 		a.outlineBlock = false
 		a.outlineFocus = a.selected
 	})
 	for _, k := range []ui.Key{ui.KeyBackspace, ui.KeyDelete} {
 		on(0, k, func() {
+			defer wrote(inMap)
 			a.deleteSelection()
 			a.outlineBlock = false
 			a.outlineFocus = a.selected
@@ -716,6 +729,7 @@ func (a *app) outlineBlockKeys(col ui.Element, rows []outlineRow) {
 // outlinePaste puts what is on the clipboard after a line, as lines at its
 // depth: nodes copied here, or text, a line a node, nested by indentation.
 func (a *app) outlinePaste(id string) {
+	defer wrote(inServices)
 	n, parent := a.doc.Find(id)
 	if n == nil || parent == nil {
 		return

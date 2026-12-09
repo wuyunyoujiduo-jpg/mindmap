@@ -355,6 +355,7 @@ func weight(depth int) int {
 // taskSummary describes a task in a line, as the dot of its node shows it
 // on hover: "任务：进行中 · 优先级 高 · 截止 10/12（已逾期）".
 func (a *app) taskSummary(task *model.Task) string {
+	defer wrote(inMap | inLib)
 	parts := []string{"任务：" + task.Status.Label()}
 	if task.Priority != model.PriorityNone {
 		parts = append(parts, "优先级 "+task.Priority.Label())
@@ -466,6 +467,7 @@ type canvasState struct {
 // where it is to be, the branches' colors. live is the canvas of rows on
 // a layer; else its topics are made with it (canvasWhole).
 func (a *app) canvasPrep(c *ui.Context, live bool) *canvasState {
+	defer wrote(inMap | inLib)
 	cam := a.cam()
 	shown := a.shownDoc()
 	a.layered = live
@@ -1007,7 +1009,8 @@ func (a *app) canvasEvents(cv ui.Element, shown *model.Document) {
 			})
 		}
 	}
-	cv.OnPinch(func(ev ui.Pinch) { // two fingers pinching, on a phone (the Mac's trackpad: watchPinch)
+	cv.OnPinch(func(ev ui.Pinch) {
+		defer wrote(inMap) // two fingers pinching, on a phone (the Mac's trackpad: watchPinch)
 		cam := a.cam()
 		if narrowLayout {
 			if !a.pinching {
@@ -1031,6 +1034,7 @@ func (a *app) canvasEvents(cv ui.Element, shown *model.Document) {
 // canvasScroll takes the wheel and the touchpad on the canvas: a pan, or,
 // with ⌘ or ⌃, a zoom.
 func (a *app) canvasScroll(ev ui.ScrollEvent) {
+	defer wrote(inMap | inLib)
 	cam := a.cam()
 	mods := ev.Mods | a.mods
 	if mods&(ui.Cmd|ui.Ctrl) != 0 {
@@ -1075,6 +1079,7 @@ const pinchRest = 150 * time.Millisecond
 // zoom, its text at a size of its own each frame, which the user saw
 // tremble (0.108.9). Laid out again pinchRest after.
 func (a *app) pinchLayer(c *ui.Context, cam *camera) bool {
+	defer wrote(inMap)
 	a.layerS, a.drawnCam = 0, nil
 	if a.pinchStep {
 		a.pinchAt, a.pinchStep = c.Now(), false
@@ -1095,6 +1100,7 @@ func (a *app) pinchLayer(c *ui.Context, cam *camera) bool {
 
 // canvasKey handles the keys pressed while the canvas has the focus.
 func (a *app) canvasKey(ev ui.InputEvent) bool {
+	defer wrote(inMap)
 	if a.editing != "" || a.doc == nil {
 		return false
 	}
@@ -1222,6 +1228,7 @@ func (a *app) taskFilterKey() {
 	withMenu(b, "task-filter", func(m *ui.Menu) {
 		for i, name := range names {
 			m.Item(name).Checked(a.taskFilter == i).OnClick(func() {
+				defer wrote(inMap)
 				defer touch()
 				a.taskFilter = i
 			})
@@ -1234,6 +1241,7 @@ func (a *app) taskFilterKey() {
 // jumped the map some forty points at a time. A trackpad's scroll is
 // fine already and goes as it comes.
 func (a *app) wheelGlide(c *ui.Context, cam *camera) {
+	defer wrote(inMap | inLib)
 	left := a.wheelLeft
 	if left == [2]float32{} {
 		return

@@ -221,13 +221,13 @@ func flushAsked() {
 		redrawNow()
 		return
 	}
-	if unmarkedChange() { // a field no key names changed (statemark.go): the parts that follow them all
-		printsGen++
-	}
+	settleWrites() // the parts of the state written (state.go): the parts made that follow them, if they changed
 	focusFns = map[ui.Element]*[]func(bool){}
 	pointerFns = map[ui.Element]*[]func(ui.PointerEvent){}
-	redraw.Update(func(n int) int { return n + 1 })
-	markAll()
+	asViews(func() {
+		redraw.Update(func(n int) int { return n + 1 })
+		ui.Flush() // the views made now, what they write theirs
+	})
 }
 
 // redrawNow makes the views anew at once (a test's frame, a posted touch).
@@ -236,8 +236,11 @@ func redrawNow() {
 	focusFns = map[ui.Element]*[]func(bool){}
 	pointerFns = map[ui.Element]*[]func(ui.PointerEvent){}
 	epoch++
-	redraw.Update(func(n int) int { return n + 1 })
-	markAll()
+	settleWrites()
+	asViews(func() {
+		redraw.Update(func(n int) int { return n + 1 })
+		ui.Flush()
+	})
 }
 
 // An element has one OnFocus in 1.0, the last given: onFocus gives it
@@ -340,13 +343,12 @@ func bridgedApp(a *app) func() {
 		windows++
 		win := strconv.Itoa(windows)
 		// Its size and theme, read here once a change, are the frame's key's.
+		follow(a) // its state followed by its parts (state.go)
+		ui.OnCleanup(func() { delete(printed, a) })
 		pre := func() { ui.Untrack(func() struct{} { a.pre(c); return struct{}{} }) }
 		pre()
 		ui.Watch(func() int { return redraw.Get() }, func(int, int) { pre() })
 		a.grabLoopMade()
-		marked[a] = nil // its fields printed after each making (statemark.go)
-		ui.OnCleanup(func() { delete(marked, a) })
-		defer markAll()
 		observed(ui.Box().Style(fillBox)).Children(func() {
 			ui.DynamicOn(func() shellKey {
 				redraw.Get()
@@ -354,8 +356,8 @@ func bridgedApp(a *app) func() {
 				return shellKey{size.Width, size.Height, c.Theme(), ui.Untrack(a.frameKey)}
 			}, func(shellKey) {
 				inRegion(win, func() { a.view() })
+				settleBuilt()
 				a.afterBuild()
-				markAll()
 			})
 		})
 	}
@@ -429,13 +431,15 @@ func region(name string, key func() any, view func()) {
 		if key == nil {
 			return n // a part without a key of its own: anew at each redraw
 		}
-		return keyed{epoch, printsGen, woken[win+"/"+name], ui.Untrack(key), hoversOf(win + "/" + name), wordsOf(win + "/" + name)}
+		var k any
+		asViews(func() { k = ui.Untrack(key) }) // what a key works out (caches) is the views'
+		return keyed{epoch, printsGen, woken[win+"/"+name], k, hoversOf(win + "/" + name), wordsOf(win + "/" + name)}
 	}, func(any) {
 		inRegion(win+"/"+name, view)
+		settleBuilt() // what the making itself wrote (caches) is no change of a handler's
 		if after := afterBuilds[win]; after != nil {
 			after()
 		}
-		markAll() // what the making itself wrote (caches) is no change of a handler's
 	})
 }
 
@@ -446,24 +450,11 @@ func regionOn(name string, key func() any, view func()) {
 	win := regionWin
 	ui.DynamicOn(key, func(any) {
 		inRegion(win+"/"+name, view)
+		settleBuilt() // what the making itself wrote (caches) is no change of a handler's
 		if after := afterBuilds[win]; after != nil {
 			after()
 		}
-		markAll() // what the making itself wrote (caches) is no change of a handler's
 	})
-}
-
-// printsGen counts the changes of the app's fields that no part's key
-// names (the net, statemark.go): every part follows them, as the whole
-// window was made anew for them before.
-var printsGen int
-
-// changedAside makes anew the parts that follow the fields no key names,
-// for a change the net does not see: made as the views are (the tick's,
-// run by the redraw after the net looked), the making after takes it in.
-func changedAside() {
-	printsGen++
-	nudge()
 }
 
 // keyed is a region's key with the epoch (a whole remake, a test's), and
@@ -489,10 +480,15 @@ var (
 )
 
 // wordsAnew forgets the fields of the part named, as it is made anew.
+// A string no field owns now is printed with its part again (statemark's
+// printValue leaves an owned one out), which is said as the part's
+// (wroteAt), made: else the 今天 page made anew as 收集 found the task's
+// title "written and not said".
 func wordsAnew(name string) {
 	for _, v := range wordsIn[name] {
 		if owned[v]--; owned[v] <= 0 {
 			delete(owned, v)
+			wroteAt(v)
 		}
 	}
 	wordsIn[name] = nil
@@ -713,6 +709,7 @@ var (
 
 // bound is the signal of the field of *v.
 func bound(v *string) *ui.Signal[string] {
+	defer wrote(inLib)
 	st := fields[v]
 	if st == nil {
 		st = &fieldState{sig: ui.NewSignal(*v)}
@@ -723,10 +720,14 @@ func bound(v *string) *ui.Signal[string] {
 	}
 	if building && !slices.Contains(wordsIn[siteWin], v) {
 		wordsIn[siteWin] = append(wordsIn[siteWin], v)
-		owned[v]++
+		if owned[v]++; owned[v] == 1 {
+			wroteAt(v) // left out of its part's print from now (wordsAnew)
+		}
 	}
 	sig := st.sig
 	ui.Effect(func() {
+		defer wrote(inLib)
+		defer wroteAt(v)
 		if s := sig.Get(); s != *v {
 			*v = s
 			nudge() // what shows of the words (a key enabled, what is found)
@@ -742,6 +743,7 @@ func bound(v *string) *ui.Signal[string] {
 // keepField leaves (madeAnew): ⌘J over the canvas opened the bar with no
 // focus, and the words typed came to nothing.
 func sendFocus(v *string, el ui.Element) {
+	defer wrote(inLib)
 	clear(focusIn)
 	if st := fields[v]; st != nil {
 		st.focused = true
@@ -753,6 +755,7 @@ func sendFocus(v *string, el ui.Element) {
 // keepField follows the focus of a field of *v, to give it back as the
 // field is made anew.
 func keepField(v *string, el textEl, base ui.Element) {
+	defer wrote(inLib)
 	st := fields[v]
 	if st == nil {
 		return
@@ -763,6 +766,8 @@ func keepField(v *string, el textEl, base ui.Element) {
 	// *v only after what handles the typing.
 	sig := st.sig
 	base.OnChange(func() {
+		defer wrote(inLib)
+		defer wroteAt(v)
 		if w := sig.Peek(); w != *v {
 			*v = w
 			nudge()
@@ -778,6 +783,7 @@ func keepField(v *string, el textEl, base ui.Element) {
 	}
 	stale := madeAnew()
 	onFocus(base, func(in bool) {
+		defer wrote(inLib)
 		if stale() {
 			return // the field left as it was made anew
 		}
@@ -796,6 +802,7 @@ func keepField(v *string, el textEl, base ui.Element) {
 		was := sig.Peek()
 		if c := redrawCtx.Load(); c != nil {
 			c.Post(func() {
+				defer wrote(inLib)
 				// Not over what was typed since: its caret is the one.
 				if el.Valid() && sig.Peek() == was {
 					setSel(from, to)
@@ -847,6 +854,7 @@ func textAreaBase(v *string) *ui.TextAreaElement {
 // leaveField has no field take the focus back as the views are made anew:
 // the focus went elsewhere on purpose (Escape).
 func leaveField() {
+	defer wrote(inLib)
 	if st := fields[focusField]; st != nil {
 		st.focused = false
 	}
@@ -856,6 +864,7 @@ func leaveField() {
 // fieldsBefore keeps the focused field's caret before the views are made
 // anew, and tells whether an input method composes in it: then they wait.
 func fieldsBefore() (composing bool) {
+	defer wrote(inLib)
 	if focusField == nil {
 		return false
 	}
@@ -875,6 +884,7 @@ func fieldsBefore() (composing bool) {
 // takes them with commitTyping, as MyGo drops a composition with the
 // focus (asTyped).
 func typing(v *string) bool {
+	defer wrote(inLib)
 	st := fields[v]
 	return st != nil && focusField == v && st.el != nil && st.el.Valid() && st.el.Composing()
 }
@@ -883,6 +893,8 @@ func typing(v *string) bool {
 // words, the caret after them: an English word Gboard holds until a
 // space, as the phone's 记下 is tapped (0.117.2).
 func commitTyping(v *string) {
+	defer wrote(inLib)
+	defer wroteAt(v)
 	if !typing(v) {
 		return
 	}
@@ -1030,6 +1042,7 @@ func hoverOf(el ui.Element, id string) bool {
 // winUpdate runs fn on the window's thread, as w.Update, and then has the
 // views made anew: what fn changed is the app's fields.
 func winUpdate(w *mygo.Window, fn func()) {
+	defer wrote(inServices | inLib)
 	w.Update(func() {
 		fn()
 		touch()
@@ -1053,6 +1066,7 @@ func bind[T comparable](v *T) *ui.Signal[T] {
 		sig.Set(*v)
 	}
 	ui.Effect(func() {
+		defer wroteAt(v)
 		if x := sig.Get(); x != *v {
 			*v = x
 			touch()
@@ -1142,8 +1156,8 @@ func resetBridge() {
 	for _, m := range []func(){
 		func() { clear(siteCount) }, func() { clear(afterBuilds) }, func() { clear(scrolls) }, func() { clear(fields) },
 		func() { clear(hoverIn) }, func() { clear(binds) }, func() { clear(boxes) }, func() { clear(boxReaders) }, func() { clear(woken) }, func() { clear(wakeFor) },
-		func() { clear(focusIn) }, func() { clear(stableText) }, func() { clear(picks) },
-		func() { clear(themesSet) }, func() { clear(chains) }, func() { clear(scrollPends) }, func() { clear(windowFlags) }, func() { clear(menusOpen) }, func() { clear(focusHad) },
+		func() { clear(focusIn) }, func() { clear(stableText) }, func() { defer wrote(inViews); clear(picks) },
+		func() { clear(themesSet) }, func() { clear(chains) }, func() { clear(scrollPends) }, func() { defer wrote(inViews); clear(windowFlags) }, func() { clear(menusOpen) }, func() { clear(focusHad) },
 	} {
 		m()
 	}
@@ -1162,7 +1176,9 @@ func resetBridge() {
 	windowsMu.Unlock()
 	redrawPosted.Store(false)
 	pointerDown, pressDeferred = false, false
-	clear(marked)
+	clear(printed)
+	dirtyParts.Store(0)
+	builtParts.Store(0)
 }
 
 // A double click is counted here, by what is clicked: MyGo counts the

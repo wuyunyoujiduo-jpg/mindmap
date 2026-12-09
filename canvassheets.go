@@ -89,8 +89,10 @@ func (a *app) sheetTab(d *model.Document) {
 	}
 	if a.renamingSheet == d.ID {
 		tab.Children(func() {
+			defer wrote(inMap)
 			id := d.ID
 			done := func() {
+				defer wrote(inMap)
 				if a.renamingSheet == id {
 					a.renameSheet(id, a.sheetTitle)
 					a.renamingSheet = ""
@@ -99,6 +101,7 @@ func (a *app) sheetTab(d *model.Document) {
 			}
 			in := textInputBase(&a.sheetTitle).OnSubmit(done).Key("rename").Style(s.Width(120)).AutoFocus()
 			in.OnShortcut(0, ui.KeyEscape, func() {
+				defer wrote(inMap)
 				a.renamingSheet = ""
 				touch()
 			})
@@ -109,6 +112,7 @@ func (a *app) sheetTab(d *model.Document) {
 	_, i := a.file.Sheet(d.ID)
 	id := d.ID
 	onPointer(tab, func(ev ui.PointerEvent) {
+		defer wrote(inMap)
 		if ev.Kind != ui.PointerPress || ev.Button != 0 {
 			return
 		}
@@ -127,6 +131,7 @@ func (a *app) sheetTab(d *model.Document) {
 	}
 	contextMenu(tab, func(m *ui.Menu) {
 		m.Item("重命名").OnClick(func() {
+			defer wrote(inMap)
 			defer touch()
 			a.renamingSheet, a.sheetTitle = id, a.sheetName(id)
 		})

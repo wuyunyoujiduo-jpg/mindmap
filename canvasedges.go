@@ -164,6 +164,7 @@ type polyline [][2]float32
 
 // quad adds a quadratic curve from the last point.
 func (l *polyline) quad(cx, cy, x, y float32) {
+	defer wrote(inLib)
 	x0, y0 := (*l)[len(*l)-1][0], (*l)[len(*l)-1][1]
 	const n = 6
 	for i := 1; i <= n; i++ {
@@ -175,6 +176,7 @@ func (l *polyline) quad(cx, cy, x, y float32) {
 
 // cube adds a cubic curve from the last point, in steps of a few points.
 func (l *polyline) cube(c1x, c1y, c2x, c2y, x, y float32) {
+	defer wrote(inLib)
 	x0, y0 := (*l)[len(*l)-1][0], (*l)[len(*l)-1][1]
 	d := float32(math.Hypot(float64(x-x0), float64(y-y0)))
 	n := min(max(int(d/4), 8), 2000)

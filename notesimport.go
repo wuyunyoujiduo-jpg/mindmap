@@ -23,6 +23,7 @@ import (
 // askImportNotesFile asks for an export that is a file: flomo's HTML,
 // Notion's zip, a Markdown file.
 func (a *app) askImportNotesFile() {
+	defer wrote(inServices)
 	a.plat.OpenFile("导入 flomo、Notion 导出的笔记", []string{"html", "htm", "zip", "md", "markdown"}, func(path string) {
 		if path != "" {
 			a.importNotes(path)
@@ -33,6 +34,7 @@ func (a *app) askImportNotesFile() {
 // askImportNotesFolder asks for an export that is a folder: an Obsidian
 // vault, a Notion or flomo export unzipped, any folder of Markdown.
 func (a *app) askImportNotesFolder() {
+	defer wrote(inServices)
 	a.plat.PickFolder(func(dir string) {
 		if dir != "" {
 			a.importNotes(dir)
@@ -53,6 +55,7 @@ func (a *app) importNotes(path string) {
 	a.tell("正在读取导出的笔记…")
 	lib := a.lib
 	a.async(func() (any, error) {
+		defer wrote(inLib | inMemo)
 		e, err := takein.Read(path)
 		if err != nil {
 			return nil, err
@@ -82,6 +85,7 @@ func (a *app) importNotes(path string) {
 // link to them; the notes with the IDs they were given, so that one links
 // to another kept after it.
 func (a *app) keepTakenIn(in takenIn) {
+	defer wrote(inLib | inMemo)
 	now := a.now()
 	// A note of a name kept by an import before is that one: its words
 	// differ by the links to the others, each given an ID anew.
@@ -202,6 +206,7 @@ func (a *app) keepTakenIn(in takenIn) {
 		msg += fmt.Sprintf("（%d 条已经有了）", same)
 	}
 	a.tellUndo(msg, func() {
+		defer wrote(inLib | inMemo)
 		for _, id := range added {
 			if _, err := a.lib.Trash(id, a.now()); err == nil {
 				a.clipGone(id)

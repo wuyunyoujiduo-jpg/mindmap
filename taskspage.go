@@ -46,6 +46,7 @@ const todayWidth = 760
 
 // tasksView is 今天, the tasks' page.
 func (a *app) tasksView() {
+	defer wrote(inTasks)
 	c := ui.Current()
 	a.tasks.rowsWas, a.tasks.rowsNow = a.tasks.rowsNow, a.tasks.rowsWas[:0]
 	a.mods = ui.Untrack(c.Modifiers) // ⌘ or ⇧ with a click chooses several (taskpick.go)
@@ -171,7 +172,7 @@ func (a *app) tasksView() {
 		for _, it := range all {
 			if it.key() == a.tasks.sel && !a.picking() {
 				// The task chosen, in a sheet over the page's right.
-				sheet("task-sheet", 400, func() { a.saveTaskDrafts(); a.tasks.sel, a.tasks.draftOf = "", "" }, func() { a.taskDetail(it) })
+				sheet("task-sheet", 400, func() { defer wrote(inTasks); a.saveTaskDrafts(); a.tasks.sel, a.tasks.draftOf = "", "" }, func() { a.taskDetail(it) })
 			}
 		}
 	})
@@ -197,6 +198,7 @@ func (a *app) tasksHead(all []taskItem) {
 		head.Style(style.Align(style.Stretch)).Style(style.MinHeight(0)).Style(style.Padding(2, 0, 8))
 	}
 	head.Children(func() {
+		defer wrote(inTasks)
 		ui.Column().Style(style.Gap(3), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(func() {
 			name := "今天"
 			for _, l := range taskLists {
@@ -233,6 +235,7 @@ func (a *app) tasksHead(all []taskItem) {
 						switch {
 						case record:
 							textLink("任务 ›", "看这个项目的任务").OnClick(func() {
+								defer wrote(inTasks)
 								a.tasks.view = tasksAll
 							})
 						case len(a.mapFile(path).LogOrNil()) > 0:
@@ -326,6 +329,7 @@ func (a *app) tasksHead(all []taskItem) {
 				return // of today's list alone: 等着归位 and 本周回顾 showed it, chosen as 列表
 			}
 			ui.Row().Key("tasks-mode-row").Style(style.Width(style.Fill)).Style(style.Margin(4, 0, 0)).Children(func() {
+				defer wrote(inTasks)
 				if m := segmented("tasks-mode", "列表或日程", []string{"列表", "日程"}, mode); m != mode {
 					a.tasks.view = []int{tasksToday, tasksDay}[m]
 				}
@@ -367,6 +371,7 @@ func (a *app) tasksAdd(now time.Time) {
 	t := themeNow(c)
 	box := captureBox("tasks-add")
 	box.Children(func() {
+		defer wrote(inLib | inTasks)
 		glyph(iconPlus, 15, style.Palette.Accent)
 		// The day a line with none goes on, said where it is not today's
 		// list's own: the calendars each have one, and the week's was
@@ -396,6 +401,7 @@ func (a *app) tasksAdd(now time.Time) {
 			}
 		}
 		fieldEnds(in, nil, func() {
+			defer wrote(inTasks)
 			if strings.TrimSpace(a.tasks.add) != "" {
 				line := a.tasks.add
 				a.tasks.add = ""
@@ -442,6 +448,7 @@ func (a *app) taskMapMenu(items []taskItem) {
 	}
 	withMenu(dropButton("tasks-map", label, "按导图筛选", "只看一张导图的任务"), "tasks-map", func(m *ui.Menu) {
 		m.Item("全部导图").Checked(a.tasks.onMap == "").OnClick(func() {
+			defer wrote(inTasks)
 			defer touch()
 			a.tasks.onMap = ""
 		})
@@ -464,6 +471,7 @@ func (a *app) calendarNav() {
 	c := ui.Current()
 	t := themeNow(c)
 	step := func(n int) {
+		defer wrote(inTasks)
 		switch a.tasks.view {
 		case tasksDay:
 			a.tasks.day = a.tasks.day.AddDate(0, 0, n)
@@ -504,6 +512,7 @@ func (a *app) calendarNav() {
 	ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 		if away {
 			ghostButton("今天", "回到今天").Label("回到今天").Style(style.Margin(0, 4, 0, 0)).OnClick(func() {
+				defer wrote(inTasks)
 				a.tasks.day = now
 			})
 		}
@@ -531,6 +540,7 @@ func (a *app) calendarNav() {
 // day each, all by when, a project's, the inbox, what is late, what is
 // done.
 func (a *app) taskList(items []taskItem) {
+	defer wrote(inTasks)
 	c := ui.Current()
 	t := themeNow(c)
 	now := a.now()
@@ -826,6 +836,7 @@ func (a *app) taskList(items []taskItem) {
 					head := ui.Row().Key("group:done").Style(style.Height(34), style.Gap(6), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer)).Style(style.Padding(0, 10, 2)).
 						Label(fmt.Sprintf("已完成 %d", len(done)))
 					head.OnClick(func() {
+						defer wrote(inTasks)
 						a.tasks.showDone = !a.tasks.showDone
 					})
 					head.Children(func() {
@@ -903,6 +914,7 @@ func (a *app) theme() *ui.Theme {
 // old path, the project's page was empty under its old name.
 func init() {
 	pathFollowers = append(pathFollowers, func(a *app, follow func(string) string) {
+		defer wrote(inTasks)
 		a.tasks.onMap = follow(a.tasks.onMap)
 		if i := strings.LastIndex(a.tasks.sel, "#"); i >= 0 {
 			a.tasks.sel = follow(a.tasks.sel[:i]) + a.tasks.sel[i:]

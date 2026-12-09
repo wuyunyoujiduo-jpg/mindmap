@@ -107,6 +107,7 @@ func (a *app) timelineView() {
 	x := func(d time.Time) float32 { return tlLabelW() + float32(daysBetween(first, d))*dayW }
 
 	ui.Column().Style(style.Grow(1)).Children(func() {
+		defer wrote(inMap)
 		ui.Row().Style(style.Padding(8, 12), style.Gap(10), style.Align(style.Center)).Children(func() {
 			if !narrowLayout { // a phone's bar names the view, and has no room for the words
 				ui.Text("时间线").Style(style.FontWeight(style.Bold))
@@ -116,6 +117,7 @@ func (a *app) timelineView() {
 				scale = 1
 			}
 			ui.Row().Style(style.Width(136), style.NoShrink(true)).Children(func() {
+				defer wrote(inMap)
 				if i := segmented("tl-scale", "时间线刻度", []string{"按天", "按周"}, scale); i != scale {
 					a.tlWeeks = i == 1
 				}
@@ -240,6 +242,7 @@ func (a *app) timelineRow(row tlRow, first time.Time, dayW, width float32) {
 		line.Style(style.Background(style.Palette.Accent.Alpha(0.07)))
 	}
 	line.Children(func() {
+		defer wrote(inMap | inLib)
 		label := ui.Row().Style(style.Width(tlLabelW()), style.Height(tlRowH), style.Padding(0, 8, 0, 24), style.Gap(6), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(n.Title)
 		label.OnClick(func() {
 			a.selectTask(row.task)

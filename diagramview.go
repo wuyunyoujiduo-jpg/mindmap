@@ -34,6 +34,7 @@ type diaLit struct {
 
 // diaLight works out what is lit of the kind shown.
 func (a *app) diaLight(f *diaFile) *diaLit {
+	defer wrote(inDia | inLib)
 	set := func(ids []string) map[string]bool {
 		m := map[string]bool{}
 		for _, id := range ids {
@@ -104,6 +105,7 @@ func (a *app) diaLight(f *diaFile) *diaLit {
 
 // diagramView is the page of the set shown.
 func (a *app) diagramView() {
+	defer wrote(inDia | inLib)
 	f := a.diaOf(a.dia.node)
 	if f != nil && a.file.SheetOf(f.Node) != a.doc { // another canvas was turned to
 		a.dia, f = diaState{}, nil
@@ -168,6 +170,7 @@ func (a *app) diagramView() {
 // diaKey is the keys of the page: Escape leaves a way of reading, then
 // what is chosen, then the page; the arrows step through the telling.
 func (a *app) diaKey(ev ui.InputEvent) bool {
+	defer wrote(inDia)
 	if ev.Kind != ui.InputKeyDown || ev.Mods != 0 {
 		return false
 	}
@@ -215,7 +218,9 @@ func (a *app) diaKey(ev ui.InputEvent) bool {
 // box nearest that way; in the table and the nouns, the row above or
 // below.
 func (a *app) diaMove(f *diaFile, key ui.Key) {
+	defer wrote(inDia | inLib)
 	step := func(prefix string, n int) {
+		defer wrote(inDia)
 		at, _ := strconv.Atoi(strings.TrimPrefix(a.dia.pick, prefix))
 		if !strings.HasPrefix(a.dia.pick, prefix) {
 			at = 0
@@ -306,6 +311,7 @@ func (a *app) diaMove(f *diaFile, key ui.Key) {
 // tellStep goes a step on or back in the telling; past its end, it is
 // over.
 func (a *app) tellStep(f *diaFile, by int) {
+	defer wrote(inDia)
 	if a.dia.kind == "compare" && f.Compare != nil { // a row a step
 		switch n := a.dia.step + by; {
 		case n >= len(a.compareShown(f)):
@@ -341,6 +347,7 @@ func (a *app) diaHead(f *diaFile) {
 		title = n.Title
 	}
 	ui.Row().Key("dia-head").Style(style.Height(40), style.Padding(0, 12, 4, 12), style.Gap(4), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+		defer wrote(inDia | inLib)
 		name := ui.Row().Key("dia-set").Style(style.Height(30), style.Padding(0, 8), style.Gap(5), style.Radius(radiusPill), style.Align(style.Center), style.Shrink(1), style.MinWidth(0), style.Cursor(style.CursorPointer), style.Background(style.Palette.
 			Text.Alpha(0))).Label("这张导图的图解").Tooltip("换一组图解，或看这张导图画过的全部")
 		hoverLook(name)
@@ -363,7 +370,7 @@ func (a *app) diaHead(f *diaFile) {
 			m.Separator()
 			m.Item("全部图解，和画新的").OnClick(func() {
 				defer touch()
-				a.later(func() { a.dia = diaState{} })
+				a.later(func() { defer wrote(inDia); a.dia = diaState{} })
 			})
 		})
 		name.Children(func() {
@@ -386,6 +393,7 @@ func (a *app) diaHead(f *diaFile) {
 			}
 			if !on {
 				tab.OnClick(func() {
+					defer wrote(inDia)
 					a.dia.kind, a.dia.pick = k, ""
 					if a.dia.way == diaTell || a.dia.way == diaQuiz || k == "objects" || k == "compare" {
 						a.dia.way = diaRead // told and asked on the kind it was begun on
@@ -414,6 +422,7 @@ func (a *app) diaHead(f *diaFile) {
 				a.later(func() { a.askExportDia(f, kind, as) })
 			})
 			m.Item("复制成 Markdown").OnClick(func() {
+				defer wrote(inServices | inDia | inLib)
 				defer touch()
 				a.plat.CopyText(f.Markdown())
 				a.tell("已复制：流程和状态是 Mermaid，贴到能画它的地方就是图")
@@ -592,6 +601,7 @@ func (a *app) diaTable(f *diaFile) {
 				}
 				covered := quiz && !r.Gap && !a.dia.open[no]
 				row.OnClick(func() {
+					defer wrote(inDia)
 					switch {
 					case quiz && r.Gap:
 					case quiz:
@@ -657,7 +667,7 @@ func (a *app) diaTable(f *diaFile) {
 						row.Style(ui.LiveOpacity(0.25))
 					}
 					if !quiz {
-						row.OnClick(func() { a.dia.pick = pick })
+						row.OnClick(func() { defer wrote(inDia); a.dia.pick = pick })
 					}
 					row.Children(func() {
 						ui.Text(n.Text).Style(style.FontSize(textSmall), style.TextColor(ink2(t)), style.LineHeight(1.5)).PassThrough(true)
@@ -699,6 +709,7 @@ func (a *app) diaObjects(f *diaFile) {
 						row.Style(style.Background(style.Palette.Accent.Alpha(0.1)))
 					}
 					row.OnClick(func() {
+						defer wrote(inDia)
 						if a.dia.pick == pick {
 							a.dia.pick = ""
 						} else {
@@ -736,6 +747,7 @@ func (a *app) diaWays(f *diaFile) {
 	}
 	off := func() {
 		iconButton(iconClose, "不这样看了", "不这样看了 Esc", 30, true).OnClick(func() {
+			defer wrote(inDia)
 			a.dia.way = diaRead
 		})
 	}
@@ -763,6 +775,7 @@ func (a *app) diaWays(f *diaFile) {
 		row.Style(style.Background(blockFill(t)))
 	}
 	row.Children(func() {
+		defer wrote(inDia)
 		switch a.dia.way {
 		case diaTell:
 			if !canTell {
@@ -792,6 +805,7 @@ func (a *app) diaWays(f *diaFile) {
 			}
 			for i, cs := range f.Cases {
 				chip(fmt.Sprint("case", i), cs.Title, i == a.dia.cas).OnClick(func() {
+					defer wrote(inDia)
 					defer touch()
 					a.dia.cas, a.dia.pick = i, ""
 					a.revealCase(f)

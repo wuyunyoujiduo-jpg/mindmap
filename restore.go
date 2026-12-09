@@ -239,6 +239,7 @@ func backupsIn(dir string) []backupFile {
 // up first, the map shown and 收集 read again, said with 撤销, which puts
 // the folder of before back.
 func (a *app) restoreBackup(from string, undo bool) {
+	defer wrote(inSync)
 	if a.backupBusy || a.syncBusy {
 		a.tell("正在备份或同步，等它做完再恢复")
 		return
@@ -260,6 +261,7 @@ func (a *app) restoreBackup(from string, undo bool) {
 	a.async(func() (any, error) {
 		return nil, putBack(from, dir, before, skip)
 	}, func(_ any, err error) {
+		defer wrote(inMap | inSync)
 		a.backupBusy, a.restoring = false, false
 		a.afterPutBack()
 		if err != nil {
@@ -309,6 +311,7 @@ func backupNamed(rest string) (day time.Time, before, ok bool) {
 // afterPutBack reads again what a backup put back: the maps, 收集, and
 // the map shown, or the first if it is gone.
 func (a *app) afterPutBack() {
+	defer wrote(inMap)
 	a.refreshFiles()
 	a.openLibrary()
 	if a.path == "" {
@@ -347,6 +350,7 @@ func (a *app) restoreRows() {
 			}
 			setRow(name, sizeWord(b.size), func() {
 				button("恢复…").Tooltip("把导图文件夹换回这份备份的样子").OnClick(func() {
+					defer wrote(inSync)
 					a.restoreAsk = b.path
 					touch()
 				})
@@ -356,7 +360,9 @@ func (a *app) restoreRows() {
 	if !onPhone {
 		ui.Row().Children(func() {
 			textKey("从其他备份文件恢复…", "从其他备份文件恢复", "选一个 MyMind 备份的 zip 文件").OnClick(func() {
+				defer wrote(inServices)
 				a.plat.OpenFile("选择备份文件", []string{"zip"}, func(p string) {
+					defer wrote(inSync)
 					if p != "" {
 						a.restoreAsk = p
 					}
@@ -369,6 +375,7 @@ func (a *app) restoreRows() {
 // backupList is the backups of a folder, read again every few seconds,
 // not at every frame.
 func (a *app) backupList(dir string) []backupFile {
+	defer wrote(inSync)
 	l := &a.backups
 	if l.dir != dir || a.now().Sub(l.at) > 3*time.Second {
 		l.dir, l.at, l.list = dir, a.now(), backupsIn(dir)
@@ -389,6 +396,7 @@ func (a *app) restoreConfirm() {
 	says := "导图文件夹（含收集）会换回这份备份的样子，之后新建和改过的内容会先存进一份「恢复前」的备份，恢复后也可以撤销。"
 	asking := ui.NewSignal(open)
 	ui.Effect(func() {
+		defer wrote(inSync)
 		if !asking.Get() { // answered, or put away
 			a.restoreAsk = ""
 			touch()

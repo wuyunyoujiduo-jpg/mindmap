@@ -179,6 +179,7 @@ type skillsScan struct {
 
 // skillsRescan scans the skills again, away from the window's work.
 func (a *app) skillsRescan() {
+	defer wrote(inCfg | inSkills)
 	if a.skills.busy {
 		a.skills.again = true
 		return
@@ -212,6 +213,7 @@ func (a *app) skillsRescan() {
 		// The folders as this scan leaves them, its own mending done.
 		return skillsScan{env, r, hooks, skills.Stamp(env)}, nil
 	}, func(v any, err error) {
+		defer wrote(inSkills)
 		a.skills.busy = false
 		if s, ok := v.(skillsScan); ok {
 			a.skills.env, a.skills.report, a.skills.hooks, a.skills.scanned = s.env, s.report, s.hooks, a.now()
@@ -267,6 +269,7 @@ func (a *app) skillsActive() {
 // skillsNoticeTools learns the tools found; those not seen before are
 // new, and said so on the page. The first scan learns them all.
 func (a *app) skillsNoticeTools() {
+	defer wrote(inCfg)
 	r := a.skills.report
 	if r == nil {
 		return
@@ -294,6 +297,7 @@ func (a *app) skillsFresh() []skills.Tool {
 }
 
 func (a *app) skillSeen(id string) {
+	defer wrote(inCfg)
 	if !slices.Contains(a.cfg.SkillsSeen, id) {
 		a.cfg.SkillsSeen = append(a.cfg.SkillsSeen, id)
 		a.cfg.save()
@@ -424,6 +428,7 @@ func othersTools(e *skills.Entry) []string {
 // showSkills shows 技能, the AI agents' skills, looked at again when it
 // was not lately.
 func (a *app) showSkills() {
+	defer wrote(inPlace)
 	if onPhone { // the agents are the computers' (phone.go)
 		a.tell("技能在电脑上的 MyMind 里管理")
 		return
@@ -473,6 +478,7 @@ func (a *app) skillsSide() {
 				}
 			})
 			row.OnClick(func() {
+				defer wrote(inSkills)
 				a.skills.side, a.skills.tool, a.skills.sel = id, "", ""
 			})
 		}
@@ -508,6 +514,7 @@ func (a *app) skillsSide() {
 		slices.SortStableFunc(tools, func(x, y skills.Tool) int { return counts[y.ID] - counts[x.ID] })
 		var empty []skills.Tool
 		toolRow := func(tl skills.Tool) {
+			defer wrote(inLib | inSkills)
 			on := a.skills.tool == tl.ID
 			tip := fmt.Sprintf("每次会话先读约 %d 字的技能说明", r.Load(tl.ID))
 			if in, takes := a.skills.hooks[tl.ID]; takes {
@@ -517,6 +524,7 @@ func (a *app) skillsSide() {
 				ui.Box().Style(style.Width(sideIconSize), style.Height(22)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).PassThrough(true).Children(func() { toolMark(tl, 18) })
 			}).Tooltip(tip)
 			row.OnClick(func() {
+				defer wrote(inSkills)
 				a.skills.sel = ""
 				if on {
 					a.skills.tool = ""
@@ -545,6 +553,7 @@ func (a *app) skillsSide() {
 				ui.Box().Style(style.Width(sideIconSize), style.Height(22)).Style(style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).PassThrough(true).Children(func() { chevron(faint(themeNow(c))) })
 			}).Tooltip(strings.Join(names, "、"))
 			more.OnClick(func() {
+				defer wrote(inSkills)
 				a.skills.moreTools = !a.skills.moreTools
 			})
 			if a.skills.moreTools {
@@ -563,6 +572,7 @@ func (a *app) skillsPage() {
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 			scrollView().Key("skills-scroll").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 				pageColumn("skills-column", false).Style(style.MaxWidth(1036), style.Gap(6)).Style(style.Padding(0, pagePad(), 40)).Children(func() {
+					defer wrote(inLib | inSkills)
 					sub := ""
 					var fs []figure
 					if r := a.skills.report; r != nil {
@@ -581,6 +591,7 @@ func (a *app) skillsPage() {
 					pageHead("skills-head", "AI 技能", sub, fs, func() {
 						busyClick(busyKey("重新扫描", "再看一遍各个工具的技能目录", a.skills.busy, true, false), a.skills.busy, true, func() {
 							a.later(func() {
+								defer wrote(inSkills)
 								a.skills.say = true // said when the scan is in (skillsRescan)
 								a.skillsRescan()
 							})
@@ -609,6 +620,7 @@ func (a *app) skillsView() {
 		ui.Text("技能只存一份，在 "+tildePath(a.skills.env.Store, a.skills.env.Home)+"：Codex 直接读，其他工具用链接。").
 			Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		textLink(revealWord(), revealWord()+"技能的目录").OnClick(func() {
+			defer wrote(inServices)
 			if isDir(a.skills.env.Store) {
 				a.plat.ShowInFolder(a.skills.env.Store)
 			} else {
@@ -619,12 +631,13 @@ func (a *app) skillsView() {
 	a.skillsSuggest()
 	// What narrows the page, with its ✕, and the words looked for.
 	ui.Row().Key("skills-filters").Style(style.Gap(6), style.GapY(6), style.Wrap(true), style.Align(style.Center), style.Width(style.Fill)).Style(style.Margin(10, 0, 2)).Children(func() {
+		defer wrote(inLib | inSkills)
 		if a.skills.side != "" {
 			name := map[string]string{"needs": "要处理", "unused": "30 天没用过", "global": "全局", "plugin": "插件带的", "bundled": "工具自带的", "others": "别的电脑上的"}[a.skills.side]
-			filterChip(name, func() { a.skills.side = "" })
+			filterChip(name, func() { defer wrote(inSkills); a.skills.side = "" })
 		}
 		if tl, ok := r.Tool(a.skills.tool); ok {
-			filterChip(tl.Name, func() { a.skills.tool = "" })
+			filterChip(tl.Name, func() { defer wrote(inSkills); a.skills.tool = "" })
 		}
 		ui.Spacer()
 		searchBox("skills-find", &a.skills.find, "找技能", "找技能", "按名字和说明找", 180)
@@ -635,6 +648,7 @@ func (a *app) skillsView() {
 		case strings.TrimSpace(a.skills.find) != "":
 			emptyState("skills-found", "search", "没有找到", "没有名字或说明里含「"+strings.TrimSpace(a.skills.find)+"」的技能。", func() {
 				textKey("清除搜索", "清除搜索", "").OnClick(func() {
+					defer wrote(inSkills)
 					a.skills.find = ""
 				})
 			})

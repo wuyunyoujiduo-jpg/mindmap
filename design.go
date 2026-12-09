@@ -720,12 +720,14 @@ func segmented(key, label string, names []string, chosenPart int) int {
 var picks = map[string]int{}
 
 func pick(key string, i int) {
+	defer wrote(inViews)
 	picks[key] = i
 	touch()
 }
 
 // picked is what was picked of key since the last build, once, else at.
 func picked(key string, at int) int {
+	defer wrote(inViews)
 	if i, ok := picks[key]; ok {
 		delete(picks, key)
 		partAnew()() // what the caller sets now shows as its part is made again
@@ -1091,6 +1093,7 @@ func modal(key string, open *bool, fn func()) {
 // build, so that the window put away (Escape, a press beside it) is seen
 // as the view is made anew, which it asks; set again once seen.
 func windowFlag(key string) *bool {
+	defer wrote(inViews)
 	f := windowFlags[key]
 	if f == nil {
 		f = new(bool)
@@ -1147,6 +1150,7 @@ func modalClose(open *bool) {
 		return
 	}
 	iconButton(iconClose, "关闭", "关闭（Esc）", 28, true).OnClick(func() {
+		defer wroteAt(open)
 		*open = false
 	})
 }
@@ -1161,6 +1165,7 @@ var sheetsOpen = map[string]*bool{}
 // down and away, which close takes; a clip, which is read at length,
 // covers the page instead, under the way back to 收集 (phone.go).
 func sheet(key string, width float32, close func(), body func()) {
+	defer wrote(inViews)
 	c := ui.Current()
 	t := themeNow(c)
 	if narrowLayout && key != "clip-sheet" {
@@ -1364,6 +1369,7 @@ func jewel(b ui.Element, t *ui.Theme, enabled bool) ui.Element {
 // Escape puts the pane away. MyGo takes the focus off a field only by
 // giving it to another thing.
 func (a *app) escRest() {
+	defer wrote(inPlace)
 	rest := ui.Box().Key("esc-rest").Style(s.Width(0), s.Height(0)).Focusable().FocusRing(false).Label("详情")
 	if a.escLeave {
 		a.escLeave = false

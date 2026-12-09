@@ -26,6 +26,7 @@ func (a *app) phoneSettings(tabs []string) {
 	}
 	home := a.settingsHome
 	back := func() {
+		defer wrote(inWindows)
 		if home {
 			a.settingsOpen = false
 		} else {
@@ -62,6 +63,7 @@ func (a *app) phoneSettings(tabs []string) {
 // settingsList is the list of the parts: what is set once, what keeps
 // the maps, what reaches out; each with how it stands, said short.
 func (a *app) settingsList(tabs []string) {
+	defer wrote(inServices | inLib | inMemo)
 	c := ui.Current()
 	at := func(name string) int {
 		for i, n := range tabs {
@@ -72,7 +74,7 @@ func (a *app) settingsList(tabs []string) {
 		return -1
 	}
 	open := func(name string) func() {
-		return func() { a.settingsTab, a.settingsHome = at(name), false }
+		return func() { defer wrote(inWindows); a.settingsTab, a.settingsHome = at(name), false }
 	}
 	type part struct {
 		name, says string
@@ -100,6 +102,7 @@ func (a *app) settingsList(tabs []string) {
 	}
 	if onPhone { // 连接 holds the AI alone on a phone: its row opens it
 		groups = append(groups, []part{{"AI 助手", providerModelName(a.cfg), func() {
+			defer wrote(inAI | inWindows)
 			a.settingsOpen, a.aiOpen, a.ai.settings = false, true, true
 			a.loadKeyDrafts()
 		}}})

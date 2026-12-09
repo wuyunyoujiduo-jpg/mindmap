@@ -115,6 +115,7 @@ func (a *app) goPlace(p int) {
 // map or a kind chosen in it, so that the page is seen; a folder opened
 // in the directory keeps it.
 func (a *app) phoneDrawer() {
+	defer wrote(inPlace)
 	c := ui.Current()
 	if a.presenting {
 		a.drawer = false
@@ -239,6 +240,7 @@ func (a *app) drawerFoot() {
 func (a *app) phoneTop() {
 	ui.Row().Key("phone-top").Style(s.Height(44), s.Padding(0, 8), s.Gap(4), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill)).Children(func() {
 		kubaiKey("sidebar", "侧栏", "侧栏", a.drawer, true).OnClick(func() {
+			defer wrote(inPlace)
 			a.drawer = !a.drawer
 		})
 		ui.Spacer()
@@ -249,6 +251,7 @@ func (a *app) phoneTop() {
 					a.later(func() { a.newMapIn(cmpOr(a.projFolder, a.dir)) })
 				})
 				m.Item("从模板新建…").OnClick(func() {
+					defer wrote(inWindows)
 					defer touch()
 					a.templatesOpen = true
 				})
@@ -262,6 +265,7 @@ func (a *app) phoneTop() {
 			a.later(func() { a.openPalette(paletteAll) })
 		})
 		kubaiKey("sparkles", "AI 助手", "问 AI：问问导图和资料里的内容", a.aiOpen, false).OnClick(func() {
+			defer wrote(inAI)
 			a.aiOpen = !a.aiOpen
 		})
 	})
@@ -281,6 +285,7 @@ func (a *app) phoneBar() {
 		if a.barOpen {
 			card := ui.Column().Key("phone-bar-open").Style(s.Gap(8), s.Width(s.Fill))
 			card.OnPressOutside(func() {
+				defer wrote(inLib)
 				if text == "" {
 					a.barOpen = false
 					touch()
@@ -299,6 +304,7 @@ func (a *app) phoneBar() {
 		ui.Row().Key("phone-bar-line").Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 			line := captureBox("phone-bar").Style(s.MinHeight(46), s.Radius(radiusCard), s.Cursor(s.CursorText), s.Grow(1), s.MinWidth(0)).Label("记一条随记或任务")
 			line.OnClick(func() {
+				defer wrote(inLib)
 				a.barOpen, a.writeRefocus = true, "home-line"
 			})
 			line.Children(func() {
@@ -326,6 +332,7 @@ func (a *app) phoneWeek() {
 	start := a.weekOf(a.tasks.day)
 	ui.Row().Key("phone-week").Style(s.Padding(2, 4, 8)).Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true), s.Width(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 		iconButton(iconBack, "上一周", "上一周", 28, true).OnClick(func() {
+			defer wrote(inTasks)
 			a.tasks.day = a.tasks.day.AddDate(0, 0, -7)
 		})
 		for i := range 7 {
@@ -339,6 +346,7 @@ func (a *app) phoneWeek() {
 				cell.Style(s.Background(restFill(t)))
 			}
 			cell.OnClick(func() {
+				defer wrote(inTasks)
 				a.tasks.day = d
 			})
 			press(cell, 0.95)
@@ -357,6 +365,7 @@ func (a *app) phoneWeek() {
 			})
 		}
 		iconButton(iconForward, "下一周", "下一周", 28, true).OnClick(func() {
+			defer wrote(inTasks)
 			a.tasks.day = a.tasks.day.AddDate(0, 0, 7)
 		})
 	})
@@ -401,10 +410,11 @@ func (a *app) phoneKinds() {
 					continue
 				}
 				chip("kind:"+k.name, k.name, a.libKind == k.kind && a.libReview == reviewOff, func() {
+					defer wrote(inLib)
 					a.libKind, a.libReview, a.libSel = k.kind, reviewOff, ""
 				})
 			}
-			chip("star", "★ 星标", a.libCat == "★", func() { a.libCat, a.libReview = toggled(a.libCat, "★"), reviewOff })
+			chip("star", "★ 星标", a.libCat == "★", func() { defer wrote(inLib); a.libCat, a.libReview = toggled(a.libCat, "★"), reviewOff })
 		})
 	})
 }
@@ -461,7 +471,7 @@ func (a *app) phoneCanvasFoot() {
 		{"同级", iconLevels, a.addSibling},
 		{"改字", iconPencil, func() { a.startEdit(n.ID) }},
 		{task, iconCheck, func() { a.toggleTask(n) }},
-		{"详情", iconPanel, func() { a.panelSheet = true }},
+		{"详情", iconPanel, func() { defer wrote(inPlace); a.panelSheet = true }},
 	}
 	lifted(ui.Row().Key("phone-node-bar").Style(s.Position(s.Absolute), s.Left(12), s.Right(12), s.Bottom(16), s.Height(62), s.Padding(0, 4), s.Radius(16), s.Align(s.Center), s.Background(cardColor(t))).Label("主题操作"), t).Children(func() {
 		for _, k := range keys {
@@ -505,6 +515,7 @@ func (a *app) fingerPan(el ui.Element, cam *camera) {
 // moved by canvasPan as the finger moves, and is put there as it lets go,
 // gliding on after a flick.
 func (a *app) panPointer(ev ui.PointerEvent, cam *camera) {
+	defer wrote(inMap)
 	switch ev.Kind {
 	case ui.PointerPress:
 		a.stopGlide(cam) // a finger landing stops a glide
@@ -541,6 +552,7 @@ func (a *app) panPointer(ev ui.PointerEvent, cam *camera) {
 // commitPan puts the canvas where it shows moved: the camera takes the
 // pan shown, which goes back to none.
 func (a *app) commitPan(cam *camera) {
+	defer wrote(inMap | inLib)
 	p := canvasPan.Peek()
 	cam.X += p.X
 	cam.Y += p.Y
@@ -551,6 +563,7 @@ func (a *app) commitPan(cam *camera) {
 // and stops it when slow: moved by canvasPan, a step every frame, and
 // the camera set where it stops.
 func (a *app) glideOn(cam *camera, v [2]float32) {
+	defer wrote(inMap)
 	c := redrawCtx.Load()
 	if c == nil {
 		a.commitPan(cam)
@@ -560,6 +573,7 @@ func (a *app) glideOn(cam *camera, v [2]float32) {
 	const step = 1.0 / 60
 	var next func()
 	next = func() {
+		defer wrote(inMap)
 		if a.glide == [2]float32{} { // stopped (stopGlide)
 			return
 		}
@@ -580,6 +594,7 @@ func (a *app) glideOn(cam *camera, v [2]float32) {
 
 // stopGlide stops a glide where it is.
 func (a *app) stopGlide(cam *camera) {
+	defer wrote(inMap)
 	if a.glide != [2]float32{} {
 		a.glide = [2]float32{}
 		a.commitPan(cam)
@@ -603,11 +618,13 @@ func (a *app) carryTopic(el ui.Element, n *model.Node, box layout.Rect, cam *cam
 	z := cam.Zoom
 	id := n.ID
 	onPointer(el, func(ev ui.PointerEvent) {
+		defer wrote(inMap)
 		switch ev.Kind {
 		case ui.PointerPress: // a finger landing on it
 			a.hold.id, a.hold.at, a.hold.moved, a.hold.from = id, time.Now(), false, ev.Window
 			a.panPointer(ev, cam)
 			c.After(carryAfter, func() {
+				defer wrote(inMap)
 				if a.hold.id != id || a.hold.moved || a.carry != "" || !held() {
 					return
 				}
@@ -681,11 +698,12 @@ func phonePage(key string, open *bool, fn func()) ui.Element {
 	t := themeNow(c)
 	page := ui.Column().Key(key).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.ZIndex(40), s.Background(cardColor(t)))
 	ui.Shortcut(0, ui.KeyEscape, func() {
+		defer wroteAt(open)
 		*open = false
 		touch()
 	})
 	page.Children(func() {
-		sheetBack(func() { *open = false })
+		sheetBack(func() { defer wroteAt(open); *open = false })
 		ui.Column().Key("body").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Style(s.Padding(12, pagePad(), 0)).Children(fn)
 	})
 	return page
@@ -695,6 +713,7 @@ func phonePage(key string, open *bool, fn func()) ui.Element {
 // own over the place's, with no row of keys, bar nor places round it: a
 // clip, read at length, as the draft has it.
 func (a *app) phoneCovered() bool {
+	defer wrote(inLib | inMemo)
 	return narrowLayout && a.libOpen && a.place() == placeCollect && !a.growShown() && a.lib.Find(a.libSel) != nil
 }
 
@@ -756,16 +775,19 @@ func (a *app) topicMoreMenu(n *model.Node) func(m *ui.Menu) {
 // neither is taken): a map goes back to the place it was opened from, a
 // clip's page to 收集. It left the app from a map (the user's, 0.108.5).
 func (a *app) phoneBack() {
+	defer wrote(inPlace)
 	if a.libOpen {
 		a.backTo = a.place() // where a map opened now is gone back to
 	}
 	switch {
 	case a.phoneCovered():
 		ui.Shortcut(0, ui.KeyBack, func() {
+			defer wrote(inLib)
 			a.libSel = ""
 		})
 	case a.libOpen && a.barOpen: // the bar open goes back to its line, what is written kept
 		ui.Shortcut(0, ui.KeyEscape, func() {
+			defer wrote(inLib)
 			a.barOpen = false
 		})
 	case a.libOpen && (a.place() != placeToday || a.tasks.view != tasksToday || a.tasks.onMap != ""):
@@ -774,6 +796,7 @@ func (a *app) phoneBack() {
 		// foot do: back on 项目 left the app (0.108.8).
 		ui.Shortcut(0, ui.KeyBack, func() {
 			a.later(func() {
+				defer wrote(inTasks)
 				a.goPlace(placeToday)
 				a.tasks.view, a.tasks.onMap = tasksToday, ""
 			})

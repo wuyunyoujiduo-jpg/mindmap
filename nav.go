@@ -69,6 +69,7 @@ func (a *app) spotNow() spot {
 // navTick notes a move of the window, once a frame: the spot left goes
 // back.
 func (a *app) navTick() {
+	defer wrote(inMap)
 	s := a.spotNow()
 	k := s.key()
 	switch {
@@ -83,6 +84,7 @@ func (a *app) navTick() {
 // navJump notes a jump the frame would not see as one: to another topic
 // of the map shown.
 func (a *app) navJump() {
+	defer wrote(inMap)
 	if a.nav.curKey == "" {
 		return
 	}
@@ -92,6 +94,7 @@ func (a *app) navJump() {
 }
 
 func (a *app) navPush(s spot) {
+	defer wrote(inMap)
 	if n := len(a.nav.back); n > 0 && a.nav.back[n-1] == s {
 		return
 	}
@@ -107,12 +110,19 @@ func (a *app) canForward() bool { return len(a.nav.fwd) > 0 }
 
 // goBack goes to the spot before; a spot that is no more (a map deleted,
 // a clip gone) is passed over.
-func (a *app) goBack() { a.navGo(&a.nav.back, &a.nav.fwd, "已经是最早的位置") }
+func (a *app) goBack() {
+	defer wrote(inMap)
+	a.navGo(&a.nav.back, &a.nav.fwd, "已经是最早的位置")
+}
 
 // goForward goes to the spot that was gone back from.
-func (a *app) goForward() { a.navGo(&a.nav.fwd, &a.nav.back, "已经是最新的位置") }
+func (a *app) goForward() {
+	defer wrote(inMap)
+	a.navGo(&a.nav.fwd, &a.nav.back, "已经是最新的位置")
+}
 
 func (a *app) navGo(from, to *[]spot, none string) {
+	defer wrote(inMap | inLib)
 	here := a.spotNow()
 	for len(*from) > 0 {
 		s := (*from)[len(*from)-1]
@@ -128,6 +138,7 @@ func (a *app) navGo(from, to *[]spot, none string) {
 
 // goSpot puts the window where the spot was, and tells whether it could.
 func (a *app) goSpot(s spot) bool {
+	defer wrote(inMap | inLib | inTasks | inPlace | inMemo)
 	switch s.place {
 	case placeMaps:
 		if s.path == "" {

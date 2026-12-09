@@ -256,6 +256,7 @@ func executable() string {
 // agent does in figures, the tools that run in a terminal as rows, the
 // others' two ways as quiet tabs over one block to copy.
 func (a *app) mcpView() {
+	defer wrote(inWindows)
 	c := ui.Current()
 	t := themeNow(c)
 	modal("mcp", &a.mcpOpen, func() {
@@ -269,6 +270,7 @@ func (a *app) mcpView() {
 		ui.Column().Style(style.Width(modalRoom("mcp", 720))).Children(func() {
 			ui.Column().Style(style.Width(style.Fill)).Children(func() {
 				ui.Row().Style(style.Align(style.Center), style.Gap(10), style.Width(style.Fill), style.Padding(0, 0, 14)).Children(func() {
+					defer wrote(inWindows)
 					ui.Text("连接 AI 编程工具").Style(style.FontSize(textWindow), style.FontWeight(700), style.NoShrink(true))
 					mono(ui.Text("MCP").Style(style.FontSize(11), style.LetterSpacing(0.4), style.TextColor(faint(t)), style.Grow(1)))
 					modalClose(&a.mcpOpen)
@@ -297,6 +299,7 @@ func (a *app) mcpView() {
 							ui.Text(tool.note).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted))
 						})
 						ghostButton("复制命令", "复制 "+tool.name+" 的命令："+tool.cmd).OnClick(func() {
+							defer wrote(inServices)
 							a.plat.CopyText(tool.cmd)
 							a.tell("已复制，粘贴到终端运行")
 						})
@@ -338,7 +341,7 @@ func (a *app) mcpView() {
 							tx.Style(style.TextColor(t.Accent), style.FontWeight(600))
 						}
 					})
-					b.OnClick(func() { a.mcpTab = i })
+					b.OnClick(func() { defer wrote(inWindows); a.mcpTab = i })
 				}
 			})
 			ui.Text(way.says).Style(style.FontSize(textCaption), style.TextColor(faint(t)), style.Margin(6, 0, 8))
@@ -346,6 +349,7 @@ func (a *app) mcpView() {
 				style.Padding(12, 10, 12, 14), style.Radius(10), style.Background(blockFill(t))).Children(func() {
 				mono(ui.Text(way.body).Style(style.FontSize(12), style.LineHeight(1.55), style.TextColor(ink2(t)), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))).Selectable()
 				softButton("复制", way.copied).Label(way.copied).OnClick(func() {
+					defer wrote(inServices)
 					a.plat.CopyText(way.body)
 					a.tell("已复制")
 				})

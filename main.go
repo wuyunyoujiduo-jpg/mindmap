@@ -42,6 +42,7 @@ type desktop struct {
 }
 
 func (d *desktop) ShowCapture() {
+	defer wrote(inServices | inLib)
 	if d.capture == nil {
 		d.capture = mygo.NewWindow(mygo.WindowOptions{
 			Title:       "快速记录",
@@ -59,6 +60,7 @@ func (d *desktop) ShowCapture() {
 }
 
 func (d *desktop) HideCapture() {
+	defer wrote(inServices | inLib)
 	if d.capture != nil {
 		d.capture.Hide()
 	}
@@ -67,11 +69,13 @@ func (d *desktop) HideCapture() {
 }
 
 func (d *desktop) ShowMain() {
+	defer wrote(inServices | inLib)
 	d.win.Show()
 	d.win.Focus()
 }
 
 func (d *desktop) SetCaptureKey(key string) error {
+	defer wrote(inServices | inLib)
 	if d.key != "" {
 		mygo.GlobalShortcut.Unregister(d.key)
 	}
@@ -87,6 +91,7 @@ func (d *desktop) SetCaptureKey(key string) error {
 }
 
 func (d *desktop) SetClipKey(key string) error {
+	defer wrote(inServices | inLib)
 	if d.clipKey != "" {
 		mygo.GlobalShortcut.Unregister(d.clipKey)
 	}
@@ -105,6 +110,7 @@ func (d *desktop) SetClipKey(key string) error {
 }
 
 func (d *desktop) SetShotKey(key string) error {
+	defer wrote(inServices | inLib)
 	if d.shotKey != "" {
 		mygo.GlobalShortcut.Unregister(d.shotKey)
 	}
@@ -138,6 +144,7 @@ func (d *desktop) SetShotKey(key string) error {
 // focus goes back to it. Each step is logged to screenshot.log, next to
 // the settings, and what fails is said.
 func (d *desktop) Screenshot(fromApp bool) {
+	defer wrote(inServices | inLib)
 	inApp := fromApp || d.win.IsFocused()
 	logShot("截图开始：从应用内 %v，应用在前台 %v", fromApp, inApp)
 	go d.overlayShot(fromApp)
@@ -146,6 +153,7 @@ func (d *desktop) Screenshot(fromApp bool) {
 // overlayShot takes a screenshot: every display frozen under a window of
 // its own, in which a region is framed and marked up. Off the main thread.
 func (d *desktop) overlayShot(fromApp bool) {
+	defer wrote(inServices | inLib)
 	if !screenshot.HasPermission() {
 		logShot("没有屏幕录制权限")
 		screenshot.RequestPermission()
@@ -288,6 +296,7 @@ func (d *desktop) SetAppearance(look string) {
 }
 
 func (d *desktop) SetAppIcon(png, tray []byte) {
+	defer wrote(inServices | inLib)
 	_ = mygo.App.Dock.SetIcon(png)
 	_ = d.win.SetIcon(png)
 	if d.tray != nil {
@@ -296,6 +305,7 @@ func (d *desktop) SetAppIcon(png, tray []byte) {
 }
 
 func (d *desktop) SetTray(on bool) {
+	defer wrote(inServices | inLib)
 	if !on {
 		if d.tray != nil {
 			d.tray.Destroy()
@@ -316,7 +326,9 @@ func (d *desktop) SetTray(on bool) {
 // SetAlarms hands the system the reminders to come (internal/alarms): a
 // Mac's UserNotifications; elsewhere none, and false.
 func (d *desktop) SetAlarms(list []alarms.Alarm) bool {
+	defer wrote(inServices | inLib)
 	d.alarmsOnce.Do(func() {
+		defer wrote(inServices | inLib)
 		if s, err := alarms.NewScheduler(); err == nil {
 			d.scheduler = s
 		}
@@ -341,6 +353,7 @@ func (d *desktop) SetOpenAtLogin(on bool) error { return mygo.App.SetOpenAtLogin
 // the Dock's: the same menu under the icon's other click, and the count
 // on it when the settings ask (config.DockBadge).
 func (d *desktop) UpdateTray() {
+	defer wrote(inServices | inLib)
 	var items []*mygo.MenuItem
 	for _, e := range d.app.trayMenu() {
 		if e.sep {
@@ -482,6 +495,7 @@ func (d *desktop) pickImageOn(win *mygo.Window, done func(string)) {
 }
 
 func (d *desktop) SetFullScreen(on bool) {
+	defer wrote(inServices | inLib)
 	if d.win != nil && d.win.IsFullScreen() != on {
 		d.win.SetFullScreen(on)
 	}
@@ -507,6 +521,7 @@ var version, appName = func() (string, string) {
 }()
 
 func main() {
+	defer wrote(inServices | inLib | inWindows)
 	// "MindMap mcp" serves the maps to AI coding agents on stdin and
 	// stdout, without a window (see internal/mcp).
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
@@ -562,6 +577,7 @@ func main() {
 		})
 	})
 	mygo.App.WhenReady(func() {
+		defer wrote(inServices | inLib | inTasks | inSkills | inPlace)
 		logStart("系统就绪")
 		opts := mygo.WindowOptions{
 			Title:     "MyMind",
@@ -688,7 +704,7 @@ func main() {
 			}},
 			{Label: "文件", Submenu: []*mygo.MenuItem{
 				item("新建导图", "CmdOrCtrl+N", a.newMap),
-				item("从模板新建…", "CmdOrCtrl+Shift+N", func() { a.templatesOpen = true }),
+				item("从模板新建…", "CmdOrCtrl+Shift+N", func() { defer wrote(inWindows); a.templatesOpen = true }),
 				item("打开文件夹…", "CmdOrCtrl+O", a.pickWorkspace),
 				item("截图…", "", a.screenshot),
 				mapItem("保存", "CmdOrCtrl+S", (*app).save),
@@ -754,13 +770,13 @@ func main() {
 				mapItem("总览", "CmdOrCtrl+5", func(a *app) { a.menuView(viewOverview) }),
 				mapItem("图解", "CmdOrCtrl+6", func(a *app) { a.menuView(viewDiagram) }),
 				mygo.Separator(),
-				mapItem("在导图中查找", "CmdOrCtrl+F", func(a *app) { a.menuView(viewMap); a.searchOpen = true }),
+				mapItem("在导图中查找", "CmdOrCtrl+F", func(a *app) { defer wrote(inMap); a.menuView(viewMap); a.searchOpen = true }),
 				mygo.Separator(),
 				mapItem("显示/隐藏右侧面板", "CmdOrCtrl+Alt+I", (*app).togglePanel),
 				mygo.Separator(),
-				mapItem("显示全部主题", "", func(a *app) { a.menuView(viewMap); a.taskFilter = taskFilterNone }),
-				mapItem("只亮没做完的任务", "", func(a *app) { a.menuView(viewMap); a.taskFilter = taskFilterOpen }),
-				mapItem("只亮本周的任务", "", func(a *app) { a.menuView(viewMap); a.taskFilter = taskFilterWeek }),
+				mapItem("显示全部主题", "", func(a *app) { defer wrote(inMap); a.menuView(viewMap); a.taskFilter = taskFilterNone }),
+				mapItem("只亮没做完的任务", "", func(a *app) { defer wrote(inMap); a.menuView(viewMap); a.taskFilter = taskFilterOpen }),
+				mapItem("只亮本周的任务", "", func(a *app) { defer wrote(inMap); a.menuView(viewMap); a.taskFilter = taskFilterWeek }),
 				mygo.Separator(),
 				// The canvas's lenses (lens.go), as its row at the lower left.
 				{Label: "镜头", Submenu: []*mygo.MenuItem{
@@ -783,8 +799,8 @@ func main() {
 			}},
 			{Role: mygo.RoleWindowMenu},
 			{Label: "帮助", Submenu: []*mygo.MenuItem{
-				item("快捷键", "CmdOrCtrl+Shift+/", func() { a.cheatsOpen = true }),
-				item("连接 AI 编程工具（MCP）…", "", func() { a.mcpOpen = true }),
+				item("快捷键", "CmdOrCtrl+Shift+/", func() { defer wrote(inWindows); a.cheatsOpen = true }),
+				item("连接 AI 编程工具（MCP）…", "", func() { defer wrote(inWindows); a.mcpOpen = true }),
 				mygo.Separator(),
 				item(revealWord()+"截图记录", "", func() { plat.ShowInFolder(shotLogPath()) }),
 				item("导出诊断信息…", "", a.askExportDiagnostics),

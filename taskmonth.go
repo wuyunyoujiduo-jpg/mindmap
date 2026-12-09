@@ -48,7 +48,7 @@ func (a *app) monthView(items []taskItem) {
 					}
 					a.dropTaskAt(cell, d, dropDayAlone)
 					day := d
-					onDouble(cell, func() { a.tasks.day, a.tasks.view = day, tasksDay })
+					onDouble(cell, func() { defer wrote(inTasks); a.tasks.day, a.tasks.view = day, tasksDay })
 					list := laid.list[week*7+i]
 					cell.Children(func() {
 						ui.Row().Style(s.Padding(2, 4), s.Gap(6), s.Align(s.Baseline)).Children(func() {
@@ -69,7 +69,7 @@ func (a *app) monthView(items []taskItem) {
 									TextMuted), s.Padding(0, 6), s.Cursor(s.CursorPointer))
 								more.OnClick(func() {
 									day := d
-									a.later(func() { a.tasks.day, a.tasks.view = day, tasksDay })
+									a.later(func() { defer wrote(inTasks); a.tasks.day, a.tasks.view = day, tasksDay })
 								})
 								break
 							}
@@ -101,6 +101,7 @@ type monthLaid struct {
 
 // monthLaid puts the tasks on the days from start (monthLaid the type).
 func (a *app) monthLaid(items []taskItem, start time.Time) *monthLaid {
+	defer wrote(inLib | inMemo)
 	of := hoursOf{a.tasks.serial, 0, a.tasks.onMap, start, 42, today(a.now()), holidaysLoads()}
 	if l := &a.memo.month; l.of == of && a.tasks.serial > 0 {
 		return l
@@ -133,6 +134,7 @@ func (a *app) monthLaid(items []taskItem, start time.Time) *monthLaid {
 // taskGhost is a task that repeats on a day it comes again, in the week
 // and the month: faint, for it is not to do yet; a click shows the task.
 func (a *app) taskGhost(it taskItem, d time.Time) {
+	defer wrote(inLib)
 	chip := ui.Row().Key("again:"+it.path+"#"+it.node.ID+d.Format("0102")).Style(s.Padding(5, 8), s.Gap(6), s.Radius(radiusSmall), s.Align(s.Center), s.Width(s.Fill), s.MinWidth(0), s.Background(s.Palette.
 		Text.Alpha(0)), s.Cursor(s.CursorPointer)).Label("到时再做 " + it.node.Title).
 		Tooltip(it.node.Task.Repeat.Label() + "：做完上一次，这一天再出现")
@@ -180,6 +182,7 @@ func byTime(items []taskItem, d time.Time) []taskItem {
 // its day says it: over its title in the week (span), before it in the
 // month's small cells.
 func (a *app) taskChip(it taskItem, span bool) {
+	defer wrote(inMap | inLib)
 	c := ui.Current()
 	t := themeNow(c)
 	// A white card, as the lists' are: its circle says its priority, a dot
@@ -191,7 +194,7 @@ func (a *app) taskChip(it taskItem, span bool) {
 	} else {
 		chip.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.08))))
 	}
-	onDouble(chip, func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
+	onDouble(chip, func() { defer wrote(inPlace); a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
 	chip.OnClick(func() { a.showTask(it) })
 	contextMenu(chip, func(m *ui.Menu) { a.taskMenu(m, it) })
 	when := ""

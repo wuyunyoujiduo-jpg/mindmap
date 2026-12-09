@@ -4,7 +4,6 @@ import (
 	"hash/maphash"
 	"math"
 	"reflect"
-	"slices"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/model"
@@ -12,13 +11,11 @@ import (
 
 // What a nudge may leave the keyed parts to tell (MyGo 1.0's way, 0.119).
 //
-// Before 0.119 every input made the whole window anew (bridge.go's
-// catch-all), and a handler could change any field of the app's without
-// saying so. A nudge makes anew only the parts whose keys changed; a part
-// with a key reads only the hot fields below in it. So the app's fields
-// are printed after each making (marks), and a nudge that finds one
-// changed that is not hot is made a touch: all anew, as before. A field
-// becomes hot as the parts that show it are given it in their keys.
+// A nudge makes anew only the parts whose keys changed; a part with a key
+// reads only the hot fields below in it. The other fields are in the
+// parts of the state (state.go), said written by what writes them, and
+// printed to tell whether they changed: then every part made follows. A
+// field becomes hot as the parts that show it are given it in their keys.
 
 // hotFields change at a nudge: the parts with keys follow them by their
 // keys, or show them not.
@@ -60,47 +57,20 @@ var hotFields = map[string]bool{
 	"checked": true, "index": true, "tasksLooked": true, "tasksGathered": true, "trayAt": true, "unsaved": true,
 }
 
-// marked are the apps whose fields are printed, and their prints as of
-// the last making.
-var marked = map[*app][]uint64{}
-
-var markSeed = maphash.MakeSeed()
-
-// markFields are the app's fields that are printed: all but the hot.
-var markFields = func() []int {
-	t := reflect.TypeFor[app]()
-	var out []int
-	for i := range t.NumField() {
-		// An element is a handle of what was made (Ref), not the app's state.
-		if f := t.Field(i); !hotFields[f.Name] && f.Type != reflect.TypeFor[ui.Element]() {
-			out = append(out, i)
-		}
-	}
-	return out
-}()
-
-// marks prints a's fields, one number each.
-func (a *app) marks(into []uint64) []uint64 {
-	v := reflect.ValueOf(a).Elem()
-	into = into[:0]
-	for _, i := range markFields {
-		var h maphash.Hash
-		h.SetSeed(markSeed)
-		printValue(&h, v.Field(i), 2)
-		into = append(into, h.Sum64())
-	}
-	return into
-}
-
 // heavy are what a print does not go into: the map's own tree (its
 // topics' rows tell its changes by their looks), the history, and a
 // list's scroll, which MyGo moves by itself: where it is changes as the
 // views are made (the week's hours, scrolled to the hour), and every
 // nudge of 今天's calendar was a touch, made all anew (TestPagesRest).
+// And an app, a map's own window's main (main): its state is its own,
+// followed by itself; printed in the other's, its frame's count changed
+// the other's at every frame, which made it anew without end.
 var heavy = map[reflect.Type]bool{
+	reflect.TypeFor[app]():            true,
 	reflect.TypeFor[model.Document](): true,
 	reflect.TypeFor[model.File]():     true,
 	reflect.TypeFor[model.Node]():     true,
+	reflect.TypeFor[model.History]():  true,
 	reflect.TypeFor[ui.ScrollState](): true,
 }
 
@@ -173,65 +143,4 @@ func printValue(h *maphash.Hash, v reflect.Value, depth int) {
 			printValue(h, v.Index(i), depth)
 		}
 	}
-}
-
-// markAll prints the fields of every app, as they are once made.
-func markAll() {
-	for a, m := range marked {
-		marked[a] = a.marks(m)
-	}
-	globalMark = globalPrint()
-}
-
-// globalMark is the print of what the views keep of their own beyond the
-// app's fields (globalPrint), as of the last making.
-var globalMark uint64
-
-// globalPrint prints what handlers set outside the app's fields and the
-// views read: the dates picked, the windows and sheets shown, the
-// circles just ticked, what waits. The focus followed (focusIn,
-// focusHad) is hot: a part that shows it has it in its key.
-func globalPrint() uint64 {
-	var h maphash.Hash
-	h.SetSeed(markSeed)
-	for _, m := range []any{datePicks, picks, windowFlags, sheetsOpen, circleTicked, waits, tagColors} {
-		printValue(&h, reflect.ValueOf(m), 2)
-	}
-	return h.Sum64()
-}
-
-// markTrace, set by a test, hears the fields a nudge found changed.
-var markTrace func(fields []string)
-
-// unmarkedChange tells whether a field that is not hot changed since the
-// last making, of any app: then a nudge is a touch.
-func unmarkedChange() bool {
-	changed := globalPrint() != globalMark
-	if changed && markTrace != nil {
-		markTrace([]string{"(the views' own)"})
-	}
-	for a, m := range marked {
-		now := a.marks(nil)
-		if slices.Equal(now, m) {
-			continue
-		}
-		changed = true
-		if markTrace == nil {
-			return true
-		}
-		markTrace(markNames(m, now))
-	}
-	return changed
-}
-
-// markNames are the fields whose prints differ in was and now.
-func markNames(was, now []uint64) []string {
-	t := reflect.TypeFor[app]()
-	var names []string
-	for k, i := range markFields {
-		if k < len(was) && k < len(now) && now[k] != was[k] {
-			names = append(names, t.Field(i).Name)
-		}
-	}
-	return names
 }

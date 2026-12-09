@@ -59,6 +59,7 @@ type codeStatus struct {
 // run four times in the frame that asked, every twenty seconds while
 // the panel showed, and a slow repository held the window still.
 func (a *app) codeStatusOf(dir string) (st codeStatus, known bool) {
+	defer wrote(inMap)
 	key := a.path + "\x00" + dir + "\x00"
 	b := a.file.Baseline
 	if b != nil {
@@ -81,6 +82,7 @@ func (a *app) codeStatusOf(dir string) (st codeStatus, known bool) {
 			}
 			return st, nil
 		}, func(v any, _ error) {
+			defer wrote(inMap)
 			if a.codeStat.key != key {
 				return // of a map or a baseline left meanwhile
 			}
@@ -143,6 +145,7 @@ func (a *app) codeSyncField() {
 // what changed since the baseline, or, without one, by checking the map
 // against the code's layout. The proposals it makes carry the commit read.
 func (a *app) syncWithCode() {
+	defer wrote(inAI)
 	if a.file == nil {
 		return
 	}

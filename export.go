@@ -49,6 +49,7 @@ func exportFit(w, h float32) float32 {
 // written away from it, the canvas's export key waiting meanwhile, and a
 // toast says what came of it.
 func (a *app) askExportImage() {
+	defer wrote(inServices)
 	if a.doc == nil {
 		return
 	}
@@ -62,6 +63,7 @@ func (a *app) askExportImage() {
 		name += " - " + a.sheetName(a.doc.ID)
 	}
 	a.plat.SaveFile(name+".png", "png", func(path string) {
+		defer wrote(inMap)
 		if path == "" {
 			return
 		}
@@ -81,6 +83,7 @@ func (a *app) askExportImage() {
 			}
 			return nil, os.WriteFile(path, buf.Bytes(), 0o644)
 		}, func(_ any, err error) {
+			defer wrote(inServices | inMap)
 			a.imageBusy = false
 			if err != nil {
 				a.saveErr = "导出失败: " + err.Error()
@@ -99,6 +102,7 @@ func (a *app) askExportImage() {
 // drawImage draws the canvas shown into a picture, and tells the scale it
 // was drawn at (exportFit).
 func (a *app) drawImage() (img *image.RGBA, scale float32, err error) {
+	defer wrote(inMap | inLib | inPlace)
 	if a.doc == nil {
 		return nil, 0, fmt.Errorf("没有打开的导图")
 	}
@@ -109,6 +113,7 @@ func (a *app) drawImage() (img *image.RGBA, scale float32, err error) {
 	a.selected, a.multi, a.tagFilter, a.search, a.taskFilter = "", nil, "", "", taskFilterNone
 	a.exportCam = &camera{Zoom: 1, placed: true}
 	defer func() {
+		defer wrote(inMap | inPlace)
 		a.selected, a.multi, a.boxes, a.vp, a.reveal = selected, multi, boxes, vp, reveal
 		a.tagFilter, a.search, a.taskFilter = tagFilter, search, taskFilter
 		a.exportCam = nil
@@ -193,12 +198,14 @@ func (a *app) exportMenu(m *ui.Menu) {
 // exportTo asks where to save the open map as a file of the extension,
 // and writes it there with write.
 func (a *app) exportTo(ext string, write func(path string) error) {
+	defer wrote(inServices)
 	if a.file == nil {
 		return
 	}
 	a.commitEditIfAny()
 	a.flush()
 	a.plat.SaveFile(mapName(a.path)+"."+ext, ext, func(path string) {
+		defer wrote(inServices | inMap)
 		if path == "" {
 			return
 		}
@@ -223,6 +230,7 @@ func (a *app) askExportMarkdown() {
 // copyMarkdown puts the canvas shown on the clipboard as Markdown, to
 // paste into a document or a chat with an AI.
 func (a *app) copyMarkdown() {
+	defer wrote(inServices)
 	if a.doc == nil {
 		return
 	}
@@ -244,6 +252,7 @@ func (a *app) askExportXMind() {
 
 // askImportXMind asks for an .xmind file and imports it.
 func (a *app) askImportXMind() {
+	defer wrote(inServices)
 	a.plat.OpenFile("导入 XMind 文件", []string{"xmind"}, func(path string) {
 		if path != "" {
 			a.importXMind(path)
@@ -254,7 +263,7 @@ func (a *app) askImportXMind() {
 // importXMind makes a map of an .xmind file, in the current folder,
 // named after it, and opens it.
 func (a *app) importXMind(path string) {
-	fail := func(err error) { a.saveErr = "导入失败: " + err.Error() }
+	fail := func(err error) { defer wrote(inMap); a.saveErr = "导入失败: " + err.Error() }
 	src, err := os.Open(path)
 	if err != nil {
 		fail(err)

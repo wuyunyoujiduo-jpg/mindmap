@@ -82,10 +82,12 @@ func (a *app) moveLatest() bool {
 // askSwitch opens the window of a move to kind, and reads what that place
 // holds.
 func (a *app) askSwitch(kind string) {
+	defer wrote(inLib | inSync)
 	sw := &a.syncSwitch
 	*sw = switchAsk{open: true, to: kind, peeking: true}
 	cfg, dir, peek := a.syncConfigFor(kind), a.dir, a.syncPeek
 	a.async(func() (any, error) { return peek(context.Background(), dir, cfg) }, func(v any, err error) {
+		defer wrote(inLib | inSync)
 		if sw.to != kind {
 			return
 		}
@@ -101,6 +103,7 @@ func (a *app) askSwitch(kind string) {
 // runSwitch makes the move: a round with the place left, unless skipOld
 // or it is not this device's to leave, then one with the new place.
 func (a *app) runSwitch(skipOld bool) {
+	defer wrote(inLib | inSync)
 	sw := &a.syncSwitch
 	to := sw.to
 	sw.err = ""
@@ -112,6 +115,7 @@ func (a *app) runSwitch(skipOld bool) {
 	old := a.syncConfigFor(a.syncKind())
 	old.Lock = ghsync.Moving(a.placeName(to), to, strings.TrimSpace(a.placeAddr(to)), a.now())
 	a.syncRound(old, func(_ ghsync.Result, err error) {
+		defer wrote(inLib | inSync)
 		if err != nil {
 			sw.step, sw.err = 0, err.Error()
 			return
@@ -124,6 +128,7 @@ func (a *app) runSwitch(skipOld bool) {
 // says (movingLatest, movingJoin): kept in the settings until it ends
 // well, so that a round cut short is the same round again.
 func (a *app) switchTo(kind, how string) {
+	defer wrote(inCfg | inLib | inSync)
 	sw := &a.syncSwitch
 	from := a.syncWhere()
 	a.cfg.SyncKind, a.cfg.SyncMoving = kind, how
@@ -136,6 +141,7 @@ func (a *app) switchTo(kind, how string) {
 		sw.step = 1
 	}
 	a.syncRound(a.syncConfig(), func(_ ghsync.Result, err error) {
+		defer wrote(inLib | inSync)
 		sw.step = 0
 		if err != nil {
 			sw.err = "已换到" + a.syncWhere() + "，第一次同步没成功（会自动再试）：" + err.Error()
@@ -153,6 +159,7 @@ func (a *app) switchTo(kind, how string) {
 
 // syncSwitchView is the window of a move.
 func (a *app) syncSwitchView() {
+	defer wrote(inLib | inSync)
 	sw := &a.syncSwitch
 	if !sw.open {
 		return
@@ -215,6 +222,7 @@ func (a *app) syncSwitchView() {
 			})
 			if busy {
 				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					defer wrote(inSync)
 					ui.Spinner()
 					msg := a.syncMsg
 					if msg == "" {
@@ -232,7 +240,7 @@ func (a *app) syncSwitchView() {
 			ui.Row().Style(s.Gap(6), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
 				switch {
 				case sw.err != "" && a.syncKind() == sw.to: // moved; its first round fails
-					accentButton("好", "关上，同步会自动再试").OnClick(func() { sw.open = false })
+					accentButton("好", "关上，同步会自动再试").OnClick(func() { defer wrote(inLib | inSync); sw.open = false })
 					return
 				case sw.err != "":
 					busyClick(busyKey("不先同步，直接合并", "不和"+from+"同步，也不上锁：这台的文件合并到"+to, false, !busy, false), false, !busy, func() {
@@ -240,6 +248,7 @@ func (a *app) syncSwitchView() {
 					})
 				}
 				busyClick(busyKey("取消", "不换，还同步到"+from, false, !busy, false), false, !busy, func() {
+					defer wrote(inLib | inSync)
 					sw.open = false
 				})
 				can := !busy && !sw.peeking && sw.peekErr == ""
@@ -284,6 +293,7 @@ func (a *app) syncMovedCard() {
 			}
 			ui.Row().Style(s.Justify(s.End), s.Width(s.Fill)).Children(func() {
 				accentButton("去换过去", "看"+m.To+"的设置").OnClick(func() {
+					defer wrote(inSync)
 					a.syncView = m.Kind
 					if i := draftOfAddr(m.Kind); i >= 0 && a.syncDrafts[i] == "" {
 						a.syncDrafts[i] = m.Where
@@ -348,11 +358,13 @@ func (a *app) syncSwitchCard(kind string, can bool, saveDrafts func()) {
 // checkSync checks the place of kind as its fields are: that it is
 // reached and may be written.
 func (a *app) checkSync(kind string) {
+	defer wrote(inSync)
 	a.syncChecking, a.syncCheck = true, ""
 	cfg, check := a.syncConfigFor(kind), a.syncCheckRepo
 	if cfg.Store != nil {
 		st, name := cfg.Store, cfg.Store.Name()
 		a.async(func() (any, error) { return nil, ghsync.CheckStore(context.Background(), st) }, func(_ any, err error) {
+			defer wrote(inSync)
 			a.syncChecking = false
 			if err != nil {
 				a.syncCheck = "✕ " + err.Error()
@@ -366,6 +378,7 @@ func (a *app) checkSync(kind string) {
 		return
 	}
 	a.async(func() (any, error) { return check(context.Background(), cfg) }, func(v any, err error) {
+		defer wrote(inSync)
 		a.syncChecking = false
 		r, _ := v.(*ghsync.Repo)
 		switch {

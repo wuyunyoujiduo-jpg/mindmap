@@ -45,6 +45,7 @@ func (a *app) askMerge(path string, clashes []model.Clash, when ghsync.MergeInfo
 // queueMerge queues a map's clashes, said of the map as it is, and keeps
 // what waits (saveMerges).
 func (a *app) queueMerge(m *mergeAsk) {
+	defer wrote(inMap | inLib | inSync)
 	if len(m.clashes) == 0 {
 		return
 	}
@@ -150,6 +151,7 @@ func (a *app) loadMerges() {
 
 // mergeDone applies the choices of the first map asked, and asks the next.
 func (a *app) mergeDone(apply bool) {
+	defer wrote(inSync)
 	if len(a.merges) == 0 {
 		return
 	}
@@ -191,6 +193,7 @@ func (a *app) mergeDone(apply bool) {
 
 // mergeView is the window that asks.
 func (a *app) mergeView() {
+	defer wrote(inSync)
 	c := ui.Current()
 	if len(a.merges) == 0 {
 		a.mergeOpen = false
@@ -224,9 +227,11 @@ func (a *app) mergeView() {
 					allOurs, allTheirs = "全用我改的", "全用别处改的"
 				}
 				textKey(allOurs, "merge-all-ours", "").OnClick(func() {
+					defer wrote(inLib | inSync)
 					clear(m.theirs)
 				})
 				textKey(allTheirs, "merge-all-theirs", "").OnClick(func() {
+					defer wrote(inLib | inSync)
 					for i := range m.theirs {
 						m.theirs[i] = true
 					}
@@ -284,6 +289,7 @@ func (a *app) clashRow(m *mergeAsk, i int) {
 					wallCard(b, t)
 				}
 				b.OnClick(func() {
+					defer wrote(inLib)
 					m.theirs[i] = theirs
 				})
 				b.Children(func() {

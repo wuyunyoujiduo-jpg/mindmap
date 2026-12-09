@@ -166,7 +166,26 @@ func newTestApp(t testing.TB) (*app, *tester) {
 		t.Fatal("no map opened")
 	}
 	tt := newAppTester(a, 1280, 800)
+	undeclaredFails(t)
 	return a, tt
+}
+
+// undeclaredFails fails t on what the app wrote of its state and did not
+// say (state.go's wrote; tools/declwrites puts the lines in).
+func undeclaredFails(t testing.TB) {
+	clear(undeclared)
+	t.Cleanup(func() {
+		if len(undeclared) == 0 {
+			return
+		}
+		var lines []string
+		for w, n := range undeclared {
+			lines = append(lines, fmt.Sprintf("%s (%d)", w, n))
+		}
+		slices.Sort(lines)
+		t.Errorf("written and not said (go run ./tools/declwrites, or wroteAt):\n%s", strings.Join(lines, "\n"))
+		clear(undeclared)
+	})
 }
 
 // scrollTo scrolls what is under (x, y) until text is well inside the

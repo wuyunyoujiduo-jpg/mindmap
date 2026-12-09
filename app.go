@@ -691,6 +691,7 @@ type app struct {
 var clock = time.Now
 
 func newApp(plat platform, cfg config) *app {
+	defer wrote(inPlace)
 	a := &app{
 		plat:          plat,
 		cfg:           cfg,
@@ -743,6 +744,7 @@ func newApp(plat platform, cfg config) *app {
 // openDir shows the maps of dir, creating it, with a guide map, when it
 // has none.
 func (a *app) openDir(dir string) {
+	defer wrote(inCfg | inMaps | inMap)
 	a.dir = dir
 	// A folder that is not there and is made now is not the folder the
 	// sync remembers at this path (one moved, renamed or put in the bin
@@ -773,6 +775,7 @@ func (a *app) openDir(dir string) {
 }
 
 func (a *app) refreshFiles() {
+	defer wrote(inMemo)
 	a.memo.scans++ // the maps' files are looked at anew (indexed)
 	tree, err := model.ScanFolder(a.dir)
 	if err != nil {
@@ -795,6 +798,7 @@ func inside(path, dir string) bool {
 
 // open shows the map in path, saving the one open first, as it was left.
 func (a *app) open(path string) error {
+	defer wrote(inCfg | inMaps | inMap | inDia | inPlace)
 	a.commitEditIfAny()
 	a.flush()
 	a.lightbox, a.presenting, a.libOpen = "", false, false
@@ -901,6 +905,7 @@ func freeMapPath(dir, name string) string {
 
 // newMapIn creates a map in dir and opens it, editing its root.
 func (a *app) newMapIn(dir string) {
+	defer wrote(inMap)
 	path := freeMapPath(dir, "新导图")
 	name := mapName(path)
 	if err := model.NewFile(name).Save(path); err != nil {
@@ -916,6 +921,7 @@ func (a *app) newMapIn(dir string) {
 // deleteMap moves a map file to the trash, says so, and puts it back on
 // 撤销 (trash.go).
 func (a *app) deleteMap(path string) {
+	defer wrote(inServices | inMap)
 	if path == a.inboxPath() {
 		a.tell("收件箱是兜底的导图，不能删：里面的任务归位后，它就空了")
 		return
@@ -966,6 +972,7 @@ func (a *app) deleteMap(path string) {
 
 // save writes the open map now.
 func (a *app) save() {
+	defer wrote(inMap)
 	if a.doc == nil || a.path == "" {
 		return
 	}
@@ -1034,6 +1041,7 @@ func (a *app) noteSaved() {
 	a.filesSaved++
 	var touch func(f *model.Folder) bool
 	touch = func(f *model.Folder) bool {
+
 		for i := range f.Files {
 			if f.Files[i].Path == a.path {
 				f.Files[i].Modified = a.modTime
@@ -1068,6 +1076,7 @@ func (a *app) noteSaved() {
 // Before, the user was asked which of the two to keep whole, and
 // 保留我的版本 threw away the other computer's work.
 func (a *app) mergeOutside() bool {
+	defer wrote(inMap)
 	if a.base == nil || a.file == nil || a.doc == nil {
 		return false
 	}
@@ -1112,6 +1121,7 @@ func (a *app) mergeOutside() bool {
 
 // flush saves unsaved changes, and how the map is left.
 func (a *app) flush() {
+	defer wrote(inMap)
 	a.keepTyped() // and what was typed in a clip's details (collecttyped.go)
 	if a.dirty && !a.conflict {
 		a.save() // which merges what changed outside, or finds that it cannot
@@ -1133,25 +1143,10 @@ const saveRetry = 4 * time.Second
 // tick saves after a pause in editing and reloads the file when another
 // program, as an AI agent, changed it. It runs every frame.
 func (a *app) tick() {
+	defer wrote(inServices)
 	logStart("第一帧")
 	c := ui.Current()
 	now := a.now()
-	// What the tick changes (a file changed outside read, the day come,
-	// a save) is done as the views are asked for, after the net looked at
-	// the handlers' changes: it looks at the tick's here, or the parts
-	// made next take the change for theirs and show what was before
-	// (MINDMAP_WHOLE's check, TestTasksGatheredWhenAMapChanges).
-	if _, ok := marked[a]; ok {
-		before := a.marks(nil)
-		defer func() {
-			if now := a.marks(nil); !slices.Equal(before, now) {
-				if markTrace != nil {
-					markTrace(append([]string{"tick:"}, markNames(before, now)...))
-				}
-				changedAside()
-			}
-		}()
-	}
 	if !a.dirty {
 		a.unsaved = time.Time{}
 	} else if a.unsaved.IsZero() {
@@ -1219,6 +1214,7 @@ func (a *app) tick() {
 // reloadFromDisk takes the file as changed outside the app.
 // Both versions are kept: the app's before, and the file's after.
 func (a *app) reloadFromDisk() {
+	defer wrote(inMap)
 	c := ui.Current()
 	if !a.dirty && byWindow(a.path) {
 		// Another window of the app wrote it (mapwindow.go): taken as it
@@ -1250,6 +1246,7 @@ func (a *app) reloadFromDisk() {
 }
 
 func (a *app) reload() {
+	defer wrote(inMap)
 	f, err := model.Load(a.path)
 	if err != nil {
 		a.saveErr = err.Error()

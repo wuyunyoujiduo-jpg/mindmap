@@ -101,6 +101,7 @@ func vaultSpare(dir string) string {
 // keepVault gives a library read again the vault the app has, which is
 // unlocked or not as it was, and seals what came unsealed.
 func (a *app) keepVault(l *library.Library) {
+	defer wrote(inServices | inLib | inMemo)
 	if l.Vault == nil {
 		l.Vault = vault.Open(filepath.Join(l.Dir, "vault"))
 	}
@@ -122,6 +123,7 @@ func (a *app) keepVault(l *library.Library) {
 // what is left sealed once it is off and unlocked. It returns how many
 // clips it changed.
 func (a *app) vaultSweep() int {
+	defer wrote(inServices | inLib | inMemo)
 	if a.lib == nil || a.vault == nil {
 		return 0
 	}
@@ -141,18 +143,21 @@ func (a *app) vaultSweep() int {
 
 // lockVault locks the secrets again and hides those shown.
 func (a *app) lockVault() {
+	defer wrote(inServices | inLib | inMemo)
 	a.vault.Lock()
 	a.vaultUntil = time.Time{}
 	a.hideSecrets()
 }
 
 func (a *app) hideSecrets() {
+	defer wrote(inLib)
 	a.secretShown, a.drafts = "", nil
 	a.collect.sames = nil // what was worked out of a text shown opened goes with it
 }
 
 // vaultUsed puts off the time the secrets lock by themselves.
 func (a *app) vaultUsed() {
+	defer wrote(inLib)
 	a.vaultUntil = time.Time{}
 	if d := a.vaultLockAfter(); d > 0 {
 		a.vaultUntil = a.now().Add(d)
@@ -162,6 +167,7 @@ func (a *app) vaultUsed() {
 // withVault does then with the secrets unlocked, asking for the password
 // first when they are not.
 func (a *app) withVault(then func()) {
+	defer wrote(inServices | inLib | inMemo)
 	if a.vault.Unlocked() {
 		a.vaultUsed()
 		then()
@@ -172,6 +178,7 @@ func (a *app) withVault(then func()) {
 
 // askVault opens the vault's window.
 func (a *app) askVault(mode int, then func()) {
+	defer wrote(inLib | inWindows)
 	back := a.settingsOpen || a.vaultAsk.open && a.vaultAsk.back
 	a.vaultAsk = vaultAsk{open: true, mode: mode, then: then, back: back}
 	a.settingsOpen = false // one window at a time
@@ -184,6 +191,7 @@ func (a *app) askVault(mode int, then func()) {
 
 // closeVaultAsk closes the window, forgetting what was written in it.
 func (a *app) closeVaultAsk() {
+	defer wrote(inLib | inWindows)
 	back := a.vaultAsk.back
 	a.vaultAsk = vaultAsk{}
 	if back {
@@ -194,6 +202,7 @@ func (a *app) closeVaultAsk() {
 // vaultTick locks the secrets when their time is up, clears the
 // clipboard of one copied, and hides those shown of a clip left.
 func (a *app) vaultTick(now time.Time) {
+	defer wrote(inServices | inLib | inMemo)
 	// What was typed in a clip's details is kept when due (collecttyped.go):
 	// from here, which runs at every frame whatever page shows.
 	c := ui.Current()
@@ -247,6 +256,7 @@ func (a *app) typing(clip *library.Clip) bool {
 // it; opened, when the clip's secrets were asked for; else in dots, to
 // be read alone.
 func (a *app) fieldText(clip *library.Clip, field, stored string) (text string, write bool) {
+	defer wrote(inLib | inMemo)
 	if d, ok := a.drafts[clip.ID+"\x00"+field]; ok && d.sealed == stored {
 		return d.plain, true
 	}
@@ -256,8 +266,8 @@ func (a *app) fieldText(clip *library.Clip, field, stored string) (text string, 
 	// of a long page some ten times a frame.
 	holds, masked := library.HasSecret, library.Mask
 	if p, ok := fieldParts[field]; ok && clip.Of(p) == stored {
-		holds = func(string) bool { return clip.Holds(p) }
-		masked = func(string) string { return clip.Masked(p) }
+		holds = func(string) bool { defer wrote(inLib | inMemo); return clip.Holds(p) }
+		masked = func(string) string { defer wrote(inLib | inMemo); return clip.Masked(p) }
 	}
 	if !holds(stored) {
 		return stored, true
@@ -307,6 +317,7 @@ func (a *app) lineField(t *ui.Theme, clip *library.Clip, field, stored string, i
 // secret in it is sealed by then, and the field goes on showing what was
 // typed.
 func (a *app) fieldTyped(clip *library.Clip, field, typed, stored string) {
+	defer wrote(inServices | inLib | inMemo)
 	key := clip.ID + "\x00" + field
 	if typed == stored && !library.HasSecret(typed) {
 		delete(a.drafts, key)
@@ -324,8 +335,10 @@ func (a *app) fieldTyped(clip *library.Clip, field, typed, stored string) {
 // showSecrets shows the secrets of a clip in its details, the password
 // asked first when they are sealed.
 func (a *app) showSecrets(clip *library.Clip) {
+	defer wrote(inLib | inMemo)
 	id := clip.ID
 	show := func() {
+		defer wrote(inLib | inMemo)
 		// Found again: the password asked, the library may have been read
 		// again meanwhile.
 		clip := a.lib.Find(id)
@@ -349,6 +362,7 @@ func (a *app) showSecrets(clip *library.Clip) {
 // theSecret is the one secret of a clip, when it has one alone: what its
 // key to copy copies.
 func theSecret(clip *library.Clip) (string, bool) {
+	defer wrote(inLib | inMemo)
 	// Found once for the clip's words: its key is drawn at every frame.
 	s, _ := clip.Once(theSecretOf{}, func() any {
 		if all := library.Secrets(clip.Title + "\n" + clip.Text + "\n" + clip.Note); len(all) == 1 {
@@ -373,10 +387,12 @@ func (a *app) copySecret(clip *library.Clip) {
 
 // copyClip copies a clip's words, what is sealed in them opened.
 func (a *app) copyClip(clip *library.Clip) {
+	defer wrote(inLib | inMemo)
 	a.copyOpened(clipCopyText(clip), clip.Sealed())
 }
 
 func (a *app) copyOpened(text string, sealed bool) {
+	defer wrote(inServices)
 	if !sealed {
 		text, _ = library.Marks(text) // the marks are the file's
 		a.plat.CopyText(text)
@@ -384,6 +400,7 @@ func (a *app) copyOpened(text string, sealed bool) {
 		return
 	}
 	a.withVault(func() {
+		defer wrote(inServices | inLib | inMemo)
 		p, ok := a.vault.Reveal(text)
 		if !ok {
 			a.tell("这条是用另一个二次密码加密的，用那个密码解锁")
@@ -409,6 +426,7 @@ func sealedOut(s string) string { return library.Mask(s) }
 
 // lockWhole seals the whole of a clip's text and note, or back.
 func (a *app) lockWhole(clip *library.Clip, on bool) {
+	defer wrote(inLib | inMemo)
 	// By its ID, found again when it is done: this is called once a
 	// password was set or asked, and setting one syncs, which may read
 	// the library again. The clip held since then is one the library has
@@ -422,6 +440,7 @@ func (a *app) lockWhole(clip *library.Clip, on bool) {
 		a.saveClip(clip)
 		a.hideSecrets()
 		a.tellUndo("已整条加密：内容和备注都加密了，标题留着好找", func() {
+			defer wrote(inLib | inMemo)
 			if clip := a.lib.Find(id); clip != nil {
 				a.lockWhole(clip, false)
 			}
@@ -429,6 +448,7 @@ func (a *app) lockWhole(clip *library.Clip, on bool) {
 		return
 	}
 	a.withVault(func() {
+		defer wrote(inLib | inMemo)
 		clip := a.lib.Find(id)
 		if clip == nil {
 			return
@@ -465,6 +485,7 @@ func (a *app) lockWhole(clip *library.Clip, on bool) {
 
 // sealedCount is how many clips hold a secret sealed.
 func (a *app) sealedCount() int {
+	defer wrote(inLib | inMemo)
 	n := 0
 	for _, c := range a.lib.Clips {
 		if c.Sealed() {
@@ -477,6 +498,7 @@ func (a *app) sealedCount() int {
 // vaultOff turns the vault off: what is sealed is opened and kept as
 // written.
 func (a *app) vaultOff() {
+	defer wrote(inServices | inLib | inMemo)
 	if err := a.vault.TurnOff(a.now()); err != nil {
 		a.tell("没能关闭：" + err.Error())
 		return
@@ -497,12 +519,14 @@ func (a *app) vaultOff() {
 // vaultSubmit does what the vault's window asks for with what is written
 // in it. The password's work takes a moment, and is done off the window.
 func (a *app) vaultSubmit() {
+	defer wrote(inLib)
 	k := &a.vaultAsk
 	if k.busy {
 		return
 	}
 	v, now := a.vault, a.now()
-	fresh := func() bool { // a new password, as it is to be
+	fresh := func() bool {
+		defer wrote(inLib) // a new password, as it is to be
 		switch {
 		case len([]rune(k.pass)) < vault.MinPassword:
 			k.wrong = "密码至少 8 位"
@@ -514,8 +538,10 @@ func (a *app) vaultSubmit() {
 		return false
 	}
 	run := func(work func() (string, error), done func(code string)) {
+		defer wrote(inLib)
 		k.busy, k.wrong = true, ""
 		a.async(func() (any, error) { return work() }, func(res any, err error) {
+			defer wrote(inLib)
 			k.busy = false
 			if err != nil {
 				k.wrong = err.Error()
@@ -528,7 +554,7 @@ func (a *app) vaultSubmit() {
 	switch k.mode {
 	case askUnlock:
 		pass := k.old
-		run(func() (string, error) { return "", v.Unlock(pass) }, func(string) {
+		run(func() (string, error) { defer wrote(inServices | inLib | inMemo); return "", v.Unlock(pass) }, func(string) {
 			then := k.then
 			a.closeVaultAsk()
 			a.vaultUsed()
@@ -542,7 +568,8 @@ func (a *app) vaultSubmit() {
 			return
 		}
 		pass := k.pass
-		run(func() (string, error) { return v.Setup(pass, now) }, func(code string) {
+		run(func() (string, error) { defer wrote(inServices | inLib | inMemo); return v.Setup(pass, now) }, func(code string) {
+			defer wrote(inLib)
 			a.vaultUsed()
 			k.sealed = a.vaultSweep()
 			a.noteLibraryWrite()
@@ -555,6 +582,7 @@ func (a *app) vaultSubmit() {
 		}
 		old, pass, byCode := k.old, k.pass, k.byCode
 		run(func() (string, error) {
+			defer wrote(inServices | inLib | inMemo)
 			// The password now is asked though the secrets are unlocked:
 			// the window left open is not to let another change it.
 			var err error
@@ -568,6 +596,7 @@ func (a *app) vaultSubmit() {
 			}
 			return v.Change(pass, now)
 		}, func(code string) {
+			defer wrote(inLib)
 			a.vaultUsed()
 			k.mode, k.code, k.fresh = askCode, code, false
 			k.old, k.pass, k.again = "", "", ""
@@ -598,6 +627,7 @@ func (a *app) vaultSubmit() {
 // vaultView is the vault's window: the password asked, set, changed, the
 // recovery code shown once.
 func (a *app) vaultView() {
+	defer wrote(inLib)
 	c := ui.Current()
 	k := &a.vaultAsk
 	if !k.open && k.shown {
@@ -660,6 +690,7 @@ func (a *app) vaultView() {
 			case askUnlock:
 				vaultHead(t, "输入二次密码", 0, "")
 				fields(func() {
+					defer wrote(inLib)
 					pass("vault-old", &k.old, "二次密码", true)
 					wrong()
 				})
@@ -667,6 +698,7 @@ func (a *app) vaultView() {
 					ghostButton("忘了密码？用恢复码", "用恢复码设一个新密码").Style(style.Margin(0, 0, 0, -10)).OnClick(func() {
 						then := k.then
 						a.later(func() {
+							defer wrote(inLib)
 							a.askVault(askChange, then)
 							a.vaultAsk.byCode = true
 						})
@@ -675,6 +707,7 @@ func (a *app) vaultView() {
 			case askSetup:
 				vaultHead(t, "设置二次密码", 1, "加密收集里的密钥，看和复制时才要输。忘了只能用恢复码找回。")
 				fields(func() {
+					defer wrote(inLib)
 					pass("vault-pass", &k.pass, "二次密码，至少 8 位", true)
 					pass("vault-again", &k.again, "再输一遍", false)
 					wrong()
@@ -688,6 +721,7 @@ func (a *app) vaultView() {
 			case askChange:
 				vaultHead(t, "修改二次密码", 1, "改了以后恢复码也换新的，旧的密码和恢复码都作废。")
 				fields(func() {
+					defer wrote(inLib)
 					if k.byCode {
 						in := textInput(&k.old).Placeholder("恢复码").OnSubmit(func() {
 							a.later(a.vaultSubmit)
@@ -703,6 +737,7 @@ func (a *app) vaultView() {
 						swap = "改用现在的密码"
 					}
 					ghostButton(swap, "").Style(style.Margin(-4, 0, 2, -10), style.AlignSelf(style.Start)).OnClick(func() {
+						defer wrote(inLib)
 						k.byCode, k.old, k.wrong = !k.byCode, "", ""
 					})
 					pass("vault-pass", &k.pass, "新密码，至少 8 位", false)
@@ -718,6 +753,7 @@ func (a *app) vaultView() {
 						style.Radius(10), style.BorderWidth(1), style.BorderColor(hairline(t))).Children(func() {
 						mono(ui.Text(k.code).Style(style.FontSize(15), style.FontWeight(700), style.LetterSpacing(0.2), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))).Selectable()
 						softButton("复制", "复制恢复码").OnClick(func() {
+							defer wrote(inServices | inLib)
 							a.plat.CopyText(k.code)
 							a.copied, a.copiedUntil = k.code, a.now().Add(clipboardClear)
 							a.tell("已复制，60 秒后从剪贴板清掉")
@@ -725,6 +761,7 @@ func (a *app) vaultView() {
 					})
 				})
 				vaultFoot(t, func() {
+					defer wrote(inLib)
 					ui.Checkbox(bind(&k.saved), "我已经存好了").Style(style.Grow(1))
 					busyKey("完成", "", false, k.saved, true).OnClick(func() {
 						if k.saved {
@@ -779,6 +816,7 @@ func vaultFoot(t *ui.Theme, fn func()) {
 
 // vaultSettings is the settings' page of the vault.
 func (a *app) vaultSettings() {
+	defer wrote(inServices | inLib | inMemo)
 	v := a.vault
 	if !v.On() {
 		note := "只加密密钥本身，其余文字照常搜索、让 AI 整理。存的时候不问密码。规则认不出的密码，在详情里选中它点「把选中的设为密码」。"
@@ -818,6 +856,7 @@ func (a *app) vaultSettings() {
 	}
 	rowsField("给密钥加密", "只加密密钥本身，其余文字照常搜索、让 AI 整理。规则认不出的，在详情里选中它点「把选中的设为密码」，或在那一条的菜单里选「整条加密」。图片、文件本身和链接地址不加密。", func() {
 		setRow("已开启", fmt.Sprintf("%d 条里的密钥已加密 · %s", a.sealedCount(), state), func() {
+			defer wrote(inServices | inLib | inMemo)
 			if v.Unlocked() {
 				button("现在锁上").OnClick(func() {
 					a.lockVault()
@@ -846,6 +885,7 @@ func (a *app) vaultSettings() {
 				}
 			}
 			ui.Row().Style(style.Width(250)).Children(func() {
+				defer wrote(inServices | inCfg | inLib | inMemo)
 				if i := segmented("vault-lock", "自动锁上", names, at); i != at {
 					a.cfg.VaultLock = vaultLocks[i].min
 					a.cfg.save()
@@ -858,6 +898,7 @@ func (a *app) vaultSettings() {
 		setLine()
 		clear := !a.cfg.VaultKeepClipboard
 		switchRow(&clear, "复制后清空剪贴板", "复制的密钥 60 秒后从剪贴板清掉", func() {
+			defer wrote(inCfg)
 			a.cfg.VaultKeepClipboard = !clear
 			a.cfg.save()
 		})
@@ -875,11 +916,13 @@ func (a *app) vaultSettings() {
 // only one. With no password set, the way to set one is said here, where
 // the secret is looked at.
 func (a *app) secretKeys(clip *library.Clip) {
+	defer wrote(inServices | inLib | inMemo)
 	if !clip.Secret() {
 		return
 	}
 
 	ui.Row().Key("secret-keys").Style(style.Gap(2), style.Align(style.Center), style.Wrap(true), style.Margin(0, 0, 0, -8)).Children(func() {
+		defer wrote(inLib | inMemo)
 		if a.secretShown == clip.ID || a.typing(clip) {
 			ghostButton("遮住", "把密钥遮起来").OnClick(func() {
 				a.later(a.hideSecrets)
@@ -1014,6 +1057,7 @@ func moveParts(parts [][2]int, was, now []rune, caret int) [][2]int {
 // password is set; the field shows it in dots at once, which is what was
 // asked for.
 func (a *app) markKey(clip *library.Clip, field string, in ui.Element, f secretField, set func(full string)) {
+	defer wrote(inLib)
 	from, to := fieldSelection(in)
 	from, to = min(from, to), max(from, to)
 	chosen := mark{id: clip.ID, field: field, from: from, to: to}
@@ -1067,6 +1111,7 @@ func (a *app) markKey(clip *library.Clip, field string, in ui.Element, f secretF
 // markSecret makes the part m of a field's text a secret, or no secret
 // any more.
 func (a *app) markSecret(f secretField, m mark, set func(full string)) {
+	defer wrote(inServices | inLib | inMemo)
 	a.marking = mark{}
 	r := []rune(f.shown)
 	from, to := max(0, min(m.from, len(r))), max(0, min(m.to, len(r)))
@@ -1105,6 +1150,7 @@ func (a *app) openVaultSettings() { a.openSettingsAt("加密") }
 
 // openSettingsAt opens the settings on a page of theirs, by its name.
 func (a *app) openSettingsAt(name string) {
+	defer wrote(inWindows)
 	a.openSettings()
 	a.settingsTab = settingsTabOf(name)
 	a.settingsHome = false
@@ -1113,6 +1159,7 @@ func (a *app) openSettingsAt(name string) {
 // vaultState says, on 含密钥's page, whether the secrets are unlocked,
 // with the key to lock them now.
 func (a *app) vaultState() {
+	defer wrote(inServices | inLib | inMemo)
 	if a.libCat != secretCat || !a.vault.On() {
 		return
 	}

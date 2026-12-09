@@ -29,6 +29,7 @@ func (a *app) flowAsKeys(f *diaFile) {
 			b.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 		}
 		b.OnClick(func() {
+			defer wrote(inDia)
 			a.dia.as = as
 		})
 		b.Children(func() {
@@ -57,6 +58,7 @@ func circled(n int) string {
 // follow. A flow whose arrows go back and across reads so where a drawing
 // of it does not; the drawing is a key away.
 func (a *app) diaSteps(f *diaFile) {
+	defer wrote(inDia)
 	c := ui.Current()
 	t := themeNow(c)
 	g := f.Flow
@@ -111,6 +113,7 @@ func (a *app) diaSteps(f *diaFile) {
 			b.Style(style.BorderWidth(1.5), style.BorderColor(style.Palette.Accent))
 		}
 		b.OnClick(func() {
+			defer wrote(inDia)
 			a.dia.pick = n.ID
 		})
 		b.Children(func() {
@@ -122,6 +125,7 @@ func (a *app) diaSteps(f *diaFile) {
 		for i, x := range xs {
 			hot := lit != nil && lit.hot[x.Edge]
 			ui.Row().Key(fmt.Sprint(k, i)).Style(style.Wrap(true), style.Gap(6), style.GapY(4), style.Align(style.Center), style.Padding(0, 0, 0, float32(depth)*18), style.Opacity(dim(edgeLit(x.Edge)))).Style(easeLook).Children(func() {
+				defer wrote(inDia | inLib)
 				ink := ink2(t)
 				if hot {
 					ink = style.Palette.Accent
@@ -145,6 +149,7 @@ func (a *app) diaSteps(f *diaFile) {
 					hoverLook(ref)
 					ref.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.16))))
 					ref.OnClick(func() {
+						defer wrote(inDia)
 						a.dia.pick, a.diaReveal = to.ID, to.ID
 					})
 					ref.Children(func() {
@@ -165,6 +170,7 @@ func (a *app) diaSteps(f *diaFile) {
 	a.diaRoom("dia-steps-room", false).Children(func() {
 		a.diaRoom("dia-steps", true).Children(func() {
 			ui.Column().Key("steps").Style(style.MaxWidth(820), style.Width(style.Fill), style.AlignSelf(style.Center)).Style(style.Padding(4, 20, 20+36*b2f(!a.diaBare))).Children(func() {
+				defer wrote(inDia | inLib)
 				lane := -1
 				for i, s := range steps {
 					n := g.Node(s.Node)
@@ -271,6 +277,7 @@ func (a *app) diaStepBox(n diagram.Node, lit *diaLit, opacity float32, stale boo
 	}
 	el.Style(style.BorderWidth(1.5), style.BorderColor(edge))
 	el.OnClick(func() {
+		defer wrote(inDia)
 		switch {
 		case a.dia.way == diaTell:
 			if f := a.diaOf(a.dia.node); f != nil && f.Flow != nil {

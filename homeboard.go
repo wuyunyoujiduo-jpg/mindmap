@@ -67,6 +67,7 @@ func (a *app) boardText(now time.Time) (head, body string) {
 
 // boardTick gives the widget today's words when they are not what it has.
 func (a *app) boardTick(now time.Time) {
+	defer wrote(inTasks)
 	if a.board == nil {
 		return
 	}

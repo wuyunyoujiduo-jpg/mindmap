@@ -94,6 +94,7 @@ var refScans int
 // changed. (Made whole of every map at every change of the open one, a
 // key typed with a topic's page showing read sixty maps again.)
 func (a *app) refIndex() *refs {
+	defer wrote(inLib)
 	r := a.refs
 	if r == nil || r.dir != a.dir {
 		r = &refs{dir: a.dir, nodeAt: map[string]string{}, maps: map[string]*mapRefs{}}
@@ -203,6 +204,7 @@ func (a *app) mapRefsOf(path string) *mapRefs {
 	for _, d := range f.Sheets {
 		var walk func(n *model.Node)
 		walk = func(n *model.Node) {
+			defer wrote(inLib)
 			m.ids = append(m.ids, n.ID)
 			for _, l := range n.Links {
 				m.links = append(m.links, refLink{d.ID, n.ID, n.Title, l})
@@ -251,6 +253,7 @@ type linksIn struct{}
 // changed only when they are others: a clip's words changed is nothing
 // to the maps' links unless its links did, or the name it is said by.
 func (a *app) thoughtLinks() *thoughtsLinks {
+	defer wrote(inLib | inMemo)
 	t := &a.collect.thoughts
 	if t.lib == a.lib && t.version == a.lib.Version && t.n > 0 {
 		return t
@@ -280,6 +283,7 @@ func (a *app) thoughtLinks() *thoughtsLinks {
 }
 
 func (a *app) addRef(r *refs, b backlink, link string) {
+	defer wrote(inLib)
 	path := b.path
 	if id, ok := strings.CutPrefix(link, clipScheme); ok {
 		r.to[clipScheme+id] = append(r.to[clipScheme+id], b)
@@ -336,6 +340,7 @@ func (a *app) mapLink(path string) string {
 // back; another on disk, keeping its versions before and after, and
 // dropping its undo steps, which hold it as it was.
 func (a *app) editMapAt(path, note string, fn func(f *model.File) error) error {
+	defer wrote(inMaps)
 	if path == a.path && a.file != nil {
 		var err error
 		a.mutate("", func() { err = fn(a.file) })
@@ -398,6 +403,7 @@ func (clipDrag) droppedOnNode() {} // from 收集, in the main window, onto a ma
 // map in a window of its own, 收集 beside it, 挂上 in the right column
 // was the long way).
 func (a *app) dropClipOnNode(id, clipID string) {
+	defer wrote(inLib | inMemo)
 	n := a.file.Node(id)
 	clip := a.lib.Find(clipID)
 	if n == nil || clip == nil {
@@ -419,6 +425,7 @@ func (a *app) dropClipOnNode(id, clipID string) {
 
 // dropMaterial links a map dropped on a node of the open map.
 func (a *app) dropMaterial(id string, d fileDrag) {
+	defer wrote(inMap)
 	if d.Path == a.path {
 		return // the map itself
 	}
@@ -498,6 +505,7 @@ func (a *app) dropOnMap(path string, d fileDrag) {
 // the clips and maps it links, the maps linking to it, and links to what
 // is no more, which a click takes off.
 func (a *app) mapMaterialSection() {
+	defer wrote(inLib)
 	if a.file == nil {
 		return
 	}
@@ -510,6 +518,7 @@ func (a *app) mapMaterialSection() {
 		*m = mapMaterial{index: index, lib: a.lib, version: a.lib.Version, held: len(a.lib.Clips), path: a.path, file: a.file}
 		clips, maps, from := map[string]bool{}, map[string]bool{}, map[string]bool{}
 		a.file.Walk(func(n *model.Node) {
+			defer wrote(inLib | inMemo)
 			for _, l := range n.Links {
 				kind, target, _ := a.parseLink(l)
 				switch kind {

@@ -21,6 +21,7 @@ import (
 // pickClick answers a click on a task's row with ⌘ or ⇧ held: it tells
 // whether it was one.
 func (a *app) pickClick(it taskItem) bool {
+	defer wrote(inTasks)
 	mods := a.mods
 	if onPhone || mods&(ui.Cmd|ui.Shift) == 0 {
 		return false
@@ -85,7 +86,7 @@ func (a *app) pickedItems(all []taskItem) []taskItem {
 }
 
 // unpick lets go of the tasks chosen.
-func (a *app) unpick() { a.tasks.picked, a.tasks.pickFrom = nil, "" }
+func (a *app) unpick() { defer wrote(inTasks); a.tasks.picked, a.tasks.pickFrom = nil, "" }
 
 // taskKept is a task as it was before a change of many, to be put back.
 type taskKept struct {
@@ -114,6 +115,7 @@ func (k taskKept) put(a *app) {
 
 // pickedDo changes every task chosen alike, and says so with one 撤销.
 func (a *app) pickedDo(items []taskItem, said string, fn func(n *model.Node)) {
+	defer wrote(inTasks)
 	var kept []taskKept
 	for _, it := range items {
 		k := keepTask(it)
@@ -127,6 +129,7 @@ func (a *app) pickedDo(items []taskItem, said string, fn func(n *model.Node)) {
 		return
 	}
 	a.tellUndo(fmt.Sprintf("%s：%d 个任务", said, len(kept)), func() {
+		defer wrote(inTasks)
 		for _, k := range slices.Backward(kept) {
 			k.put(a)
 		}
@@ -171,6 +174,7 @@ func (a *app) pickedDone(items []taskItem) {
 
 // pickedDelete deletes every task chosen, put back by one 撤销.
 func (a *app) pickedDelete(items []taskItem) {
+	defer wrote(inTasks)
 	var backs []func()
 	for _, it := range items {
 		if back, err := a.removeTask(it); err == nil {
@@ -183,6 +187,7 @@ func (a *app) pickedDelete(items []taskItem) {
 		return
 	}
 	a.tellUndo(fmt.Sprintf("已删除 %d 个任务", len(backs)), func() {
+		defer wrote(inTasks)
 		for _, back := range slices.Backward(backs) {
 			back()
 		}

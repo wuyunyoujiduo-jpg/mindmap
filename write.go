@@ -35,6 +35,7 @@ type writeCard struct {
 }
 
 func (a *app) writeCard(w writeCard) {
+	defer wrote(inLib)
 	c := ui.Current()
 	t := themeNow(c)
 	box := ui.Column().Key(w.key).Style(style.Radius(radiusCard+2), style.Padding(14, 14, 10, 18), style.Gap(2), style.Width(style.Fill), style.NoShrink(true), style.Background(cardColor(t)), style.BorderWidth(1.5), style.BorderColor(style.Palette.
@@ -59,6 +60,8 @@ func (a *app) writeCard(w writeCard) {
 	a.writeOffers(p, *w.draft)
 	offering := p.offerOf != ""
 	take := func(i int) {
+		defer wrote(inLib)
+		defer wroteAt(w.draft)
 		if i < 0 || i >= len(p.offers) {
 			return
 		}
@@ -96,6 +99,7 @@ func (a *app) writeCard(w writeCard) {
 			}
 		}
 		input := func() {
+			defer wrote(inLib)
 			field := textAreaBase(w.draft).Lines(lines, 6).Placeholder(w.placeholder)
 			if w.paste != nil {
 				field.OnPaste(w.paste)
@@ -165,6 +169,7 @@ func (a *app) writeCard(w writeCard) {
 					ink = ink2(t)
 				}
 				b.OnClick(func() {
+					defer wrote(inLib)
 					click()
 					a.writeRefocus = w.key // writing goes on
 					touch()
@@ -180,23 +185,25 @@ func (a *app) writeCard(w writeCard) {
 					}
 				})
 			}
-			line := func(lead string) { // a new line beginning so, or the first
+			line := func(lead string) {
+				defer wroteAt(w.draft) // a new line beginning so, or the first
 				d := *w.draft
 				if d != "" && !strings.HasSuffix(d, "\n") {
 					d += "\n"
 				}
 				*w.draft = d + lead
 			}
-			add := func(s string) { *w.draft = strings.TrimRight(*w.draft, " ") + " " + s }
+			add := func(s string) { defer wroteAt(w.draft); *w.draft = strings.TrimRight(*w.draft, " ") + " " + s }
 			tool("加标签", "#", 0, "加一个 #标签：会列出最近用过的", func() { add("#") })
 			tool(w.fileLabel, "", iconImage, "收一张图片或一个文件（也可以直接粘贴或拖进来）", func() {
+				defer wrote(inServices)
 				a.plat.OpenFile("选择图片或文件", nil, func(path string) {
 					if path != "" {
 						a.dropClips([]string{path})
 					}
 				})
 			})
-			tool("加粗", "B", 0, "加粗：在要加粗的字前后各加一次（**粗体**）", func() { *w.draft += "**" })
+			tool("加粗", "B", 0, "加粗：在要加粗的字前后各加一次（**粗体**）", func() { defer wroteAt(w.draft); *w.draft += "**" })
 			tool("圆点列表", "", iconLevels, "列表：每行一个点", func() { line("- ") })
 			tool("编号列表", "1.", 0, "编号列表：1. 2. 3.", func() {
 				n := 1
@@ -352,6 +359,7 @@ func (a *app) clipsByTime() []*library.Clip { return a.lib.Clips }
 // refName is the name a clip is referred to by in a note: its label,
 // short, with no space, for the name ends where a space is.
 func refName(cl *library.Clip) string {
+	defer wrote(inLib | inMemo)
 	name := strings.Join(strings.Fields(refToken.ReplaceAllString(cl.Label(), "")), "")
 	if r := []rune(name); len(r) > 16 {
 		name = string(r[:16])
@@ -365,6 +373,7 @@ var clipRef = regexp.MustCompile(`<clip:([^>\s]+)>`)
 // resolveRefs writes the references chosen in a draft (@name) as they are
 // kept (<clip:id>), and forgets them.
 func (a *app) resolveRefs(text string) string {
+	defer wrote(inLib)
 	for name, token := range a.writeRefs {
 		text = strings.ReplaceAll(text, name, token)
 	}
@@ -376,6 +385,7 @@ func (a *app) resolveRefs(text string) string {
 // (bold, lists), as the marks say; the notes it refers to are under the
 // words, each going to its note.
 func (a *app) noteText(text string, size float32, lines int) {
+	defer wrote(inLib | inMemo)
 	var refs []*library.Clip
 	for _, m := range clipRef.FindAllStringSubmatch(text, -1) {
 		if cl := a.lib.Find(m[1]); cl != nil && !slices.Contains(refs, cl) {
@@ -395,11 +405,13 @@ func (a *app) noteText(text string, size float32, lines int) {
 		b.Style(style.TextColor(style.Palette.TextMuted), style.Hover(style.TextColor(style.Palette.Accent)))
 		b.OnClick(func() {
 			a.later(func() {
+				defer wrote(inLib)
 				a.openList(kindAll, "")
 				a.libSel = cl.ID
 			})
 		})
 		b.Children(func() {
+			defer wrote(inLib | inMemo)
 			ui.Text("↗").Style(style.FontSize(textSmall))
 			ui.Text(cl.Label()).Style(style.FontSize(textSmall), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})

@@ -53,6 +53,7 @@ func (a *app) embedQueries(queries []string, done func()) {
 	a.async(func() (any, error) {
 		return embed(context.Background(), e, todo)
 	}, func(v any, err error) {
+		defer wrote(inLib)
 		if vecs, ok := v.([][]float32); ok && err == nil {
 			for i, q := range todo {
 				a.qvecs[q] = vecs[i]
@@ -88,6 +89,7 @@ const (
 // a batch at a time, in the background. The vectors kept are read first,
 // and written as they are made, away from the window as well.
 func (a *app) embedLibrary() {
+	defer wrote(inLib | inMemo)
 	e := a.embedder()
 	if !e.On() || a.embedBusy || a.lib == nil || a.embedErr != "" {
 		return
@@ -101,6 +103,7 @@ func (a *app) embedLibrary() {
 		a.embedBusy = true
 		dir := lib.Dir
 		a.async(func() (any, error) { return library.ReadVectors(dir, model), nil }, func(v any, _ error) {
+			defer wrote(inLib | inMemo)
 			a.embedBusy = false
 			if vs, ok := v.(*library.Vectors); ok && lib == a.lib {
 				lib.UseVectors(vs)
@@ -152,6 +155,7 @@ func (a *app) embedLibrary() {
 		}
 		return embed(context.Background(), e, texts)
 	}, func(v any, err error) {
+		defer wrote(inLib | inMemo)
 		a.embedBusy = false
 		if lib != a.lib {
 			a.embedTotal, a.embedLeft = 0, 0
@@ -168,7 +172,7 @@ func (a *app) embedLibrary() {
 			if run.unsaved > 0 { // what was made before it failed is kept
 				keep := lib.VectorsWriter()
 				run.unsaved, a.embedBusy = 0, true
-				a.async(func() (any, error) { return nil, keep() }, func(any, error) { a.embedBusy = false })
+				a.async(func() (any, error) { return nil, keep() }, func(any, error) { defer wrote(inLib); a.embedBusy = false })
 			}
 			return
 		}
@@ -185,6 +189,7 @@ func (a *app) embedLibrary() {
 // searchQueryVector asks for the vector of the library's search once the
 // typing has paused.
 func (a *app) searchQueryVector() {
+	defer wrote(inLib)
 	c := ui.Current()
 	q := strings.TrimSpace(a.libQuery)
 	if q == "" || !a.embedder().On() || a.qPending[q] {
@@ -201,11 +206,12 @@ func (a *app) searchQueryVector() {
 	// Asked after the views are made (later), not as they are: what comes
 	// back, at once where the work is quick, is then a handler's change,
 	// and the column shows it (MINDMAP_WHOLE's check).
-	a.later(func() { a.embedQueries([]string{q}, func() { delete(a.qPending, q) }) })
+	a.later(func() { a.embedQueries([]string{q}, func() { defer wrote(inLib); delete(a.qPending, q) }) })
 }
 
 // relatedSection lists the clips like the one shown.
 func (a *app) relatedSection(clip *library.Clip) {
+	defer wrote(inLib | inMemo)
 	model := a.embedder().Name()
 	key := fmt.Sprint(clip.ID, a.lib.Version, model)
 	if a.relatedFor != key {
@@ -226,12 +232,14 @@ func (a *app) relatedSection(clip *library.Clip) {
 
 // clipLink is a clip's line that shows it in the library when clicked.
 func (a *app) clipLink(clip *library.Clip) {
+	defer wrote(inLib | inMemo)
 	row := ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Cursor(s.CursorPointer)).Label("打开资料 " + clip.Label())
 	row.OnClick(func() {
 		id := clip.ID
 		a.later(func() { a.showClip(id) })
 	})
 	row.Children(func() {
+		defer wrote(inLib | inMemo)
 		glyph(kindIcon(clip.Kind), 13, s.Palette.Accent)
 		ui.Text(clip.Label()).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		if clip.Desc != "" {
@@ -242,6 +250,7 @@ func (a *app) clipLink(clip *library.Clip) {
 
 // showClip shows a clip in the library.
 func (a *app) showClip(id string) {
+	defer wrote(inMap | inLib | inMemo)
 	if a.lib.Find(id) == nil {
 		a.saveErr = "链接的资料已不存在"
 		return
@@ -271,6 +280,7 @@ func (a *app) nodeRelatedSection(n *model.Node) {
 			for _, h := range clips {
 				clip := h.Clip
 				ui.Row().Key("nc"+clip.ID).Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					defer wrote(inLib | inMemo)
 					ui.Box().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0)).Children(func() { a.clipLink(clip) })
 					ui.Link("挂上", "").Style(s.FontSize(11), s.Padding(fingerPad(), fingerPad()*0.6)).Label("挂上 " + clip.Label()).Tooltip("把这条资料挂到主题上").OnClick(func() {
 						attach(clipScheme + clip.ID)
@@ -314,6 +324,7 @@ var relatedRuns int
 // before shown until then; relatedWait is how long until, for the page to
 // ask for a frame then.
 func (a *app) relatedOfCached(n *model.Node) ([]library.Hit, []place) {
+	defer wrote(inMaps)
 	q := strings.TrimSpace(n.Title + " " + strings.Join(n.Tags, " "))
 	key := fmt.Sprint(n.ID, "\n", q, "\n", n.Links, a.lib.Version, a.otherMapsSig(), a.qvecs[q] != nil)
 	a.relatedWait = 0
@@ -348,6 +359,7 @@ func (a *app) clipPlacesSection(clip *library.Clip) {
 	}
 	ref := clipScheme + clip.ID
 	place := func() {
+		defer wrote(inMap)
 		a.attachRef = ref
 		a.openPalette(paletteAttach)
 	}
@@ -406,6 +418,7 @@ func (a *app) clipPlacesSection(clip *library.Clip) {
 // placesOf are where a clip may go, worked out again as the clips or the
 // maps change.
 func (a *app) placesOf(clip *library.Clip) []place {
+	defer wrote(inMaps)
 	key := fmt.Sprint(clip.ID, a.lib.Version, a.refIndex().sig)
 	if a.placesKey != key {
 		a.placesKey, a.placesList = key, a.placesFor(clip, 3)
@@ -427,6 +440,7 @@ func (a *app) recentClips(days int) []*library.Clip {
 
 // aiReview asks the AI to sum up what was kept in the last days.
 func (a *app) aiReview(days int) {
+	defer wrote(inAI)
 	clips := a.recentClips(days)
 	if len(clips) == 0 {
 		a.libFail(fmt.Sprintf("最近 %d 天没有收藏资料。", days))
@@ -459,10 +473,12 @@ var embedPresets = []struct{ name, url, model, note string }{
 // embedSettings is the settings' part on the embedding model of the
 // library's semantic search.
 func (a *app) embedSettings() {
+	defer wrote(inPlugins)
 	d := &a.embedDrafts
 	rowsField("检索", "", func() {
 		on := !a.cfg.NoEmbed
 		switchRow(&on, "语义检索", "按意思检索资料（如搜「数据库变慢」能找到「SQL 优化」），并推荐相关资料", func() {
+			defer wrote(inCfg | inLib)
 			a.cfg.NoEmbed = !on
 			a.cfg.save()
 			a.embedErr, a.qvecs = "", map[string][]float32{}
@@ -481,6 +497,7 @@ func (a *app) embedSettings() {
 				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text("正在使用外部向量模型 "+a.cfg.EmbedModel).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 					button("改用离线插件").Style(s.FontSize(12)).OnClick(func() {
+						defer wrote(inCfg | inLib | inPlugins)
 						a.cfg.EmbedURL, a.cfg.EmbedKey, a.cfg.EmbedModel = "", "", ""
 						a.embedDrafts = [3]string{}
 						a.cfg.save()
@@ -495,20 +512,24 @@ func (a *app) embedSettings() {
 		setRow("常用的", "点一个填上地址和模型", func() {
 			for _, p := range embedPresets {
 				button(p.name).Style(s.FontSize(12)).Tooltip(p.note).OnClick(func() {
+					defer wrote(inPlugins)
 					d[0], d[2] = p.url, p.model
 				})
 			}
 		})
 		setLine()
 		setRow("接口地址", "", func() {
+			defer wrote(inPlugins)
 			asTyped(textInput(&d[0])).Keyboard(ui.KeyboardURL).Placeholder("如 http://localhost:11434/v1").Key("embed-url").Label("向量接口地址").Style(s.Width(280))
 		})
 		setLine()
 		setRow("API Key", "Ollama 不需要", func() {
+			defer wrote(inPlugins)
 			asTyped(textInput(&d[1])).Password(true).Placeholder("sk-…").Key("embed-key").Label("向量 API Key").Style(s.Width(280))
 		})
 		setLine()
 		setRow("模型", "", func() {
+			defer wrote(inPlugins)
 			asTyped(textInput(&d[2])).Placeholder("如 bge-m3").Key("embed-model").Label("向量模型").Style(s.Width(280))
 		})
 		setLine()
@@ -516,6 +537,7 @@ func (a *app) embedSettings() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				changed := d[0] != a.cfg.EmbedURL || d[1] != a.cfg.EmbedKey || d[2] != a.cfg.EmbedModel
 				inkButton("保存并测试", changed || a.embedErr != "").OnClick(func() {
+					defer wrote(inCfg | inLib | inPlugins)
 					a.cfg.EmbedURL = strings.TrimRight(strings.TrimSpace(d[0]), "/")
 					a.cfg.EmbedKey = strings.TrimSpace(d[1])
 					a.cfg.EmbedModel = strings.TrimSpace(d[2])
@@ -526,6 +548,7 @@ func (a *app) embedSettings() {
 						a.embedTest = "未设置外部向量模型"
 					} else {
 						a.embedQueries([]string{"测试"}, func() {
+							defer wrote(inPlugins)
 							if a.embedErr != "" {
 								a.embedTest = "✕ " + a.embedErr
 								return
@@ -559,7 +582,9 @@ func (a *app) backupSettings() {
 		})
 	})
 	pick := func() {
+		defer wrote(inServices)
 		a.plat.PickFolder(func(dir string) {
+			defer wrote(inCfg)
 			if dir != "" {
 				a.cfg.BackupDir, a.cfg.BackupOff, a.cfg.BackupLast = dir, false, time.Time{}
 				a.cfg.save()
@@ -572,6 +597,7 @@ func (a *app) backupSettings() {
 		on := dir != ""
 		was := on
 		switchRow(&on, "每天自动备份", "每天第一次打开时备份一份，写完读一遍确认完好，保留最近 14 份", func() {
+			defer wrote(inCfg)
 			switch {
 			case was: // off: the folder is forgotten
 				a.cfg.BackupDir, a.cfg.BackupOff = "", true
@@ -596,6 +622,7 @@ func (a *app) backupSettings() {
 			ui.Row().Style(s.Gap(6)).Children(func() {
 				if !onPhone {
 					button(revealWord()).Tooltip("打开备份所在的文件夹").OnClick(func() {
+						defer wrote(inServices)
 						defer touch()
 						_ = os.MkdirAll(dir, 0o755)
 						a.plat.ShowInFolder(dir)
@@ -694,6 +721,7 @@ type mentions struct {
 // and which it names: the links among what is collected, both ways, each a
 // click from the other. Nothing shows for a clip with neither.
 func (a *app) clipMentions(clip *library.Clip) {
+	defer wrote(inLib | inMemo)
 	// Looked for once for the clip and the library as they are: every
 	// clip's text was read for its name at each frame its details showed.
 	m := &a.collect.mentions
@@ -718,6 +746,7 @@ func (a *app) clipMentions(clip *library.Clip) {
 		return
 	}
 	rows := func(key, head string, list []*library.Clip) {
+		defer wrote(inLib | inMemo)
 		if len(list) == 0 {
 			return
 		}
@@ -726,9 +755,10 @@ func (a *app) clipMentions(clip *library.Clip) {
 			id := cl.ID
 			row := ui.Row().Key(key+id).Style(s.Gap(6), s.Align(s.Center), s.Cursor(s.CursorPointer), s.MinHeight(fingerRow())).Label("前往 " + cl.Label())
 			row.OnClick(func() {
-				a.later(func() { a.libSel, a.libTagText = id, "" })
+				a.later(func() { defer wrote(inLib); a.libSel, a.libTagText = id, "" })
 			})
 			row.Children(func() {
+				defer wrote(inLib | inMemo)
 				ui.Box().Style(s.Width(6), s.Height(6)).Style(s.Radius(3), s.Background(clipColor(cl.Kind)), s.NoShrink(true))
 				ui.Text(cl.Label()).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.MaxLines(1))
 			})

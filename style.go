@@ -165,7 +165,7 @@ func (a *app) setStyle(key string, fn func(s *model.CanvasStyle)) {
 // scheme is chosen in, the canvas's column and the bar's popover, which
 // had each its own.
 func (a *app) setScheme(id string) {
-	a.setStyle("scheme", func(s *model.CanvasStyle) { s.Scheme, s.SingleColor = id, false })
+	a.setStyle("scheme", func(s *model.CanvasStyle) { defer wrote(inLib); s.Scheme, s.SingleColor = id, false })
 }
 
 // canvasPanel is the panel's 画布 tab: the shown canvas's structure,
@@ -256,12 +256,13 @@ func (a *app) canvasPanel() {
 		ui.Field("全局字体", func() {
 			fontS := ui.NewSignal(font)
 			ui.Select(fontS, names).Label("全局字体").OnChange(func() {
+				defer wrote(inLib)
 				defer touch()
 				font = fontS.Peek()
 				for _, f := range offered {
 					if f.name == font {
 						family := f.family
-						a.setStyle("font", func(s *model.CanvasStyle) { s.Font = family })
+						a.setStyle("font", func(s *model.CanvasStyle) { defer wrote(inLib); s.Font = family })
 					}
 				}
 			})
@@ -278,12 +279,13 @@ func (a *app) canvasPanel() {
 		ui.Field("分支线粗细", func() {
 			lineS := ui.NewSignal(line)
 			ui.Select(lineS, lineNames).Label("分支线粗细").OnChange(func() {
+				defer wrote(inLib)
 				defer touch()
 				line = lineS.Peek()
 				for _, w := range lines {
 					if w.name == line {
 						id := w.id
-						a.setStyle("line", func(s *model.CanvasStyle) { s.Line = id })
+						a.setStyle("line", func(s *model.CanvasStyle) { defer wrote(inLib); s.Line = id })
 					}
 				}
 			})
@@ -292,7 +294,7 @@ func (a *app) canvasPanel() {
 		rainbow := !st.SingleColor
 		toggle := func() {
 			single := !st.SingleColor
-			a.setStyle("rainbow", func(s *model.CanvasStyle) { s.SingleColor = single })
+			a.setStyle("rainbow", func(s *model.CanvasStyle) { defer wrote(inLib); s.SingleColor = single })
 		}
 		row := ui.Row().Style(mygostyle.Align(mygostyle.Center), mygostyle.Cursor(mygostyle.CursorPointer))
 		row.OnClick(func( // the label toggles too
@@ -316,7 +318,7 @@ func (a *app) canvasPanel() {
 					}
 					dot.OnClick(func() {
 						col := hex
-						a.setStyle("color", func(s *model.CanvasStyle) { s.Color = col })
+						a.setStyle("color", func(s *model.CanvasStyle) { defer wrote(inLib); s.Color = col })
 					})
 				}
 			})
@@ -464,6 +466,7 @@ func (a *app) nodeStylePanel() {
 			ui.Text("字号").Style(mygostyle.Grow(1))
 			sizeS := ui.NewSignal(size)
 			ui.Select(sizeS, sizes).Label("字号").Style(mygostyle.Width(100)).OnChange(func() {
+				defer wrote(inLib)
 				defer touch()
 				size = sizeS.Peek()
 				v, _ := strconv.ParseFloat(size, 32)

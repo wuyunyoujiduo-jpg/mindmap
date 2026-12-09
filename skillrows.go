@@ -29,6 +29,7 @@ type skillsGroup struct {
 
 // skillsTable is the list of the skills shown, by where they are.
 func (a *app) skillsTable(shown []*skills.Entry) {
+	defer wrote(inLib | inSkills)
 	c := ui.Current()
 	t := themeNow(c)
 	r := a.skills.report
@@ -109,6 +110,7 @@ func (a *app) skillRow(e *skills.Entry, marksW float32, wide bool) {
 		row.Style(style.Background(style.Palette.Text.Alpha(0.06)))
 	}
 	row.OnClick(func() {
+		defer wrote(inSkills)
 		if on {
 			a.skills.sel = ""
 		} else {
@@ -221,6 +223,7 @@ func (a *app) skillMark(e *skills.Entry, tl skills.Tool) {
 // key and the ⋯ of its details.
 func (a *app) skillMenu(m *ui.Menu, e *skills.Entry) {
 	m.Item("看详情").OnClick(func() {
+		defer wrote(inSkills)
 		defer touch()
 		a.skills.sel = e.Key
 	})
@@ -228,12 +231,12 @@ func (a *app) skillMenu(m *ui.Menu, e *skills.Entry) {
 		m.Item("在编辑器中打开").OnClick(func() {
 			defer touch()
 			dir := e.Dir
-			a.later(func() { a.plat.OpenPath(filepath.Join(dir, "SKILL.md")) })
+			a.later(func() { defer wrote(inServices); a.plat.OpenPath(filepath.Join(dir, "SKILL.md")) })
 		})
 		m.Item(revealWord()).OnClick(func() {
 			defer touch()
 			dir := e.Dir
-			a.later(func() { a.plat.ShowInFolder(dir) })
+			a.later(func() { defer wrote(inServices); a.plat.ShowInFolder(dir) })
 		})
 	}
 	m.Item("引用到导图…").OnClick(func() {
@@ -320,6 +323,7 @@ func skillGivable(e *skills.Entry) bool {
 // each a folder of its own again (skills.GiveBack); bundled, it is
 // marked as its tool's own too, and left alone from then on.
 func (a *app) skillGiveBack(e *skills.Entry, bundled bool) {
+	defer wrote(inCfg)
 	key := e.Key
 	was, had := a.cfg.SkillsMarked[key]
 	undo, err := skills.GiveBack(a.skills.env, e)
@@ -339,6 +343,7 @@ func (a *app) skillGiveBack(e *skills.Entry, bundled bool) {
 	}
 	a.skillsRescan()
 	a.tellUndo(say, func() {
+		defer wrote(inCfg)
 		if err := undo(); err != nil {
 			a.tell("没能撤回：" + err.Error())
 		}
@@ -373,6 +378,7 @@ func skillMarkOffer(e *skills.Entry) (string, bool) {
 // skillMarkOwn keeps what the user said of a skill: that it came with its
 // tool, and is to be left alone, or that it did not.
 func (a *app) skillMarkOwn(e *skills.Entry, bundled bool) {
+	defer wrote(inCfg)
 	key := e.Key
 	was, had := a.cfg.SkillsMarked[key]
 	if a.cfg.SkillsMarked == nil {
@@ -386,6 +392,7 @@ func (a *app) skillMarkOwn(e *skills.Entry, bundled bool) {
 		say = e.Name + " 不再当作工具自带，和你自己的技能一样处理"
 	}
 	a.tellUndo(say, func() {
+		defer wrote(inCfg)
 		if had {
 			a.cfg.SkillsMarked[key] = was
 		} else {
@@ -407,6 +414,7 @@ func (a *app) skillEnable(e *skills.Entry) {
 }
 
 func (a *app) skillDelete(e *skills.Entry) {
+	defer wrote(inSkills)
 	what := "已删除 " + e.Name + "，文件在 MyMind 的回收里"
 	if e.Stored {
 		what = "已删除 " + e.Name + "，各处的链接也拿掉了，文件在 MyMind 的回收里"

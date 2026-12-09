@@ -89,6 +89,7 @@ func (a *app) syncConfigFor(kind string) ghsync.Config {
 // tree, its parent and nine commits back anew, some twenty requests a
 // round of an edit, and 坚果云's half hour ran out (0.117).
 func (a *app) keptStore(of string, make func() ghsync.Store) ghsync.Store {
+	defer wrote(inSync)
 	if a.syncStore == nil || a.syncStoreOf != of {
 		a.syncStore, a.syncStoreOf = make(), of
 	}
@@ -126,6 +127,7 @@ func folderKey(dir string) string {
 // anew from nothing; and a state found in a folder later is not this
 // computer's memory of it, and is not taken.
 func (a *app) syncAdoptState() {
+	defer wrote(inCfg)
 	if a.cfg.SyncStateOut || a.dir == "" {
 		return
 	}
@@ -198,6 +200,7 @@ func (a *app) followSynced(dir string, renamed map[string]string) {
 // it is kept; changed here, it is saved under its name, and the next sync
 // sends it back (deleted there, changed here: kept).
 func (a *app) openMapGone(dir string, written []string) {
+	defer wrote(inMap)
 	if a.path == "" || a.file == nil {
 		return
 	}
@@ -265,6 +268,7 @@ func mergeMapVersions(p string, base, local, remote []byte) ([]byte, []model.Cla
 // differs is asked (mergeAsk). The map's version before is kept, the copy
 // goes to the trash, and the toast takes it back.
 func (a *app) mergeConflictCopies() {
+	defer wrote(inServices)
 	type undo struct {
 		path, copy  string
 		was, copied []byte
@@ -323,6 +327,7 @@ func (a *app) mergeConflictCopies() {
 		msg = fmt.Sprintf("%d 张导图在两台电脑上改过的两份，已各合成一张", len(done))
 	}
 	a.tellUndo(msg, func() {
+		defer wrote(inSync)
 		for _, u := range done {
 			_ = writeFile(u.path, u.was)
 			_ = writeFile(u.copy, u.copied)
@@ -420,6 +425,7 @@ func (a *app) placeName(kind string) string {
 
 // syncDue starts a sync when one is due; tick calls it.
 func (a *app) syncDue() {
+	defer wrote(inSync)
 	a.syncAdoptState()
 	if a.mergesOf != a.dir { // what waited to be asked when the app closed
 		a.mergesOf = a.dir
@@ -474,6 +480,7 @@ func (a *app) syncNow() {
 // when not nil, with how it ended: a move's rounds (syncswitch.go) are
 // two, each told.
 func (a *app) syncRound(cfg ghsync.Config, after func(ghsync.Result, error)) {
+	defer wrote(inSync)
 	if a.dir == "" || a.syncBusy || a.restoring { // never over a folder half put back
 		return
 	}
@@ -513,8 +520,9 @@ func (a *app) syncRound(cfg ghsync.Config, after func(ghsync.Result, error)) {
 		return data, true
 	}
 	a.async(func() (any, error) {
-		return run(context.Background(), dir, cfg, func(msg string) { post(func() { a.syncMsg = msg }) })
+		return run(context.Background(), dir, cfg, func(msg string) { post(func() { defer wrote(inSync); a.syncMsg = msg }) })
 	}, func(v any, err error) {
+		defer wrote(inServices | inCfg | inLib | inSync | inMemo)
 		a.syncBusy, a.syncMsg = false, ""
 		byHand := a.syncByHand
 		a.syncByHand = false
@@ -612,6 +620,7 @@ func (a *app) syncFootOrNil() func() {
 
 // syncFoot is the sidebar's line on the sync, which opens its settings.
 func (a *app) syncFoot() {
+	defer wrote(inSync)
 	c := ui.Current()
 	if !a.syncReady() {
 		return
@@ -677,6 +686,7 @@ func (a *app) syncSettings() {
 	ui.Text("把导图和收集的资料同步到"+where+"：在这台设备上的修改会自动上传，其他电脑和手机的修改会自动下载。两边改了同一张导图时，会按主题自动合并。超过 "+ghsync.SizeWord(largestFor(kind))+" 的文件只留在本机。").
 		Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	saveDrafts := func() {
+		defer wrote(inCfg | inLib | inSync)
 		repo := strings.Trim(ghsync.Clean(a.syncDrafts[0]), "/")
 		repo = strings.TrimSuffix(strings.TrimPrefix(repo, "https://github.com/"), ".git")
 		token := ghsync.Clean(a.syncDrafts[1])
@@ -707,7 +717,8 @@ func (a *app) syncSettings() {
 		setRowSays("存放在", says, "", func() {
 			kinds := []string{syncDAV, syncOSS, syncGitHub}
 			at := slices.Index(kinds, kind)
-			ui.Row().Style(s.Width(240)).Children(func() { // a row: segmented grows on a basis of 0 along it
+			ui.Row().Style(s.Width(240)).Children(func() {
+				defer wrote(inCfg | inSync) // a row: segmented grows on a basis of 0 along it
 				if i := segmented("sync-kind", "同步存放在", []string{"WebDAV", "阿里云 OSS", "GitHub"}, at); i != at {
 					saveDrafts()
 					a.syncCheck = ""
@@ -731,7 +742,9 @@ func (a *app) syncSettings() {
 	case syncOSS:
 		rowsField("阿里云 OSS", "Bucket 的读写权限选私有。AccessKey 用 RAM 用户的，只授权这个 Bucket 的读写，不要用主账号的。", func() {
 			setRowSays("地址", "Bucket 概览页「外网访问」的域名，后面可以加文件夹", ghsync.OSSAddressWrong(a.syncDrafts[5]), func() {
+				defer wrote(inSync)
 				ui.Link("打开 OSS 控制台", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					defer wrote(inServices)
 					a.plat.OpenURL("https://oss.console.aliyun.com/bucket")
 				})
 				asTyped(textInput(&a.syncDrafts[5])).Keyboard(ui.KeyboardURL).Placeholder("Bucket名.oss-cn-hangzhou.aliyuncs.com/MyMind").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss").Label("OSS 地址").Style(s.Width(240)).
@@ -739,7 +752,9 @@ func (a *app) syncSettings() {
 			})
 			setLine()
 			setRowSays("AccessKey ID", "RAM 访问控制 → 用户 → 创建 AccessKey", "", func() {
+				defer wrote(inSync)
 				ui.Link("创建 AccessKey", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					defer wrote(inServices)
 					a.plat.OpenURL("https://ram.console.aliyun.com/users")
 				})
 				asTyped(textInput(&a.syncDrafts[6])).Placeholder("LTAI…").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss-key").Label("OSS AccessKey ID").Style(s.Width(240)).
@@ -747,6 +762,7 @@ func (a *app) syncSettings() {
 			})
 			setLine()
 			setRowSays("AccessKey Secret", "只存在这台设备上", "", func() {
+				defer wrote(inSync)
 				asTyped(textInput(&a.syncDrafts[7])).Password(true).Placeholder("创建时只显示一次").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-oss-secret").Label("OSS AccessKey Secret").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
@@ -757,11 +773,13 @@ func (a *app) syncSettings() {
 		jianguo := strings.Contains(a.syncDrafts[2], "jianguoyun.com")
 		rowsField("WebDAV", "坚果云、群晖、Nextcloud 这类网盘都可以，填它的 WebDAV 地址。坚果云的密码要用应用密码：坚果云网页版 → 账户信息 → 安全选项 → 第三方应用管理 → 添加应用。", func() {
 			setRowSays("地址", "文件夹不在会自动建", davURLWrong(a.syncDrafts[2]), func() {
+				defer wrote(inSync)
 				asTyped(textInput(&a.syncDrafts[2])).Keyboard(ui.KeyboardURL).Placeholder(davDefault).OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav").Label("WebDAV 地址").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
 			setLine()
 			setRowSays("账号", "坚果云填登录用的邮箱或手机号", "", func() {
+				defer wrote(inSync)
 				asTyped(textInput(&a.syncDrafts[3])).Keyboard(ui.KeyboardEmail).Placeholder("you@example.com").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-dav-user").Label("WebDAV 账号").Style(s.Width(240)).
 					OnPressOutside(func() { saveDrafts(); touch() })
 			})
@@ -771,8 +789,10 @@ func (a *app) syncSettings() {
 				pwSays, pwHint = "坚果云要用应用密码，只存在这台设备上", "应用密码，不是登录密码"
 			}
 			setRowSays("密码", pwSays, "", func() {
+				defer wrote(inSync)
 				if jianguo {
 					ui.Link("创建应用密码", "").Style(s.FontSize(textSmall)).OnClick(func() {
+						defer wrote(inServices)
 						a.plat.OpenURL("https://www.jianguoyun.com/#/safety")
 					})
 				}
@@ -783,7 +803,9 @@ func (a *app) syncSettings() {
 	default:
 		rowsField("GitHub", "令牌用 Fine-grained 的：只选这个仓库，Contents 权限设为 Read and write。", func() {
 			setRowSays("仓库", "先在 GitHub 新建一个空的私有仓库", syncRepoWrong(a.syncDrafts[0]), func() {
+				defer wrote(inSync)
 				ui.Link("新建仓库", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					defer wrote(inServices)
 					a.plat.OpenURL("https://github.com/new")
 				})
 				asTyped(textInput(&a.syncDrafts[0])).Placeholder("用户名/仓库名").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-repo").Label("同步仓库").Style(s.Width(240)).
@@ -791,7 +813,9 @@ func (a *app) syncSettings() {
 			})
 			setLine()
 			setRowSays("授权令牌", "只存在这台设备上", syncTokenWrong(a.syncDrafts[1]), func() {
+				defer wrote(inSync)
 				ui.Link("创建令牌", "").Style(s.FontSize(textSmall)).OnClick(func() {
+					defer wrote(inServices)
 					a.plat.OpenURL("https://github.com/settings/personal-access-tokens/new")
 				})
 				asTyped(textInput(&a.syncDrafts[1])).Password(true).Placeholder("github_pat_…").OnSubmit(func() { saveDrafts(); touch() }).Key("sync-token").Label("同步令牌").Style(s.Width(240)).
@@ -824,6 +848,7 @@ func (a *app) syncSettings() {
 				})
 				// By the fields as written, as 检查连接: it saves them first.
 				busyClick(busyKey("立即同步", "现在就和"+a.syncWhere()+"上的对一遍", a.syncBusy, can && a.dir != "", true), a.syncBusy, can && a.dir != "", func() {
+					defer wrote(inSync)
 					saveDrafts()
 					a.syncByHand = true // its result is said, as it was asked for
 					a.syncNow()
@@ -832,6 +857,7 @@ func (a *app) syncSettings() {
 			a.syncCheckLine()
 			auto := !a.cfg.SyncOff
 			switchRow(&auto, "自动同步", "每 5 分钟一次：这段时间里的修改一起上传，其他电脑的修改一起下载。想马上同步就点「立即同步」", func() {
+				defer wrote(inCfg)
 				a.cfg.SyncOff = !auto
 				a.cfg.save()
 			})

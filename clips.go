@@ -39,6 +39,7 @@ func (a *app) clipKey() string {
 
 // openLibrary reads the library of the maps folder.
 func (a *app) openLibrary() {
+	defer wrote(inLib | inMemo)
 	a.keepTyped() // what was typed in the one left, before it is
 	dir := library.In(a.dir)
 	l, err := library.Open(dir)
@@ -61,6 +62,7 @@ func (a *app) openLibrary() {
 // indexLibrary makes the index of 收集's words away from the window
 // (library.IndexLater), once there is a window to go on meanwhile.
 func (a *app) indexLibrary() {
+	defer wrote(inLib | inMemo)
 	work, put := a.lib.IndexLater()
 	a.async(func() (any, error) { return work(), nil }, func(v any, _ error) {
 		ix, _ := v.(*library.Index)
@@ -75,6 +77,7 @@ func (a *app) indexLibrary() {
 // read again in the frame after, held the window for about a second in a
 // library of some size.
 func (a *app) checkLibrary() {
+	defer wrote(inServices | inLib | inMemo)
 	if a.lib == nil {
 		return
 	}
@@ -111,12 +114,14 @@ func (a *app) checkLibrary() {
 
 // noteLibraryWrite takes the library's folder as written by the app.
 func (a *app) noteLibraryWrite() {
+	defer wrote(inLib)
 	a.libMod = modTime(filepath.Join(a.lib.Dir, "clips"))
 }
 
 // kept takes a clip just kept, or the one it repeats: that one is shown
 // rather than a second kept, and a.dupe says so.
 func (a *app) kept(c *library.Clip, err error) (*library.Clip, error) {
+	defer wrote(inLib | inMemo)
 	var dup *library.DuplicateError
 	if errors.As(err, &dup) {
 		a.dupe = true
@@ -134,6 +139,7 @@ func (a *app) kept(c *library.Clip, err error) (*library.Clip, error) {
 
 // addClipText keeps text: a link when it is a lone web address.
 func (a *app) addClipText(text, source string) (*library.Clip, error) {
+	defer wrote(inLib | inMemo)
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil, errors.New("没有内容")
@@ -151,11 +157,13 @@ func (a *app) addClipText(text, source string) (*library.Clip, error) {
 // once: for a file at hand. The files the user gives go by keepFiles,
 // which copies them away from the window.
 func (a *app) addClipFile(path, source string) (*library.Clip, error) {
+	defer wrote(inLib | inMemo)
 	return a.kept(a.lib.AddFile(path, source, a.now()))
 }
 
 // addClipImage keeps a picture, as PNG data.
 func (a *app) addClipImage(data []byte, source string) (*library.Clip, error) {
+	defer wrote(inLib | inMemo)
 	name := "图片 " + a.now().Format("2006-01-02 15.04.05") + ".png"
 	return a.kept(a.lib.AddData(data, name, library.KindImage, source, a.now()))
 }
@@ -176,6 +184,7 @@ type adding struct {
 // many files could not be, and what the first of those said, once all
 // are done; a card says how far they are when they take long (jobs).
 func (a *app) keepFiles(files []string, source string, then func(kept []*library.Clip, failed int, first error)) {
+	defer wrote(inLib)
 	var todo []string
 	for _, f := range files {
 		if info, err := os.Stat(f); err == nil && !info.IsDir() {
@@ -201,7 +210,8 @@ func (a *app) keepFiles(files []string, source string, then func(kept []*library
 			return
 		}
 		f, lib := todo[i], a.lib
-		a.async(func() (any, error) { return lib.CopyFile(f, source) }, func(v any, err error) {
+		a.async(func() (any, error) { defer wrote(inLib | inMemo); return lib.CopyFile(f, source) }, func(v any, err error) {
+			defer wrote(inLib | inMemo)
 			ad.done++
 			var c *library.Clip
 			if copied, _ := v.(*library.Copied); err == nil && copied != nil {
@@ -244,9 +254,11 @@ func filesFailed(failed, kept int, first error) string {
 // files once they are copied. It reports whether there was anything on
 // the clipboard to keep.
 func (a *app) clipClipboard(source string, then func(out []*library.Clip, missed string, err error)) bool {
+	defer wrote(inServices)
 	files := a.plat.ClipboardFiles()
 	had := len(files) > 0 || len(a.plat.ClipboardImage()) > 0 || strings.TrimSpace(a.plat.ClipboardText()) != ""
 	a.keepFiles(files, source, func(out []*library.Clip, failed int, first error) {
+		defer wrote(inServices)
 		switch {
 		case len(out) > 0 && failed > 0:
 			then(out, filesFailed(failed, len(out), first), nil)
@@ -285,8 +297,10 @@ func (a *app) clipClipboard(source string, then func(out []*library.Clip, missed
 // clipFromShortcut keeps the clipboard when the global shortcut is
 // pressed, in any app, and says so in a notification.
 func (a *app) clipFromShortcut() {
+	defer wrote(inLib)
 	a.dupe = false
 	a.clipClipboard("剪贴板", func(clips []*library.Clip, missed string, err error) {
+		defer wrote(inServices | inLib | inMemo)
 		if err != nil {
 			a.plat.Notify("", "没有存到收集", err.Error())
 			return
@@ -316,6 +330,7 @@ type clipJob struct {
 }
 
 func (a *app) enqueueClip(id string, organize bool) {
+	defer wrote(inLib)
 	if a.grabbingForAIOf(id) {
 		return // its job is under way, waiting on its pictures: not counted twice
 	}
@@ -335,6 +350,7 @@ func (a *app) enqueueClip(id string, organize bool) {
 
 // organizeAll has the AI sort out every clip it has not.
 func (a *app) organizeAll() {
+	defer wrote(inLib | inMemo)
 	if providerKey(a.cfg) == "" {
 		a.openKeySettings()
 		return
@@ -346,6 +362,7 @@ func (a *app) organizeAll() {
 
 // organizeClip has the AI sort out a clip again.
 func (a *app) organizeClip(id string) {
+	defer wrote(inLib | inMemo)
 	if c := a.lib.Find(id); c != nil && c.Locked {
 		a.tell("整条加密的内容不交给 AI 整理")
 		return
@@ -363,6 +380,7 @@ func (a *app) organizeClip(id string) {
 
 // openKeySettings opens the AI's settings, where its API key goes.
 func (a *app) openKeySettings() {
+	defer wrote(inAI)
 	a.aiOpen, a.ai.settings = true, true
 	a.loadKeyDrafts()
 }
@@ -390,6 +408,7 @@ type clipOrganized struct {
 
 // nextClipJob starts on the next clip waiting, one at a time.
 func (a *app) nextClipJob() {
+	defer wrote(inLib | inMemo)
 	for a.libWorking == "" && len(a.libQueue) > 0 {
 		job := a.libQueue[0]
 		a.libQueue = a.libQueue[1:]
@@ -421,6 +440,7 @@ func (a *app) nextClipJob() {
 }
 
 func (a *app) startClipJob(c *library.Clip, fetch, organize bool) {
+	defer wrote(inLib | inMemo)
 	a.libWorking = c.ID
 	if fetch {
 		a.libStatus[c.ID] = "正在读取网页…"
@@ -485,6 +505,7 @@ func (a *app) startClipJob(c *library.Clip, fetch, organize bool) {
 
 // finishClipJob keeps what a clip's page and the AI gave.
 func (a *app) finishClipJob(id string, r clipResult) {
+	defer wrote(inLib | inMemo)
 	a.libWorking = ""
 	a.orgDone++
 	delete(a.libStatus, id)
@@ -529,6 +550,7 @@ func applyPage(c *library.Clip, p library.Page) {
 // none, the summary and words to find it by, a category where it has
 // none, and the tags beside the user's.
 func applyOrganized(c *library.Clip, o *clipOrganized, now time.Time) {
+	defer wrote(inLib)
 	// A file's title is its name till the AI gives a better: a video's
 	// random name was all the user's had.
 	named := c.Kind == library.KindFile && c.Name != "" && c.Title == strings.TrimSuffix(c.Name, filepath.Ext(c.Name))
@@ -717,6 +739,7 @@ const organizeSystem = `你是一个资料整理助手。用户把看到的文�
 // organizePrompt asks the AI to sort out a clip, with the categories and
 // tags already in use.
 func (a *app) organizePrompt() string {
+	defer wrote(inLib | inMemo)
 	var cats, tags []string
 	for _, k := range a.lib.Categories() {
 		cats = append(cats, k.Name)
@@ -892,6 +915,7 @@ func imageMediaType(name string) string {
 // map: its title, its summary and text as the note, its link, its tags
 // and its picture or file.
 func (a *app) clipToMap(c *library.Clip) error {
+	defer wrote(inLib | inMemo)
 	if a.doc == nil {
 		return errors.New("没有打开的导图")
 	}

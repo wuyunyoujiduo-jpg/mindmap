@@ -64,6 +64,7 @@ const (
 // is not gone: a map that will not load ends the round, and a set whose
 // map is there but was not among those read is left be.
 func (a *app) sweepDias() {
+	defer wrote(inMap)
 	now := a.now()
 	if a.diaSweptFor == a.dir && now.Sub(a.diaSwept) < diaSweepEvery {
 		return
@@ -88,6 +89,7 @@ func (a *app) sweepDias() {
 		}
 		return ids, nil
 	}, func(v any, err error) {
+		defer wrote(inDia | inLib)
 		ids, _ := v.(map[string]bool)
 		if err != nil || ids == nil || a.dir != dir || a.dias == nil {
 			return
@@ -188,6 +190,7 @@ func (a *app) diaDir() string { return filepath.Join(a.dir, ".library", "diagram
 // loadDias reads the sets again when their folder changed: when one was
 // written, or the sync brought some.
 func (a *app) loadDias() {
+	defer wrote(inDia | inLib)
 	defer a.sweepDias() // once a day, those of topics that are gone
 	// Looked at once a second, not at every topic of every frame: what
 	// the app writes itself it knows of at once (writeDia).
@@ -240,6 +243,7 @@ var safeID = regexp.MustCompile(`^[0-9A-Za-z_-]{1,64}$`)
 
 // writeDia keeps a topic's set.
 func (a *app) writeDia(f *diaFile) error {
+	defer wrote(inDia | inLib)
 	dir := a.diaDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -261,6 +265,7 @@ func (a *app) writeDia(f *diaFile) error {
 
 // dropDia forgets a topic's set.
 func (a *app) dropDia(node string) {
+	defer wrote(inDia)
 	if err := os.Remove(filepath.Join(a.diaDir(), diaName(node))); err == nil {
 		a.loadDias()
 		delete(a.dias, node)
@@ -321,6 +326,7 @@ func (a *app) adoptDias() {
 	}
 	key := a.mapKey(a.path)
 	a.file.Walk(func(n *model.Node) {
+		defer wrote(inDia | inLib)
 		f := a.dias[n.ID]
 		if f == nil || f.Path == key {
 			return
@@ -336,6 +342,7 @@ func (a *app) adoptDias() {
 // moveDias has the sets follow the maps moved: follow gives a path's new
 // place.
 func (a *app) moveDias(follow func(string) string) {
+	defer wrote(inDia | inLib)
 	a.loadDias()
 	for _, f := range a.dias {
 		from := filepath.Join(a.dir, filepath.FromSlash(f.Path))
@@ -421,6 +428,7 @@ type diaChange struct {
 
 // diaChanges tells what of a set's branch changed since it was drawn.
 func (a *app) diaChanges(f *diaFile) diaChange {
+	defer wrote(inDia)
 	key := fmt.Sprintf("%q %d %d %q", f.Node, a.diaVersion, a.edits, a.path) // a set drawn again is another
 	if key == a.diaChangeKey {
 		return a.diaChanged
@@ -611,6 +619,7 @@ func diaWorth(n *model.Node) bool {
 // drawDia asks the AI to draw a topic's branch, again when it has a set:
 // told is what the user asks of the drawing.
 func (a *app) drawDia(node, told string) {
+	defer wrote(inDia)
 	n := a.file.Node(node)
 	if n == nil {
 		return
@@ -638,6 +647,7 @@ func (a *app) drawDia(node, told string) {
 	cfg := a.cfg
 	send, sendDS := a.sendAI, a.sendDeepSeek
 	a.async(func() (any, error) {
+		defer wrote(inDia | inLib)
 		text, err := askLongJSON(context.Background(), cfg, send, sendDS, diaSystem, prompt)
 		if err != nil {
 			return nil, err
@@ -652,6 +662,7 @@ func (a *app) drawDia(node, told string) {
 		}
 		return set, nil
 	}, func(v any, err error) {
+		defer wrote(inMap | inDia | inLib)
 		a.diaBusy = ""
 		stageOver("diagram")
 		if a.dir != dir { // another folder was turned to: its sets are not this one's
@@ -717,6 +728,7 @@ func (a *app) drawDia(node, told string) {
 
 // openDia shows a topic's set, on the kind named or its first.
 func (a *app) openDia(node, kind string) {
+	defer wrote(inDia | inLib | inPlace)
 	f := a.diaOf(node)
 	if f == nil {
 		return
@@ -738,6 +750,7 @@ func (a *app) openDia(node, kind string) {
 
 // closeDia goes back to the map, on the set's topic.
 func (a *app) closeDia() {
+	defer wrote(inDia | inPlace)
 	node := a.dia.node
 	a.dia = diaState{}
 	if a.mode == viewDiagram {
@@ -768,6 +781,7 @@ func (a *app) deleteDia(node string) {
 // diaSource goes to a topic a set was drawn from, on whichever canvas of
 // the map it is.
 func (a *app) diaSource(id string) {
+	defer wrote(inDia)
 	d := a.file.SheetOf(id)
 	if d == nil {
 		a.tell("这个主题已经不在导图里了")
@@ -781,6 +795,7 @@ func (a *app) diaSource(id string) {
 		// The way back to where it was looked from, as it was.
 		path := a.path
 		a.tellAct("到了导图里的这个主题", "回到图解", func() {
+			defer wrote(inDia)
 			if a.path != path || a.diaOf(was.node) == nil {
 				return
 			}
@@ -829,6 +844,7 @@ func pairIDs(ids map[string]string, from, to *model.Node) {
 
 // setDiaWay turns to a way of reading the set shown.
 func (a *app) setDiaWay(way int) {
+	defer wrote(inDia | inLib)
 	f := a.diaOf(a.dia.node)
 	if f == nil {
 		return
@@ -879,6 +895,7 @@ const (
 // answerQuiz notes whether the row asked about was recalled, and, the
 // last one answered, keeps how it went and when to ask again.
 func (a *app) answerQuiz(right bool) {
+	defer wrote(inDia | inLib)
 	f := a.diaOf(a.dia.node)
 	if f == nil || a.dia.cur == 0 {
 		return
@@ -940,6 +957,7 @@ func (a *app) dueNext(f *diaFile) time.Time {
 // diasDue are the sets of every map whose table is to be asked back, the
 // longest due first.
 func (a *app) diasDue() []*diaFile {
+	defer wrote(inDia)
 	a.loadDias()
 	key := fmt.Sprint(a.diaVersion, a.dir, len(a.files), today(a.now()).Unix(), a.edits)
 	if key == a.diaDueKey {
@@ -978,6 +996,7 @@ func (a *app) moveDiasTo(nodes []*model.Node, path string) {
 	key := a.mapKey(path)
 	var walk func(n *model.Node)
 	walk = func(n *model.Node) {
+		defer wrote(inDia | inLib)
 		if f := a.dias[n.ID]; f != nil && f.Path != key {
 			f.Path = key
 			_ = a.writeDia(f)
@@ -1026,6 +1045,7 @@ const minNoun = 2
 // noun, by its name or another of its names, in their title or their
 // note. They are looked up as the map is, so they are never out of date.
 func (a *app) mentions(o diagram.Object) []mention {
+	defer wrote(inDia)
 	key := fmt.Sprintf("%q %d %q %q", a.path, a.edits, o.Name, o.Aliases)
 	if m, ok := a.mentionOf[key]; ok {
 		return m

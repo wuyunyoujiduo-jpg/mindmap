@@ -27,6 +27,7 @@ var mapColors = func() []s.Color {
 // not open is as it was last read (indexed), which a tick brings up to
 // date.
 func (a *app) mapColor(path string) s.Color {
+	defer wrote(inMap)
 	f := a.file
 	if path != a.path {
 		f = a.indexed(path)
@@ -93,7 +94,7 @@ func (a *app) mapSwitchMenu(m *ui.Menu) {
 		m.Item("在新窗口打开这张导图").OnClick(func() {
 			defer touch()
 			path := a.path
-			a.later(func() { a.plat.OpenMapWindow(path) })
+			a.later(func() { defer wrote(inServices); a.plat.OpenMapWindow(path) })
 		})
 	}
 	m.Item("所有项目").OnClick(func() {

@@ -71,6 +71,7 @@ func crashedSince(seen time.Time) (time.Time, bool) {
 // tellCrash says, as the app opens, that it ended by a fault last time,
 // and where what happened can be sent from. Once a crash.
 func (a *app) tellCrash() {
+	defer wrote(inCfg)
 	at, ok := crashedSince(a.cfg.CrashSeen)
 	if !ok {
 		return
@@ -86,6 +87,7 @@ func (a *app) tellCrash() {
 
 // askExportDiagnostics saves the diagnostics where the user chooses.
 func (a *app) askExportDiagnostics() {
+	defer wrote(inServices)
 	text := a.diagnostics()
 	a.plat.SaveFile("MyMind 诊断信息 "+a.now().Format("2006-01-02")+".txt", "txt", func(path string) {
 		if path == "" {
@@ -98,7 +100,7 @@ func (a *app) askExportDiagnostics() {
 			a.tell("诊断信息没有保存：" + err.Error())
 			return
 		}
-		a.tellAct("诊断信息已保存，不含导图和收集的内容", revealWord(), func() { a.plat.ShowInFolder(path) })
+		a.tellAct("诊断信息已保存，不含导图和收集的内容", revealWord(), func() { defer wrote(inServices); a.plat.ShowInFolder(path) })
 	})
 }
 

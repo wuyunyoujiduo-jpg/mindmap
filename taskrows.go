@@ -66,7 +66,7 @@ func (a *app) taskKey(shown func(yield func(taskItem) bool), step int, tick bool
 		at = min(max(at+step, 0), len(list)-1)
 	}
 	it := list[at]
-	a.later(func() { a.showTask(it); a.tasks.reveal = it.key() })
+	a.later(func() { defer wrote(inTasks); a.showTask(it); a.tasks.reveal = it.key() })
 }
 
 // taskRow is a task in a list: its circle, in its priority's color, which
@@ -86,6 +86,7 @@ func (a *app) taskRow(it taskItem, overdue bool) { a.taskRowAs(it, overdue, fals
 // order as the list is made (rowsNow, for ⇧ to choose a run of them),
 // made or not.
 func (a *app) doneRows(key string, items []taskItem) {
+	defer wrote(inTasks)
 	for _, it := range items {
 		if it.done() {
 			a.tasks.rowsNow = append(a.tasks.rowsNow, it.key())
@@ -94,6 +95,7 @@ func (a *app) doneRows(key string, items []taskItem) {
 	sites := listSites()
 	listCard(key).Children(func() {
 		ui.List(items, taskItem.key, func(it taskItem, _ ui.ListRow) {
+			defer wrote(inTasks)
 			defer rowSites(sites, it.key())()
 			n := len(a.tasks.rowsNow)
 			a.doneRow(it)
@@ -109,6 +111,7 @@ func (a *app) doneRow(it taskItem) { a.taskRowAs(it, false, !it.done()) }
 // to tick it off, to the left to put it on tomorrow or delete it, each
 // said with its 撤销.
 func (a *app) taskRowAs(it taskItem, overdue, once bool) {
+	defer wrote(inTasks)
 	if !once {
 		a.tasks.rowsNow = append(a.tasks.rowsNow, it.key())
 	}
@@ -153,6 +156,7 @@ func (a *app) taskRowPart(it taskItem, overdue, once bool) {
 // deleteTask takes a task off its map, its own topics with it, and says
 // so with the way back: put back under the same topic, in the same place.
 func (a *app) deleteTask(it taskItem) {
+	defer wrote(inTasks)
 	back, err := a.removeTask(it)
 	if err != nil {
 		a.tell("没有删掉：" + err.Error())
@@ -160,6 +164,7 @@ func (a *app) deleteTask(it taskItem) {
 	}
 	a.tasks.read = time.Time{}
 	a.tellUndo("已删除「"+it.node.Title+"」", func() {
+		defer wrote(inTasks)
 		back()
 		a.tasks.read = time.Time{}
 	})
@@ -168,6 +173,7 @@ func (a *app) deleteTask(it taskItem) {
 // removeTask takes a task off its map, its own topics with it, and gives
 // what puts it back under the same topic, in the same place.
 func (a *app) removeTask(it taskItem) (back func(), err error) {
+	defer wrote(inTasks)
 	var parent, sheet string
 	var index int
 	var floating bool
@@ -216,6 +222,7 @@ func (a *app) removeTask(it taskItem) (back func(), err error) {
 
 // taskRowBody is a task's row itself.
 func (a *app) taskRowBody(it taskItem, overdue, once bool) {
+	defer wrote(inTasks)
 	c := ui.Current()
 	t := themeNow(c)
 	task := it.node.Task
@@ -234,7 +241,7 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 		row.Style(style.MinHeight(60)).Style(style.Background(cardColor(t)))
 	}
 	row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
-	onDouble(row, func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
+	onDouble(row, func() { defer wrote(inPlace); a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
 	row.OnClick(func() {
 		defer touch()
 		a.mods = ui.Current().Modifiers() // the click's (taskpick.go)
@@ -263,6 +270,7 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 	contextMenu(row, func(m *ui.Menu) { a.taskMenu(m, it) })
 	table := a.tasks.table
 	row.Children(func() {
+		defer wrote(inMap | inLib)
 		if once { // done that time: a mark, not a key (the task to tick is in its list)
 			ui.Box().Key("ticked").Style(style.Width(18), style.Height(18)).Style(style.NoShrink(true)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 				rr := ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}
@@ -320,6 +328,7 @@ func (a *app) taskRowBody(it taskItem, overdue, once bool) {
 				a.later(func() { a.takePlace(it) })
 			})
 			iconButton(iconClose, "不放 "+it.node.Title, "不采纳这个建议", 22, true).OnClick(func() {
+				defer wrote(inTasks)
 				delete(a.tasks.places, it.node.ID)
 			})
 		}
@@ -431,6 +440,7 @@ func taskPills(it taskItem) {
 // taskCircle ticks a task off, or back on: an open circle in its
 // priority's color, a check when done.
 func (a *app) taskCircle(it taskItem, size float32) {
+	defer wrote(inViews)
 	c := ui.Current()
 	t := themeNow(c)
 	col := taskPriorityColor(t, it.node.Task.Priority)
@@ -484,6 +494,7 @@ func (a *app) taskCircle(it taskItem, size float32) {
 	})
 	press(box, 0.88)
 	box.OnClick(func() {
+		defer wrote(inViews)
 		circleTicked[it.key()] = time.Now()
 		a.later(func() { a.setTaskDone(it, !done) })
 	})
@@ -560,7 +571,7 @@ func (a *app) taskMenu(m *ui.Menu, it taskItem) {
 	m.Separator()
 	m.Item("在导图中打开").OnClick(func() {
 		defer touch()
-		a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
+		a.later(func() { defer wrote(inPlace); a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
 	})
 }
 
@@ -568,6 +579,7 @@ func (a *app) taskMenu(m *ui.Menu, it taskItem) {
 // it there, its own topics with it: the way out of the inbox, without
 // leaving the tasks' page.
 func (a *app) moveTaskTo(it taskItem) {
+	defer wrote(inTasks)
 	a.saveTaskDrafts()
 	a.goToNode(it.path, it.sheet, it.node.ID)
 	if a.path != it.path || a.selected != it.node.ID {
@@ -591,6 +603,7 @@ func (a *app) dragged(d taskDrag) (taskItem, bool) {
 
 // foldTasks folds a group of 今天's lists, or unfolds it, and keeps which.
 func (a *app) foldTasks(group string, fold bool) {
+	defer wrote(inCfg)
 	a.cfg.TasksFolded = slices.DeleteFunc(a.cfg.TasksFolded, func(g string) bool { return g == group })
 	if fold {
 		a.cfg.TasksFolded = append(a.cfg.TasksFolded, group)

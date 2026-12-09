@@ -102,6 +102,7 @@ func isMemo(c *library.Clip) bool { return c.Kind == library.KindText }
 
 // addMemo keeps a note of 随记: text, its #tags its tags.
 func (a *app) addMemo(text, source string) (*library.Clip, error) {
+	defer wrote(inLib | inMemo)
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil, fmt.Errorf("没有内容")
@@ -120,6 +121,7 @@ func (a *app) setMemoText(m *library.Clip, text string) {
 // memoText gives a note its text, and the tags written in it; the note is
 // not kept (setMemoText keeps it; its details, when the typing pauses).
 func memoText(m *library.Clip, text string) {
+	defer wrote(inLib | inMemo)
 	// The tags of the text with its secrets in dots: a # in a password
 	// made the rest of it a tag, kept and shown in the open.
 	old := memoTags(m.Masked(library.PartText))
@@ -182,6 +184,7 @@ type tagCount struct {
 
 // clipTags are the tags of what is collected, the most used first.
 func (a *app) clipTags() []tagCount {
+	defer wrote(inLib)
 	if a.clipTagsFor == a.lib.Version && a.clipTagsOf == a.lib {
 		return a.clipTagsList
 	}

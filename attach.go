@@ -39,6 +39,7 @@ func (a *app) attachFile(n *model.Node, path string) error {
 	a.async(func() (any, error) {
 		return nil, copyFile(path, filepath.Join(dir, file))
 	}, func(_ any, err error) {
+		defer wrote(inMap)
 		copied()
 		if err == nil {
 			err = a.editMapAt(of, "加上附件 "+name, func(f *model.File) error {
@@ -90,6 +91,7 @@ func copyFile(from, to string) error {
 
 // dropFiles attaches files dropped on a node.
 func (a *app) dropFiles(n *model.Node, files []string) {
+	defer wrote(inMap)
 	a.selected = n.ID
 	for _, f := range files {
 		if info, err := os.Stat(f); err != nil || info.IsDir() {
@@ -118,6 +120,7 @@ func (a *app) removeFile(n *model.Node, file string) {
 }
 
 func (a *app) openAttachment(f model.Attachment) {
+	defer wrote(inServices | inMap)
 	path := filepath.Join(model.AssetsDir(a.path), f.File)
 	if _, err := os.Stat(path); err != nil {
 		a.saveErr = "附件文件不见了：" + f.Name
@@ -151,8 +154,10 @@ func (a *app) filesSection(n *model.Node) {
 			}
 			ui.Row().Style(s.Margin(0, 0, 0, -8), s.Gap(2), s.Align(s.Center)).Children(func() {
 				ghostButton("添加附件…", "选择要附加到主题的文件").OnClick(func() {
+					defer wrote(inServices)
 					id := n.ID
 					a.plat.OpenFile("选择要附加的文件", nil, func(path string) {
+						defer wrote(inMap)
 						if node, _ := a.doc.Find(id); node != nil && path != "" {
 							if err := a.attachFile(node, path); err != nil {
 								a.saveErr = err.Error()

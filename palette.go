@@ -55,7 +55,7 @@ func (a *app) commands() []command {
 	view := func(m int) func() { return func() { a.showView(m) } }
 	cmds := []command{
 		{"新建导图", "⌘N", a.newMap, nil},
-		{"从模板新建…", "⌘⇧N", func() { a.templatesOpen = true }, nil},
+		{"从模板新建…", "⌘⇧N", func() { defer wrote(inWindows); a.templatesOpen = true }, nil},
 		{"把当前导图存为模板", "", a.saveAsTemplate, hasDoc},
 		{"新建画布", "⌘T", a.menuNewSheet, hasDoc},
 		{"切换到思维导图", "⌘1", view(viewMap), hasDoc},
@@ -69,8 +69,8 @@ func (a *app) commands() []command {
 		{"后退（回到上一个位置）", "⌘[", a.goBack, nil},
 		{"收工：逐条安排今天没做完的", "", func() { a.goToday(); a.startWrapUp() }, nil},
 		{"前进", "⌘]", a.goForward, nil},
-		{"快捷键速查", "⌘?", func() { a.cheatsOpen = true }, nil},
-		{"打开 AI 助手", "", func() { a.aiOpen = true }, hasDoc},
+		{"快捷键速查", "⌘?", func() { defer wrote(inWindows); a.cheatsOpen = true }, nil},
+		{"打开 AI 助手", "", func() { defer wrote(inAI); a.aiOpen = true }, hasDoc},
 		{"问 AI 关于所选主题", "", func() {
 			if n, _ := a.selectedNode(); n != nil {
 				a.askAboutTopic(n.ID)
@@ -125,9 +125,9 @@ func (a *app) commands() []command {
 		{"AI：生成日报", "", func() { a.aiReport(1) }, hasDoc},
 		{"AI：风险扫描", "", a.aiRiskScan, hasDoc},
 		{"AI：拆解所选任务", "", a.aiBreakDown, hasDoc},
-		{"从文本生成导图…", "", func() { a.fromTextOpen = true }, hasDoc},
+		{"从文本生成导图…", "", func() { defer wrote(inWindows); a.fromTextOpen = true }, hasDoc},
 		{"从代码仓库生成架构…", "", a.askRepo, hasDoc},
-		{"快速记录", keyLabel(a.captureKey()), a.plat.ShowCapture, nil},
+		{"快速记录", keyLabel(a.captureKey()), func() { defer wrote(inServices); a.plat.ShowCapture() }, nil},
 		{"打开收件箱", "", func() { _ = a.open(a.inboxPath()) }, func() bool {
 			inbox := a.inboxPath() // among the maps as scanned: the file is not looked for
 			return slices.ContainsFunc(a.files, func(f model.FileInfo) bool { return f.Path == inbox })
@@ -138,9 +138,9 @@ func (a *app) commands() []command {
 		{"打开收集", "", a.showLibrary, nil},
 		{"收藏剪贴板到收集", keyLabel(a.clipKey()), a.clipFromShortcut, nil},
 		{"截图", keyLabel(a.shotKey()), a.screenshot, notPhone},
-		{"AI 整理收集的资料", "", func() { a.showLibrary(); a.organizeAll() }, func() bool { return len(a.lib.Unorganized()) > 0 }},
+		{"AI 整理收集的资料", "", func() { a.showLibrary(); a.organizeAll() }, func() bool { defer wrote(inLib | inMemo); return len(a.lib.Unorganized()) > 0 }},
 		{"设置", "⌘,", a.openSettings, nil},
-		{"连接 AI 编程工具（MCP）", "", func() { a.mcpOpen = true }, notPhone},
+		{"连接 AI 编程工具（MCP）", "", func() { defer wrote(inWindows); a.mcpOpen = true }, notPhone},
 		{"撤销", "⌘Z", a.undo, hasDoc},
 		{"重做", "⌘⇧Z", a.redo, hasDoc},
 	}
@@ -165,6 +165,7 @@ func (a *app) commands() []command {
 
 // openPalette opens the palette in a mode.
 func (a *app) openPalette(mode int) {
+	defer wrote(inMap | inWindows)
 	a.commitEditIfAny()
 	a.paletteOpen, a.paletteMode, a.paletteQuery, a.paletteIndex = true, mode, "", 0
 	a.floatAt = nil
@@ -175,7 +176,7 @@ func (a *app) openPalette(mode int) {
 // not at each frame: the bar with words in it, and the palette open,
 // built the commands, walked the open map and searched 收集 as they were
 // drawn.
-func (a *app) paletteItems() []paletteItem { return a.foundIn(&a.memo.found[0]) }
+func (a *app) paletteItems() []paletteItem { defer wrote(inMemo); return a.foundIn(&a.memo.found[0]) }
 
 // found is what was found, and of what.
 type found struct {
@@ -188,6 +189,7 @@ type found struct {
 // apart (memo.found): the bar's words stay in it while the palette is
 // open, and each would have taken the other's place at every frame.
 func (a *app) foundIn(f *found) []paletteItem {
+	defer wrote(inLib | inMemo)
 	key, ok := a.foundOf()
 	if ok && key == f.of {
 		return f.items
@@ -240,6 +242,7 @@ func (a *app) foundOf() (foundKey, bool) {
 
 // paletteFind finds the palette's lines (paletteItems keeps them).
 func (a *app) paletteFind() []paletteItem {
+	defer wrote(inMaps | inMap | inLib | inMemo)
 	q := strings.ToLower(strings.TrimSpace(a.paletteQuery))
 	match := func(s string) bool { return q == "" || strings.Contains(strings.ToLower(s), q) }
 	var items []paletteItem
@@ -265,6 +268,7 @@ func (a *app) paletteFind() []paletteItem {
 					where += " · " + dayLabel(*d, a.now())
 				}
 				items = append(items, paletteItem{kind: "任务", title: it.node.Title, detail: where, task: &it, run: func() {
+					defer wrote(inTasks)
 					a.openTasks()
 					a.tasks.view, a.tasks.onMap = tasksAll, ""
 					a.showTask(it)
@@ -283,6 +287,7 @@ func (a *app) paletteFind() []paletteItem {
 			what = "技能"
 		}
 		attach := func(path, _, id string) {
+			defer wrote(inMap)
 			if err := a.attachTo(path, id, ref, what); err != nil {
 				a.saveErr = err.Error()
 			}
@@ -361,6 +366,7 @@ func (a *app) paletteFind() []paletteItem {
 			}
 			id := h.Clip.ID
 			items = append(items, paletteItem{"资料", h.Clip.Label(), library.Mask(cmpOr(h.Clip.Desc, h.Clip.Category)), func() {
+				defer wrote(inLib | inPlace)
 				a.libOpen, a.libSel = true, id
 			}, nil})
 		}
@@ -522,6 +528,7 @@ func snippet(text, q string) string {
 
 // goToNode opens a map, its canvas and selects the node in the map view.
 func (a *app) goToNode(path, sheet, id string) {
+	defer wrote(inPlace)
 	if path == a.path && id != a.selected && !a.libOpen {
 		a.navJump() // within the map: a step the frame would not see
 	}
@@ -553,6 +560,7 @@ func (a *app) openMap(path string) {
 // as a copy, which a caller may sort or cut (a frame asked two or three
 // times, each a sort).
 func (a *app) recentFiles() []model.FileInfo {
+	defer wrote(inMemo)
 	if a.memo.recentFor != a.memo.scans || !slices.Equal(a.memo.recentOrder, a.cfg.Recent) || a.memo.scans == 0 {
 		a.memo.recentFor, a.memo.recentOrder = a.memo.scans, slices.Clone(a.cfg.Recent)
 		a.memo.sorted++
@@ -576,6 +584,7 @@ func (a *app) recentFiles() []model.FileInfo {
 
 // remember puts a map first among those opened last.
 func (a *app) remember(path string) {
+	defer wrote(inCfg)
 	a.cfg.Recent = slices.DeleteFunc(a.cfg.Recent, func(p string) bool { return p == path })
 	a.cfg.Recent = append([]string{path}, a.cfg.Recent...)
 	if len(a.cfg.Recent) > 30 {
@@ -651,6 +660,7 @@ func (a *app) looked() lookedAt { return lookedAt{a.checked, a.memo.scans} }
 // app wrote a map or scanned the folder; what another program wrote shows
 // by the next tick. Before the first tick nothing is trusted.
 func (a *app) indexed(path string) *model.File {
+	defer wrote(inMemo)
 	at := a.looked()
 	e, ok := a.index[path]
 	if ok && e.at == at && !at.tick.IsZero() {
@@ -686,8 +696,10 @@ type indexEntry struct {
 
 // paletteView shows the palette over the window.
 func (a *app) paletteView() {
+	defer wrote(inWindows)
 	c := ui.Current()
 	modal("palette", &a.paletteOpen, func() {
+		defer wrote(inWindows)
 		items := a.paletteItems()
 		if a.paletteIndex >= len(items) {
 			a.paletteIndex = max(len(items)-1, 0)
@@ -724,11 +736,13 @@ func (a *app) paletteView() {
 		// at the foot. The list keeps its height, so the window does not
 		// move as words are typed.
 		ui.Column().Style(style.Width(width)).Children(func() {
+			defer wrote(inWindows)
 			var in ui.Element
 			if narrowLayout { // the app's field of search, the page's width
 				in = searchBox("palette-query", &a.paletteQuery, placeholder, "搜索", "", width).AutoFocus()
 			} else {
 				ui.Row().Style(style.Height(46), style.Gap(10), style.Align(style.Center), style.Width(style.Fill), style.Padding(0, 0, 6)).Children(func() {
+					defer wrote(inWindows)
 					glyph(iconSearch, 16, faint(t))
 					in = textInputBase(&a.paletteQuery).Placeholder(placeholder).Key("palette-query").Label("搜索").AutoFocus().Style(style.FontSize(16), style.Grow(1), style.Basis(0), style.MinWidth(0))
 					a.paletteScopes(t)
@@ -736,20 +750,24 @@ func (a *app) paletteView() {
 				ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(hairline(t)))
 			}
 			in.OnChange(func() {
+				defer wrote(inWindows)
 				defer touch()
 				a.paletteIndex = 0
 			})
 			run := func(i int) {
+				defer wrote(inWindows)
 				if i < len(items) {
 					a.paletteOpen = false
 					a.later(items[i].run)
 				}
 			}
 			in.OnShortcut(0, ui.KeyDown, func() {
+				defer wrote(inWindows)
 				a.paletteIndex = min(a.paletteIndex+1, len(items)-1)
 				touch()
 			})
 			in.OnShortcut(0, ui.KeyUp, func() {
+				defer wrote(inWindows)
 				a.paletteIndex = max(a.paletteIndex-1, 0)
 				touch()
 			})
@@ -765,6 +783,7 @@ func (a *app) paletteView() {
 			}
 			list.Children(func() {
 				ui.Column().Style(style.Gap(1), style.Padding(4, 0, 8)).Children(func() {
+					defer wrote(inWindows)
 					for i, it := range items {
 						if i == 0 || items[i-1].kind != it.kind { // the head of a kind: its name and how many
 							n := 0
@@ -867,6 +886,7 @@ func (a *app) paletteScopes(t *ui.Theme) {
 				b.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.04))))
 			}
 			b.OnClick(func() {
+				defer wrote(inWindows)
 				a.paletteMode, a.paletteIndex = sc.mode, 0
 			})
 			b.Children(func() {
@@ -937,6 +957,7 @@ var shortcuts = []struct {
 // what it does with its keys at the end, and a field over them that keeps
 // the lines whose words or keys have what is typed in it (0.118's draft).
 func (a *app) cheatSheet() {
+	defer wrote(inWindows)
 	c := ui.Current()
 	t := themeNow(c)
 	modal("cheats", &a.cheatsOpen, func() {
@@ -960,6 +981,7 @@ func (a *app) cheatSheet() {
 		}
 		ui.Column().Style(colAt...).Children(func() {
 			ui.Row().Style(style.Align(style.Center), style.Gap(10), style.Width(style.Fill), style.Padding(0, 0, 14), style.BorderWidth(0, 0, 1, 0), style.BorderColor(hairline(t))).Children(func() {
+				defer wrote(inWindows)
 				ui.Text("快捷键").Style(style.FontSize(textWindow), style.FontWeight(700))
 				mono(ui.Text(fmt.Sprintf("%d 个", all)).Style(style.FontSize(12), style.TextColor(faint(t))))
 				ui.Spacer()
@@ -970,6 +992,7 @@ func (a *app) cheatSheet() {
 			})
 			if narrowLayout {
 				ui.Box().Style(style.Padding(12, 0, 0), style.Width(style.Fill)).Children(func() {
+					defer wrote(inWindows)
 					searchBox("cheat-find", &a.cheatsFind, "找一个快捷键", "找快捷键", "", room)
 				})
 			}

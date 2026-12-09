@@ -41,6 +41,7 @@ func newName(name string) bool {
 // is still a new map's, or was given after the title being typed now;
 // save calls it. nameTitle is the topic its name was given after.
 func (a *app) followTitle() {
+	defer wrote(inMaps)
 	live := a.nameLive
 	a.nameLive = false
 	if a.file == nil || a.path == "" || a.path == a.inboxPath() {

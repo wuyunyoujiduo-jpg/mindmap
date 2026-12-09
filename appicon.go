@@ -59,6 +59,7 @@ func appIconPNG(key string) []byte {
 
 // setIcon makes the icon of the key the app's, and remembers it.
 func (a *app) setIcon(key string) {
+	defer wrote(inServices | inCfg)
 	if a.cfg.Icon == key {
 		return
 	}
@@ -69,6 +70,7 @@ func (a *app) setIcon(key string) {
 
 // iconBitmap is an icon's picture for the settings, decoded once.
 func (a *app) iconBitmap(key string) *ui.Bitmap {
+	defer wrote(inWindows)
 	if b, ok := a.iconBitmaps[key]; ok {
 		return b
 	}
@@ -128,6 +130,7 @@ func (a *app) groundSettings() {
 		looks := []string{"", "light", "dark"}
 		at := max(slices.Index(looks, a.cfg.Appearance), 0)
 		pick := func() {
+			defer wrote(inServices | inCfg)
 			if i := segmented("appearance", "深浅", []string{"跟随系统", "浅色", "深色"}, at); i != at {
 				a.cfg.Appearance = looks[i]
 				a.cfg.save()
@@ -157,6 +160,7 @@ func (a *app) groundSettings() {
 					box.Style(s.Background(s.Palette.Accent.Alpha(0.14)))
 				}
 				box.OnClick(func() {
+					defer wrote(inCfg)
 					a.cfg.Ground = g.key
 					a.cfg.save()
 				})
@@ -182,6 +186,7 @@ func (a *app) updateSettings() {
 		rowsField("版本", "下载后打开安装包即可更新，导图和收集都还在。", func() {
 			setRow(appName+" "+version, "", func() {
 				button("下载最新版…").OnClick(func() {
+					defer wrote(inServices)
 					a.plat.OpenURL(apkURL)
 				})
 			})
@@ -189,14 +194,17 @@ func (a *app) updateSettings() {
 		return
 	}
 	rowsField("版本", "", func() {
+		defer wrote(inServices)
 		setRow(appName+" "+version, "", func() {
 			button("检查更新…").OnClick(func() {
+				defer wrote(inServices)
 				a.plat.CheckUpdates()
 			})
 		})
 		setLine()
 		auto := a.plat.AutoUpdates()
 		switchRow(&auto, "自动检查更新", "每天检查一次；有新版本时显示更新说明，点「安装更新」后自动下载并重启", func() {
+			defer wrote(inServices)
 			a.plat.SetAutoUpdates(auto)
 		})
 	})

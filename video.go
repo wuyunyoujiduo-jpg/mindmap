@@ -80,6 +80,7 @@ func (v *vidPlayer) read() vidState {
 // now is the player's state, for the view being made, which follow has
 // made anew as it changes.
 func (v *vidPlayer) now() vidState {
+	defer wrote(inLib)
 	v.seen = ui.Untrack(v.read)
 	v.follow()
 	return v.seen
@@ -91,6 +92,7 @@ func (v *vidPlayer) now() vidState {
 // views anew at each picture.
 func (v *vidPlayer) follow() {
 	ui.Watch(v.read, func(st, _ vidState) {
+		defer wrote(inLib)
 		if st != v.seen {
 			v.seen = st
 			touch()
@@ -112,6 +114,7 @@ func (v *vidPlayer) broken() error {
 // videoOf is the player of key, opened on the file at path when there is
 // none: without sound, which the details give it when it is played.
 func (a *app) videoOf(key, path string) *vidPlayer {
+	defer wrote(inLib)
 	if a.vids == nil {
 		a.vids = map[string]*vidPlayer{}
 	}
@@ -129,7 +132,7 @@ func (a *app) videoOf(key, path string) *vidPlayer {
 	}
 	v.used = a.vidFrame
 	v.held++
-	ui.OnCleanup(func() { v.held-- })
+	ui.OnCleanup(func() { defer wrote(inLib); v.held-- })
 	return v
 }
 
@@ -141,6 +144,7 @@ func (a *app) videoOf(key, path string) *vidPlayer {
 // not make them anew (a key of the clip's page, 0.119.3; TestVideoClip
 // on macOS, whose player tells of its frames as it opens).
 func (a *app) sweepVideos() {
+	defer wrote(inLib)
 	for k, v := range a.vids {
 		if v.held <= 0 && v.used < a.vidFrame {
 			if v.p != nil {
@@ -156,6 +160,7 @@ func (a *app) sweepVideos() {
 // is about to be moved away, which a system that holds an open file in
 // its place (Windows) refuses.
 func (a *app) closeVideos(id string) {
+	defer wrote(inLib)
 	for _, k := range []string{"card:" + id, "play:" + id} {
 		if v := a.vids[k]; v != nil {
 			if v.p != nil {
@@ -170,6 +175,7 @@ func (a *app) closeVideos(id string) {
 // and back at its start. It plays till then, without sound, for a player
 // paused before its first picture shows none.
 func holdFirst(v *vidPlayer) {
+	defer wrote(inLib)
 	switch {
 	case !v.p.Ready():
 	case !v.posed:
@@ -205,6 +211,7 @@ func (a *app) videoCard(clip *library.Clip, hovered bool) {
 		pic, _ = a.cardPicture(poster)
 	}
 	ui.Box().Key("video-face").Style(style.Height(110), style.Width(style.Fill), style.Radius(8), style.Overflow(style.Clip), style.Background(style.Hex("#1d1d1f"))).PassThrough(true).Children(func() {
+		defer wrote(inLib | inMemo)
 		if pic != nil {
 			ui.Image(pic).Fit(ui.Cover).Style(style.Width(style.Fill), style.Height(style.Fill)).PassThrough(true)
 		}
@@ -254,6 +261,7 @@ func (a *app) videoDetail(clip *library.Clip) {
 // videoPlayer draws the player of a clip's video in a room w by h at
 // most: its picture as large as its shape allows, and its keys under it.
 func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
+	defer wrote(inLib | inMemo)
 	c := ui.Current()
 	t := themeNow(c)
 	v := a.videoOf("play:"+clip.ID, a.lib.FilePath(clip))
@@ -279,6 +287,7 @@ func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
 	}
 	pw := min(w, h*shape)
 	toggle := func() {
+		defer wrote(inLib)
 		if ui.Untrack(v.p.Playing) && v.played {
 			v.p.Pause()
 			return
@@ -294,6 +303,7 @@ func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
 			toggle()
 		})
 		pic.Children(func() {
+			defer wrote(inLib | inMemo)
 			ui.Video(v.p).Fit(ui.Contain).Style(style.Width(style.Fill), style.Height(style.Fill)).Label("视频 " + clip.Label()).PassThrough(true)
 			if !v.played || !st.playing {
 				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
@@ -333,6 +343,7 @@ func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
 			at := ui.NewSignal(0.0)
 			ui.Watch(func() float64 { return v.p.Position().Seconds() }, func(x, _ float64) { at.Set(x) })
 			ui.Slider(at, 0, max(all.Seconds(), 0.001)).Key("video-seek").Label("播放位置").Style(style.Grow(1), style.Shrink(1), style.MinWidth(40)).OnChange(func() {
+				defer wrote(inLib)
 				defer touch()
 				v.played = true // a drag is the user's: the picture is no more held
 				v.p.Seek(time.Duration(at.Peek() * float64(time.Second)))
@@ -343,6 +354,7 @@ func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
 				word, tip = "开声音", "打开声音"
 			}
 			textKey(word, "声音", tip).OnClick(func() {
+				defer wrote(inLib)
 				a.videoMuted = !a.videoMuted
 				if v.played {
 					v.p.SetMuted(a.videoMuted)
@@ -350,6 +362,7 @@ func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
 			})
 			if !big {
 				textKey("放大", "放大播放", "放大播放").OnClick(func() {
+					defer wrote(inLib)
 					a.videoBig = clip.ID
 				})
 			}
@@ -360,6 +373,7 @@ func (a *app) videoPlayer(clip *library.Clip, w, h float32, big bool) {
 // videoBigView is a video larger, over the window: Escape or a click
 // beside it closes it, and it plays on in the details.
 func (a *app) videoBigView() {
+	defer wrote(inLib | inMemo)
 	c := ui.Current()
 	clip := a.lib.Find(a.videoBig)
 	if clip == nil || !isVideo(clip) {
@@ -370,6 +384,7 @@ func (a *app) videoBigView() {
 	shade := ui.Box().Key("video-big").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(style.RGBA(0, 0, 0, 0.82)), style.Align(style.Center), style.Justify(style.Center)).
 		Focusable().FocusRing(false).AutoFocus().Label("放大播放")
 	shut := func() {
+		defer wrote(inLib)
 		a.videoBig = ""
 		touch()
 	}
@@ -435,6 +450,7 @@ const grabShots = 4
 // one each), and a poster's grab asked for by the AI takes its pictures
 // again: its one picture was given the AI for four (the review of 0.98.3).
 func (a *app) queueGrab(id string, forAI bool) {
+	defer wrote(inLib)
 	for k, g := range a.grabs {
 		if g.id != id {
 			continue
@@ -515,6 +531,7 @@ func (a *app) grabbingForAI() bool {
 // grabDone ends a grab: its poster kept, and the organizing that waited
 // for its pictures goes on.
 func (a *app) grabDone(g *frameGrab) {
+	defer wrote(inLib | inMemo)
 	defer touch() // its poster, and the clip's organizing going on, shown
 	if g.p != nil {
 		g.p.Close()
@@ -541,6 +558,7 @@ func (a *app) grabDone(g *frameGrab) {
 // stepGrab takes a step of the pictures being taken: at each of the
 // window's frames while it shows.
 func (a *app) stepGrab() {
+	defer wrote(inLib | inMemo)
 	c := ui.Current()
 	if len(a.grabs) == 0 || c.WindowHidden().Peek() {
 		return
@@ -645,6 +663,7 @@ func posterPathOf(id string) string {
 // length, in the app's cache, which stayed there for good. Of a clip
 // taken back the poster is taken again.
 func (a *app) clipGone(id string) {
+	defer wrote(inLib)
 	delete(a.vidPosterAsked, id)
 	delete(a.vidPosterHas, id)
 	delete(a.vidLens, id)
@@ -663,6 +682,7 @@ func (a *app) clipGone(id string) {
 
 // savePoster keeps a video's poster and its length.
 func (a *app) savePoster(c *library.Clip, pic []byte, dur time.Duration) {
+	defer wrote(inLib)
 	a.posterMaps()
 	a.vidLens[c.ID] = dur
 	p := posterPath(c)
@@ -684,6 +704,7 @@ func (a *app) videoLen(c *library.Clip) time.Duration { return a.vidLens[c.ID] }
 // video's poster and its length: a grab is queued when there is none.
 // Nothing that reads a file belongs in a frame.
 func (a *app) lookPoster(c *library.Clip) {
+	defer wrote(inLib)
 	if a.vidPosterAsked[c.ID] {
 		return
 	}
@@ -705,6 +726,7 @@ func (a *app) lookPoster(c *library.Clip) {
 		}
 		return d, nil
 	}, func(v any, err error) {
+		defer wrote(inLib)
 		if err != nil {
 			a.queueGrab(id, false)
 			return
@@ -719,6 +741,7 @@ func (a *app) lookPoster(c *library.Clip) {
 // posterMaps makes the maps of the posters, each that is not: one made
 // before the others was replaced with them (the review of 0.99.1).
 func (a *app) posterMaps() {
+	defer wrote(inLib)
 	if a.vidPosterAsked == nil {
 		a.vidPosterAsked = map[string]bool{}
 	}

@@ -157,6 +157,7 @@ func (a *app) shortcutField(name, value, def string, set func(acc string) error,
 			box.Style(s.Background(s.Palette.Background)).Style(s.Shadow(s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1.5, Color: s.Palette.Accent, Inset: true}))
 		}
 		box.OnKey(func(ev ui.KeyEvent) bool {
+			defer wrote(inWindows)
 			if a.recordingKey != name {
 				return false
 			}
@@ -183,6 +184,7 @@ func (a *app) shortcutField(name, value, def string, set func(acc string) error,
 		})
 		if !recording {
 			box.OnClick(func() {
+				defer wrote(inWindows)
 				a.recordingKey = name
 				delete(a.keyErr, name)
 				pause()
@@ -200,6 +202,7 @@ func (a *app) shortcutField(name, value, def string, set func(acc string) error,
 		})
 		if value != "" && !recording {
 			ui.Link("恢复默认", "").Style(s.FontSize(12)).OnClick(func() {
+				defer wrote(inWindows)
 				defer touch()
 				if err := set(""); err != nil {
 					a.keyErr[name] = err.Error()
@@ -214,6 +217,7 @@ func (a *app) shortcutField(name, value, def string, set func(acc string) error,
 
 // stopRecording ends recording, with the shortcut as it was.
 func (a *app) stopRecording(set func(string) error, value string) {
+	defer wrote(inWindows)
 	a.recordingKey = ""
 	_ = set(value)
 }
@@ -221,6 +225,7 @@ func (a *app) stopRecording(set func(string) error, value string) {
 // keysBack registers the shortcuts again when the settings closed while
 // one was being recorded, which let go of it.
 func (a *app) keysBack() {
+	defer wrote(inServices | inWindows)
 	if a.recordingKey == "" || a.settingsOpen {
 		return
 	}

@@ -38,6 +38,7 @@ type linkOffer struct {
 // maps, and, once something is written, the skills and the topics of
 // every map; n of each at most.
 func (a *app) linkOffers(part string, n int) []linkOffer {
+	defer wrote(inLib)
 	// Worked out once for what is typed and what there is to offer: they
 	// are asked for at every frame while a [[ stands open, and were every
 	// clip's name made and every map gone through each time, a map not

@@ -77,6 +77,7 @@ func (a *app) loadMeasured() {
 		}
 		return f.Entries, nil
 	}, func(v any, _ error) {
+		defer wrote(inMeasure)
 		es, _ := v.([]measuredEntry)
 		if len(es) == 0 {
 			return
@@ -98,6 +99,7 @@ func (a *app) loadMeasured() {
 // checkMeasured measures again the few texts kept that loadMeasured
 // chose, and drops what was kept if any is not as it was.
 func (a *app) checkMeasured() {
+	defer wrote(inMeasure)
 	if len(a.measureCheck) == 0 {
 		return
 	}
@@ -117,6 +119,7 @@ func (a *app) checkMeasured() {
 // keepMeasured writes the texts measured, away from the window, every two
 // minutes at most and when a hundred more have been measured.
 func (a *app) keepMeasured(now time.Time) {
+	defer wrote(inMeasure)
 	if len(a.measured) < a.measuredKept+100 || now.Sub(a.measureSaved) < 2*time.Minute {
 		return
 	}

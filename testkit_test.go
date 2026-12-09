@@ -63,6 +63,7 @@ func anotherTester(view func(), w, h float32) *tester {
 // pointer is held, or an input method composes, it leaves them be, as the
 // app's frame does.
 func (t *tester) Frame() {
+	t.in()
 	switch {
 	case held():
 		pressDeferred = true
@@ -117,7 +118,26 @@ func (t *tester) Menu() []string {
 }
 
 // Resize is ui.Tester's, in whole DIPs as the tests give them.
-func (t *tester) Resize(w, h int) { t.Tester.Resize(float32(w), float32(h)) }
+func (t *tester) Resize(w, h int) { t.in(); t.Tester.Resize(float32(w), float32(h)) }
+
+// What else of ui.Tester's makes the views anew: the test's writes before
+// it taken first (in).
+func (t *tester) SetDark(dark bool) { t.in(); t.Tester.SetDark(dark) }
+func (t *tester) SetInsets(top, right, bottom, left float32) {
+	t.in()
+	t.Tester.SetInsets(top, right, bottom, left)
+}
+func (t *tester) SetTitleBar(bar ui.TitleBar)  { t.in(); t.Tester.SetTitleBar(bar) }
+func (t *tester) CloseMenu()                   { t.in(); t.Tester.CloseMenu() }
+func (t *tester) HoldModifiers(m ui.Modifiers) { t.in(); t.Tester.HoldModifiers(m) }
+func (t *tester) PressButton(p ui.Point, button, clicks int) {
+	t.in()
+	t.Tester.PressButton(p, button, clicks)
+}
+func (t *tester) ReleaseButton(p ui.Point, button int) { t.in(); t.Tester.ReleaseButton(p, button) }
+func (t *tester) Pinch(p ui.Point, scale float32)      { t.in(); t.Tester.Pinch(p, scale) }
+func (t *tester) Compose(s string, caret int)          { t.in(); t.Tester.Compose(s, caret) }
+func (t *tester) CancelPress()                         { t.in(); t.Tester.CancelPress() }
 
 // settle runs the frames the input just given asked for: a handler's
 // touch posts the views' making anew, which the frame the input ran has
@@ -134,7 +154,18 @@ func (t *tester) settle() {
 
 // The inputs of ui.Tester, each settled.
 
+// in takes what the test wrote of the app's state itself, before an
+// input or a frame, as said (state.go): only what the app's handlers and
+// views write is to say so, and the net fails a test on what they did
+// not (newTestApp).
+func (t *tester) in() {
+	m := allParts &^ part(dirtyParts.Load()) &^ part(builtParts.Load())
+	changed, _ := printParts(m, false)
+	changedParts(changed)
+}
+
 func (t *tester) Click(s string) error {
+	t.in()
 	r, ok := t.Find(s)
 	if ok && t.count(r.Center()) > 1 {
 		t.Tester.ClickCount(r.Center(), t.presses)
@@ -153,18 +184,21 @@ func (t *tester) Click(s string) error {
 }
 
 func (t *tester) RightClick(s string) error {
+	t.in()
 	err := t.Tester.RightClick(s)
 	t.settle()
 	return err
 }
 
 func (t *tester) ChooseMenuItem(path ...string) error {
+	t.in()
 	err := t.Tester.ChooseMenuItem(path...)
 	t.settle()
 	return err
 }
 
 func (t *tester) ClickAt(p ui.Point) {
+	t.in()
 	if n := t.count(p); n > 1 {
 		t.Tester.ClickCount(p, n)
 	} else {
@@ -172,9 +206,15 @@ func (t *tester) ClickAt(p ui.Point) {
 	}
 	t.settle()
 }
-func (t *tester) ClickCount(p ui.Point, n int) { t.Tester.ClickCount(p, n); t.settle() }
-func (t *tester) RightClickAt(p ui.Point)      { t.presses = 0; t.Tester.RightClickAt(p); t.settle() }
+func (t *tester) ClickCount(p ui.Point, n int) { t.in(); t.Tester.ClickCount(p, n); t.settle() }
+func (t *tester) RightClickAt(p ui.Point) {
+	t.in()
+	t.presses = 0
+	t.Tester.RightClickAt(p)
+	t.settle()
+}
 func (t *tester) Press(p ui.Point, m ui.Modifiers) {
+	t.in()
 	if n := t.count(p); n > 1 && m == 0 {
 		t.Tester.PressButton(p, 0, n)
 	} else {
@@ -182,26 +222,29 @@ func (t *tester) Press(p ui.Point, m ui.Modifiers) {
 	}
 	t.settle()
 }
-func (t *tester) Release(p ui.Point)     { t.Tester.Release(p); t.settle() }
-func (t *tester) MoveTo(p ui.Point)      { t.Tester.MoveTo(p); t.settle() }
-func (t *tester) Drag(from, to ui.Point) { t.Tester.Drag(from, to); t.settle() }
+func (t *tester) Release(p ui.Point)     { t.in(); t.Tester.Release(p); t.settle() }
+func (t *tester) MoveTo(p ui.Point)      { t.in(); t.Tester.MoveTo(p); t.settle() }
+func (t *tester) Drag(from, to ui.Point) { t.in(); t.Tester.Drag(from, to); t.settle() }
 func (t *tester) Scroll(p ui.Point, dx, dy float32) {
+	t.in()
 	t.Tester.Scroll(p, dx, dy)
 	t.settle()
 }
-func (t *tester) Key(m ui.Modifiers, k ui.Key)        { t.Tester.Key(m, k); t.settle() }
-func (t *tester) KeyPress(m ui.Modifiers, k ui.Key)   { t.Tester.KeyPress(m, k); t.settle() }
-func (t *tester) KeyRelease(m ui.Modifiers, k ui.Key) { t.Tester.KeyRelease(m, k); t.settle() }
-func (t *tester) Type(s string)                       { t.Tester.Type(s); t.settle() }
-func (t *tester) FingerDown(p ui.Point)               { t.Tester.FingerDown(p); t.settle() }
-func (t *tester) FingerMove(p ui.Point)               { t.Tester.FingerMove(p); t.settle() }
-func (t *tester) FingerUp(p ui.Point)                 { t.Tester.FingerUp(p); t.settle() }
+func (t *tester) Key(m ui.Modifiers, k ui.Key)        { t.in(); t.Tester.Key(m, k); t.settle() }
+func (t *tester) KeyPress(m ui.Modifiers, k ui.Key)   { t.in(); t.Tester.KeyPress(m, k); t.settle() }
+func (t *tester) KeyRelease(m ui.Modifiers, k ui.Key) { t.in(); t.Tester.KeyRelease(m, k); t.settle() }
+func (t *tester) Type(s string)                       { t.in(); t.Tester.Type(s); t.settle() }
+func (t *tester) FingerDown(p ui.Point)               { t.in(); t.Tester.FingerDown(p); t.settle() }
+func (t *tester) FingerMove(p ui.Point)               { t.in(); t.Tester.FingerMove(p); t.settle() }
+func (t *tester) FingerUp(p ui.Point)                 { t.in(); t.Tester.FingerUp(p); t.settle() }
 func (t *tester) Command(name string) bool {
+	t.in()
 	ok := t.Tester.Command(name)
 	t.settle()
 	return ok
 }
 func (t *tester) Advance(d time.Duration) {
+	t.in()
 	if d >= 500*time.Millisecond {
 		t.presses = 0
 	}
@@ -209,11 +252,13 @@ func (t *tester) Advance(d time.Duration) {
 	t.settle()
 }
 func (t *tester) Hover(s string) error {
+	t.in()
 	err := t.Tester.Hover(s)
 	t.settle()
 	return err
 }
 func (t *tester) Focus(s string) error {
+	t.in()
 	err := t.Tester.Focus(s)
 	t.settle()
 	return err

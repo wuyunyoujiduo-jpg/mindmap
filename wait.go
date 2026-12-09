@@ -31,6 +31,7 @@ var waits = map[string]*waitState{}
 // lasted waitDelay, and then for waitHold at least, though it be over.
 // The one helper every spinner, skeleton and card goes through.
 func waitShown(key string, busy bool) bool {
+	defer wrote(inLib | inViews)
 	c := ui.Current()
 	if motionOff {
 		return busy // the tests look at where things end
@@ -169,6 +170,7 @@ func timeLeft(now, since time.Time, frac float32) string {
 // at the window's foot on the right, over whatever page shows and taking
 // no room from it (under the top row they lay over a page's keys).
 func (a *app) jobsView() {
+	defer wrote(inViews)
 	c := ui.Current()
 	t := themeNow(c)
 	var cards []jobCard
@@ -288,7 +290,7 @@ func stageLines(key string, done []string, doing string) {
 }
 
 // stageOver forgets a stage's wait, when what it waited for has come.
-func stageOver(key string) { delete(waits, "stage:"+key) }
+func stageOver(key string) { defer wrote(inViews); delete(waits, "stage:"+key) }
 
 // jobs are the long works going on and those just done, as cards: the
 // library's index, a run of clips being organized, the plugin coming down.
@@ -303,7 +305,7 @@ func (a *app) jobs() []jobCard {
 			open: func() { a.openList(kindAll, "") }})
 	} else if a.embedResult != "" {
 		out = append(out, jobCard{key: "embed", title: a.embedResult, line: "现在可以按意思搜索了", done: true,
-			close: func() { a.embedResult = "" }, open: func() { a.embedResult = ""; a.openList(kindAll, "") }})
+			close: func() { defer wrote(inLib); a.embedResult = "" }, open: func() { defer wrote(inLib); a.embedResult = ""; a.openList(kindAll, "") }})
 	}
 	if ad := a.collect.adding; ad.done < ad.total { // files being copied into 收集 (keepFiles)
 		frac := float32(-1) // one file: how far it is cannot be told
@@ -318,14 +320,15 @@ func (a *app) jobs() []jobCard {
 		frac := float32(a.orgDone) / float32(a.orgTotal)
 		out = append(out, jobCard{key: "organize", icon: "sparkles", title: "AI 整理资料",
 			line: fmt.Sprintf("第 %d 条，共 %d 条 · %s", min(a.orgDone+1, a.orgTotal), a.orgTotal, timeLeft(now, a.orgSince, frac)), frac: frac, since: a.orgSince,
-			cancel: func() { // those not begun are left; the one going on ends
+			cancel: func() {
+				defer wrote(inLib) // those not begun are left; the one going on ends
 				a.libQueue = nil
 				a.orgTotal = a.orgDone + 1
 			},
 			open: func() { a.openList(kindAll, "") }})
 	} else if a.orgResult != "" {
 		out = append(out, jobCard{key: "organize", title: a.orgResult, line: "标题、摘要、分类和标签都写好了", done: true,
-			close: func() { a.orgResult = "" }, open: func() { a.orgResult = ""; a.openList(kindAll, "") }})
+			close: func() { defer wrote(inLib); a.orgResult = "" }, open: func() { defer wrote(inLib); a.orgResult = ""; a.openList(kindAll, "") }})
 	}
 	for i, j := range a.copies {
 		out = append(out, jobCard{key: fmt.Sprint("copy:", i, ":", j.name), icon: "import", title: "正在加上附件", line: j.name, frac: -1, since: j.since})
@@ -342,7 +345,7 @@ func (a *app) jobs() []jobCard {
 		}
 		out = append(out, jobCard{key: "plugin", icon: "import", title: "下载语义检索插件", line: line, frac: frac, since: a.pluginSince, cancel: a.pluginCancel})
 	case a.pluginResult != "":
-		out = append(out, jobCard{key: "plugin", title: a.pluginResult, line: "收集现在可以按意思搜索", done: true, close: func() { a.pluginResult = "" }})
+		out = append(out, jobCard{key: "plugin", title: a.pluginResult, line: "收集现在可以按意思搜索", done: true, close: func() { defer wrote(inPlugins); a.pluginResult = "" }})
 	}
 	return out
 }
@@ -359,9 +362,11 @@ type copyJob struct {
 // a card among the long work's once it lasts (jobsView, which shows none
 // before waitDelay: most copies are over by then, and show nothing).
 func (a *app) copying(name string) (done func()) {
+	defer wrote(inMap)
 	j := &copyJob{name: name, since: a.now()}
 	a.copies = append(a.copies, j)
 	return func() {
+		defer wrote(inMap)
 		a.copies = slices.DeleteFunc(a.copies, func(c *copyJob) bool { return c == j })
 	}
 }

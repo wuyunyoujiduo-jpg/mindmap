@@ -20,6 +20,7 @@ import (
 
 // aiAction sends a request as the user would, with context added.
 func (a *app) aiAction(prompt string, scope int, extra string) {
+	defer wrote(inAI)
 	a.aiOpen = true
 	// The action's scope is for its request: kept after it, later
 	// questions of an open map sent none (0.114.1).
@@ -105,6 +106,7 @@ func (a *app) aiBreakDown() {
 // and anything else asked of a topic was the panel opened, its scope
 // changed and the field clicked.
 func (a *app) askAboutTopic(id string) {
+	defer wrote(inAI)
 	a.selectNode(id)
 	a.aiOpen = true
 	a.switchChat()
@@ -123,6 +125,7 @@ func topicAsks(title string) []string {
 
 // riskFacts lists what in the map may need attention, for the risk scan.
 func (a *app) riskFacts() string {
+	defer wrote(inMap | inLib)
 	now := a.now()
 	var b strings.Builder
 	var overdue, noDue, ideas []string
@@ -237,6 +240,7 @@ func scanRepo(dir string, depth int) string {
 // aiFromRepo asks for the architecture of a code repository as nodes,
 // linked to its files, and makes it the map's project folder.
 func (a *app) aiFromRepo(dir string) {
+	defer wrote(inAI)
 	if a.projectOf(a.path, a.file) == "" { // this computer's to know (setProject), not the file's alone
 		a.setProject(dir)
 	}
@@ -248,6 +252,7 @@ func (a *app) aiFromRepo(dir string) {
 // mapFromFolders adds a branch per folder of a repository, without the AI:
 // its folders to two levels, each linked to its path.
 func (a *app) mapFromFolders(dir string) {
+	defer wrote(inMap)
 	var nodes []*model.Node
 	var walk func(path, rel string, level int) []*model.Node
 	walk = func(path, rel string, level int) []*model.Node {
@@ -288,6 +293,7 @@ func (a *app) mapFromFolders(dir string) {
 
 // askRepo asks for a repository's folder and maps it.
 func (a *app) askRepo() {
+	defer wrote(inServices)
 	a.plat.PickFolder(func(dir string) {
 		if dir == "" {
 			return
@@ -306,6 +312,7 @@ func (a *app) askRepo() {
 // chosen (a rule that decides silently is a way in the user cannot find);
 // the key at the foot does the one chosen.
 func (a *app) fromTextView() {
+	defer wrote(inWindows)
 	c := ui.Current()
 	modal("from-text", &a.fromTextOpen, func() {
 		t := themeNow(c)
@@ -314,7 +321,9 @@ func (a *app) fromTextView() {
 		indent := a.fromTextIndent || !keyed
 		words := strings.TrimSpace(a.fromText) != ""
 		ui.Column().Style(s.Width(modalRoom("from-text", 680))).Children(func() {
+			defer wrote(inWindows)
 			ui.Row().Style(s.Align(s.Center), s.Gap(10), s.Width(s.Fill), s.Padding(0, 0, 14)).Children(func() {
+				defer wrote(inWindows)
 				ui.Text("从文本生成导图").Style(s.FontSize(textWindow), s.FontWeight(700), s.NoShrink(true))
 				if root := a.shownRoot(); root != nil {
 					ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Grow(1), s.Shrink(1), s.MinWidth(0)).Children(func() {
@@ -349,8 +358,8 @@ func (a *app) fromTextView() {
 					if !keyed {
 						aiSays = "先在设置的「连接」里填上 AI 的 API Key"
 					}
-					a.fromTextWay("用 AI 整理", aiSays, !indent, keyed, func() { a.fromTextIndent = false }, t)
-					a.fromTextWay("按缩进转换", "每行一个主题，缩进和列表成为层级，马上添加", indent, true, func() { a.fromTextIndent = true }, t)
+					a.fromTextWay("用 AI 整理", aiSays, !indent, keyed, func() { defer wrote(inWindows); a.fromTextIndent = false }, t)
+					a.fromTextWay("按缩进转换", "每行一个主题，缩进和列表成为层级，马上添加", indent, true, func() { defer wrote(inWindows); a.fromTextIndent = true }, t)
 				})
 			})
 			ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(hairline(t)), s.Margin(20, 0, 14))
@@ -361,16 +370,19 @@ func (a *app) fromTextView() {
 				}
 				ui.Text(note).Style(s.FontSize(textCaption), s.TextColor(faint(t)), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 				ghostButton("取消", "关闭").OnClick(func() {
+					defer wrote(inWindows)
 					a.fromTextOpen = false
 				})
 				if indent {
 					inkButton("转换", words).OnClick(func() {
+						defer wrote(inWindows)
 						if !words {
 							return
 						}
 						text := a.fromText
 						a.fromTextOpen, a.fromText = false, ""
 						a.later(func() {
+							defer wrote(inServices | inMap)
 							a.selected = a.shownRoot().ID
 							a.plat.CopyText(text)
 							a.clip = nil
@@ -380,6 +392,7 @@ func (a *app) fromTextView() {
 					return
 				}
 				inkButton("整理", words).OnClick(func() {
+					defer wrote(inWindows)
 					if !words {
 						return
 					}

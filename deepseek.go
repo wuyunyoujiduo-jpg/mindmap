@@ -206,7 +206,7 @@ func deepseekReply(resp *dsResponse) aiReply {
 		m.ReasoningContent = "" // only turns that call tools send it back
 	}
 	m.Role = "assistant"
-	r.commit = func(ai *aiState) { ai.ds = append(ai.ds, m) }
+	r.commit = func(ai *aiState) { defer wrote(inLib | inAI); ai.ds = append(ai.ds, m) }
 	return r
 }
 
@@ -230,6 +230,7 @@ func deepseekError(err error) string {
 // readDeepSeekStream reads a streamed reply, server-sent events of pieces
 // of the message, into the whole message.
 func readDeepSeekStream(r io.Reader, onText func(string)) (*dsResponse, error) {
+	defer wrote(inLib)
 	var msg dsMessage
 	msg.Role = "assistant"
 	finish := ""

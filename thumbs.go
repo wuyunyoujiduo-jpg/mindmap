@@ -110,6 +110,7 @@ func (a *app) cardPicture(path string) (b *ui.Bitmap, loading bool) {
 }
 
 func (a *app) picture(path string, kind int) (b *ui.Bitmap, loading bool) {
+	defer wrote(inMap | inLib)
 	if path == "" {
 		return nil, false
 	}
@@ -157,6 +158,7 @@ func (a *app) picture(path string, kind int) (b *ui.Bitmap, loading bool) {
 		// turning it and this one not.
 		return upright(img, exifOrientation(data), kind), nil
 	}, func(v any, err error) {
+		defer wrote(inMap | inLib)
 		delete(a.pictureBusy, key)
 		if err != nil {
 			// Not read: not there yet, perhaps. Not kept as missing for
@@ -184,6 +186,7 @@ func (a *app) picture(path string, kind int) (b *ui.Bitmap, loading bool) {
 }
 
 func (p *pictures) touch(key string) {
+	defer wrote(inLib)
 	if p.shown == nil {
 		p.shown = map[string]int{}
 	}
@@ -200,6 +203,7 @@ func (p *pictures) touch(key string) {
 // same frame showed, which was read again and put out the next, at every
 // frame for as long as the slide showed.
 func (a *app) keepPicture(key string, b *ui.Bitmap) {
+	defer wrote(inMap | inLib)
 	a.bitmaps[key] = b
 	if b == nil || !wholeKey(key) {
 		return
@@ -236,6 +240,7 @@ func (a *app) keepPicture(key string, b *ui.Bitmap) {
 // forgetPicture drops what was read of a file, and that it could not be:
 // it is read again when next shown.
 func (a *app) forgetPicture(path string) {
+	defer wrote(inMap | inLib)
 	p := &a.collect.pics
 	for kind := pictureWhole; kind <= pictureCard; kind++ {
 		key := pictureKey(path, kind)

@@ -40,6 +40,7 @@ func (a *app) slidesFor(d *model.Document) []slide {
 	var out []slide
 	put := map[string]bool{}
 	add := func(s slide, f *diaFile) {
+		defer wrote(inDia | inLib)
 		put[f.Node] = true
 		for _, k := range f.Kinds() {
 			if k != "objects" {
@@ -256,6 +257,7 @@ func (a *app) slideNote(note string, size float32, col slideColors, maxW, maxH f
 // startPresenting shows the canvas's slides full screen, from the slide of
 // the node with the ID, or from the first.
 func (a *app) startPresenting(from string) {
+	defer wrote(inServices | inMap)
 	if a.doc == nil {
 		return
 	}
@@ -273,12 +275,14 @@ func (a *app) startPresenting(from string) {
 }
 
 func (a *app) stopPresenting() {
+	defer wrote(inServices | inMap)
 	a.presenting = false
 	a.plat.SetFullScreen(false)
 	a.canvas.Focus()
 }
 
 func (a *app) nextSlide() {
+	defer wrote(inMap)
 	if a.slideIndex >= len(a.slides) {
 		return
 	}
@@ -293,6 +297,7 @@ func (a *app) nextSlide() {
 }
 
 func (a *app) prevSlide() {
+	defer wrote(inMap)
 	if a.slideStep > 0 {
 		a.slideStep--
 		return
@@ -311,6 +316,7 @@ func (a *app) presentView() {
 	stage := ui.Box().Key("stage").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Hex("#000000")), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).Focusable().FocusRing(false).AutoFocus().
 		Label("演说")
 	handleInput(stage, func(ev ui.InputEvent) bool {
+		defer wrote(inMap)
 		if ev.Kind != ui.InputKeyDown || ev.Mods != 0 {
 			return false
 		}
@@ -343,6 +349,7 @@ func (a *app) presentView() {
 		sw, sh = fit(w, h, 4.0/3)
 	}
 	stage.Children(func() {
+		defer wrote(inMap)
 		if len(a.slides) == 0 {
 			return
 		}
@@ -409,6 +416,7 @@ func (a *app) presentPanel() {
 			ui.Text("长宽比").Style(style.Grow(1))
 			aspectS := ui.NewSignal(aspect)
 			ui.Select(aspectS, []string{"自动", "16:9", "4:3"}).Label("长宽比").Style(style.Width(110)).OnChange(func() {
+				defer wrote(inLib)
 				defer touch()
 				aspect = aspectS.Peek()
 				v := map[string]string{"自动": "", "16:9": "16:9", "4:3": "4:3"}[aspect]

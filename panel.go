@@ -72,6 +72,7 @@ func (a *app) inspector() {
 			back := ui.Row().Key("panel-back").Style(style.Height(28), style.Padding(0, 8, 0, 4), style.Gap(4), style.Radius(6), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label("返回主题")
 			back.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 			back.OnClick(func() {
+				defer wrote(inMap)
 				a.panelTab = tabNode
 			})
 			back.Children(func() {
@@ -148,6 +149,7 @@ func (a *app) nodePanel() {
 			// that add it, so that a plain topic has a plain page.
 			shown := func(kind string, has bool) bool { return has || a.panelShow[n.ID+":"+kind] }
 			show := func(kind string) {
+				defer wrote(inMap)
 				if a.panelShow == nil || len(a.panelShow) > 64 {
 					a.panelShow = map[string]bool{}
 				}
@@ -302,6 +304,7 @@ func (a *app) breadcrumbs(n *model.Node) {
 // taskEditor is the node's rows of a task: its state, its dates and its
 // priority; a node not a task has a button to make it one.
 func (a *app) taskEditor(n *model.Node) {
+	defer wrote(inMap | inLib)
 	if n.Task == nil {
 		return
 	}
@@ -351,6 +354,7 @@ func (a *app) nodeFigures(n *model.Node) {
 	var nodes, tasks, done int
 	var walk func(*model.Node)
 	walk = func(n *model.Node) {
+		defer wrote(inMap | inLib)
 		for _, ch := range n.Children {
 			nodes++
 			if ch.Task.Counted() {

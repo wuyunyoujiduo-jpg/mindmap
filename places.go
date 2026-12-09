@@ -50,6 +50,7 @@ func (a *app) projectFiles(at model.Folder) []model.FileInfo {
 
 // showProjects shows 项目, the maps by folder.
 func (a *app) showProjects() {
+	defer wrote(inPlace)
 	a.showLibrary()
 	a.projOpen = true
 }
@@ -78,11 +79,13 @@ func (a *app) topBar() {
 		switch {
 		case narrowLayout: // on a phone, over the page (phoneDrawer)
 			kubaiKey("sidebar", "侧栏", "侧栏", a.drawer, true).OnClick(func() {
+				defer wrote(inPlace)
 				a.drawer = !a.drawer
 				touch()
 			})
 		default:
 			kubaiKey("sidebar", side, side, false, true).OnClick(func() {
+				defer wrote(inCfg)
 				a.cfg.HideTree = !a.cfg.HideTree
 				a.cfg.save()
 				touch()
@@ -121,6 +124,7 @@ func (a *app) topBar() {
 		a.oneBar()
 		// The AI's panel, from every page.
 		kubaiKey("sparkles", "AI 助手", "问 AI：问问导图和资料里的内容", a.aiOpen, false).OnClick(func() {
+			defer wrote(inAI)
 			a.aiOpen = !a.aiOpen
 			touch()
 		})
@@ -185,6 +189,7 @@ func (a *app) placesTrack(now int) {
 // are a row of pills under it. The folder the maps are all kept in, and
 // how the sync goes, are at the page's foot.
 func (a *app) projectsView() {
+	defer wrote(inPlace)
 	c := ui.Current()
 	t := themeNow(c)
 	// What each map has to do, and how much of it is done.
@@ -324,6 +329,7 @@ func (a *app) projectsView() {
 			})
 		}
 		b.OnClick(func() {
+			defer wrote(inPlace)
 			if a.renaming == path {
 				return
 			}
@@ -371,6 +377,7 @@ func (a *app) projectsView() {
 			pageHead("projects-head", title, sub, figs, func() {
 				if a.cfg.HideTree {
 					iconButton(iconSidebar, "显示目录", "显示目录：文件夹和导图的列表", 32, true).OnClick(func() {
+						defer wrote(inCfg)
 						a.cfg.HideTree = false
 						a.cfg.save()
 					})
@@ -388,6 +395,7 @@ func (a *app) projectsView() {
 						a.later(func() { a.newMapIn(at.Path) })
 					})
 					m.Item("从模板新建…").OnClick(func() {
+						defer wrote(inWindows)
 						defer touch()
 						a.templatesOpen = true
 					})
@@ -477,6 +485,7 @@ func (a *app) projectsView() {
 
 // deleteConfirm asks before a map or a folder goes to the trash.
 func (a *app) deleteConfirm() {
+	defer wrote(inWindows)
 	trash := trashWord()
 	title, says := "把「"+mapName(a.deletePath)+"」移到"+trash+"？", "可以在"+trash+"中找回。"
 	folder := a.deletePath != "" && !strings.HasSuffix(a.deletePath, model.Ext)
@@ -530,6 +539,7 @@ type mapFace struct {
 
 // mapFaceOf is the face of the map at path (mapFace).
 func (a *app) mapFaceOf(path string) *mapFace {
+	defer wrote(inMap | inLib | inMemo)
 	file, edits := a.file, a.edits
 	if path != a.path {
 		file, edits = a.indexed(path), 0
@@ -552,6 +562,7 @@ func (a *app) mapFaceOf(path string) *mapFace {
 
 // lay lays out the face of a canvas.
 func (f *mapFace) lay(doc *model.Document) {
+	defer wrote(inLib | inMemo)
 	if doc == nil || doc.Root == nil {
 		return
 	}
@@ -733,6 +744,7 @@ func (a *app) projectsRail() {
 				trayHead("head:接下来的任务", "接下来的任务", "", func() {
 					textLink("全部 ›", "全部任务").OnClick(func() {
 						a.later(func() {
+							defer wrote(inTasks)
 							a.openTasks()
 							a.tasks.view, a.tasks.onMap = tasksAll, ""
 						})
@@ -776,13 +788,14 @@ func (a *app) projectsRail() {
 }
 
 // openBar opens the one bar to write in, from wherever.
-func (a *app) openBar() { a.barOpen, a.writeRefocus = true, "home-line" }
+func (a *app) openBar() { defer wrote(inLib); a.barOpen, a.writeRefocus = true, "home-line" }
 
 // goToday, goCollect go to those places (showProjects is 项目's): the
 // one way to each, for the switch of the places, its keys and the menu
 // 前往. 今天 is the tasks' page (tasksState.open: it had a second flag
 // beside, and the two were one page).
 func (a *app) goToday() {
+	defer wrote(inTasks)
 	a.showLibrary()
 	a.tasks.open = true
 }

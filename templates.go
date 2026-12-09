@@ -107,6 +107,7 @@ func templatesDir() string {
 // templates are the built-in templates, then the user's: their folder
 // read once while the window is open, not at every frame of it.
 func (a *app) templates() []template {
+	defer wrote(inWindows)
 	if a.tplList == nil {
 		a.tplList = a.readTemplates()
 	}
@@ -141,6 +142,7 @@ func (a *app) readTemplates() []template {
 // newFromTemplate makes a map from a template in the current folder and
 // opens it.
 func (a *app) newFromTemplate(tp template) {
+	defer wrote(inMap)
 	var f *model.File
 	if tp.path != "" {
 		g, err := model.Load(tp.path)
@@ -176,6 +178,7 @@ func (a *app) newFromTemplate(tp template) {
 
 // saveAsTemplate keeps the open map as a template.
 func (a *app) saveAsTemplate() {
+	defer wrote(inMap | inWindows)
 	dir := templatesDir()
 	if dir == "" || a.file == nil {
 		return
@@ -213,6 +216,7 @@ func notOfAProject(f *model.File) {
 // It is put aside, by the templates in a folder of their own, until the
 // next is deleted: said with 撤销, as what puts a thing away.
 func (a *app) deleteTemplate(tp template) {
+	defer wrote(inWindows)
 	if tp.path == "" {
 		return
 	}
@@ -231,6 +235,7 @@ func (a *app) deleteTemplate(tp template) {
 	_ = os.Rename(assets, model.AssetsDir(to)) // none, as often
 	a.tplList = nil
 	a.tellUndo("已删除模板「"+tp.name+"」", func() {
+		defer wrote(inWindows)
 		if err := os.Rename(to, tp.path); err != nil {
 			a.tell("没能恢复模板：" + err.Error())
 			return
@@ -242,6 +247,7 @@ func (a *app) deleteTemplate(tp template) {
 
 // templatesView is the window of templates to start a map from.
 func (a *app) templatesView() {
+	defer wrote(inWindows)
 	c := ui.Current()
 	t := themeNow(c)
 	if !a.templatesOpen {
@@ -258,6 +264,7 @@ func (a *app) templatesView() {
 		}
 		ui.Column().Style(s.Width(modalRoom("templates", 820))).Children(func() {
 			ui.Row().Style(s.Align(s.Center), s.Gap(10), s.Width(s.Fill), s.Padding(0, 0, 14)).Children(func() {
+				defer wrote(inWindows)
 				ui.Text("从模板新建").Style(s.FontSize(textWindow), s.FontWeight(700), s.NoShrink(true))
 				mono(ui.Textf("%d 个模板", len(tps)).Style(s.FontSize(11), s.LetterSpacing(0.8), s.TextColor(faint(t)), s.Grow(1)))
 				if a.file != nil {
@@ -277,6 +284,7 @@ func (a *app) templatesView() {
 				hoverLook(blank)
 				blank.Style(s.Hover(s.BorderColor(s.Palette.Text.Alpha(0.24))))
 				blank.OnClick(func() {
+					defer wrote(inWindows)
 					a.templatesOpen = false
 					a.later(a.newMap)
 				})
@@ -297,6 +305,7 @@ func (a *app) templateCard(tp template, t *ui.Theme) {
 	card := ui.Column().Key(tp.name+tp.path).Style(s.Radius(radiusCard), s.Cursor(s.CursorPointer), s.Overflow(s.Clip)).Label("模板 " + tp.name)
 	wallCard(card, t) // white, a hairline round it (0.114)
 	card.OnClick(func() {
+		defer wrote(inWindows)
 		tp := tp
 		a.templatesOpen = false
 		a.later(func() { a.newFromTemplate(tp) })

@@ -88,6 +88,7 @@ func (a *app) saveAsset(data []byte, ext string) (string, *ui.Bitmap, error) {
 
 // copyImage puts a node's picture on the clipboard, as PNG.
 func (a *app) copyImage(img *model.Image) {
+	defer wrote(inServices)
 	data, err := os.ReadFile(a.imagePath(img))
 	if err == nil && !strings.HasSuffix(strings.ToLower(img.File), ".png") {
 		var m image.Image
@@ -113,6 +114,7 @@ func (a *app) imageMenu(m *ui.Menu, img *model.Image) {
 	})
 	if !onPhone {
 		m.Item(revealWord()).OnClick(func() {
+			defer wrote(inServices)
 			defer touch()
 			a.plat.ShowInFolder(a.imagePath(img))
 		})
@@ -135,6 +137,7 @@ func (a *app) attachImageFile(n *model.Node, path string) error {
 // the first picture file copied in Finder. It reports whether there was
 // one.
 func (a *app) pasteImage() bool {
+	defer wrote(inServices | inMap)
 	n, _ := a.selectedNode()
 	if n == nil {
 		return false
@@ -187,6 +190,7 @@ func (a *app) thumbnail(n *model.Node, w, h float32) ui.Element {
 		a.canvas.Focus()
 	})
 	onPointer(img, func(ev ui.PointerEvent) {
+		defer wrote(inMap)
 		if ev.Kind == ui.PointerPress && ev.Button == 0 && clicksOf("image:"+n.ID, ev.Clicks, ev.Window) == 2 {
 			a.lightbox = n.ID
 		}
@@ -200,6 +204,7 @@ func (a *app) thumbnail(n *model.Node, w, h float32) ui.Element {
 // lightboxView shows the picture of the node a.lightbox names over the
 // window, as large as fits; a click or Escape closes it.
 func (a *app) lightboxView() {
+	defer wrote(inMap)
 	// "note:<id>" shows a picture of the node's note, a.notePic.
 	c := ui.Current()
 	id, inNote := strings.CutPrefix(a.lightbox, "note:")
@@ -221,6 +226,7 @@ func (a *app) lightboxView() {
 	overlay := ui.Box().Key("lightbox").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Background(s.RGBA(0, 0, 0, 0.85)), s.Align(s.Center), s.Justify(s.Center), s.Gap(12)).Focusable().FocusRing(false).AutoFocus().
 		Label("大图")
 	shut := func() {
+		defer wrote(inMap)
 		a.lightbox = ""
 		touch()
 	}
@@ -273,8 +279,10 @@ func (a *app) imageSection(n *model.Node) {
 					label = "替换…"
 				}
 				ghostButton(label, "选择图片文件").OnClick(func() {
+					defer wrote(inServices)
 					id := n.ID
 					a.plat.PickImage(func(path string) {
+						defer wrote(inMap)
 						if path == "" {
 							return
 						}

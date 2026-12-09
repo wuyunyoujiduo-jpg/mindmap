@@ -34,6 +34,7 @@ type noteDoc struct {
 // shows itself. Made anew at each, the editor lost the keys to the canvas
 // for a frame at each letter, the bar and all over it made anew twice.
 func (a *app) noteDocKey(place string) [3]any {
+	defer wrote(inLib)
 	d := a.noteDocs[place]
 	if d == nil {
 		return [3]any{}
@@ -53,6 +54,7 @@ func richNote(note string) bool { return !tableLine.MatchString(note) }
 // noteEditor edits n's note at place, as rich text, or as Markdown text
 // where the note has what the editor does not show.
 func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder string) ui.Element {
+	defer wrote(inLib)
 	c := ui.Current()
 	if !richNote(n.Note) {
 		note := stableStr("note:"+place, n.Note)
@@ -81,6 +83,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 	a.richOffers(d.doc, &d.caretPick, false, "")
 	take := func(i int) {
 		a.later(func() {
+			defer wrote(inLib)
 			a.takeRich(d.doc, &d.caretPick, i, nil, func(link string) string {
 				if p, id, isNode := a.nodeOfLink(link); isNode && p == a.path {
 					return nodeScheme + "#" + id
@@ -132,6 +135,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 	// first click) shows it large. Seen as it comes in: the paragraphs
 	// inside the editor take the press, not the editor.
 	ed.ObserveInput(func(ev ui.InputEvent) {
+		defer wrote(inMap)
 		if ev.Kind == ui.InputPointerDown && ev.Button == 0 && clicksOf("note:"+n.ID, ev.Clicks, ui.Point{X: ev.X, Y: ev.Y}) == 2 {
 			if img := pictureAtCaret(d.doc); img != nil {
 				a.notePic, a.lightbox = img, "note:"+n.ID
@@ -143,6 +147,7 @@ func (a *app) noteEditor(place string, n *model.Node, size float32, placeholder 
 
 // pictureAtCaret is the note's picture selected, or by the caret.
 func pictureAtCaret(doc *richtext.Document) *model.Image {
+	defer wrote(inMap)
 	text := doc.Text()
 	anchor, caret := doc.Selection()
 	lo, hi := min(anchor, caret), max(anchor, caret)
@@ -167,6 +172,7 @@ func pictureAtCaret(doc *richtext.Document) *model.Image {
 
 // saveNoteDoc keeps the note the document holds, as Markdown.
 func (a *app) saveNoteDoc(d *noteDoc, n *model.Node) {
+	defer wrote(inLib)
 	md := strings.TrimRight(d.doc.Text().Markdown(), "\n")
 	d.src = md
 	a.mutate("note:"+n.ID, func() { n.Note = md })
@@ -175,6 +181,7 @@ func (a *app) saveNoteDoc(d *noteDoc, n *model.Node) {
 // insertNotePicture puts a picture into the note edited at place, at its
 // caret, its file into the map's assets.
 func (a *app) insertNotePicture(place string, n *model.Node, data []byte, ext string) {
+
 	d := a.noteDocs[place]
 	if d == nil || d.id != n.ID {
 		return
@@ -197,6 +204,7 @@ func (a *app) notePictureButton(place string, n *model.Node) {
 		return
 	}
 	ghostButton("插入图片", "插入剪贴板里的图片；没有就选择图片文件。也可以把图片文件拖进备注").OnClick(func() {
+		defer wrote(inServices)
 		defer touch()
 		if data := a.plat.ClipboardImage(); len(data) > 0 {
 			a.insertNotePicture(place, n, data, ".png")

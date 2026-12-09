@@ -80,6 +80,7 @@ func loadChats(key string) []savedChat {
 
 // saveChat keeps the conversation shown.
 func (a *app) saveChat() {
+	defer wrote(inLib | inAI)
 	ai := &a.ai
 	if len(ai.msgs) == 0 || ai.key == "" {
 		return
@@ -120,6 +121,7 @@ func (a *app) saveChat() {
 // switchChat shows the last conversation about what is shown now, when it
 // is not the one shown.
 func (a *app) switchChat() {
+	defer wrote(inAI)
 	key := a.chatKey()
 	if a.ai.key == key || a.ai.busy {
 		return
@@ -135,12 +137,14 @@ func (a *app) switchChat() {
 
 // newChat starts a conversation, the one shown being kept.
 func (a *app) newChat() {
+	defer wrote(inAI)
 	a.ai = aiState{scope: a.ai.scope, key: a.chatKey(), attach: a.ai.attach}
 }
 
 // restoreChat shows a conversation kept, and gives it to the provider
 // chosen as text, the user's turns and the assistant's.
 func (a *app) restoreChat(key string, chat savedChat) {
+	defer wrote(inAI)
 	ai := aiState{scope: a.ai.scope, key: key, chatID: chat.ID, provider: a.cfg.AIProvider}
 	type turn struct{ role, text string }
 	var turns []turn

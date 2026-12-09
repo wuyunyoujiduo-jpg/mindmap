@@ -127,6 +127,7 @@ func compareSay(t *diagram.Compare, row int) string {
 // that has it. It is the user's own, kept with the set and not in what was
 // drawn.
 func (a *app) leanTo(f *diaFile, option string) {
+	defer wrote(inMap | inDia | inLib)
 	if f.Lean == option {
 		option = ""
 	}
@@ -139,6 +140,7 @@ func (a *app) leanTo(f *diaFile, option string) {
 // compareMove takes the cell chosen to the next by an arrow, among the
 // rows that show.
 func (a *app) compareMove(f *diaFile, key ui.Key) {
+	defer wrote(inDia)
 	shown := a.compareShown(f)
 	if len(shown) == 0 {
 		return
@@ -168,6 +170,7 @@ func (a *app) compareMove(f *diaFile, key ui.Key) {
 // are compared by, and last the user's own row, 我的倾向. Bare, as a
 // figure, that row shows only while an option is marked.
 func (a *app) diaCompare(f *diaFile) {
+	defer wrote(inDia)
 	c := ui.Current()
 	t := themeNow(c)
 	tb := f.Compare
@@ -260,6 +263,7 @@ func (a *app) compareCellView(f *diaFile, lit *diaLit, changed map[string]bool, 
 		el.Style(ui.LiveOpacity(0.25))
 	}
 	el.OnClick(func() {
+		defer wrote(inDia)
 		switch {
 		case covered:
 			if a.dia.open == nil {
@@ -375,12 +379,14 @@ func (a *app) compareCards(f *diaFile, lit *diaLit, changed map[string]bool, sho
 // asked back with a column covered, and at its right the key that puts
 // away the rows in which every option says the same.
 func (a *app) compareWays(f *diaFile) {
+	defer wrote(inDia)
 	c := ui.Current()
 	t := themeNow(c)
 	tb := f.Compare
 	shown := a.compareShown(f)
 	off := func() {
 		iconButton(iconClose, "不这样看了", "不这样看了 Esc", 30, true).OnClick(func() {
+			defer wrote(inDia)
 			a.dia.way = diaRead
 		})
 	}
@@ -404,6 +410,7 @@ func (a *app) compareWays(f *diaFile) {
 		row.Style(s.Background(blockFill(t))).Style(s.Justify(s.Center))
 	}
 	row.Children(func() {
+		defer wrote(inDia | inLib)
 		switch a.dia.way {
 		case diaTell:
 			step := min(a.dia.step, len(shown)-1)
@@ -455,6 +462,7 @@ func (a *app) compareWays(f *diaFile) {
 				ui.Textf("%d / %d", len(a.dia.got), len(rows)).Style(s.FontSize(textCaption), s.TextColor(s.Palette.TextMuted), s.FontFeatures("tnum"), s.NoWrap(true))
 				if other := compareCoverFrom(tb, a.dia.cover+1); other != a.dia.cover && len(a.dia.got) == 0 {
 					chip("quiz-other", "换一列").OnClick(func() {
+						defer wrote(inDia)
 						defer touch()
 						a.dia.cover, a.dia.open, a.dia.got, a.dia.cur = other, map[int]bool{}, map[int]bool{}, 0
 					})
@@ -495,6 +503,7 @@ func (a *app) compareWays(f *diaFile) {
 					key(b, t)
 				}
 				b.OnClick(func() {
+					defer wrote(inDia)
 					a.dia.diff = !a.dia.diff
 					if row, _, ok := compareCell(tb, a.dia.pick); ok && a.dia.diff && tb.Rows[row].Same {
 						a.dia.pick = "" // put away with its row
@@ -516,6 +525,7 @@ func (a *app) compareWays(f *diaFile) {
 // each a line that goes to it, and in how many rows the options say the
 // same.
 func (a *app) compareNext(f *diaFile) {
+	defer wrote(inDia | inLib)
 	c := ui.Current()
 	t := themeNow(c)
 	tb := f.Compare
@@ -547,6 +557,7 @@ func (a *app) compareNext(f *diaFile) {
 					Style(rowMotion)
 				row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.035))))
 				row.OnClick(func() {
+					defer wrote(inDia)
 					a.dia.pick, a.dia.way, a.diaReveal = comparePick(i, k), diaRead, "row:"+strconv.Itoa(i+1)
 				})
 				row.Children(func() {

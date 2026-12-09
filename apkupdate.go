@@ -136,6 +136,7 @@ func (a *app) apkDue() {
 // apkCheck looks for a newer version; asked for (manual), it says what it
 // found, newer or not, and why it could not.
 func (a *app) apkCheck(manual bool) {
+	defer wrote(inPlugins)
 	if a.apk.checking || a.apk.busy {
 		return
 	}
@@ -154,6 +155,7 @@ func (a *app) apkCheck(manual bool) {
 		}
 		return &r, nil
 	}, func(v any, err error) {
+		defer wrote(inCfg | inPlugins)
 		a.apk.checking = false
 		if err != nil {
 			if manual {
@@ -177,6 +179,7 @@ func (a *app) apkCheck(manual bool) {
 // apkDownload downloads the version offered, as a card of the long work,
 // checks it and installs it.
 func (a *app) apkDownload() {
+	defer wrote(inPlugins)
 	r := a.apk.offer
 	if r == nil || a.apk.busy {
 		return
@@ -203,7 +206,7 @@ func (a *app) apkDownload() {
 			return nil, err
 		}
 		h := sha256.New()
-		err = get(ctx, r.URL, io.MultiWriter(f, h), func(done, _ int64) { post(func() { a.apk.done = done }) })
+		err = get(ctx, r.URL, io.MultiWriter(f, h), func(done, _ int64) { post(func() { defer wrote(inPlugins); a.apk.done = done }) })
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}
@@ -218,6 +221,7 @@ func (a *app) apkDownload() {
 		}
 		return dst, nil
 	}, func(v any, err error) {
+		defer wrote(inPlugins)
 		a.apk.busy, a.apk.cancel = false, nil
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
@@ -235,6 +239,7 @@ func (a *app) apkDownload() {
 // while the app may not install packages, the window that sends the user
 // to the system's page to allow it.
 func (a *app) apkInstall() {
+	defer wrote(inServices | inPlugins)
 	if a.apk.ready == "" || a.installer == nil {
 		return
 	}
@@ -254,6 +259,7 @@ func (a *app) apkInstall() {
 // let install packages, the installer opens; else, once a day, a look for
 // a newer version.
 func (a *app) apkActive() {
+	defer wrote(inServices)
 	if !a.apkUpdates() {
 		return
 	}
@@ -277,13 +283,13 @@ func (a *app) apkJob(now time.Time) (jobCard, bool) {
 		cancel := a.apk.cancel
 		return jobCard{key: "apk", icon: "import", title: "下载新版本 " + r.Version, line: line, frac: frac, since: a.apk.since, cancel: cancel}, true
 	case a.apk.result != "":
-		job := jobCard{key: "apk", title: a.apk.result, done: true, failed: a.apk.failed, close: func() { a.apk.result = "" }}
+		job := jobCard{key: "apk", title: a.apk.result, done: true, failed: a.apk.failed, close: func() { defer wrote(inPlugins); a.apk.result = "" }}
 		if a.apk.failed {
 			job.line = "点这里再试一次"
-			job.open = func() { a.apk.result = ""; a.apkDownload() }
+			job.open = func() { defer wrote(inPlugins); a.apk.result = ""; a.apkDownload() }
 		} else {
 			job.line = "在系统的窗口里点「安装」，数据都在"
-			job.open = func() { a.apk.result = ""; a.apkInstall() }
+			job.open = func() { defer wrote(inPlugins); a.apk.result = ""; a.apkInstall() }
 		}
 		return job, true
 	}
@@ -293,6 +299,7 @@ func (a *app) apkJob(now time.Time) (jobCard, bool) {
 // apkUpdateView is the window that says a newer version is out, and what
 // is new in it; or that the app is to be let install it.
 func (a *app) apkUpdateView() {
+	defer wrote(inPlugins)
 	c := ui.Current()
 	r := a.apk.offer
 	if !a.apk.open || r == nil {
@@ -308,9 +315,11 @@ func (a *app) apkUpdateView() {
 					Style(s.FontSize(textBody), s.TextColor(ink2(t)), s.LineHeight(1.5))
 				ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
 					button("以后再说").OnClick(func() {
+						defer wrote(inPlugins)
 						a.apk.open = false
 					})
 					accentButton("去允许", "打开系统设置，允许 MyMind 安装应用").OnClick(func() {
+						defer wrote(inServices)
 						if err := a.installer.AllowInstall(); err != nil {
 							a.tell("没能打开系统设置：" + err.Error())
 						}
@@ -327,6 +336,7 @@ func (a *app) apkUpdateView() {
 			}
 			ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
 				button("以后再说").OnClick(func() {
+					defer wrote(inPlugins)
 					a.apk.open = false
 				})
 				label := "更新"
@@ -353,6 +363,7 @@ func (a *app) apkSettings() {
 		setLine()
 		auto := !a.cfg.NoApkCheck
 		switchRow(&auto, "自动检查更新", "每天看一次；有新版本时说更新了什么，点「更新」才下载", func() {
+			defer wrote(inCfg)
 			a.cfg.NoApkCheck = !auto
 			a.cfg.save()
 		})

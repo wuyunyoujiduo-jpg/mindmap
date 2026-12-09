@@ -32,6 +32,7 @@ func byWindow(path string) bool {
 // folder and its views, its settings a copy not written, its library
 // main's.
 func mapWindowFor(main *app, plat platform, path string) *app {
+	defer wrote(inServices | inCfg | inMaps | inLib)
 	cfg := main.cfg
 	cfg.readOnly = true
 	cfg.File = path
@@ -51,6 +52,7 @@ func mapWindowFor(main *app, plat platform, path string) *app {
 // toMain does what a map's own window cannot, in the main window, shown:
 // a place, the settings, what is kept in 收集.
 func (a *app) toMain(fn func(m *app)) {
+	defer wrote(inServices)
 	m := a.main
 	if m == nil {
 		fn(a)
@@ -71,6 +73,7 @@ func (a *app) secondBar() {
 			side = "显示侧栏"
 		}
 		kubaiKey("sidebar", side, side, false, true).OnClick(func() {
+			defer wrote(inCfg)
 			a.cfg.HideTree = !a.cfg.HideTree
 		})
 		ui.Spacer()
@@ -83,12 +86,14 @@ func (a *app) secondBar() {
 // secondKeep keeps a map's own window on its map: what would show a place
 // shows it in the main window instead, and the map stays here.
 func (a *app) secondKeep() {
+	defer wrote(inPlace)
 	if !a.libOpen {
 		return
 	}
 	place, view, clip := a.place(), a.tasks.view, a.libSel
 	a.libOpen = false
 	a.toMain(func(m *app) {
+		defer wrote(inLib | inTasks)
 		switch place {
 		case placeToday:
 			m.goToday()
@@ -123,6 +128,7 @@ func (m *mapWindow) OpenFile(title string, exts []string, done func(string)) {
 }
 func (m *mapWindow) PickImage(done func(string)) { m.desktop.pickImageOn(m.w, done) }
 func (m *mapWindow) SetFullScreen(on bool) {
+	defer wrote(inServices | inLib)
 	if m.w.IsFullScreen() != on {
 		m.w.SetFullScreen(on)
 	}
@@ -132,6 +138,7 @@ func (m *mapWindow) OpenMapWindow(path string) { m.desktop.OpenMapWindow(path) }
 // OpenMapWindow opens a map in a window of its own, or brings forward the
 // one it is in.
 func (d *desktop) OpenMapWindow(path string) {
+	defer wrote(inServices | inLib | inPlace)
 	for w, b := range d.maps {
 		if b.path == path && !w.IsDestroyed() {
 			w.Show()
@@ -169,6 +176,7 @@ func (d *desktop) OpenMapWindow(path string) {
 	}
 	d.maps[w] = b
 	w.OnClosed(func() {
+		defer wrote(inServices | inLib)
 		b.flush()
 		delete(d.maps, w)
 		winUpdate(d.win, func() {}) // the main window reads what it wrote

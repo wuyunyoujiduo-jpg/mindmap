@@ -36,6 +36,7 @@ func (a *app) oneBar() {
 				hoverLook(field)
 				field.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.075))))
 				field.OnClick(func() {
+					defer wrote(inLib)
 					a.barOpen, a.writeRefocus = true, "home-line"
 				})
 				w, _ := winSize(c)
@@ -50,6 +51,7 @@ func (a *app) oneBar() {
 			}
 			open := ui.Column().Key("open").Style(s.Position(s.Absolute), s.Top(-6), s.Left(0), s.Right(0), s.Gap(8), s.ZIndex(20))
 			open.OnPressOutside(func() {
+				defer wrote(inLib)
 				if text == "" {
 					a.barOpen = false
 					touch()
@@ -67,14 +69,16 @@ func (a *app) barCard(text string) {
 	t := themeNow(c)
 	func() {
 		func() {
+			defer wrote(inTasks)
 			ask, asking := barQuestion(text)
 			a.writeCard(writeCard{
 				key: "home-line", label: "记一条随记或任务", draft: &a.homeDraft, enterSaves: true,
 				placeholder: "写随记、加任务，或者问 AI…",
 				sendLabel:   "记下", fileLabel: "加图片", save: a.saveHomeLine, lines: 1, over: !narrowLayout, // on a phone, in its sheet (phoneBar)
-				focused: func() { a.barOpen = true },
+				focused: func() { defer wrote(inLib); a.barOpen = true },
 				hint:    barHint(),
 				esc: func() {
+					defer wrote(inLib)
 					if strings.TrimSpace(a.homeDraft) == "" {
 						a.barOpen = false
 					}
@@ -85,6 +89,7 @@ func (a *app) barCard(text string) {
 					}
 					// Shown once kept: files are copied away from the window.
 					return a.clipClipboard("剪贴板", func(clips []*library.Clip, missed string, err error) {
+						defer wrote(inLib)
 						switch {
 						case err != nil:
 							a.tell(err.Error())
@@ -95,7 +100,8 @@ func (a *app) barCard(text string) {
 						}
 					})
 				},
-				reads: func() { // what it is kept as: a click makes a task of a thought, or a thought of a task
+				reads: func() {
+					defer wrote(inLib) // what it is kept as: a click makes a task of a thought, or a thought of a task
 					now := a.now()
 					label, tip := "记为 随记", "现在会记成随记（收集里的一条笔记）。可以改成任务"
 					switch {
@@ -124,6 +130,7 @@ func (a *app) barCard(text string) {
 					}
 					chip := kindChip(label, a.barTask(text) || label != "记为 随记").Label("记为什么").Tooltip(tip)
 					chip.OnClick(func() {
+						defer wrote(inLib)
 						if a.barTask(text) {
 							a.barKind = barThought
 						} else {
@@ -143,6 +150,7 @@ func (a *app) barCard(text string) {
 						hoverLook(row)
 						row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 						row.OnClick(func() {
+							defer wrote(inLib | inTasks)
 							run := it.run
 							a.homeDraft, a.barOpen = "", false
 							a.later(run)
@@ -239,6 +247,7 @@ func barQuestion(text string) (string, bool) {
 // barHits are the maps, topics, notes and clips that have what is written
 // in the bar: n at most.
 func (a *app) barHits(text string, n int) []paletteItem {
+	defer wrote(inWindows | inMemo)
 	if text == "" || strings.Contains(text, "\n") || a.lib == nil {
 		return nil
 	}

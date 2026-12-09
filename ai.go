@@ -236,6 +236,7 @@ type idleWatch struct {
 // and its watch, which is told of what comes (body) and stopped at the
 // end. The time until the reply's head counts too.
 func watchIdle(ctx context.Context) (context.Context, *idleWatch) {
+	defer wrote(inLib)
 	ctx, cancel := context.WithCancelCause(ctx)
 	w := &idleWatch{cancel: cancel}
 	w.timer = time.AfterFunc(aiIdle, func() { cancel(errIdle) })
@@ -257,6 +258,7 @@ type idleBody struct {
 }
 
 func (b *idleBody) Read(p []byte) (int, error) {
+	defer wrote(inLib)
 	n, err := b.ReadCloser.Read(p)
 	if n > 0 {
 		b.w.timer.Reset(aiIdle)
@@ -420,6 +422,7 @@ func (a *app) snapshot(scope int) string {
 // aiSend sends the draft, with the map, or what the library holds when it
 // is shown, and waits for the reply in the background.
 func (a *app) aiSend() {
+	defer wrote(inLib | inAI)
 	draft, extra, files, sync, material := a.ai.draft, a.ai.extra, a.ai.attach, a.ai.nextSync, a.ai.nextMaterial
 	a.ai.nextSync, a.ai.nextMaterial = nil, nil
 	a.switchChat() // the conversation about what is shown
@@ -510,6 +513,7 @@ const (
 // thought in the last turn and no more: the blocks of the turns before
 // went the same way a question earlier.
 func (ai *aiState) dropSnapshot() {
+	defer wrote(inLib | inAI)
 	m := ai.snap
 	ai.snap = nil
 	if m == nil {
@@ -556,6 +560,7 @@ func withoutThinking(blocks []anthropic.BetaContentBlockParamUnion) []anthropic.
 // aiTurn sends the answers to the last reply's tool calls, and the user's
 // message when there is one, with its files, and waits for the reply in the background.
 func (a *app) aiTurn(q aiQuestion) {
+	defer wrote(inLib | inAI)
 	ai := &a.ai
 	answers := ai.answers
 	ai.answers = nil
@@ -580,6 +585,7 @@ func (a *app) aiTurn(q aiQuestion) {
 	post := a.post
 	onText := func(s string) {
 		post(func() {
+			defer wrote(inLib | inAI)
 			if ai.turn == turn && ai.busy {
 				ai.streaming += s
 				ai.toEnd()
@@ -587,6 +593,7 @@ func (a *app) aiTurn(q aiQuestion) {
 		})
 	}
 	done := func(v any, err error) {
+		defer wrote(inLib | inAI)
 		cancel()
 		r, _ := v.(aiReply)
 		if err != nil || r.refusal != "" {
@@ -720,12 +727,13 @@ func claudeReply(resp *anthropic.BetaMessage) aiReply {
 		}
 	}
 	param := resp.ToParam()
-	r.commit = func(ai *aiState) { ai.claude = append(ai.claude, param) }
+	r.commit = func(ai *aiState) { defer wrote(inLib | inAI); ai.claude = append(ai.claude, param) }
 	return r
 }
 
 // aiReceive shows a reply: its text, and the edits it proposes.
 func (a *app) aiReceive(r aiReply, err error) {
+	defer wrote(inLib | inAI)
 	ai := &a.ai
 	ai.busy, ai.cancel, ai.streaming = false, nil, ""
 	defer a.saveChat()
@@ -816,6 +824,7 @@ const aiContinuePrompt = "你上一条回复超出了长度上限，被截断了
 
 // answerLibraryCalls answers the library tools a reply called, and goes on.
 func (a *app) answerLibraryCalls(calls []aiCall) {
+	defer wrote(inLib | inAI)
 	ai := &a.ai
 	ai.busy = false
 	for _, call := range calls {
@@ -927,6 +936,7 @@ func (a *app) createMapFromAI(nm *aiNewMap, material []string) (string, error) {
 
 // scrollState is where the conversation is scrolled, made the first time.
 func (ai *aiState) scrollState() *ui.ScrollState {
+	defer wrote(inLib | inAI)
 	if ai.scroll == nil {
 		ai.scroll = ui.NewScrollState()
 	}

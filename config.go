@@ -209,6 +209,7 @@ func loadConfig() config {
 }
 
 func (c *config) save() {
+	defer wrote(inCfg | inLib)
 	p := configPath()
 	if p == "" || c.readOnly {
 		return
@@ -309,6 +310,7 @@ func isDir(path string) bool {
 // setProject sets the folder of the open map's code on this computer,
 // "" for none. Another computer's folder, in the file, is left as it is.
 func (a *app) setProject(dir string) {
+	defer wrote(inCfg)
 	if a.file == nil || a.path == "" {
 		return
 	}

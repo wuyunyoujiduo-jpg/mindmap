@@ -28,11 +28,13 @@ func (a *app) mapTree() {
 	side.Children(func() {
 		a.sideDrawn, a.sideItems = a.sideItems, nil // the keys go by the list drawn
 		scrollView().Key("tree-scroll").Style(s.Grow(1)).Children(func() {
+			defer wrote(inPlace)
 			// The keys on a column in the scroll, which takes the arrows first.
 			list := ui.Column().Key("tree-list").Style(s.Padding(0, 8, 12)).Style(s.Gap(0), s.Width(s.Fill)).Label("目录").FocusRing(false) // the row chosen says where the keys are
 			focusAs(list, &a.sideFocus, "side")
 			a.sideKeys(list)
 			list.Children(func() {
+				defer wrote(inPlace)
 				// 快捷访问: the maps starred, first and in a part of their own,
 				// wherever they are kept (they stay in their folders below
 				// too): what is gone to most is not looked for in a folder.
@@ -49,6 +51,7 @@ func (a *app) mapTree() {
 						path := f.Path
 						a.treeRow(0, f.Name, "", path, path == a.path && !a.libOpen, iconMap, a.mapColor(path),
 							func() {
+								defer wrote(inPlace)
 								_ = a.open(path)
 								a.sideFocus = "side"
 							}, func(m *ui.Menu) { a.mapMenu(m, path) })
@@ -69,7 +72,7 @@ func (a *app) mapTree() {
 					})
 				})
 				if a.libOpen { // every map, as the cards' 全部
-					a.treeRow(0, "全部导图", fmt.Sprint(len(a.files)), "", a.projFolder == "", iconLevels, s.Palette.TextMuted, func() { a.projFolder = "" }, nil)
+					a.treeRow(0, "全部导图", fmt.Sprint(len(a.files)), "", a.projFolder == "", iconLevels, s.Palette.TextMuted, func() { defer wrote(inPlace); a.projFolder = "" }, nil)
 				}
 				a.treeFolderRows(a.tree, 0)
 			})
@@ -223,11 +226,13 @@ func treeHead(key, text string, keys func()) {
 // treeFolderRows shows a folder's folders, each with what it holds when
 // open, then its maps, those starred first.
 func (a *app) treeFolderRows(f model.Folder, depth int) {
+	defer wrote(inPlace)
 	for _, sub := range f.Folders {
 		path, open := sub.Path, a.folderOpen(sub.Path)
 		ic := iconFolder
 		row := a.treeRow(depth, sub.Name, fmt.Sprint(len(sub.AllFiles())), path, a.libOpen && a.projFolder == path, ic, s.Palette.TextMuted,
 			func() {
+				defer wrote(inPlace)
 				if a.libOpen && a.projFolder != path { // its cards, and what it holds
 					a.projFolder = path
 					a.setFolderOpen(path, true)
@@ -250,6 +255,7 @@ func (a *app) treeFolderRows(f model.Folder, depth int) {
 		a.sideItems = append(a.sideItems, path)
 		row := a.treeRow(depth, file.Name, "", path, path == a.path && !a.libOpen, iconMap, a.mapColor(path),
 			func() {
+				defer wrote(inPlace)
 				_ = a.open(path)
 				a.sideFocus = "side" // its keys go to the directory
 			}, func(m *ui.Menu) { a.mapMenu(m, path) })
@@ -297,6 +303,7 @@ func (a *app) sideKeys(list ui.Element) {
 		return
 	}
 	list.OnShortcut(0, ui.KeyEnter, func() {
+		defer wrote(inPlace)
 		defer touch()
 		if items[at] == a.inboxPath() {
 			a.tell("收件箱是默认的导图，改了名就不是收件箱了")
@@ -305,6 +312,7 @@ func (a *app) sideKeys(list ui.Element) {
 		a.renaming, a.renameText = items[at], mapName(items[at])
 	})
 	del := func() {
+		defer wrote(inWindows)
 		defer touch()
 		if items[at] == a.inboxPath() {
 			a.tell("收件箱是兜底的导图，不能删：里面的任务归位后，它就空了")
@@ -342,6 +350,7 @@ func (a *app) folderSwitch(wide bool) {
 		})
 		if !onPhone {
 			m.Item(revealWord()).OnClick(func() {
+				defer wrote(inServices)
 				defer touch()
 				a.plat.ShowInFolder(a.dir)
 			})

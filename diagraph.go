@@ -19,6 +19,7 @@ var diaBlue = style.Hex("#3B8FE0")
 
 // diaLayout places the graph shown.
 func diaLayout(g *diagram.Graph, flow bool) diagram.Layout {
+	defer wrote(inDia | inLib)
 	k := diaLaidKey{g, flow}
 	if l, ok := diaLaid[k]; ok {
 		return l
@@ -34,6 +35,7 @@ func diaLayout(g *diagram.Graph, flow bool) diagram.Layout {
 
 // diaStepsOf is a flow as steps, and how many of its ways go back or leap.
 func diaStepsOf(g *diagram.Graph) ([]diagram.StepLine, int) {
+	defer wrote(inDia | inLib)
 	if s, ok := diaStepped[g]; ok {
 		return s.steps, s.tangled
 	}
@@ -72,6 +74,7 @@ func diaForget(n int) {
 // each node a box to choose. It fits the page's width, and is made
 // larger or smaller by the bar at its corner.
 func (a *app) diaGraph(f *diaFile, g *diagram.Graph, flow bool) {
+	defer wrote(inDia)
 	c := ui.Current()
 	t := themeNow(c)
 	l := diaLayout(g, flow)
@@ -116,6 +119,7 @@ func (a *app) diaGraph(f *diaFile, g *diagram.Graph, flow bool) {
 				cv.Style(style.Margin(6, pad, pad, left))
 			}
 			cv.OnClick(func() {
+				defer wrote(inDia)
 				a.dia.pick = ""
 			})
 			cv.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -208,18 +212,21 @@ func (a *app) diaGraph(f *diaFile, g *diagram.Graph, flow bool) {
 				ui.Box().Style(style.Width(1), style.Height(14), style.Background(hairline(t)), style.Margin(0, 4))
 			}
 			iconButton(iconMinus, "缩小图解", "缩小", 28, z > 0.5).OnClick(func() {
+				defer wrote(inDia)
 				a.diaZoom = max(float32(int(z*10+0.5)-1)/10, 0.5)
 			})
 			fits := ui.Box().Key("dia-fit").Style(style.Height(28), style.MinWidth(48), style.Padding(0, 8), style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).
 				Label("图解的大小").Tooltip("适合页面的宽度")
 			fits.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 			fits.OnClick(func() {
+				defer wrote(inDia)
 				a.diaZoom = 0
 			})
 			fits.Children(func() {
 				ui.Textf("%d%%", int(z*100+0.5)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)).PassThrough(true)
 			})
 			iconButton(iconPlus, "放大图解", "放大", 28, z < 1.6).OnClick(func() {
+				defer wrote(inDia)
 				a.diaZoom = min(float32(int(z*10+0.5)+1)/10, 1.6)
 			})
 		})
@@ -240,6 +247,7 @@ func (a *app) nounChip(f *diaFile, lit *diaLit) {
 	chip := ui.Row().Key("noun-chip").Style(style.Margin(0, 16, 6)).Style(style.Height(28), style.Padding(0, 8, 0, 10), style.Gap(6), style.Radius(radiusPill), style.Align(style.Center), style.AlignSelf(style.Start), style.NoShrink(true), style.Background(style.Palette.
 		Accent.Alpha(0.12)), style.Cursor(style.CursorPointer)).Label("不只亮这个名词了").Tooltip("亮回全部")
 	chip.OnClick(func() {
+		defer wrote(inDia)
 		a.dia.noun = 0
 	})
 	chip.Children(func() {
@@ -252,6 +260,7 @@ func (a *app) nounChip(f *diaFile, lit *diaLit) {
 // what is written in its diamond. ord, from 1, is its place in the case
 // walked.
 func (a *app) diaNode(n diagram.Node, b diagram.Rect, z float32, flow bool, lit *diaLit, opacity float32, stale bool, ord int) {
+	defer wrote(inDia)
 	c := ui.Current()
 	t := themeNow(c)
 	el := ui.Column().Key(n.ID).Style(style.Position(style.Absolute), style.Left(b.X*z), style.Top(b.Y*z), style.Align(style.Center), style.Justify(style.Center), style.Gap(1*z), style.Radius(radiusPill*z), style.Cursor(style.CursorPointer), style.Opacity(opacity)).Style(style.Width(b.W*z), style.Height(b.H*z)).
@@ -312,6 +321,7 @@ func (a *app) diaNode(n diagram.Node, b diagram.Rect, z float32, flow bool, lit 
 		el.Tooltip(strings.TrimSpace(n.Title + "\n" + n.Sub))
 	}
 	el.OnClick(func() {
+		defer wrote(inDia)
 		switch {
 		case a.dia.way == diaTell && flow: // to the step that tells it
 			if f := a.diaOf(a.dia.node); f != nil && f.Flow != nil {
@@ -413,6 +423,7 @@ func (a *app) diaMark(f *diaFile, z float32) {
 // nounLight is what of a kind speaks of a noun: the boxes and the rows
 // that name it, or were drawn from a topic that does.
 func (a *app) nounLight(f *diaFile, o diagram.Object, kind string) *diaLit {
+	defer wrote(inLib)
 	var names []string
 	for _, s := range append([]string{o.Name}, o.Aliases...) {
 		if len([]rune(s)) >= minNoun {
@@ -430,6 +441,7 @@ func (a *app) nounLight(f *diaFile, o diagram.Object, kind string) *diaLit {
 	}
 	l := &diaLit{nodes: map[string]bool{}, edges: map[int]bool{}, hot: map[int]bool{}, rows: map[int]bool{}}
 	graph := func(g *diagram.Graph) {
+		defer wrote(inLib)
 		for _, n := range g.Nodes {
 			if n.Kind != diagram.KindStart || kind == "flow" {
 				l.nodes[n.ID] = speaks(n.Src, n.Title, n.Sub)
@@ -472,6 +484,7 @@ func (a *app) nounLight(f *diaFile, o diagram.Object, kind string) *diaLit {
 
 // revealCase brings into view where the case walked begins.
 func (a *app) revealCase(f *diaFile) {
+	defer wrote(inDia)
 	if a.dia.cas < len(f.Cases) && a.dia.kind == "flow" && len(f.Cases[a.dia.cas].Flow) > 0 {
 		a.diaReveal = f.Cases[a.dia.cas].Flow[0]
 	}
@@ -480,6 +493,7 @@ func (a *app) revealCase(f *diaFile) {
 // diaSourceStrip says where what is chosen comes from in a window too
 // narrow for the right column: the first topic, and how many more.
 func (a *app) diaSourceStrip(f *diaFile) {
+	defer wrote(inDia | inLib)
 	var src []string
 	switch g := a.diaGraphOf(f); {
 	case g != nil && g.Node(a.dia.pick) != nil:

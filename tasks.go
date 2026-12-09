@@ -113,6 +113,7 @@ func (a *app) boardColumns(tasks []model.TaskNode) {
 				}
 			})
 			column.Children(func() {
+				defer wrote(inMap)
 				boardHead(func() { statusIcon(s, 14) }, s.Label(), len(col))
 				if len(col) == 0 {
 					ui.Text("拖动卡片到这里").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Margin(8, 4))
@@ -157,6 +158,7 @@ func (a *app) boardList(col []model.TaskNode, keyIssues bool) *ui.ListElement[mo
 // showOnBoard shows the task with the ID on the board, selected and in
 // view.
 func (a *app) showOnBoard(id string) {
+	defer wrote(inMap)
 	n, _ := a.doc.Find(id)
 	if n == nil || n.Task == nil {
 		return
@@ -282,6 +284,7 @@ func (a *app) taskCard(tn model.TaskNode, showStatus bool) {
 		}
 		if len(n.Tags) > 0 || task.Start != nil || task.Due != nil {
 			ui.Row().Style(style.Wrap(true), style.Gap(6), style.Align(style.Center)).Children(func() {
+				defer wrote(inMap | inLib)
 				for _, tag := range n.Tags {
 					tagChip(tag, tag, false, 11).PassThrough(true)
 				}

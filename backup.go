@@ -126,6 +126,7 @@ func zipInto(zw *zip.Writer, dir, name string, skip []string) (files int, err er
 // backupTo zips the maps folder into a file, in the background, and says
 // how it went.
 func (a *app) backupTo(dst string, done func(files int, err error)) {
+	defer wrote(inSync)
 	if a.backupBusy {
 		return
 	}
@@ -148,6 +149,7 @@ func (a *app) backupTo(dst string, done func(files int, err error)) {
 		}
 		return files, nil
 	}, func(files any, err error) {
+		defer wrote(inSync)
 		a.backupBusy = false
 		n, _ := files.(int)
 		done(n, err)
@@ -156,11 +158,13 @@ func (a *app) backupTo(dst string, done func(files int, err error)) {
 
 // backupNow asks where to save a backup and makes it.
 func (a *app) backupNow() {
+	defer wrote(inServices)
 	a.plat.SaveFile(backupPrefix+a.now().Format("2006-01-02"), "zip", func(path string) {
 		if path == "" {
 			return
 		}
-		a.backupTo(path, func(_ int, err error) { // a backup of its own: the settings' figure is the day's
+		a.backupTo(path, func(_ int, err error) {
+			defer wrote(inMap) // a backup of its own: the settings' figure is the day's
 			if err != nil {
 				a.saveErr = "备份失败：" + err.Error()
 				return
@@ -169,13 +173,14 @@ func (a *app) backupNow() {
 				a.tell("已备份到 " + filepath.Base(path))
 				return
 			}
-			a.tellAct("已备份到 "+filepath.Base(path), revealWord(), func() { a.plat.ShowInFolder(path) })
+			a.tellAct("已备份到 "+filepath.Base(path), revealWord(), func() { defer wrote(inServices); a.plat.ShowInFolder(path) })
 		})
 	})
 }
 
 // autoBackup makes the day's backup in the backups folder, once a day.
 func (a *app) autoBackup() {
+	defer wrote(inCfg | inSync)
 	dir := a.backupDir()
 	now := a.now()
 	if dir == "" || a.backupBusy || a.restoring || sameDay(a.cfg.BackupLast, now) {
@@ -189,6 +194,7 @@ func (a *app) autoBackup() {
 	a.cfg.BackupLast = now // tried today, whatever comes of it
 	a.cfg.save()
 	a.backupTo(dst, func(files int, err error) {
+		defer wrote(inCfg | inSync)
 		if err != nil {
 			// The memory of the error is gone at the next launch: the
 			// figure of a backup checked goes, not to be read of this one.

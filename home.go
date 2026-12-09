@@ -55,6 +55,7 @@ func kindTile(kind string) icon {
 
 // openList shows the list of 资料, of a kind.
 func (a *app) openList(kind int, cat string) {
+	defer wrote(inLib)
 	a.showLibrary()
 	a.libKind, a.libCat, a.libTag, a.libQuery, a.libDay = kind, cat, "", "", time.Time{}
 }

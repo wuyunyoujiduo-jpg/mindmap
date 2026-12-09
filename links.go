@@ -44,6 +44,7 @@ var editors = []struct{ id, name string }{
 // parseLink tells what a link is: for a file, its path made absolute and
 // its line; for a node, its map's path and its id.
 func (a *app) parseLink(link string) (kind int, target string, line int) {
+	defer wrote(inMap)
 	link = strings.TrimSpace(link)
 	switch {
 	case strings.HasPrefix(link, clipScheme):
@@ -118,6 +119,7 @@ func (a *app) nodeLinkTo(path, id string) string {
 
 // openLink opens what a link points to.
 func (a *app) openLink(link string) {
+	defer wrote(inServices | inMap | inLib)
 	kind, target, line := a.parseLink(link)
 	switch kind {
 	case linkWeb:
@@ -175,6 +177,7 @@ func (a *app) openLink(link string) {
 // project folder, a node's title; with its kind's line icon, drawn faint
 // (0.116.2: the emoji were colored).
 func (a *app) linkLabel(link string) (ic icon, label string) {
+	defer wrote(inMap | inLib | inMemo)
 	kind, target, line := a.parseLink(link)
 	switch kind {
 	case linkWeb:
@@ -284,6 +287,7 @@ func (a *app) backlinks(id string) []backlink {
 func (a *app) linksSection(n *model.Node) {
 	ui.Field("链接", func() {
 		ui.Column().Style(s.Gap(6)).Children(func() {
+			defer wrote(inWindows)
 			for i, l := range n.Links {
 				ic, label := a.linkLabel(l)
 				gone := strings.HasPrefix(label, "（")
@@ -318,6 +322,7 @@ func (a *app) linksSection(n *model.Node) {
 				})
 			}
 			textInput(&a.linkDraft).Placeholder("粘贴网址或文件路径").OnSubmit(func() {
+				defer wrote(inWindows)
 				defer touch()
 				if draft := typedText(&a.linkDraft); strings.TrimSpace(draft) != "" {
 					a.addLink(n, draft)
@@ -326,6 +331,7 @@ func (a *app) linksSection(n *model.Node) {
 			}).Key("new-link").Tooltip("网址、文件或文件夹的路径（可带 :行号），回车添加").Style(s.FontSize(12)).Label("添加链接")
 			ui.Row().Style(s.Margin(0, 0, 0, -8), s.Gap(2), s.Wrap(true)).Children(func() {
 				ghostButton("选择文件…", "链接到一个文件").OnClick(func() {
+					defer wrote(inServices)
 					id := n.ID
 					a.plat.OpenFile("选择要链接的文件", nil, func(path string) {
 						if node, _ := a.doc.Find(id); node != nil && path != "" {
@@ -337,11 +343,13 @@ func (a *app) linksSection(n *model.Node) {
 					})
 				})
 				ghostButton("链接到主题…", "链接到这张导图里的主题").OnClick(func() {
+					defer wrote(inMap)
 					a.linkFrom = n.ID
 					a.openPalette(paletteLink)
 				})
 				if len(a.lib.Clips) > 0 {
 					ghostButton("链接到资料…", "链接到收集里的一条").OnClick(func() {
+						defer wrote(inMap)
 						defer touch()
 						a.linkFrom = n.ID
 						a.openPalette(paletteClip)
@@ -349,6 +357,7 @@ func (a *app) linksSection(n *model.Node) {
 				}
 				if a.skillsToLink() {
 					ghostButton("链接到技能…", "引用一个 AI 技能：做这件事时用它").OnClick(func() {
+						defer wrote(inMap)
 						defer touch()
 						a.linkFrom = n.ID
 						a.openPalette(paletteSkill)
@@ -403,6 +412,7 @@ func (a *app) projectSection() {
 				})
 			}
 			button("选择…").OnClick(func() {
+				defer wrote(inServices)
 				a.plat.PickFolder(func(dir string) {
 					if dir != "" && a.file != nil {
 						a.setProject(dir)
@@ -418,6 +428,7 @@ func (a *app) projectSection() {
 // every map (it stood on 当前导图's page, whose settings are one map's).
 func (a *app) editorField() {
 	rowsField("代码", "", func() {
+		defer wrote(inCfg)
 		cur := a.cfg.Editor
 		if cur == "" {
 			cur = "vscode"
@@ -436,6 +447,7 @@ func (a *app) editorField() {
 				}
 			}
 			ui.Row().Style(s.Width(400)).Children(func() {
+				defer wrote(inCfg)
 				if i := segmented("editor", "打开代码文件用", names, at); i != at {
 					a.cfg.Editor = editors[i].id
 					a.cfg.save()

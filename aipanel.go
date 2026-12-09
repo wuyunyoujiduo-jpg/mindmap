@@ -15,6 +15,7 @@ import (
 // the window's foot on the right, over whatever page shows): the
 // conversation, a field to write in, and the settings.
 func (a *app) aiPanel() {
+	defer wrote(inAI)
 	c := ui.Current()
 	a.switchChat()
 	t := themeNow(c)
@@ -50,12 +51,14 @@ func (a *app) aiPanel() {
 				a.chatsMenu(m)
 				m.Separator()
 				m.Item("AI 设置").OnClick(func() {
+					defer wrote(inLib | inAI)
 					defer touch()
 					ai.settings = !ai.settings
 					a.loadKeyDrafts()
 				})
 			})
 			iconButton(iconClose, "关闭 AI 助手", "关闭 AI 助手", 28, true).OnClick(func() {
+				defer wrote(inAI)
 				a.aiOpen = false
 			})
 		})
@@ -64,6 +67,7 @@ func (a *app) aiPanel() {
 			return
 		}
 		ui.ScrollView().Key("chat").Style(style.Grow(1), style.Gap(10)).TrackScroll(ai.scrollState()).Style(style.Padding(14, 16, 12)).Children(func() {
+			defer wrote(inLib | inMemo)
 			if len(ai.msgs) == 0 && a.aiOnProjects() {
 				ui.Text("问问所有项目的事：AI 看得到每张导图的任务和进展，要细看哪张会自己去读。").
 					Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
@@ -71,6 +75,7 @@ func (a *app) aiPanel() {
 					sectionHeader("试着问").Style(style.Margin(0, 10, 4))
 					for _, s := range []string{"这周哪些项目卡住了？", "接下来最该先做哪几件事？", "这周做完了什么？按项目说"} {
 						listRow(iconSparkle, s).OnClick(func() {
+							defer wrote(inLib | inAI)
 							ai.draft = s
 							a.aiSend()
 						})
@@ -93,6 +98,7 @@ func (a *app) aiPanel() {
 					sectionHeader("试着问").Style(style.Margin(10, 10, 4))
 					for _, s := range asks {
 						listRow(iconSparkle, s).OnClick(func() {
+							defer wrote(inLib | inAI)
 							ai.draft = s
 							a.aiSend()
 						})
@@ -106,7 +112,7 @@ func (a *app) aiPanel() {
 					{iconPencil, "生成今天的日报", func() { a.aiReport(1) }},
 					{iconTarget, "风险扫描", a.aiRiskScan},
 					{iconCheck, "把选中的主题拆解成任务", a.aiBreakDown},
-					{iconMap, "从文本生成导图…", func() { a.fromTextOpen = true }},
+					{iconMap, "从文本生成导图…", func() { defer wrote(inWindows); a.fromTextOpen = true }},
 					{iconFolder, "从代码仓库生成架构…", a.askRepo},
 				}
 				ui.Column().Style(style.Gap(2)).Style(style.Margin(4, -6, 0)).Children(func() {
@@ -123,6 +129,7 @@ func (a *app) aiPanel() {
 					}
 					for _, s := range asks {
 						listRow(iconSparkle, s).OnClick(func() {
+							defer wrote(inLib | inAI)
 							ai.draft = s
 							a.aiSend()
 						})
@@ -164,13 +171,14 @@ func (a *app) aiPanel() {
 			}
 		})
 		ui.Column().Style(style.Padding(12, 16, 14)).Style(style.Gap(8), style.BorderColor(hairline(t)), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			defer wrote(inLib | inAI)
 			if a.aiOnProjects() {
 				ui.Text("基于所有项目的任务和进展对话；要改哪张导图，打开它再说").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			} else if a.libOpen {
 				ui.Text("基于收集的资料对话；在导图里提问时也会检索它们").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			}
 			attachRow(ai.attach, nil, func(i int) {
-				a.later(func() { ai.attach = slices.Delete(ai.attach, i, i+1) })
+				a.later(func() { defer wrote(inLib | inAI); ai.attach = slices.Delete(ai.attach, i, i+1) })
 			})
 			in := textAreaBase(&ai.draft).Lines(2, 6).Placeholder("问点什么，或让它帮你拆任务…").
 				OnPaste(func(text string) bool { return text == "" && a.pasteAttach() }).Key("draft").Label("AI 消息").
@@ -193,6 +201,7 @@ func (a *app) aiPanel() {
 			})
 			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 				iconButton(iconClip, "添加附件", "添加图片或文件（PDF、Word、文本、代码…）", 28, len(ai.attach) < aiAttachMax).OnClick(func() {
+					defer wrote(inServices)
 					a.plat.OpenFile("添加附件", aiAttachExts, func(path string) {
 						if path != "" {
 							a.addAttach([]string{path})
@@ -210,6 +219,7 @@ func (a *app) aiPanel() {
 				// the key takes a tap there with no words seen, keeps the
 				// focus and takes them (commitTyping), as 记下 does.
 				inkButton("发送", !ai.busy && (strings.TrimSpace(ai.draft) != "" || len(ai.attach) > 0 || onPhone)).KeepFocus().OnClick(func() {
+					defer wrote(inLib | inAI)
 					commitTyping(&ai.draft)
 					a.later(a.aiSend)
 				})
@@ -265,6 +275,7 @@ func (a *app) chatBubble(i int) {
 				// is done to it, now and then (0.118.3).
 				ui.Row().Style(style.Gap(0), style.Align(style.Center), style.Margin(-4, 0, 0, -12)).Children(func() {
 					textKey("复制", "复制", "复制这段回复（Markdown）").OnClick(func() {
+						defer wrote(inServices)
 						a.plat.CopyText(text)
 						a.tell("已复制")
 					})
@@ -286,6 +297,7 @@ func (a *app) chatBubble(i int) {
 // canRetryAI tells whether the i-th message can be asked for again: the
 // last of the conversation, with a question before it and nothing going on.
 func (a *app) canRetryAI(i int) bool {
+	defer wrote(inAI)
 	ai := &a.ai
 	if ai.busy || i != len(ai.msgs)-1 || ai.msgs[i].proposal != nil {
 		return false
@@ -303,6 +315,7 @@ func (a *app) canRetryAI(i int) bool {
 // its answer and the question again), and it is sent as it was, with
 // what was attached to it.
 func (a *app) retryAI() {
+	defer wrote(inLib | inAI)
 	ai := &a.ai
 	if ai.busy {
 		return
@@ -336,6 +349,7 @@ func (a *app) retryAI() {
 }
 
 func (a *app) proposalCard(i int) {
+	defer wrote(inAI)
 	m := &a.ai.msgs[i]
 	p := m.proposal
 	ui.Column().Style(style.Padding(10), style.Gap(6), style.Radius(10), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
@@ -380,6 +394,7 @@ func (a *app) proposalCard(i int) {
 
 // loadKeyDrafts fills the settings' fields from the provider chosen.
 func (a *app) loadKeyDrafts() {
+	defer wrote(inAI)
 	if a.cfg.AIProvider == providerDeepSeek {
 		a.ai.keyDraft, a.ai.baseDraft = a.cfg.DSKey, a.cfg.DSBaseURL
 	} else {
@@ -390,6 +405,7 @@ func (a *app) loadKeyDrafts() {
 // aiSettings is the form of the provider, its API key, its model and the
 // API's address.
 func (a *app) aiSettings() {
+	defer wrote(inAI)
 	ai := &a.ai
 	deepseek := a.cfg.AIProvider == providerDeepSeek
 	scrollView().Key("ai-settings").Style(style.Grow(1), style.Gap(12)).Style(style.Padding(8, 16, 16)).Children(func() {
@@ -399,6 +415,7 @@ func (a *app) aiSettings() {
 		}
 		ui.Field("服务商", func() {
 			ui.Row().Style(style.Width(style.Fill)).Children(func() {
+				defer wrote(inCfg)
 				if i := segmented("ai-provider", "服务商", []string{"Claude", "DeepSeek"}, provider); i != provider {
 					provider = i
 					a.cfg.AIProvider = []string{providerClaude, providerDeepSeek}[provider]
@@ -419,6 +436,7 @@ func (a *app) aiSettings() {
 				Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		}
 		ui.Field("API Key", func() {
+			defer wrote(inLib | inAI)
 			asTyped(textInput(&ai.keyDraft)).Password(true).Placeholder(placeholder).Key("key" + a.cfg.AIProvider)
 		})
 		if ai.keyDraft == "" && os.Getenv(envKey) != "" {
@@ -437,6 +455,7 @@ func (a *app) aiSettings() {
 		ui.Field("模型", func() {
 			chosen := ui.NewSignal(current)
 			ui.Select(chosen, names).Key("model" + a.cfg.AIProvider).Label("模型").OnChange(func() {
+				defer wrote(inCfg | inLib)
 				defer touch()
 				current := chosen.Peek()
 				for _, m := range models {
@@ -452,6 +471,7 @@ func (a *app) aiSettings() {
 			})
 		})
 		ui.Field("接口地址（可选）", func() {
+			defer wrote(inLib | inAI)
 			asTyped(textInput(&ai.baseDraft)).Keyboard(ui.KeyboardURL).Placeholder(base).Key("base" + a.cfg.AIProvider)
 		})
 		ui.Text("使用代理或中转服务时填写，留空使用官方地址。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
@@ -461,6 +481,7 @@ func (a *app) aiSettings() {
 		}
 		ui.Row().Style(style.Gap(8)).Children(func() {
 			inkButton("保存", true).OnClick(func() {
+				defer wrote(inCfg | inLib | inAI)
 				key := strings.TrimSpace(ai.keyDraft)
 				url := strings.TrimRight(strings.TrimSpace(ai.baseDraft), "/")
 				if deepseek {
@@ -473,6 +494,7 @@ func (a *app) aiSettings() {
 			})
 			if providerKey(a.cfg) != "" {
 				button("取消").OnClick(func() {
+					defer wrote(inLib | inAI)
 					defer touch()
 					ai.settings = false
 				})
@@ -492,12 +514,14 @@ var aiScopes = []struct{ name, desc string }{
 // scopeChip is the small button by the message that chooses what the AI
 // sees of the map, from a menu.
 func (a *app) scopeChip() {
+	defer wrote(inAI)
 	ai := &a.ai
 	chip := ui.Row().Key("ai-scope").Style(style.Gap(4), style.Padding(3, 8), style.Radius(999), style.Align(style.Center), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Cursor(style.CursorPointer)).Label("AI 范围").Tooltip("AI 能看到的内容：" + aiScopes[ai.scope].desc)
 	chip.Style(style.Background(style.Palette.Surface), style.Hover(style.Background(style.Palette.SurfaceHover)))
 	withMenu(chip, "ai-scope", func(m *ui.Menu) {
 		for i, s := range aiScopes {
 			m.Item(s.name + "  ·  " + s.desc).Checked(ai.scope == i).OnClick(func() {
+				defer wrote(inLib | inAI)
 				defer touch()
 				ai.scope = i
 			})

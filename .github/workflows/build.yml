@@ -73,6 +73,14 @@ jobs:
           fi
       - run: go vet ./...
       - run: go tool mygo vet
+      # Each function that writes the app's state says so (state.go,
+      # 0.120): the lines are the tool's, from what it writes.
+      - name: Declared writes
+        run: |
+          if ! go run ./tools/declwrites -check; then
+            echo "::error::有函数写了状态而没有说（defer wrote）：go run ./tools/declwrites 补上。"
+            exit 1
+          fi
       # The app builds for the Mac and for Windows, whose own job runs
       # only now and then.
       - run: GOOS=darwin GOARCH=arm64 go build -o /dev/null .

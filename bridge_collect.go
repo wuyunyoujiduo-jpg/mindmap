@@ -128,6 +128,7 @@ func stableStr(key, v string) *string {
 // selectionOf is the selection in the field of *v, as runes from start
 // to end: the caret where they are equal.
 func selectionOf(v *string) (int, int) {
+	defer wrote(inLib)
 	if st := fields[v]; st != nil && st.el != nil && st.el.Valid() {
 		return st.el.TextSelection()
 	}
@@ -137,6 +138,8 @@ func selectionOf(v *string) (int, int) {
 // typedText is what the field of *v holds as the user types, set in *v
 // too: in a field's OnChange, *v may not have followed it yet.
 func typedText(v *string) string {
+	defer wrote(inLib)
+	defer wroteAt(v)
 	if st := fields[v]; st != nil {
 		*v = st.sig.Peek()
 	}
@@ -150,15 +153,16 @@ func typedText(v *string) string {
 // docSelection is d's selection as the views are made: read once, on
 // purpose, followDoc making them anew as it changes.
 func docSelection(d *richtext.Document) (anchor, caret int) {
-	ui.Untrack(func() struct{} { anchor, caret = d.Selection(); return struct{}{} })
+	ui.Untrack(func() struct{} { ; anchor, caret = d.Selection(); return struct{}{} })
 	return
 }
 
 func followDoc(d *richtext.Document, keyed bool) {
 	v := ui.Untrack(d.Version) // as it is made: the effect follows it after
 	from, to := 0, 0
-	ui.Untrack(func() struct{} { from, to = d.Selection(); return struct{}{} })
+	ui.Untrack(func() struct{} { ; from, to = d.Selection(); return struct{}{} })
 	ui.Effect(func() {
+
 		nv := d.Version()
 		nf, nt := d.Selection()
 		if nv != v || nf != from || nt != to {

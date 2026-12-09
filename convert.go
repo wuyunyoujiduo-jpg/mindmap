@@ -21,6 +21,7 @@ import (
 // clipToTask makes a task of a clip, in the inbox: its first line names
 // it, and it links to the clip, which stays in 收集.
 func (a *app) clipToTask(cl *library.Clip) {
+	defer wrote(inLib | inTasks | inMemo)
 	title := cl.Label()
 	if isMemo(cl) {
 		title = sealedOut(cl.Text)
@@ -62,6 +63,7 @@ func (a *app) clipToTask(cl *library.Clip) {
 // taskToMemo keeps a task's name and note as a thought of 收集. With
 // keep, the task stays and links to it; else the task is no more.
 func (a *app) taskToMemo(it taskItem, keep bool) {
+	defer wrote(inTasks)
 	a.saveTaskDrafts()
 	var cl *library.Clip
 	if had := a.taskClips(it.node); len(had) > 0 && !keep {
@@ -114,6 +116,7 @@ var tagInTitle = regexp.MustCompile(`#[^\s#]+`)
 
 // taskClips are the clips a task links to.
 func (a *app) taskClips(n *model.Node) []*library.Clip {
+	defer wrote(inLib | inMemo)
 	var out []*library.Clip
 	for _, l := range n.Links {
 		if id, ok := strings.CutPrefix(l, clipScheme); ok && a.lib != nil {
@@ -141,12 +144,14 @@ func (a *app) taskThoughts(it taskItem) {
 			card := paper(ui.Column().Key("thought:"+cl.ID).Style(s.Padding(10, 12), s.Gap(4), s.Radius(radiusRow), s.Width(s.Fill), s.Cursor(s.CursorPointer)).Label("打开随记 "+refName(cl)).Tooltip("在收集里打开"), t)
 			card.OnClick(func() {
 				a.later(func() {
+					defer wrote(inLib)
 					a.saveTaskDrafts()
 					a.openList(kindAll, "")
 					a.libSel = cl.ID
 				})
 			})
 			card.Children(func() {
+				defer wrote(inLib | inMemo)
 				body := library.Mask(cl.Text) // as on the wall
 				if !isMemo(cl) || strings.TrimSpace(body) == "" {
 					body = cl.Label()

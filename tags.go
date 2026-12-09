@@ -33,6 +33,7 @@ var tagColorChoices = []struct{ hex, name string }{
 
 // syncTagColors makes tagColor follow the library.
 func (a *app) syncTagColors() {
+	defer wrote(inViews)
 	tagColors = map[string]string{}
 	for _, t := range a.cfg.Tags {
 		if t.Color != "" {
@@ -48,6 +49,7 @@ func (a *app) libraryIndex(name string) int {
 
 // learnTags adds the tags of a map to the library.
 func (a *app) learnTags(f *model.File) {
+	defer wrote(inCfg)
 	changed := false
 	for _, t := range f.AllTags() {
 		if a.libraryIndex(t) < 0 {
@@ -79,6 +81,7 @@ func (a *app) allTags() []string {
 
 // addTag adds a tag to the library, and returns its cleaned name.
 func (a *app) addTag(name string) string {
+	defer wrote(inCfg)
 	name = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(name), "#"))
 	if name == "" {
 		return ""
@@ -109,6 +112,7 @@ func (a *app) toggleTag(n *model.Node, tag string) {
 // to another name, or, for "", off. The open map's change is a step of its
 // history; the others are saved at once.
 func (a *app) editTagEverywhere(tag, to string) {
+	defer wrote(inMaps | inMap | inPlace)
 	edit := func(f *model.File) bool {
 		changed := false
 		f.Walk(func(n *model.Node) {
@@ -161,6 +165,7 @@ func (a *app) editTagEverywhere(tag, to string) {
 
 // renameTag renames a tag in the library and in every map.
 func (a *app) renameTag(tag, to string) {
+	defer wrote(inCfg)
 	to = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(to), "#"))
 	if to == "" || to == tag {
 		return
@@ -182,6 +187,7 @@ func (a *app) renameTag(tag, to string) {
 
 // deleteTag takes a tag out of the library and off every node.
 func (a *app) deleteTag(tag string) {
+	defer wrote(inCfg)
 	if i := a.libraryIndex(tag); i >= 0 {
 		a.cfg.Tags = slices.Delete(a.cfg.Tags, i, i+1)
 		a.cfg.save()
@@ -191,6 +197,7 @@ func (a *app) deleteTag(tag string) {
 }
 
 func (a *app) setTagColor(tag, hex string) {
+	defer wrote(inCfg)
 	i := a.libraryIndex(tag)
 	if i < 0 {
 		a.cfg.Tags = append(a.cfg.Tags, tagDef{Name: tag})
@@ -207,6 +214,7 @@ func (a *app) tagPicker(n *model.Node) {
 	c := ui.Current()
 	t := themeNow(c)
 	ui.Column().Style(style.Gap(8)).Children(func() {
+		defer wrote(inMap)
 		ui.Row().Style(style.Wrap(true), style.Gap(6)).Children(func() {
 			for _, tag := range a.allTags() {
 				on := slices.Contains(n.Tags, tag)
@@ -218,6 +226,7 @@ func (a *app) tagPicker(n *model.Node) {
 		})
 		// A pale block, as the other fields: no darker fill, no line of its own.
 		field := textInputBase(&a.tagDraft).Placeholder("新标签").OnSubmit(func() {
+			defer wrote(inMap)
 			if tag := a.addTag(a.tagDraft); tag != "" && !slices.Contains(n.Tags, tag) {
 				a.toggleTag(n, tag)
 			}
@@ -258,6 +267,7 @@ func (a *app) tagMenu(m *ui.Menu, n *model.Node) {
 		m.Item("新建标签…").OnClick(func() {
 			defer touch()
 			a.later(func() {
+				defer wrote(inMap | inAI)
 				a.selected, a.multi, a.panelTab, a.aiOpen = n.ID, nil, tabNode, false
 				if a.panelOff {
 					a.togglePanel()
@@ -324,6 +334,7 @@ func (a *app) tagOffers(part string, n int) []string {
 // dropUnusedTags takes tags out of the library that no topic of the open
 // map carries: those a title made, taken back.
 func (a *app) dropUnusedTags(tags []string) {
+	defer wrote(inCfg)
 	if len(tags) == 0 || a.file == nil {
 		return
 	}
@@ -358,6 +369,7 @@ func (a *app) titleTagOffers(part string) []string {
 // outline's lines have it alike; the user asked for the two after the
 // first. Tab takes the first offered: titleTagTab, in the field's keys.
 func (a *app) titleTagOffer(in ui.Element, key, text string, take func(part, tag string)) {
+	defer wrote(inMap)
 	part, ok := titleTagBegun(text)
 	if !ok {
 		if strings.HasPrefix(a.tagDismissed, key+"|") {
@@ -420,6 +432,7 @@ func (a *app) tagOfferShown(key, text string) bool {
 // dismissTagOffer puts away the field key's offer for the #word at the end
 // of text: Escape on the canvas, which would else end the edit.
 func (a *app) dismissTagOffer(key, text string) {
+	defer wrote(inMap)
 	if part, ok := titleTagBegun(text); ok {
 		a.tagDismissed, a.tagOffered = key+"|"+part, false
 	}
@@ -446,6 +459,7 @@ func (a *app) titleTagTab(key, text string) (part, tag string, ok bool) {
 // the tag tag: the word out of the title and the tag on, one step. The
 // caret goes back to the field's end (tagCaret).
 func (a *app) takeFieldTag(n *model.Node, part, tag string) {
+	defer wrote(inMap)
 	word := "#" + part
 	if !strings.HasSuffix(n.Title, word) {
 		return // the field and the topic do not say the same: nothing cut
@@ -532,6 +546,7 @@ func (a *app) takeTitleTag(n *model.Node, part, tag string) {
 // has, and takes Tab there, outlineTagTab), Tab takes the tag offered and
 // nothing else: a shortcut of Tab took it from the outline's indent.
 func (a *app) fieldTitleTags(in ui.Element, key string, n *model.Node, text string, keys bool) {
+	defer wrote(inMap)
 	// The caret goes back to where it was as the field is made anew
 	// (bridge.go), past the end of the title shortened: at its end.
 	if a.tagCaret == n.ID {

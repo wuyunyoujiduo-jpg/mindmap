@@ -31,6 +31,7 @@ func (a *app) diaRoom(key string, scroll bool) ui.Element {
 // figWidth is how wide a kind is as a figure, at its own size: a drawing
 // as its layout is, the rest a column to read.
 func (a *app) figWidth(f *diaFile, kind string, as int) float32 {
+	defer wrote(inDia | inLib)
 	steps := kind == "flow" && f.Flow != nil && (as == flowAsSteps || as == flowAsSuits && stepsSuit(f.Flow))
 	switch {
 	case kind == "flow" && f.Flow != nil && !steps:
@@ -46,9 +47,10 @@ func (a *app) figWidth(f *diaFile, kind string, as int) float32 {
 // on a large slide, a little up). What it measures is known a frame after
 // it is first drawn, which it then is, unseen.
 func (a *app) diaFigure(f *diaFile, kind string, as int, maxW, maxH float32) {
+	defer wrote(inDia)
 	was, bare := a.dia, a.diaBare
 	a.dia, a.diaBare = diaState{node: f.Node, kind: kind, as: as}, true
-	defer func() { a.dia, a.diaBare = was, bare }()
+	defer func() { defer wrote(inDia); a.dia, a.diaBare = was, bare }()
 	natW := a.figWidth(f, kind, as)
 	key := fmt.Sprint(f.Node, kind, as, f.Updated.UnixNano(), f.Lean)
 	if a.figNat == nil || len(a.figNat) > 64 {
@@ -100,6 +102,7 @@ func (a *app) diaFigure(f *diaFile, kind string, as int, maxW, maxH float32) {
 // presentDia puts a set's diagrams among its canvas's slides, or takes
 // them out.
 func (a *app) presentDia(f *diaFile, on bool) {
+	defer wrote(inMap | inDia | inLib)
 	f.Present = on
 	if err := a.writeDia(f); err != nil {
 		a.saveErr = "保存图解失败：" + err.Error()
@@ -115,8 +118,10 @@ func (a *app) presentDia(f *diaFile, on bool) {
 // askExportDia asks where to save the picture of a kind of a set, as it
 // shows.
 func (a *app) askExportDia(f *diaFile, kind string, as int) {
+	defer wrote(inServices)
 	name := cmpOr(f.Title, "图解") + " - " + diaKinds[kind]
 	a.plat.SaveFile(name+".png", "png", func(path string) {
+		defer wrote(inServices | inMap)
 		if path == "" {
 			return
 		}
@@ -138,6 +143,7 @@ func (a *app) askExportDia(f *diaFile, kind string, as int) {
 // diaImage draws a kind of a set into a PNG: at its own size, on white,
 // with what it is of over it, at twice its size for sharp text.
 func (a *app) diaImage(f *diaFile, kind string, as int) (data []byte, err error) {
+	defer wrote(inDia)
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("%v", r)
@@ -146,7 +152,7 @@ func (a *app) diaImage(f *diaFile, kind string, as int) (data []byte, err error)
 	const margin, head = 28, 44
 	w := a.figWidth(f, kind, as)
 	last, handle := a.figLast, a.figHandle // the window's own figure is not this one's
-	defer func() { a.figLast, a.figHandle = last, handle }()
+	defer func() { defer wrote(inDia); a.figLast, a.figHandle = last, handle }()
 	a.figLast = ""
 	// Made anew by again, not by the app's redraw: the window is no
 	// window of the app's (bridge.go), and its figure is drawn as its

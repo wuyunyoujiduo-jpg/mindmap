@@ -193,6 +193,7 @@ func (a *app) lensNow() string {
 // lensLooks are the looks of the lens shown, nil by the branches: worked
 // out when the map, the canvas, the lens or the day is another.
 func (a *app) lensLooks() *lensData {
+	defer wrote(inMap | inLib)
 	lens := a.lensNow()
 	if lens == lensBranch {
 		return nil
@@ -209,6 +210,7 @@ func (a *app) lensLooks() *lensData {
 
 // lensOf works a lens out over a canvas.
 func lensOf(f *model.File, doc *model.Document, lens string, now time.Time) *lensData {
+	defer wrote(inMap | inLib)
 	d := &lensData{lens: lens, doc: doc, day: today(now), topics: map[string]lensTopic{}}
 	root := doc.Root
 	switch lens {
@@ -217,6 +219,7 @@ func lensOf(f *model.File, doc *model.Document, lens string, now time.Time) *len
 		var olds []lensLine
 		var days []int
 		doc.Walk(func(n, _ *model.Node, _ int) bool {
+			defer wrote(inMap | inLib)
 			if n == root {
 				return true
 			}
@@ -255,6 +258,7 @@ func lensOf(f *model.File, doc *model.Document, lens string, now time.Time) *len
 	case lensSrc:
 		var with, without int
 		doc.Walk(func(n, _ *model.Node, _ int) bool {
+			defer wrote(inMap | inLib)
 			if n == root {
 				return true
 			}
@@ -289,6 +293,7 @@ func lensOf(f *model.File, doc *model.Document, lens string, now time.Time) *len
 		var todo []due
 		var walk func(n *model.Node) lensTopic
 		walk = func(n *model.Node) lensTopic {
+			defer wrote(inMap | inLib)
 			t := lensTopic{own: n.Task}
 			if k := n.Task; k != nil {
 				t.total++
@@ -473,6 +478,7 @@ func (a *app) lensFact(id string) string {
 // middle is chosen, which is nothing chosen: the right column says what
 // the lens shows.
 func (a *app) setLens(id string) {
+	defer wrote(inMap)
 	if a.doc == nil || !lensNamed(id) {
 		return
 	}

@@ -23,6 +23,7 @@ const (
 
 // resumeCover is the cover on Android, watching; nil elsewhere.
 func resumeCover() resumecover.Cover {
+
 	cv, err := resumecover.NewCover()
 	if err != nil || cv.Watch() != nil {
 		return nil
@@ -32,6 +33,7 @@ func resumeCover() resumecover.Cover {
 
 // coverBack starts counting the frames drawn since the app came back.
 func (a *app) coverBack() {
+	defer wrote(inServices)
 	if a.cover != nil {
 		a.coverFrames, a.coverSince = coverLiftFrames, time.Time{}
 	}
@@ -40,6 +42,7 @@ func (a *app) coverBack() {
 // coverTick, each frame, takes the picture away once the app has drawn
 // for a while since it came back.
 func (a *app) coverTick() {
+	defer wrote(inServices)
 	c := ui.Current()
 	if a.cover == nil || a.coverFrames <= 0 {
 		return

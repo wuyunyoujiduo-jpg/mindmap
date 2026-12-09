@@ -94,6 +94,7 @@ func imageAttach(name string, data []byte) (aiAttach, error) {
 
 // addAttach attaches files to the draft, telling of those it cannot.
 func (a *app) addAttach(paths []string) {
+	defer wrote(inAI)
 	var errs []string
 	for _, p := range paths {
 		if len(a.ai.attach) >= aiAttachMax {
@@ -115,6 +116,7 @@ func (a *app) addAttach(paths []string) {
 // pasteAttach attaches the picture on the clipboard, or the files copied,
 // and reports whether there was any.
 func (a *app) pasteAttach() bool {
+	defer wrote(inServices | inAI)
 	if data := a.plat.ClipboardImage(); len(data) > 0 {
 		if len(a.ai.attach) >= aiAttachMax {
 			a.tell(fmt.Sprintf("一条消息最多 %d 个附件", aiAttachMax))

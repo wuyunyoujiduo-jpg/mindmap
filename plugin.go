@@ -124,6 +124,7 @@ func sha(data []byte) string {
 // downloadPlugin downloads the model in the background, telling how far it
 // got, and installs it.
 func (a *app) downloadPlugin() {
+	defer wrote(inPlugins)
 	if a.pluginBusy {
 		return
 	}
@@ -132,7 +133,7 @@ func (a *app) downloadPlugin() {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.pluginCancel = cancel
 	get, post := a.pluginGet, a.post
-	progress := func(done int64) { post(func() { a.pluginDone = done }) }
+	progress := func(done int64) { post(func() { defer wrote(inPlugins); a.pluginDone = done }) }
 	dst := pluginPath()
 	a.async(func() (any, error) {
 		defer cancel()
@@ -144,7 +145,7 @@ func (a *app) downloadPlugin() {
 		if err := json.Unmarshal(data, &m); err != nil || len(m.Parts) == 0 {
 			return nil, errors.New("插件清单无法读取")
 		}
-		post(func() { a.pluginSize = m.Size })
+		post(func() { defer wrote(inPlugins); a.pluginSize = m.Size })
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return nil, err
 		}
@@ -182,6 +183,7 @@ func (a *app) downloadPlugin() {
 		_ = os.WriteFile(dst+".json", meta, 0o644)
 		return m, nil
 	}, func(_ any, err error) {
+		defer wrote(inLib | inPlugins)
 		a.pluginBusy, a.pluginCancel = false, nil
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
@@ -200,6 +202,7 @@ func (a *app) downloadPlugin() {
 
 // removePlugin removes the model, and its clips' vectors with it.
 func (a *app) removePlugin() {
+	defer wrote(inLib)
 	_ = os.Remove(pluginPath())
 	_ = os.Remove(pluginPath() + ".json")
 	reloadLocalModel()
@@ -230,6 +233,7 @@ const pluginLook = 3 * time.Second
 // as of a look at its files not long ago: the settings' page asked for
 // both at every frame, a file looked for and another read and parsed.
 func (a *app) pluginState() (installed bool, m *pluginManifest) {
+	defer wrote(inLib)
 	p := &a.collect.plugin
 	if now := a.now(); !p.looked || now.Sub(p.at) >= pluginLook || now.Before(p.at) {
 		*p = pluginHere{looked: true, at: now, installed: pluginInstalled()}
@@ -302,6 +306,7 @@ func (a *app) pluginProgress() {
 
 // checkPluginUpdate downloads the plugin again when a newer one is out.
 func (a *app) checkPluginUpdate() {
+	defer wrote(inPlugins)
 	have := installedManifest()
 	get := a.pluginGet
 	a.pluginNote, a.pluginChecking = "", true
@@ -313,6 +318,7 @@ func (a *app) checkPluginUpdate() {
 		var m pluginManifest
 		return &m, json.Unmarshal(data, &m)
 	}, func(v any, err error) {
+		defer wrote(inPlugins)
 		a.pluginChecking = false
 		m, _ := v.(*pluginManifest)
 		switch {
@@ -348,6 +354,7 @@ func (a *app) pluginBanner() {
 			a.downloadPlugin()
 		})
 		button("不用了").Tooltip("以后可以在设置 → 资料整理里下载").OnClick(func() {
+			defer wrote(inCfg)
 			a.cfg.PluginDeclined = true
 			a.cfg.save()
 		})

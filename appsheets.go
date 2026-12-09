@@ -10,6 +10,7 @@ import (
 // showSheet shows a canvas of the file, keeping the selection of the one
 // shown before.
 func (a *app) showSheet(id string) {
+	defer wrote(inMap | inLib)
 	d, _ := a.file.Sheet(id)
 	if d == nil {
 		return
@@ -57,6 +58,7 @@ func (a *app) duplicateSheet(id string) {
 }
 
 func (a *app) deleteSheet(id string) {
+	defer wrote(inMap)
 	_, i := a.file.Sheet(id)
 	if i < 0 || len(a.file.Sheets) <= 1 {
 		return
@@ -71,6 +73,7 @@ func (a *app) deleteSheet(id string) {
 
 // setStructure lays the canvas shown out another way, placing it anew.
 func (a *app) setStructure(st model.Structure) {
+	defer wrote(inMap | inLib)
 	if a.doc == nil || a.doc.Structure == st {
 		return
 	}

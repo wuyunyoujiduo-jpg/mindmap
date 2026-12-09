@@ -61,10 +61,12 @@ func (a *app) weekReview(all []taskItem) {
 	// report to paste elsewhere.
 	ui.Row().Key("review-week").Style(s.Gap(4), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 		iconButton(iconBack, "上一周", "往前一周", 24, true).OnClick(func() {
+			defer wrote(inTasks)
 			a.tasks.reviewBack++
 			touch()
 		})
 		iconButton(iconForward, "下一周", "往后一周", 24, back > 0).OnClick(func() {
+			defer wrote(inTasks)
 			if back > 0 {
 				a.tasks.reviewBack--
 				touch()
@@ -74,6 +76,7 @@ func (a *app) weekReview(all []taskItem) {
 		ui.Spacer()
 		if len(done)+len(late)+len(kept) > 0 {
 			textLink("复制成周报", "把这一周复制成一段 Markdown").OnClick(func() {
+				defer wrote(inServices)
 				defer touch()
 				a.plat.CopyText(weekReport(which, from, last, done, late, kept))
 				a.tell("周报已复制，可以粘贴到别处")
@@ -114,6 +117,7 @@ func (a *app) weekReview(all []taskItem) {
 		})
 	})
 	part("review-kept", which+"记下的随记", len(kept), nil, func() {
+		defer wrote(inLib | inMemo)
 		for i, cl := range kept {
 			if i == 12 {
 				ui.Textf("还有 %d 条，在收集里", len(kept)-i).Style(s.FontSize(textCaption), s.TextColor(faint(t))).Style(s.Margin(6, 8, 0))
@@ -139,6 +143,7 @@ func (a *app) weekReview(all []taskItem) {
 		ui.Row().Key("review-waiting").Style(s.Margin(16, 0, 0)).Style(s.Padding(0, 8), s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 			ui.Textf("还有 %d 条等着归位", waiting).Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted))
 			textLink("去整理 ›", "去整理").OnClick(func() {
+				defer wrote(inTasks)
 				a.tasks.view = tasksWaiting
 			})
 		})

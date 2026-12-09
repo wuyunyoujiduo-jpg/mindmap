@@ -16,6 +16,7 @@ import (
 const overviewCards = 24
 
 func (a *app) overviewView() {
+	defer wrote(inMap | inLib)
 	c := ui.Current()
 	now := a.now()
 	day := today(now)
@@ -66,6 +67,7 @@ func (a *app) overviewView() {
 				ui.Text("到期提醒").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Margin(0, 8, 0, 0))
 				onS := ui.NewSignal(on)
 				ui.Switch(onS, "").Label("到期提醒").Tooltip("任务今天到期或已逾期时，每天提醒一次（系统通知）").OnChange(func() {
+					defer wrote(inCfg)
 					defer touch()
 					a.cfg.NoReminders = !onS.Peek()
 					a.cfg.save()

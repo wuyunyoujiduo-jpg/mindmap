@@ -30,6 +30,7 @@ type nodeIndex struct {
 
 // nodeIndexOf indexes a map's nodes, again as the map changes.
 func (a *app) nodeIndexOf(path string) *nodeIndex {
+	defer wrote(inMaps | inLib)
 	f := a.mapFile(path)
 	if f == nil {
 		return nil
@@ -46,6 +47,7 @@ func (a *app) nodeIndexOf(path string) *nodeIndex {
 	for _, d := range f.Sheets {
 		var walk func(n *model.Node, above []string)
 		walk = func(n *model.Node, above []string) {
+			defer wrote(inMaps | inLib)
 			// The map's name stands for its center: "map › branch › node".
 			parts := []string{mapName(path)}
 			if len(above) > 0 {
@@ -75,12 +77,14 @@ func (a *app) nodeIndexOf(path string) *nodeIndex {
 
 // clipQuery is what a clip is about, in words.
 func clipQuery(c *library.Clip) string {
+	defer wrote(inLib | inMemo)
 	return strings.Join([]string{c.Label(), c.Desc, c.Category, strings.Join(c.Tags, " "), strings.Join(c.Keywords, " ")}, " ")
 }
 
 // placesFor are the nodes a clip may go under, the likeliest first: where
 // clips like it are linked, else the nodes of the maps most about it.
 func (a *app) placesFor(c *library.Clip, n int) []place {
+	defer wrote(inMaps | inLib | inMemo)
 	seen := map[string]bool{}
 	for _, b := range a.clipBacklinks(c.ID) {
 		seen[b.path+"#"+b.id] = true // where it is already
@@ -129,6 +133,7 @@ func (a *app) placesFor(c *library.Clip, n int) []place {
 // relatedOf is the material a node may be about, not linked to it yet:
 // clips, by words and meaning, and nodes of other maps.
 func (a *app) relatedOf(n *model.Node) (clips []library.Hit, nodes []place) {
+	defer wrote(inMaps | inLib | inMemo)
 	if strings.TrimSpace(n.Title) == "" {
 		return nil, nil
 	}
@@ -173,6 +178,7 @@ func (a *app) relatedOf(n *model.Node) (clips []library.Hit, nodes []place) {
 // queryVector is a query's vector, when worked out; else it is asked for,
 // once, and the panel shows the words' results meanwhile.
 func (a *app) queryVector(q string) []float32 {
+	defer wrote(inLib)
 	q = strings.TrimSpace(q)
 	if v, ok := a.qvecs[q]; ok || q == "" || !a.embedder().On() {
 		return v
@@ -182,7 +188,7 @@ func (a *app) queryVector(q string) []float32 {
 	}
 	if !a.qPending[q] { // one wait for a query, whichever asked it (libmore's too)
 		a.qPending[q] = true
-		a.embedQueries([]string{q}, func() { delete(a.qPending, q) })
+		a.embedQueries([]string{q}, func() { defer wrote(inLib); delete(a.qPending, q) })
 	}
 	return nil
 }

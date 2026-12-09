@@ -99,6 +99,7 @@ type hoursOf struct {
 
 // hoursLaid puts the tasks on the days (hoursLaid the type).
 func (a *app) hoursLaid(items []taskItem, days []time.Time) *hoursLaid {
+	defer wrote(inLib | inMemo)
 	now := a.now()
 	events := a.calendarEvents(days[0], days[len(days)-1].AddDate(0, 0, 1))
 	of := hoursOf{a.tasks.serial, a.cal.serial, a.tasks.onMap, days[0], len(days), today(now), holidaysLoads()}
@@ -179,6 +180,7 @@ func (a *app) weekView(items []taskItem) {
 
 // hoursView is days as hours: the week's seven, or the day's one.
 func (a *app) hoursView(items []taskItem, days []time.Time) {
+	defer wrote(inTasks)
 	c := ui.Current()
 	now := a.now()
 	laid := a.hoursLaid(items, days)
@@ -233,6 +235,7 @@ func (a *app) hoursView(items []taskItem, days []time.Time) {
 
 // weekScrolls is where the week's hours are scrolled to.
 func (a *app) weekScrolls() *ui.ScrollState {
+	defer wrote(inTasks)
 	if a.tasks.weekScroll == nil {
 		a.tasks.weekScroll = ui.NewScrollState()
 	}
@@ -266,7 +269,7 @@ func (a *app) weekHead(days []time.Time, now time.Time) {
 			if len(days) > 1 {
 				col.Style(style.Cursor(style.CursorPointer)).Tooltip("只看这一天")
 				day := d
-				onDouble(col, func() { a.tasks.day, a.tasks.view = day, tasksDay })
+				onDouble(col, func() { defer wrote(inTasks); a.tasks.day, a.tasks.view = day, tasksDay })
 			}
 			// A day of rest is on its ground, its date in the muted ink; a
 			// weekend day worked is as any day. Today's is the accent's on
@@ -348,7 +351,7 @@ func (a *app) weekAllDay(days []time.Time, allDay [][]weekTask) {
 							TextMuted), style.Padding(0, 6), style.Cursor(style.CursorPointer))
 						more.OnClick(func() {
 							day := d
-							a.later(func() { a.tasks.day, a.tasks.view = day, tasksDay })
+							a.later(func() { defer wrote(inTasks); a.tasks.day, a.tasks.view = day, tasksDay })
 						})
 						break
 					}
@@ -372,7 +375,7 @@ func (a *app) weekAllDay(days []time.Time, allDay [][]weekTask) {
 				blank.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.04))))
 				blank.OnClick(func() {
 					day := d
-					a.later(func() { a.tasks.draft = &hourDraft{day: day, from: -1, to: -1} })
+					a.later(func() { defer wrote(inTasks); a.tasks.draft = &hourDraft{day: day, from: -1, to: -1} })
 				})
 			})
 		}
@@ -536,7 +539,7 @@ func (a *app) weekDay(i int, d time.Time, timed []weekTask, now time.Time) {
 // hourDraftAt opens the line to write a task in where p chose.
 func (a *app) hourDraftAt(d time.Time, p hourPick) {
 	from, to := pickSpan(p)
-	a.later(func() { a.tasks.draft, a.tasks.sel = &hourDraft{day: d, from: from, to: to}, "" })
+	a.later(func() { defer wrote(inTasks); a.tasks.draft, a.tasks.sel = &hourDraft{day: d, from: from, to: to}, "" })
 }
 
 // hourShade is a span of a day's hours shown as chosen: where a task will
@@ -558,9 +561,11 @@ func (a *app) hourShade(key string, span func() (from, to int, label string)) {
 // kept as it is written (记下) or when it is left with words in it; let go
 // by Escape or left blank.
 func (a *app) hourDraftInput(dr *hourDraft) {
+	defer wrote(inLib | inTasks)
 	in := textInputBase(&dr.text).Placeholder("写下要做的事").Key("draft-text").Label("新任务").AutoFocus().
 		Style(style.FontSize(textSmall), style.Width(style.Fill), style.Padding(3, 4), style.Radius(radiusSmall), style.Background(style.Palette.Background))
 	keep := func() {
+		defer wrote(inTasks)
 		text := strings.TrimSpace(dr.text)
 		a.tasks.draft = nil
 		if text == "" {
@@ -576,7 +581,7 @@ func (a *app) hourDraftInput(dr *hourDraft) {
 		}
 		a.later(func() { a.addTaskAt(text, &day, at, till) })
 	}
-	fieldEnds(in, func() { a.tasks.draft = nil }, keep, nil)
+	fieldEnds(in, func() { defer wrote(inTasks); a.tasks.draft = nil }, keep, nil)
 	switch {
 	case fieldFocused(&dr.text):
 		dr.focused = true
@@ -590,6 +595,7 @@ func (a *app) hourDraftInput(dr *hourDraft) {
 // hour, and its foot drawn is when it ends. One that comes again is faint,
 // its title after ↻.
 func (a *app) weekBlock(w weekTask, d time.Time) {
+	defer wrote(inMap | inLib | inTasks)
 	c := ui.Current()
 	t := themeNow(c)
 	it := w.it
@@ -638,7 +644,7 @@ func (a *app) weekBlock(w weekTask, d time.Time) {
 		b.Style(style.Hover(style.Background(bg.MixOklab(ink, 0.06))))
 	}
 	if !w.ghost {
-		onDouble(b, func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
+		onDouble(b, func() { defer wrote(inPlace); a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
 	}
 	b.OnClick(func() {
 		a.showTask(it)
@@ -674,6 +680,7 @@ func (a *app) weekBlock(w weekTask, d time.Time) {
 	foot := ui.Box().Key("foot:"+it.key()).Style(style.Position(style.Absolute), style.Top(func() float32 { return top + tall() - 2 }), style.Height(8), style.Left(style.Percent(left)), style.Width(style.Percent(width)), style.Cursor(style.CursorResizeNS), style.ZIndex(2)).Label("调整结束时间 " + it.node.Title).Tooltip("调整结束时间")
 	var startY float32
 	onPointer(foot, func(ev ui.PointerEvent) {
+		defer wrote(inTasks)
 		switch ev.Kind {
 		case ui.PointerPress:
 			startY = ev.Window.Y

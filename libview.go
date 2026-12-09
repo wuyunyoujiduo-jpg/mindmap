@@ -16,6 +16,7 @@ import (
 // libraryView is the library in the main area: a field to keep text and
 // links, the filters, the clips found, and the clip chosen.
 func (a *app) libraryView() {
+	defer wrote(inLib | inMemo)
 	l := a.lib
 	root := ui.Column().Key("library").Style(style.Grow(1)).Label("收集")
 	root.OnFileDrop(func(files []string) { a.later(func() { a.dropClips(files) }) })
@@ -48,7 +49,7 @@ func (a *app) libraryView() {
 				})
 			} else if sel != nil {
 				// The clip chosen, in a column at the page's right.
-				sheet("clip-sheet", 420, func() { a.libSel = "" }, func() {
+				sheet("clip-sheet", 420, func() { defer wrote(inLib); a.libSel = "" }, func() {
 					scrollView().Key("clip-detail:"+sel.ID).Style(style.Grow(1), style.Basis(0), style.Gap(12)).Style(style.Padding(14, 18, 20)).Children(func() {
 						region("clip-detail", func() any { return a.clipLookKey(sel) }, func() { a.clipDetail(sel) })
 					})
@@ -85,6 +86,7 @@ func (a *app) clipLookKey(clip *library.Clip) any {
 // they change), its tags and whether it has a secret, as a letter is
 // typed in its details. All else it shows makes the column anew.
 func (a *app) cardKey(clip *library.Clip) any {
+	defer wrote(inLib | inMemo)
 	return [3]any{cardOf(clip, a.libQuery), clip.Secret(), strings.Join(clip.Tags, "\x00")}
 }
 
@@ -94,6 +96,7 @@ func (a *app) libraryColumn() {
 	c := ui.Current()
 	l := a.lib
 	func() {
+		defer wrote(inLib | inMemo)
 		memos := 0
 		for _, cl := range l.Clips {
 			if ofKind(cl, kindMemos) {
@@ -117,6 +120,7 @@ func (a *app) libraryColumn() {
 			room -= sheetTakes("clip-sheet", 420)
 		}
 		pageHeadOver("lib-head", "收集", sub, figs, func() {
+			defer wrote(inLib)
 			a.growKey() // with a tag chosen: its clips grown into a branch of a map (grow.go)
 			// What is being organized and indexed is told in cards at the
 			// window's top right (jobsView), and on the clip itself.
@@ -135,11 +139,13 @@ func (a *app) libraryColumn() {
 			search := searchBox("lib-search", &a.libQuery, "搜索资料", "搜索收集", "按标题、内容、摘要、标签和关键词查找资料", width)
 			if a.libQuery != "" {
 				search.OnShortcut(0, ui.KeyEscape, func() {
+					defer wrote(inLib)
 					defer touch()
 					a.libQuery = ""
 				})
 			}
 			search.OnChange(func() {
+				defer wrote(inLib)
 				defer touch()
 				a.libQueryAt = a.now()
 			})
@@ -154,6 +160,7 @@ func (a *app) libraryColumn() {
 			ui.Row().Style(style.Padding(0, 0, 6)).Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 				ui.Text(a.libErr).Style(style.FontSize(12), style.TextColor(style.Palette.Danger), style.Grow(1))
 				ui.Link("知道了", "").Style(style.FontSize(12)).OnClick(func() {
+					defer wrote(inLib)
 					a.libErr = ""
 				})
 			})
@@ -205,6 +212,7 @@ func (a *app) libraryColumn() {
 // shortest, as notes pinned to a wall are, so that a short note leaves no
 // hole under it. The newest are at the top, read across.
 func (a *app) clipWall(hits []library.Hit) {
+	defer wrote(inLib | inMemo)
 	// As many columns as the room has, each about a card wide: three in
 	// an ordinary window, five on a large screen, one or more beside a
 	// clip chosen. A card is never stretched across a wide window.
@@ -240,6 +248,7 @@ func (a *app) clipWall(hits []library.Hit) {
 	// left and right to the card beside, the one whose top is nearest; the
 	// details follow. Not while something is written in.
 	move := func(dx, dy int) {
+		defer wrote(inLib)
 		if c.FocusTakesText() {
 			return
 		}
@@ -369,6 +378,7 @@ func clipTall(clip *library.Clip, cols int) float32 {
 
 // libraryDialogs are the library's questions.
 func (a *app) libraryDialogs() {
+	defer wrote(inLib)
 	// Deleted, it goes to the trash with 撤销 (deleteClipUndoably): the
 	// links are what is asked about.
 	gone := fmt.Sprintf("它挂在 %d 个主题上，删除后这些链接会失效。删除后可以撤销。", len(a.clipBacklinks(a.libSel)))
@@ -390,6 +400,7 @@ func (a *app) libraryDialogs() {
 // deleteClipUndoably deletes a clip and says so, with the way to take it
 // back.
 func (a *app) deleteClipUndoably(id string) {
+	defer wrote(inLib | inMemo)
 	a.closeVideos(id)
 	taken, err := a.lib.Trash(id, a.now())
 	if err != nil {
@@ -403,6 +414,7 @@ func (a *app) deleteClipUndoably(id string) {
 	}
 	a.emptyTrashLater()
 	a.tellUndo("已删除", func() {
+		defer wrote(inLib | inMemo)
 		// Into the library as it is now: read again since, as after a
 		// sync, the one the clip was taken from is no longer shown.
 		if err := a.lib.PutBack(taken); err != nil {
@@ -427,6 +439,7 @@ func (a *app) emptyTrashLater() {
 	post := a.post
 	time.AfterFunc(trashLife+time.Second, func() {
 		post(func() {
+			defer wrote(inLib | inMemo)
 			if a.lib != nil {
 				a.lib.EmptyTrash(a.now().Add(-trashLife))
 			}
@@ -480,6 +493,7 @@ type sameAs struct {
 // string and the length of it when it is another alike; so what is kept
 // is never of other words than those shown.
 func (a *app) same(key, of string, work func() any) any {
+	defer wrote(inLib)
 	if s, ok := a.collect.sames[key]; ok && s.of == of {
 		return s.out
 	}
@@ -518,7 +532,9 @@ type cardLook struct{ label, body string }
 type cardFor struct{ query string }
 
 func cardOf(clip *library.Clip, query string) *cardLook {
+	defer wrote(inLib | inMemo)
 	return clip.Once(cardFor{query}, func() any {
+		defer wrote(inLib | inMemo)
 		look := &cardLook{label: clip.Label()}
 		if isMemo(clip) {
 			text := clip.Masked(library.PartText)
@@ -561,6 +577,7 @@ func (a *app) collectShown() bool {
 // read; on any other page in a toast. Kept for 收集's page alone, what
 // failed on 今天 or on a map was said where nobody was looking.
 func (a *app) libFail(msg string) {
+	defer wrote(inLib)
 	if a.collectShown() {
 		a.libErr = msg
 		return
@@ -570,6 +587,7 @@ func (a *app) libFail(msg string) {
 
 // libHits are the clips the search and the filters find.
 func (a *app) libHits() []library.Hit {
+	defer wrote(inLib)
 	e := a.embedder()
 	q := strings.TrimSpace(a.libQuery)
 	a.mapClips()
@@ -599,6 +617,7 @@ type libHitsKey struct {
 }
 
 func (a *app) searchClips() []library.Hit {
+	defer wrote(inLib | inMemo)
 	if a.libReview != reviewOff { // looking back: a few old notes, whatever is filtered
 		var hits []library.Hit
 		for _, c := range a.reviewClips() {
@@ -607,6 +626,7 @@ func (a *app) searchClips() []library.Hit {
 		return hits
 	}
 	keep := func(c *library.Clip) bool {
+		defer wrote(inLib | inMemo)
 		switch {
 		case !ofKind(c, a.libKind):
 			return false
@@ -645,6 +665,7 @@ func (a *app) searchClips() []library.Hit {
 // said.
 func (a *app) dropClips(files []string) {
 	a.keepFiles(files, "拖入", func(clips []*library.Clip, failed int, err error) {
+		defer wrote(inLib)
 		if n := len(clips); n > 0 {
 			a.libSel = clips[n-1].ID
 		}
@@ -676,9 +697,10 @@ func (a *app) clipFilters() {
 		}
 		if a.libReview != reviewOff {
 			name := map[int]string{reviewDaily: "每日回顾", reviewWalk: "随机漫步"}[a.libReview]
-			chip("review", name+" ✕", func() { a.libReview = reviewOff })
+			chip("review", name+" ✕", func() { defer wrote(inLib); a.libReview = reviewOff })
 			if a.libReview == reviewWalk {
 				softButton("换一条", "再随机看一条").OnClick(func() {
+					defer wrote(inLib)
 					defer touch()
 					a.libWalk++
 				})
@@ -717,6 +739,7 @@ func kindIcon(kind string) icon {
 
 // clipRow is a clip in the list.
 func (a *app) clipRow(clip *library.Clip) {
+	defer wrote(inLib)
 	c := ui.Current()
 	t := themeNow(c)
 	memo := isMemo(clip)
@@ -739,6 +762,7 @@ func (a *app) clipRow(clip *library.Clip) {
 		}
 	}
 	row.OnClick(func() {
+		defer wrote(inLib)
 		if a.libSel == clip.ID {
 			a.libSel = ""
 		} else {
@@ -747,6 +771,7 @@ func (a *app) clipRow(clip *library.Clip) {
 	})
 	contextMenu(row, func(m *ui.Menu) { a.clipMenu(m, clip) })
 	row.Children(func() {
+		defer wrote(inLib | inMemo)
 		if memo {
 			ui.Column().Style(style.Gap(6), style.Width(style.Fill)).PassThrough(true).Children(func() {
 				a.noteText(look.body, 15, 7)
@@ -791,6 +816,7 @@ func (a *app) clipRow(clip *library.Clip) {
 				}
 				b := ui.Text("#"+tag).Key("t"+tag).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.NoWrap(true), style.Cursor(style.CursorPointer))
 				b.OnClick(func() {
+					defer wrote(inLib)
 					a.libTag = tag
 				})
 			}
@@ -829,17 +855,19 @@ func clipColor(kind string) style.Color {
 
 // clipMenu is the menu of a clip.
 func (a *app) clipMenu(m *ui.Menu, clip *library.Clip) {
+	defer wrote(inServices | inLib | inMemo)
 	// In parts, as the topics' menu: opening it, where it goes, copying
 	// it, and deleting it apart at the foot. Twelve rows in one list were
 	// too many to read, the user found.
 	if clip.URL != "" {
 		m.Item("打开链接").OnClick(func() {
+			defer wrote(inServices)
 			defer touch()
 			a.plat.OpenURL(clip.URL)
 		})
 	}
 	if p := a.lib.FilePath(clip); p != "" {
-		m.Item("打开文件").OnClick(func() { a.plat.OpenPath(p) })
+		m.Item("打开文件").OnClick(func() { defer wrote(inServices); a.plat.OpenPath(p) })
 	}
 	star := "加星标"
 	if clip.Starred {
@@ -905,6 +933,7 @@ func (a *app) clipMenu(m *ui.Menu, clip *library.Clip) {
 			a.later(func() { a.copyClip(clip) })
 		})
 		m.Item("复制资料链接").OnClick(func() {
+			defer wrote(inServices)
 			defer touch()
 			a.plat.CopyText(clipScheme + clip.ID)
 			a.tell("已复制，可以粘贴到主题的链接里")
@@ -915,6 +944,7 @@ func (a *app) clipMenu(m *ui.Menu, clip *library.Clip) {
 		})
 	})
 	m.Item("问 AI").OnClick(func() {
+		defer wrote(inLib | inAI)
 		defer touch()
 		a.libSel, a.aiOpen = clip.ID, true
 	})
@@ -924,6 +954,7 @@ func (a *app) clipMenu(m *ui.Menu, clip *library.Clip) {
 	})
 	m.Separator()
 	m.Item("删除").OnClick(func() {
+		defer wrote(inLib)
 		defer touch()
 		a.libSel, a.libConfirm = clip.ID, true
 	})
@@ -941,6 +972,7 @@ func clipCopyText(c *library.Clip) string {
 }
 
 func (a *app) saveClip(c *library.Clip) {
+	defer wrote(inLib | inMemo)
 	delete(a.clipTyping.ids, c.ID) // what was typed in it is kept with the rest
 	if err := a.lib.Save(c, a.now()); err != nil {
 		a.libFail("没有存下：" + err.Error())
@@ -950,6 +982,7 @@ func (a *app) saveClip(c *library.Clip) {
 
 // clipIntoMap adds a clip to the open map and shows it there.
 func (a *app) clipIntoMap(clip *library.Clip) {
+	defer wrote(inPlace)
 	if err := a.clipToMap(clip); err != nil {
 		a.libFail(err.Error())
 		return
@@ -960,6 +993,7 @@ func (a *app) clipIntoMap(clip *library.Clip) {
 
 // showLibrary opens the library in the main area.
 func (a *app) showLibrary() {
+	defer wrote(inMap | inLib | inTasks | inPlace)
 	a.commitEditIfAny()
 	a.lightbox, a.presenting = "", false
 	a.libOpen, a.tasks.open, a.projOpen, a.skillsOpen = true, false, false, false
@@ -991,23 +1025,23 @@ func (a *app) libFilters() []libFilter {
 	}
 	var fs []libFilter
 	if name := map[int]string{kindMemos: "随记", kindLinks: "链接", kindDocs: "文档", kindImages: "图片", kindVideos: "视频", kindMaps: "导图"}[a.libKind]; name != "" {
-		fs = append(fs, libFilter{name, func() { a.libKind = kindAll }})
+		fs = append(fs, libFilter{name, func() { defer wrote(inLib); a.libKind = kindAll }})
 	}
 	cat := map[string]string{"★": "星标", "-": "未整理", secretCat: "含密钥"}[a.libCat]
 	if cat == "" {
 		cat = a.libCat
 	}
 	if cat != "" {
-		fs = append(fs, libFilter{cat, func() { a.libCat = "" }})
+		fs = append(fs, libFilter{cat, func() { defer wrote(inLib); a.libCat = "" }})
 	}
 	if a.libTag != "" {
-		fs = append(fs, libFilter{"#" + a.libTag, func() { a.libTag = "" }})
+		fs = append(fs, libFilter{"#" + a.libTag, func() { defer wrote(inLib); a.libTag = "" }})
 	}
 	if !a.libDay.IsZero() {
-		fs = append(fs, libFilter{a.libDay.Format("1月2日"), func() { a.libDay = time.Time{} }})
+		fs = append(fs, libFilter{a.libDay.Format("1月2日"), func() { defer wrote(inLib); a.libDay = time.Time{} }})
 	}
 	if q := strings.TrimSpace(a.libQuery); q != "" {
-		fs = append(fs, libFilter{"搜「" + q + "」", func() { a.libQuery = "" }})
+		fs = append(fs, libFilter{"搜「" + q + "」", func() { defer wrote(inLib); a.libQuery = "" }})
 	}
 	return fs
 }
@@ -1023,6 +1057,7 @@ func (a *app) libFilterWords() string {
 
 // clearLibFilters shows all of 收集 again.
 func (a *app) clearLibFilters() {
+	defer wrote(inLib)
 	a.libKind, a.libCat, a.libTag, a.libQuery, a.libDay = kindAll, "", "", "", time.Time{}
 }
 
@@ -1058,6 +1093,7 @@ func (a *app) foldKey(key, name, count string) bool {
 	open := a.folds[key]
 	row := ui.Row().Key("fold:"+key).Style(style.Gap(6), style.Align(style.Center), style.Padding(4, 0), style.Cursor(style.CursorPointer)).Label(name)
 	row.OnClick(func() {
+		defer wrote(inPlace)
 		if a.folds == nil {
 			a.folds = map[string]bool{}
 		}

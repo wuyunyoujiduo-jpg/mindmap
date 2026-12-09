@@ -15,7 +15,9 @@ by AI, and an AI assistant.
    (the table under Notes), read before the part is worked on.
 3. Check: `gofmt -l .`, `go vet ./...`, `go test ./...`,
    `GOOS=darwin GOARCH=arm64 go build -o /dev/null .`,
-   `GOOS=windows go build -o /dev/null .`, `go tool mygo vet`; Android's
+   `GOOS=windows go build -o /dev/null .`, `go tool mygo vet`,
+   `go run ./tools/declwrites -check` (what writes the state says so,
+   `docs/notes/mygo1.md`; without `-check` it mends the lines); Android's
    (`GOOS=android`, cgo with the NDK's clang) is vetted by CI's test job,
    the NDK being out of this container's reach.
    UI snapshots: `MINDMAP_SNAPSHOTS=<dir> go test .`, then look at them.

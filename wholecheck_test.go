@@ -24,6 +24,7 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	undeclaredCheck = true // what the app writes and does not say fails the test (state.go)
 	code := m.Run()
 	if wholeCheck {
 		names := make([]string, 0, len(wholeDiffs))

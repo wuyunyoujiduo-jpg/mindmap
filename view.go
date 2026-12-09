@@ -18,7 +18,25 @@ import (
 // any part of the window looks at it (bridgedApp): the clock's work, and
 // what the parts read of the window (its size, its theme, a phone's).
 func (a *app) pre(c *ui.Context) {
+	defer wrote(inMap | inWindows)
+	was := aside
+	aside = 0 // the tick's own changes are a handler's, shown (changedAside), wherever the frame is made from
 	a.tick()
+	aside = was
+	// What the tick changes (a file changed outside read, the day come,
+	// a save) is done as the views are asked for, after the nudge looked
+	// at the handlers' changes: it is looked at here, or the parts made
+	// next take the change for theirs and show what was before
+	// (MINDMAP_WHOLE's check, TestTasksGatheredWhenAMapChanges).
+	changedAside()
+	safetyNet(c, a.now())
+	// The rest is the frame's own (where the map was gone to, a field's
+	// focus counted down): no change of a handler's.
+	aside++
+	defer func() {
+		aside--
+		settleBuilt()
+	}()
 	a.navTick()
 	a.frameN++
 	a.sweepVideos()
@@ -53,6 +71,7 @@ func (a *app) pre(c *ui.Context) {
 			settings, mcp := a.settingsOpen, a.mcpOpen
 			a.settingsOpen, a.mcpOpen = false, false
 			a.toMain(func(m *app) {
+				defer wrote(inWindows)
 				if settings {
 					m.openSettings()
 				}
@@ -150,6 +169,7 @@ func (a *app) view() {
 		// made anew by the row's hover till 0.119.3, the row's look now
 		// a style of its).
 		region("over", func() any { return [3]any{focusKey(), a.noticeAt, drawerChosenAgain} }, func() {
+			defer wrote(inPlace)
 			if narrowLayout {
 				a.phoneDrawer()
 				a.phoneBack()
@@ -301,6 +321,7 @@ func (a *app) pageView() {
 			// From the foot, over the canvas, which a finger pulls away (phone.go).
 			if a.panelShown() {
 				region("panel", a.panelKey, func() {
+					defer wrote(inPlace)
 					mobile.Sheet(bind(&a.panelSheet), mobile.SheetOptions{Detents: []float32{0.6, 0.92}, Label: "主题面板"}, func() {
 						col := observed(ui.Column().Key("panel-sheet").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Focusable().FocusRing(false))
 						keepFocus(col, "panel-sheet")
@@ -383,6 +404,7 @@ func (a *app) sideKey() any {
 // secret (含密钥 at its first letter); not each letter, which made the
 // column anew at each.
 func (a *app) typedLook() string {
+	defer wrote(inLib | inMemo)
 	var b strings.Builder
 	for _, id := range slices.Sorted(maps.Keys(a.clipTyping.ids)) {
 		if cl := a.lib.Find(id); cl != nil && (cl.Secret() || len(cl.Tags) > 0) { // none: as the column has it
@@ -405,6 +427,7 @@ func (a *app) aiFloat() {
 	t := themeNow(c)
 	if narrowLayout { // a phone's: the whole screen, risen from its foot (the draft's), back closing it
 		ui.Shortcut(0, ui.KeyEscape, func() {
+			defer wrote(inAI)
 			a.aiOpen = false
 			touch()
 		})
@@ -431,6 +454,7 @@ func (a *app) panelResizer() {
 		w, _ := winSize(c)
 		var last float32
 		onPointer(edge, func(ev ui.PointerEvent) {
+			defer wrote(inCfg | inPlace)
 			switch ev.Kind {
 			case ui.PointerPress:
 				a.resizingPanel, last = true, ev.Window.X
@@ -598,6 +622,7 @@ func (a *app) toolbar() {
 							where.Group() // read first under the pointer, by styles (GroupHover)
 							where.OnClick(func() {
 								a.later(func() {
+									defer wrote(inPlace)
 									a.showProjects()
 									a.projFolder = dir
 								})
@@ -674,6 +699,7 @@ func (a *app) toolbar() {
 			}
 			if narrowLayout {
 				kubaiKey("sparkles", "AI 助手", "问 AI：问问这张导图", a.aiOpen, false).OnClick(func() {
+					defer wrote(inAI)
 					defer touch()
 					a.aiOpen = !a.aiOpen // a phone's map has no top row, whose spark this is
 				})
@@ -685,6 +711,7 @@ func (a *app) toolbar() {
 // togglePanel shows the panel of the topic chosen, or puts it away, and
 // keeps which.
 func (a *app) togglePanel() {
+	defer wrote(inPlace)
 	if narrowLayout { // on a phone, over the canvas for a while, not kept
 		a.panelSheet = !a.panelSheet
 		return
@@ -695,11 +722,13 @@ func (a *app) togglePanel() {
 // panelOn shows the panel on a tab of it, and keeps that it is open, as
 // togglePanel does: a key that opened it left it to close at the next start.
 func (a *app) panelOn(tab int) {
+	defer wrote(inMap)
 	a.panelTab = tab
 	a.setPanelOff(false)
 }
 
 func (a *app) setPanelOff(off bool) {
+	defer wrote(inCfg | inPlace)
 	a.panelOff = off
 	if a.cfg.PanelOpen != !off {
 		a.cfg.PanelOpen = !off
@@ -829,15 +858,18 @@ func (a *app) viewTabs(room float32) {
 // searchField is the toolbar's search: a field with a magnifier, which
 // Return steps through what it finds and Escape clears.
 func (a *app) searchField(width float32) {
+	defer wrote(inMap)
 	search := searchBox("search", &a.search, "搜索", "搜索导图", "搜索标题、备注、标签", width)
 	if a.searchOpen && a.search == "" {
 		search.AutoFocus()
 	}
 	search.OnShortcut(0, ui.KeyEscape, func() {
+		defer wrote(inMap)
 		defer touch()
 		a.search, a.searchOpen = "", false
 	})
 	search.OnShortcut(0, ui.KeyEnter, func() {
+		defer wrote(inPlace)
 		defer touch()
 		a.mode = viewMap
 		a.nextMatch()
@@ -880,6 +912,7 @@ func (a *app) panelShown() bool {
 // chosen when there is a set of it; else its own first page, which lists
 // the map's sets and draws one of the topic chosen.
 func (a *app) showView(mode int) {
+	defer wrote(inDia | inPlace)
 	if mode != viewDiagram {
 		// What is being written is kept first: left open, a title typed
 		// on the canvas was an empty line of the outline.

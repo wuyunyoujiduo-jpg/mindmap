@@ -80,6 +80,7 @@ type caretPick struct {
 // offer sets what is offered for of, "" for nothing; what Escape put away
 // stays away for that word.
 func (p *caretPick) offer(of string, offers []caretOffer, from, to int) {
+	defer wrote(inLib)
 	was := p.offerOf
 	p.offers, p.offerOf = nil, ""
 	if of == "" || p.away == of {
@@ -101,6 +102,7 @@ func (p *caretPick) offer(of string, offers []caretOffer, from, to int) {
 // key takes the keys of the offers while they show; take is given the
 // one chosen.
 func (p *caretPick) key(k ui.Key, m ui.Modifiers, take func(i int)) bool {
+	defer wrote(inLib)
 	if p.offerOf == "" || m != 0 {
 		return false
 	}
@@ -212,6 +214,7 @@ func (a *app) refLabel(link string) string {
 // clipRich edits a clip's words as rich text, and reports false where
 // they are not to be (richFits).
 func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Element, bool) {
+	defer wrote(inLib)
 	if a.clipDocs == nil {
 		a.clipDocs = map[string]*clipDoc{}
 	}
@@ -233,6 +236,7 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 	}
 	d.save = func() { ui.Untrack(func() struct{} { d.saveNow(); return struct{}{} }) } // read as made too: once, on purpose
 	d.saveNow = func() {
+		defer wrote(inLib)
 		v := d.doc.Version()
 		if v == d.ver {
 			return
@@ -257,6 +261,7 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 		wrap.Style(style.Grow(1)).Style(style.Margin(0))
 	}
 	wrap.Children(func() {
+		defer wrote(inLib)
 		followDoc(d.doc, true)
 		caretAt, caretOK := d.doc.CaretRect()
 		contentH, contentOK := d.doc.ContentHeight()
@@ -313,6 +318,7 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 			// Mended once laid out, as its words measure (the guess of
 			// its first frame stood till the details were made again).
 			fitTo(ed, fit(h), func() (float32, bool) {
+				defer wrote(inLib)
 				ch, ok := d.doc.ContentHeight()
 				if ok {
 					d.fitH = ch
@@ -363,6 +369,7 @@ func (a *app) clipRich(clip *library.Clip, w wordsField, text string) (ui.Elemen
 // clip of its own, a link to it in its place; one with no file to keep is
 // said so. It reports whether the words changed.
 func (a *app) picturesOut(doc *richtext.Document) bool {
+
 	type pic struct {
 		at   int
 		path string
@@ -422,6 +429,7 @@ func (a *app) richOffers(doc *richtext.Document, p *caretPick, tags bool, self s
 }
 
 func (a *app) richOffersNow(doc *richtext.Document, p *caretPick, tags bool, self string) {
+
 	anchor, caret := doc.Selection()
 	if anchor != caret || !p.focused {
 		p.offer("", nil, 0, 0)
@@ -439,6 +447,7 @@ func (a *app) richOffersNow(doc *richtext.Document, p *caretPick, tags bool, sel
 
 // beforeCaret is the words of caret's paragraph before it.
 func beforeCaret(doc *richtext.Document, caret int) string {
+
 	text := doc.Text()
 	start, _ := text.ParagraphRange(caret)
 	return text.Slice(start, caret).PlainText()
@@ -448,6 +457,7 @@ func beforeCaret(doc *richtext.Document, caret int) string {
 // richOffersNow finds it ("[[part", "#part" with tags), or "": what the
 // parts that show the offers follow (noteDocKey), not each letter.
 func caretBegun(doc *richtext.Document, p *caretPick, tags bool) string {
+
 	anchor, caret := doc.Selection()
 	if anchor != caret || !p.focused {
 		return ""
@@ -588,6 +598,7 @@ func (a *app) caretKey(d *clipDoc, k ui.Key, m ui.Modifiers) bool {
 // takeOffer puts offer i in the place of the [[ or the # it was offered
 // for in a clip's words: a link, named as the words show it, or a tag.
 func (a *app) takeOffer(d *clipDoc, i int) {
+	defer wrote(inLib)
 	a.takeRich(d.doc, &d.caretPick, i, a.refLabel, nil, d.save)
 }
 
@@ -595,6 +606,7 @@ func (a *app) takeOffer(d *clipDoc, i int) {
 // a rich text: a link (named by name, written as link has it, when given)
 // or a tag, a space after it.
 func (a *app) takeRich(doc *richtext.Document, p *caretPick, i int, name func(link string) string, link func(string) string, save func()) {
+	defer wrote(inLib)
 	if i < 0 || i >= len(p.offers) || p.from < 0 || p.to > doc.Text().Len() || p.from > p.to {
 		return
 	}
@@ -620,6 +632,7 @@ func (a *app) takeRich(doc *richtext.Document, p *caretPick, i int, name func(li
 
 // caretOfferList shows the offers at a clip's caret.
 func (a *app) caretOfferList(key string, d *clipDoc, at ui.Element) {
+	defer wrote(inLib)
 	a.offerList(key, &d.caretPick, at, ui.Placement{Offset: 6}, func(i int) { a.later(func() { a.takeOffer(d, i) }) })
 }
 
@@ -670,6 +683,7 @@ func (a *app) offerList(key string, p *caretPick, at ui.Element, pl ui.Placement
 // the words is found by two signs put in its place a moment, taken out
 // again. The words are then edited plain, the part in its look.
 func (a *app) markRich(clip *library.Clip, w wordsField, d *clipDoc) {
+	defer wrote(inLib)
 	anchor, caret := d.doc.Selection()
 	lo, hi := min(anchor, caret), max(anchor, caret)
 	chosen := d.doc.Text().Slice(lo, hi).PlainText()
@@ -728,13 +742,16 @@ var (
 // formatBar is the bar of formats: of the words, a link, then of the
 // lines; or, the link asked for, the field of its address.
 func (a *app) formatBar(key string, d *clipDoc, mark func()) ui.Element {
+
 	c := ui.Current()
 	t := themeNow(c)
 	f := d.doc.Formatting()
 	bar := lifted(ui.Row().Key(key).Style(style.Height(34), style.Padding(3), style.Gap(1), style.Radius(radiusPill), style.Align(style.Center), style.Background(cardColor(t))).KeepFocus(), t)
 	bar.Children(func() {
+		defer wrote(inLib)
 		if d.linking {
 			in := textInputBase(&d.address).Placeholder("粘贴链接地址，回车确定").OnSubmit(func() {
+				defer wrote(inLib)
 				defer touch()
 				if u := strings.TrimSpace(typedText(&d.address)); u != "" {
 					d.doc.SetLink(u)
@@ -746,6 +763,7 @@ func (a *app) formatBar(key string, d *clipDoc, mark func()) ui.Element {
 			fieldFace(in, t)
 			d.typing = focusField == &d.address
 			formatKey(iconClose, "取消", false).OnClick(func() {
+				defer wrote(inLib)
 				d.linking, d.address, d.typing = false, "", false
 			})
 			return
@@ -757,6 +775,7 @@ func (a *app) formatBar(key string, d *clipDoc, mark func()) ui.Element {
 			})
 		}
 		formatKey(iconLink, "链接", f.Link != "").OnClick(func() {
+			defer wrote(inLib)
 			if f.Link != "" {
 				d.doc.SetLink("") // the link taken away
 				d.save()
@@ -816,6 +835,7 @@ func formatKey(ic icon, name string, on bool) ui.Element {
 // label, without the marks of its words (a heading's #, a link's token),
 // which the field would show as they are kept.
 func wordsLabel(clip *library.Clip) string {
+	defer wrote(inLib | inMemo)
 	label := clip.Label()
 	if clip.Title != "" {
 		return label
@@ -842,7 +862,7 @@ func wideKind(clip *library.Clip) bool {
 func (a *app) clipWide(clip *library.Clip) {
 	c := ui.Current()
 	t := themeNow(c)
-	shut := func() { a.collect.wide = "" }
+	shut := func() { defer wrote(inLib); a.collect.wide = "" }
 	ui.Column().Key("clip-wide:"+clip.ID).Style(style.Grow(1), style.MinWidth(0)).Label("展开写").Children(func() {
 		ui.Row().Key("wide-head").Style(style.Height(48), style.Padding(0, 16), style.Gap(10), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 			back := ui.Row().Key("wide-back").Style(style.Height(30), style.Padding(0, 8), style.Gap(4), style.Radius(radiusSmall), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Background(style.Palette.
@@ -854,6 +874,7 @@ func (a *app) clipWide(clip *library.Clip) {
 				ui.Text("收集").Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted)).PassThrough(true)
 			})
 			back.OnClick(func() {
+				defer wrote(inLib)
 				shut()
 				a.libSel = ""
 			})
@@ -879,6 +900,7 @@ func (a *app) clipWide(clip *library.Clip) {
 			})
 			if !a.richOffering() { // the offers at the caret go first
 				ui.Shortcut(0, ui.KeyEscape, func() {
+					defer wrote(inPlace)
 					defer touch()
 					if c.FocusTakesText() { // out of the words first; the next closes
 						a.escLeave = true
@@ -916,6 +938,7 @@ func (a *app) clipWide(clip *library.Clip) {
 		})
 		// At the foot: the bar of formats, and how long it is.
 		ui.Row().Key("wide-foot").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(18), style.Gap(14), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
+
 			words := clip.Text
 			if d := a.clipDocs["wide-text"]; d != nil && d.id == clip.ID {
 				a.formatBar("wide-fmt", d, nil)

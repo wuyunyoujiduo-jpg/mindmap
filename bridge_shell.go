@@ -53,10 +53,12 @@ type pointer struct{ hot, down bool }
 func pointedAt(el ui.Element) *pointer {
 	pt := &pointer{}
 	el.OnHover(func(in bool) {
+		defer wrote(inLib)
 		pt.hot = in
 		el.Repaint()
 	})
 	el.OnPress(func(down bool) {
+		defer wrote(inLib)
 		pt.down = down
 		el.Repaint()
 	})
@@ -94,6 +96,7 @@ func heldFocus(in ui.Element) bool {
 // to end: as it was before the view was made anew, while the new field
 // is given it back.
 func fieldSelection(in ui.Element) (int, int) {
+	defer wrote(inLib)
 	st := fieldOf(in)
 	switch {
 	case st == nil:

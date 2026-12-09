@@ -14,6 +14,7 @@ import (
 // title and line large and edited in place, its properties in rows, what
 // the AI made of it in a card of its own, and the user's note in another.
 func (a *app) clipDetail(clip *library.Clip) {
+	defer wrote(inLib | inMemo)
 	c := ui.Current()
 	t := themeNow(c)
 	// The bar: what it is and when, and what to do with it.
@@ -36,6 +37,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 		})
 		if !narrowLayout && wideKind(clip) {
 			iconButton(iconExpand, "展开写", "展开写：在宽栏里写", 28, true).OnClick(func() {
+				defer wrote(inLib)
 				defer touch()
 				a.collect.wide = clip.ID
 			})
@@ -46,6 +48,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 		withMenu(iconButton(iconMore, "资料菜单", "更多", 28, true), "clip-menu:"+clip.ID, func(m *ui.Menu) { a.clipMenu(m, clip) })
 		if !a.barOpen && a.videoBig == "" && !a.richOffering() { // the video larger closes first, the offers at the caret go first
 			ui.Shortcut(0, ui.KeyEscape, func() {
+				defer wrote(inLib | inPlace)
 				defer touch()
 				if c.FocusTakesText() { // out of the field first; the next closes
 					a.escLeave = true
@@ -57,6 +60,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 		a.escRest()
 		if !narrowLayout { // a phone's is ‹ 收集
 			iconButton(iconClose, "关闭详情", "关闭", 28, true).OnClick(func() {
+				defer wrote(inLib)
 				defer touch()
 				a.libSel = ""
 			})
@@ -73,6 +77,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 		// A part with a secret in it is in dots, and not written in, till
 		// the secrets are asked for (fieldText).
 		a.lineField(t, clip, "title", clip.Title, func(title *string) ui.Element {
+			defer wrote(inLib | inMemo)
 			if narrowLayout { // a long title wraps on a phone, cut at its side on one line
 				lines := 1
 				if *title == "" { // what stands for it, which grows no field: as many lines as it takes, about
@@ -109,6 +114,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 			k := min(1, 420/float32(max(w, 1)), 320/float32(max(h, 1)))
 			img := ui.Image(b).Fit(ui.Contain).Style(style.Width(float32(w)*k), style.Height(float32(h)*k)).Style(style.Radius(10), style.Cursor(style.CursorPointer)).Tooltip("用默认应用打开")
 			img.OnClick(func() {
+				defer wrote(inServices | inLib | inMemo)
 				a.plat.OpenPath(a.lib.FilePath(clip))
 			})
 		}
@@ -136,6 +142,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 				})
 			}
 		}, func() {
+			defer wrote(inLib | inMemo)
 			had := clip.Summary != "" || clip.Analysis != "" || len(clip.Synonyms) > 0
 			if waitShown("organize:"+clip.ID, working) {
 				// What it is doing, then, where nothing is known yet, the
@@ -202,13 +209,16 @@ func (a *app) clipDetail(clip *library.Clip) {
 			}
 			if n := len(clip.Synonyms) + len(clip.Keywords); n > 0 && a.foldKey("words:"+clip.ID, "检索词", fmt.Sprint(n)) {
 				ui.Column().Style(style.Gap(2)).Children(func() {
+					defer wrote(inLib)
 					sectionHeader("同义词 · 可修改")
 					in := inlineInput(&a.libSynText, textSmall, false, "AI 整理时自动生成", "资料同义词").Style(style.Margin(0, -6))
 					in.OnChange(func() {
+						defer wrote(inLib)
 						defer touch()
 						a.libSynEditing = true
 					})
-					keep := func() { // as it is submitted or left
+					keep := func() {
+						defer wrote(inLib) // as it is submitted or left
 						if !a.libSynEditing {
 							return
 						}
@@ -246,6 +256,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 	// at once when a part of it is said to be a secret, or no more. The
 	// words are edited as they show where they can be (cliprich.go).
 	content := func(key, hint, label string, size float32, maxLines int, tags bool, set func(text string)) ui.Element {
+		defer wrote(inLib | inMemo)
 		in, drew := a.clipWords(clip, wordsField{field: "text", key: key, label: label, hint: hint, stored: clip.Text,
 			size: size, minLines: 3, maxLines: maxLines, tags: tags, set: set})
 		keys = keys || drew
@@ -281,6 +292,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 			}
 		}
 		section(kindTile(clip.Kind), label, nil, func() {
+			defer wrote(inLib | inMemo)
 			text, _ := a.fieldText(clip, "text", clip.Text)
 			// Its beginning, cut once for the text as it is: a file's text
 			// was made one line, whole, at every frame.
@@ -313,6 +325,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 	// Properties.
 	section(iconTag, "信息", nil, func() {
 		propRow("分类", func() {
+			defer wrote(inLib)
 			// The field holds what is typed, a space at its end too, and
 			// the clip the same without the spaces at its ends, which the
 			// field shows once it is left: the field showing the clip's at
@@ -327,6 +340,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 			}
 			in := inlineInput(&st.catText, textBody, false, "未分类", "资料分类")
 			in.OnChange(func() {
+				defer wrote(inLib)
 				defer touch()
 				clip.Category = strings.TrimSpace(typedText(&st.catText))
 				a.clipTyped(clip, "cat")
@@ -334,6 +348,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 			a.typedLeft(clip, "cat", fieldFocused(&st.catText))
 		})
 		propRow("标签", func() {
+			defer wrote(inLib)
 			for _, tag := range clip.Tags {
 				tag := tag
 				off := func() {
@@ -342,6 +357,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 				}
 				chip := clipTagChip(tag, func() { a.later(off) })
 				chip.OnClick(func() {
+					defer wrote(inLib)
 					defer touch()
 					a.libTag = tag
 				})
@@ -353,6 +369,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 				})
 			}
 			textInputBase(&a.libTagText).Placeholder("+ 添加").OnSubmit(func() {
+				defer wrote(inLib)
 				defer touch()
 				for _, tag := range cleanTags(strings.Fields(strings.ReplaceAll(typedText(&a.libTagText), "#", " "))) {
 					if !slices.Contains(clip.Tags, tag) {
@@ -368,6 +385,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 		if clip.URL != "" {
 			propRow("链接", func() {
 				ui.Link(clip.URL, "").Style(style.FontSize(textSmall), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).OnClick(func() {
+					defer wrote(inServices)
 					a.plat.OpenURL(clip.URL)
 				})
 			})
@@ -375,6 +393,7 @@ func (a *app) clipDetail(clip *library.Clip) {
 		if clip.Kind == library.KindFile {
 			propRow("文件", func() {
 				ui.Link(clip.Name, "").Style(style.FontSize(textSmall), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).OnClick(func() {
+					defer wrote(inServices | inLib | inMemo)
 					a.plat.OpenPath(a.lib.FilePath(clip))
 				})
 			})

@@ -148,6 +148,7 @@ func (a *app) captureView() {
 	c := ui.Current()
 	t := quietThemes(c)
 	save := func() {
+		defer wrote(inServices | inWindows)
 		if strings.TrimSpace(a.captureText) == "" {
 			return
 		}
@@ -159,6 +160,7 @@ func (a *app) captureView() {
 		a.plat.HideCapture()
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(12), style.Background(t.Background)).Style(style.Padding(16, 18, 14)).Children(func() {
+		defer wrote(inWindows)
 		// Nothing to choose: what is written says what it is. A topic
 		// selected in the open map may take it instead.
 		here, hereTitle := false, ""
@@ -172,6 +174,7 @@ func (a *app) captureView() {
 		in := textAreaBase(&a.captureText).Placeholder(placeholder).
 			Lines(3, 8).Key("capture").Style(style.FontSize(15), style.LineHeight(1.6), style.Width(style.Fill), style.Grow(1)).AutoFocus().Label("快速记录")
 		in.OnKey(func(ev ui.KeyEvent) bool {
+			defer wrote(inServices)
 			if ev.Key == ui.KeyEnter && (ev.Mods == 0 || ev.Mods == ui.Cmd) {
 				save()
 				touch()
@@ -185,10 +188,12 @@ func (a *app) captureView() {
 		})
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ghostButton("收藏剪贴板", "把剪贴板里的文字、链接、图片或文件存到收集（"+keyLabel(a.clipKey())+"）").OnClick(func() {
+				defer wrote(inWindows)
 				// Files are copied away from the window: what came of them
 				// is said when they are, here while this shows.
 				a.captureErr = ""
 				a.clipClipboard("剪贴板", func(_ []*library.Clip, missed string, err error) {
+					defer wrote(inServices | inWindows)
 					switch {
 					case err != nil:
 						a.captureErr = err.Error()
@@ -210,6 +215,7 @@ func (a *app) captureView() {
 					b.Style(style.Hover(style.Background(t.Text.Alpha(0.06))))
 				}
 				b.OnClick(func() {
+					defer wrote(inWindows)
 					if on {
 						a.captureWhere = captureAuto
 					} else {
@@ -245,6 +251,7 @@ func (a *app) captureView() {
 // moveToMap moves the nodes selected under a node of another map (or this
 // one), as a step of each map: the other is saved at once.
 func (a *app) moveToMap(path, sheet, id string) {
+	defer wrote(inMap | inLib)
 	nodes := a.topSelection()
 	if len(nodes) == 0 {
 		return
@@ -377,6 +384,7 @@ const movedKept = 32
 // both.
 func init() {
 	pathFollowers = append(pathFollowers, func(a *app, follow func(string) string) {
+		defer wrote(inMaps | inMap | inLib)
 		for _, m := range a.movedOut {
 			m.from, m.to = follow(m.from), follow(m.to)
 		}
@@ -399,6 +407,7 @@ func (m *movedOut) branch() string {
 // follow that map's undo and redo. The moves kept of the same branch say
 // where it is as this one does.
 func (a *app) followMove(m *movedOut) {
+	defer wrote(inMaps | inLib)
 	m.hist, m.step = a.hist, a.hist.LastStep()
 	for _, o := range a.movedOut {
 		if o.branch() == m.branch() {
@@ -414,6 +423,7 @@ func (a *app) followMove(m *movedOut) {
 // follow an undo or a redo of it: each where the map's steps, as they
 // stand now, have it.
 func (a *app) movesFollow() {
+	defer wrote(inMaps | inLib)
 	if a.file == nil {
 		return
 	}
@@ -512,6 +522,7 @@ const (
 // one who puts it back. One that is no longer there, deleted or taken
 // elsewhere since, is this move's no more.
 func (a *app) leaveOther(m *movedOut, here bool) int {
+	defer wrote(inLib)
 	f := a.mapFile(m.to)
 	if f == nil {
 		if _, err := os.Stat(m.to); errors.Is(err, os.ErrNotExist) {
@@ -598,6 +609,7 @@ func (a *app) replaceTopic(c *model.Node) {
 // when that is gone. It reports whether it could: not into a map that is
 // gone.
 func (a *app) joinOther(m *movedOut) bool {
+	defer wrote(inLib)
 	err := a.editMapAt(m.to, "从「"+mapName(m.from)+"」移来", func(f *model.File) error {
 		target := f.Node(m.under)
 		if target == nil {
@@ -687,6 +699,7 @@ type trayEntry struct {
 
 // trayTasks are the tasks of every map due today or overdue, not done.
 func (a *app) trayTasks() []trayTask {
+	defer wrote(inMap)
 	day := today(a.now())
 	var out []trayTask
 	for _, f := range a.files {
@@ -718,8 +731,8 @@ type trayTask struct {
 func (a *app) trayMenu() []trayEntry {
 	// Three things to do from anywhere, then today's tasks, then the app:
 	// nothing that only goes to a page of it, which opening it does.
-	items := []trayEntry{{label: "记一条…", run: a.plat.ShowCapture},
-		{label: "截图", run: func() { a.plat.Screenshot(false) }},
+	items := []trayEntry{{label: "记一条…", run: func() { defer wrote(inServices); a.plat.ShowCapture() }},
+		{label: "截图", run: func() { defer wrote(inServices); a.plat.Screenshot(false) }},
 		{label: "收藏剪贴板", run: a.clipFromShortcut}}
 	tasks := a.trayTasks()
 	slices.SortStableFunc(tasks, func(x, y trayTask) int { return b2i(y.overdue) - b2i(x.overdue) }) // those late first
@@ -730,7 +743,7 @@ func (a *app) trayMenu() []trayEntry {
 		items = append(items, trayEntry{label: fmt.Sprintf("今天要做 %d 件", len(tasks))})
 		for i, tt := range tasks {
 			if i == 8 {
-				items = append(items, trayEntry{label: fmt.Sprintf("还有 %d 件，在 MyMind 里看", len(tasks)-i), run: a.plat.ShowMain})
+				items = append(items, trayEntry{label: fmt.Sprintf("还有 %d 件，在 MyMind 里看", len(tasks)-i), run: func() { defer wrote(inServices); a.plat.ShowMain() }})
 				break
 			}
 			// Its words, without the link written in them; late, it says so.
@@ -743,12 +756,13 @@ func (a *app) trayMenu() []trayEntry {
 			}
 			tt := tt
 			items = append(items, trayEntry{label: label, run: func() {
+				defer wrote(inServices)
 				a.plat.ShowMain()
 				a.goToNode(tt.path, tt.sheet, tt.node.ID)
 			}})
 		}
 	}
-	items = append(items, trayEntry{sep: true}, trayEntry{label: "打开 MyMind", run: a.plat.ShowMain})
+	items = append(items, trayEntry{sep: true}, trayEntry{label: "打开 MyMind", run: func() { defer wrote(inServices); a.plat.ShowMain() }})
 	return items
 }
 
@@ -762,6 +776,7 @@ func (a *app) trayTitle() string {
 
 // openSettings opens the settings, with the fields as saved.
 func (a *app) openSettings() {
+	defer wrote(inSync | inPlugins | inWindows | inPlace)
 	a.settingsOpen, a.settingsHome = true, true
 	a.atLogin = 0    // asked again: it may have been changed in the system's settings
 	a.drawer = false // its page over the place's, the drawer put away under it (the user's, 0.108.7)
@@ -776,6 +791,7 @@ func (a *app) openSettings() {
 // menu bar icon, reminders and the editor of code links. A phone's is a
 // list of its parts, each a page (phonesettings.go).
 func (a *app) settingsView() {
+	defer wrote(inWindows)
 	c := ui.Current()
 	t := themeNow(c)
 	tabs := slices.Clone(settingsTabs)
@@ -795,6 +811,7 @@ func (a *app) settingsView() {
 		ui.Column().Style(style.Width(min(880, w-80)), style.Height(max(min(640, h-140), 300))).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.NoShrink(true)).Children(func() {
 				ui.Row().Style(style.Align(style.Center), style.Gap(10), style.Width(style.Fill), style.Padding(0, 0, 14)).Children(func() {
+					defer wrote(inWindows)
 					ui.Text("设置").Style(style.FontSize(textWindow), style.FontWeight(700), style.NoShrink(true))
 					mono(ui.Text("/ "+tabs[a.settingsTab]).Style(style.FontSize(11), style.LetterSpacing(0.8), style.TextColor(faint(t)), style.Grow(1)))
 					modalClose(&a.settingsOpen)
@@ -814,6 +831,7 @@ func (a *app) settingsView() {
 						}
 						row.Group()
 						row.OnClick(func() {
+							defer wrote(inWindows)
 							a.settingsTab = i
 						})
 						press(row, 0.975)
@@ -852,6 +870,7 @@ func (a *app) settingsPart(name string) {
 		rowsField("AI 整理", "用的是 AI 助手的 API Key，按用量计费。", func() {
 			auto := !a.cfg.LibraryManual
 			switchRow(&auto, "自动整理资料", "新收藏的资料由 AI 起标题、写摘要、分类、打标签，并生成同义词", func() {
+				defer wrote(inCfg)
 				a.cfg.LibraryManual = !auto
 				a.cfg.save()
 			})
@@ -868,6 +887,7 @@ func (a *app) settingsPart(name string) {
 		rowsField("AI", "", func() {
 			setRow("AI 助手", "服务商、API Key 和模型。当前："+providerModelName(a.cfg), func() {
 				button("打开 AI 设置").OnClick(func() {
+					defer wrote(inAI | inWindows)
 					a.settingsOpen, a.aiOpen, a.ai.settings = false, true, true
 					a.loadKeyDrafts()
 				})
@@ -878,6 +898,7 @@ func (a *app) settingsPart(name string) {
 			setLine()
 			setRow("AI 编程工具（MCP）", "让 Claude Code、Cursor 等读写导图、检索收集的资料", func() {
 				button("连接说明…").OnClick(func() {
+					defer wrote(inWindows)
 					a.settingsOpen, a.mcpOpen = false, true
 				})
 			})
@@ -895,6 +916,7 @@ func switchRow(on *bool, label, text string, changed func()) {
 	// The whole row sets it: a click anywhere on it.
 	row := ui.Row().Key("row:"+label).Style(style.MinHeight(52), style.Padding(10, 0), style.Gap(16), style.Align(style.Center), style.Width(style.Fill), style.Cursor(style.CursorPointer)).Label(label)
 	row.OnClick(func() {
+		defer wroteAt(on)
 		*on = !*on
 		changed()
 	})
@@ -923,11 +945,11 @@ func (a *app) shortcutSettings() {
 			effective                     func() string
 		}{
 			{"快速记录快捷键", "快速记录", "弹出小窗口记下想法", a.cfg.CaptureKey, defaultCaptureKey,
-				func(v string) { a.cfg.CaptureKey = v }, a.plat.SetCaptureKey, a.captureKey},
+				func(v string) { defer wrote(inCfg); a.cfg.CaptureKey = v }, func(k string) error { defer wrote(inServices); return a.plat.SetCaptureKey(k) }, a.captureKey},
 			{"收藏剪贴板快捷键", "收藏剪贴板", "复制后按下，直接存到收集", a.cfg.ClipKey, defaultClipKey,
-				func(v string) { a.cfg.ClipKey = v }, a.plat.SetClipKey, a.clipKey},
+				func(v string) { defer wrote(inCfg); a.cfg.ClipKey = v }, func(k string) error { defer wrote(inServices); return a.plat.SetClipKey(k) }, a.clipKey},
 			{"截图快捷键", "截图", "框选屏幕、标注，存到收集或复制", a.cfg.ShotKey, defaultShotKey,
-				func(v string) { a.cfg.ShotKey = v }, a.plat.SetShotKey, a.shotKey},
+				func(v string) { defer wrote(inCfg); a.cfg.ShotKey = v }, func(k string) error { defer wrote(inServices); return a.plat.SetShotKey(k) }, a.shotKey},
 		}
 		for i, r := range rows {
 			if i > 0 {
@@ -950,6 +972,7 @@ func (a *app) generalSettings() {
 	a.shortcutSettings()
 	rowsField("日历", "", func() {
 		setRow("每周从哪天开始", "日程的周视图、月视图和本周回顾", func() {
+			defer wrote(inCfg)
 			chosen := 0
 			if a.cfg.WeekFromSunday {
 				chosen = 1
@@ -966,6 +989,7 @@ func (a *app) generalSettings() {
 			says = "日期旁标出放假（休）和调休上班（班）；已有 " + holidayYearsSaid()
 		}
 		switchRow(&on, "节假日和调休", says, func() {
+			defer wrote(inCfg | inTasks)
 			a.cfg.NoHolidays = !on
 			a.cfg.save()
 			if on {
@@ -982,6 +1006,7 @@ func (a *app) generalSettings() {
 		part = "提醒"
 	}
 	rowsField(part, "", func() {
+		defer wrote(inServices | inCfg | inWindows)
 		if !onPhone { // a phone has no menu bar
 			// What waits in the background (the shortcuts, the menu bar's
 			// icon, the reminders) is there only while the app runs.
@@ -993,6 +1018,7 @@ func (a *app) generalSettings() {
 			}
 			login := a.atLogin == 2
 			switchRow(&login, "登录时打开", "开机后自动打开，快捷键、菜单栏图标和提醒随时可用", func() {
+				defer wrote(inServices | inWindows)
 				a.atLogin = 0
 				if err := a.plat.SetOpenAtLogin(login); err != nil {
 					a.tell("没能改好：" + err.Error())
@@ -1001,6 +1027,7 @@ func (a *app) generalSettings() {
 			setLine()
 			tray := !a.cfg.NoTray
 			switchRow(&tray, "菜单栏图标", "显示今天到期和已逾期的任务数，点开列出任务、快速记录、收藏剪贴板", func() {
+				defer wrote(inServices | inCfg)
 				a.cfg.NoTray = !tray
 				a.cfg.save()
 				a.plat.SetTray(tray)
@@ -1011,6 +1038,7 @@ func (a *app) generalSettings() {
 				icon = "任务栏图标上的数字"
 			}
 			switchRow(&a.cfg.DockBadge, icon, "今天到期和已逾期的任务数，显示在图标的角上", func() {
+				defer wrote(inServices)
 				a.cfg.save()
 				a.plat.UpdateTray()
 			})
@@ -1018,12 +1046,14 @@ func (a *app) generalSettings() {
 		}
 		on := !a.cfg.NoReminders
 		switchRow(&on, "到期提醒", "今天到期或已逾期的任务，每天通知一次", func() {
+			defer wrote(inCfg)
 			a.cfg.NoReminders = !on
 			a.cfg.save()
 		})
 		setLine()
 		if narrowLayout { // a row that opens it, as a phone's list has
 			navRow("", "再看一遍新手引导", "", false).OnClick(func() {
+				defer wrote(inWindows)
 				a.settingsOpen, a.tourStep = false, 1
 			})
 			navRow("", "导出诊断信息", "", true).OnClick(func() {
@@ -1033,6 +1063,7 @@ func (a *app) generalSettings() {
 		}
 		setRow("新手引导", "再看一遍怎么用", func() {
 			button("重新查看").Label("重新查看新手引导").OnClick(func() {
+				defer wrote(inWindows)
 				a.settingsOpen, a.tourStep = false, 1
 			})
 		})

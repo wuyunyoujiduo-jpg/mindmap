@@ -83,7 +83,8 @@ func (a *app) tourView() {
 	}
 
 	open := windowFlag("tour")
-	if !*open { // closed with Esc or a click outside
+	defer wroteAt(open) // a window's flag: the views' own
+	if !*open {         // closed with Esc or a click outside
 		*open = true
 		a.endTour()
 		return
@@ -132,6 +133,7 @@ func (a *app) tourView() {
 				})
 				if a.tourStep > 1 {
 					softButton("上一步", "").OnClick(func() {
+						defer wrote(inWindows)
 						defer touch()
 						a.tourStep--
 					})
@@ -141,6 +143,7 @@ func (a *app) tourView() {
 					next = "开始使用"
 				}
 				accentButton(next, "").OnClick(func() {
+					defer wrote(inWindows)
 					if a.tourStep == len(tourCards) {
 						a.endTour()
 					} else {
@@ -169,6 +172,7 @@ func tourSteps(t *ui.Theme, step int) {
 }
 
 func (a *app) endTour() {
+	defer wrote(inCfg | inWindows)
 	a.tourStep = 0
 	if !a.cfg.TourDone {
 		a.cfg.TourDone = true
@@ -186,6 +190,7 @@ func (a *app) tourKeysPhone(card tourCard, steps int) {
 			next = "开始使用"
 		}
 		inkButton(next, true).Style(s.Width(s.Fill), s.MinHeight(44)).OnClick(func() {
+			defer wrote(inWindows)
 			if a.tourStep == steps {
 				a.endTour()
 			} else {
@@ -200,6 +205,7 @@ func (a *app) tourKeysPhone(card tourCard, steps int) {
 			})
 			if a.tourStep > 1 {
 				button("上一步").Style(s.Grow(1), s.Basis(0), s.MinHeight(44)).OnClick(func() {
+					defer wrote(inWindows)
 					defer touch()
 					a.tourStep--
 				})

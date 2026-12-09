@@ -52,6 +52,7 @@ type cardOpts struct {
 // cardText is what of a clip a card shows: its words, else its title and
 // what the AI said of it.
 func cardText(c *library.Clip) string {
+	defer wrote(inLib | inMemo)
 	switch {
 	case c.Kind == library.KindText && strings.TrimSpace(c.Text) != "":
 		return strings.TrimSpace(library.Mask(c.Text))
@@ -255,6 +256,7 @@ func cardImage(o cardOpts) (data []byte, err error) {
 
 // openCard opens the window to make a card of a clip.
 func (a *app) openCard(clip *library.Clip) {
+	defer wrote(inLib)
 	a.cardFor = clip.ID
 	a.cardOpts = cardOpts{style: a.cfg.CardStyle, heading: "", text: cardText(clip), date: clip.Created.Format("2006-01-02"), source: cardSource(clip)}
 	a.cardShowDate, a.cardShowSource = true, a.cardOpts.source != ""
@@ -264,6 +266,7 @@ func (a *app) openCard(clip *library.Clip) {
 
 // cardWindow is the window of a card: its style, its words, and saving it.
 func (a *app) cardWindow() {
+	defer wrote(inLib | inMemo)
 	c := ui.Current()
 	if !a.cardOpen {
 		return
@@ -324,6 +327,7 @@ func (a *app) cardPreview(o cardOpts, room float32) {
 
 // cardControls are what sets a card: its style, its words, and saving it.
 func (a *app) cardControls(o cardOpts, clip *library.Clip) {
+	defer wrote(inLib)
 	if !narrowLayout {
 		modalHead("分享卡片", &a.cardOpen, nil)
 	}
@@ -333,6 +337,7 @@ func (a *app) cardControls(o cardOpts, clip *library.Clip) {
 			names[i] = s.name
 		}
 		ui.Row().Style(mygostyle.Width(mygostyle.Fill)).Children(func() {
+			defer wrote(inCfg | inLib)
 			if i := segmented("card-style", "卡片样式", names, a.cardOpts.style); i != a.cardOpts.style {
 				a.cardOpts.style = i
 				a.cfg.CardStyle = a.cardOpts.style
@@ -341,14 +346,17 @@ func (a *app) cardControls(o cardOpts, clip *library.Clip) {
 		})
 	})
 	ui.Field("内容", func() {
+		defer wrote(inLib)
 		area(&a.cardOpts.text).Style(mygostyle.MinHeight(110)).Label("卡片内容") // four lines
 	})
 	if cardStyles[a.cardOpts.style].kind == "mint" {
 		ui.Field("题记", func() {
+			defer wrote(inLib)
 			textInput(&a.cardOpts.heading).Placeholder("写下一个想法").Key("card-heading").Label("卡片题记")
 		})
 	}
 	ui.Row().Style(mygostyle.Gap(8), mygostyle.Align(mygostyle.Center)).Children(func() {
+		defer wrote(inLib)
 		ui.Checkbox(bind(&a.cardShowDate), "日期")
 		if a.cardSource != "" {
 			ui.Checkbox(bind(&a.cardShowSource), "来源")
@@ -364,11 +372,13 @@ func (a *app) cardControls(o cardOpts, clip *library.Clip) {
 
 // saveCard asks where to save a card and saves it.
 func (a *app) saveCard(o cardOpts, clip *library.Clip) {
+	defer wrote(inServices | inLib | inMemo)
 	name := clip.Label()
 	if r := []rune(name); len(r) > 20 {
 		name = string(r[:20])
 	}
 	a.plat.SaveFile(name+".png", "png", func(path string) {
+		defer wrote(inServices)
 		if path == "" {
 			return
 		}

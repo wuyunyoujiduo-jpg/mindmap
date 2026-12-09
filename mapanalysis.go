@@ -59,6 +59,7 @@ func mapMetaName(key string) string {
 // and the search for every map at each letter typed. What the app writes
 // itself it reads at once (readMapMetas).
 func (a *app) loadMapMetas() {
+	defer wrote(inMaps)
 	at := a.looked()
 	if a.mapMetas != nil && a.mapMetaFor == a.dir && at == a.mapMetaLooked && !at.tick.IsZero() {
 		return
@@ -69,6 +70,7 @@ func (a *app) loadMapMetas() {
 
 // readMapMetas reads the analyses again if their folder changed, now.
 func (a *app) readMapMetas() {
+	defer wrote(inMaps)
 	dir := a.mapMetaDir()
 	mt := modTime(dir)
 	if a.mapMetas != nil && mt.Equal(a.mapMetaMod) && a.mapMetaFor == a.dir {
@@ -102,6 +104,7 @@ func (a *app) analysisOf(path string) *model.Analysis {
 
 // writeMapMeta keeps the analysis of a map, by its key.
 func (a *app) writeMapMeta(key string, an *model.Analysis) error {
+	defer wrote(inMaps)
 	dir := a.mapMetaDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -121,6 +124,7 @@ func (a *app) writeMapMeta(key string, an *model.Analysis) error {
 
 // removeMapMeta drops the analysis of a map deleted.
 func (a *app) removeMapMeta(path string) {
+	defer wrote(inMaps)
 	key := a.mapKey(path)
 	if err := os.Remove(filepath.Join(a.mapMetaDir(), mapMetaName(key))); err == nil {
 		a.readMapMetas()
@@ -132,6 +136,7 @@ func (a *app) removeMapMeta(path string) {
 // moveMapMetas has the analyses follow the maps moved: follow gives a
 // path's new place.
 func (a *app) moveMapMetas(follow func(string) string) {
+	defer wrote(inMaps)
 	a.loadMapMetas()
 	type move struct {
 		from, to string
@@ -156,6 +161,7 @@ func (a *app) moveMapMetas(follow func(string) string) {
 // is no more, whose content was the same: the map renamed or moved in
 // Finder.
 func (a *app) adoptMapMeta(path string, f *model.File) *model.Analysis {
+	defer wrote(inMaps)
 	a.loadMapMetas()
 	key := a.mapKey(path)
 	if an := a.mapMetas[key]; an != nil {
@@ -206,6 +212,7 @@ const kindMap = library.KindMap
 
 // analyzeMap asks the AI to analyze a map.
 func (a *app) analyzeMap(path string) {
+	defer wrote(inMaps)
 	if a.mapWorking != "" || providerKey(a.cfg) == "" {
 		return
 	}
@@ -221,6 +228,7 @@ func (a *app) analyzeMap(path string) {
 	a.async(func() (any, error) {
 		return askOrganize(context.Background(), cfg, send, sendDS, prompt, nil)
 	}, func(v any, err error) {
+		defer wrote(inMaps)
 		auto := a.mapAuto
 		a.mapWorking, a.mapAuto = "", false
 		o, _ := v.(*clipOrganized)
@@ -291,6 +299,7 @@ func (a *app) mapAnalysisSection() {
 		if providerKey(a.cfg) != "" {
 			auto := !a.cfg.MapAutoOff
 			switchRow(&auto, "自动分析导图", "导图停止编辑 2 分钟后，AI 自动分析或更新；其他改过的导图也会依次分析", func() {
+				defer wrote(inCfg | inMaps)
 				a.cfg.MapAutoOff = !auto
 				a.mapAutoFailed, a.mapErr = "", ""
 				a.cfg.save()
@@ -338,6 +347,7 @@ func (a *app) mapAnalysisSection() {
 // analysis, and their nodes' titles and notes as text. They are made
 // again when a map or an analysis changes, and never kept as clips.
 func (a *app) mapClips() []*library.Clip {
+	defer wrote(inMaps)
 	sig := a.mapsState()
 	if sig == a.mapClipsSig {
 		return a.mapClipsList
@@ -396,6 +406,7 @@ type mapsSeen struct {
 // tick and the files' paths and times gone through only when the folder
 // of maps was scanned again.
 func (a *app) mapsState() string {
+	defer wrote(inMap | inLib)
 	s := &a.collect.maps
 	a.loadMapMetas() // the analyses, as written or brought by the sync: once a tick
 	moved := s.version == 0 || s.dir != a.dir || s.metas != a.mapMetaVersion
@@ -430,6 +441,7 @@ func (a *app) mapsState() string {
 
 // searchMaps finds maps by the words of their analysis and content.
 func (a *app) searchMaps(query string, keep func(*library.Clip) bool) []library.Hit {
+	defer wrote(inMaps | inLib | inMemo)
 	clips := a.mapClips()
 	if a.mapIndex == nil {
 		a.mapIndex = library.NewIndex(clips)
@@ -469,6 +481,7 @@ var othersIndexed int
 // map with the open one as edited, a key typed with a topic's page
 // showing indexed the whole folder again, 150 ms of sixty maps.
 func (a *app) searchOtherMaps(query string) []library.Hit {
+	defer wrote(inMaps | inLib | inMemo)
 	if sig := a.otherMapsSig(); a.othersIndex == nil || a.othersSig != sig {
 		var clips []*library.Clip
 		for _, c := range a.mapClips() {
@@ -493,6 +506,7 @@ func (a *app) mapRow(clip *library.Clip) {
 	row.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 	row.OnClick(func() {
 		a.later(func() {
+			defer wrote(inPlace)
 			a.libOpen = false
 			a.openMap(path)
 		})
@@ -603,6 +617,7 @@ const (
 // autoAnalyzeMaps starts the analysis of a map due, when one is; tick
 // calls it.
 func (a *app) autoAnalyzeMaps() {
+	defer wrote(inMaps)
 	key := a.cfg.AIProvider + providerKey(a.cfg)
 	now := a.now()
 	if a.cfg.MapAutoOff || providerKey(a.cfg) == "" || a.mapAutoFailed == key ||
@@ -645,6 +660,7 @@ func (a *app) autoAnalyzeMaps() {
 }
 
 func (a *app) startAutoAnalysis(path string) {
+	defer wrote(inMaps)
 	a.mapAutoAt, a.mapAuto = a.now(), true
 	a.analyzeMap(path)
 	if a.mapWorking == "" { // not started

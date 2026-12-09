@@ -16,12 +16,13 @@ import (
 
 // skillsSheet is the column at the page's right: the skill chosen.
 func (a *app) skillsSheet() {
+	defer wrote(inLib | inSkills)
 	r := a.skills.report
 	if r == nil {
 		return
 	}
 	if e := r.Entry(a.skills.sel); e != nil {
-		sheet("skill-sheet", 380, func() { a.skills.sel = "" }, func() { a.skillDetail(e) })
+		sheet("skill-sheet", 380, func() { defer wrote(inSkills); a.skills.sel = "" }, func() { a.skillDetail(e) })
 	}
 }
 
@@ -34,6 +35,7 @@ func (a *app) skillDetail(e *skills.Entry) {
 	env := a.skills.env
 	if !a.barOpen && !a.skills.diffOn {
 		ui.Shortcut(0, ui.KeyEscape, func() {
+			defer wrote(inSkills | inPlace)
 			defer touch()
 			if c.FocusTakesText() {
 				a.escLeave = true
@@ -45,11 +47,13 @@ func (a *app) skillDetail(e *skills.Entry) {
 	a.escRest()
 	scrollView().Key("skill-detail:"+e.Key).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Column().Style(s.Padding(20, 22, 32)).Style(s.Gap(6), s.Width(s.Fill)).Children(func() {
+			defer wrote(inLib | inSkills)
 			ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 				ui.Text(e.Name).Style(s.Font("monospace"), s.FontSize(17), s.FontWeight(700), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Selectable()
 				more := iconButton(iconMore, "操作 "+e.Name, "在编辑器中打开、引用到导图、停用、删除…", 28, true)
 				withMenu(more, "skill-menu:"+e.Key, func(m *ui.Menu) { a.skillMenu(m, e) })
 				iconButton(iconClose, "关闭", "关闭（Esc）", 28, true).OnClick(func() {
+					defer wrote(inSkills)
 					a.skills.sel = ""
 				})
 			})
@@ -91,11 +95,14 @@ func (a *app) skillDetail(e *skills.Entry) {
 			}
 			// What is done to it, at its foot.
 			ui.Row().Key("acts").Style(s.Gap(6), s.GapY(6), s.Wrap(true), s.Width(s.Fill), s.BorderColor(hairline(t)), s.BorderWidth(1, 0, 0, 0)).Style(s.Margin(18, 0, 0)).Style(s.Padding(14, 0, 0)).Children(func() {
+				defer wrote(inLib | inSkills)
 				if e.Dir != "" {
 					textKey("在编辑器中打开", "在编辑器中打开 SKILL.md", "").OnClick(func() {
+						defer wrote(inServices)
 						a.plat.OpenPath(filepath.Join(e.Dir, "SKILL.md"))
 					})
 					textKey(revealWord(), revealWord()+"这个技能", "").OnClick(func() {
+						defer wrote(inServices)
 						a.plat.ShowInFolder(e.Dir)
 					})
 				}
@@ -216,6 +223,7 @@ func (a *app) skillWarnings(e *skills.Entry) {
 // skillNotes says what a plugin's, another computer's or a tool's own
 // skill is, and the next thing to do with it.
 func (a *app) skillNotes(e *skills.Entry) {
+	defer wrote(inLib | inSkills)
 	c := ui.Current()
 	t := themeNow(c)
 	env := a.skills.env
@@ -374,6 +382,7 @@ func (a *app) skillFile(e *skills.Entry) {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 			ui.Text("SKILL.md").Style(s.FontSize(textSmall), s.FontWeight(700), s.Grow(1))
 			textKey("复制", "复制 SKILL.md", "复制到剪贴板").OnClick(func() {
+				defer wrote(inServices)
 				a.plat.CopyText(raw)
 				a.tell("已复制")
 			})
@@ -401,6 +410,7 @@ func (a *app) skillFile(e *skills.Entry) {
 
 // skillShowDiff reads a tool's copy beside MyMind's, to choose one.
 func (a *app) skillShowDiff(e *skills.Entry, tool string) {
+	defer wrote(inSkills)
 	cp := e.Copies[tool]
 	if cp == nil || !e.Stored {
 		return
@@ -417,12 +427,13 @@ func (a *app) skillShowDiff(e *skills.Entry, tool string) {
 // lines in a hairline's box, the marks in a column of their own, what each
 // choice does said over the keys.
 func (a *app) skillDiffView(e *skills.Entry, d *skillDiff) {
+	defer wrote(inLib | inSkills)
 	c := ui.Current()
 	r := a.skills.report
 	env := a.skills.env
 	tl, _ := r.Tool(d.tool)
 	if !a.skills.diffOn {
-		a.later(func() { a.skills.diff = nil })
+		a.later(func() { defer wrote(inSkills); a.skills.diff = nil })
 		return
 	}
 	modal("skill-diff", &a.skills.diffOn, func() {
@@ -439,6 +450,7 @@ func (a *app) skillDiffView(e *skills.Entry, d *skillDiff) {
 		ui.Column().Style(s.Width(modalRoom("skill-diff", 720))).Children(func() {
 			ui.Column().Style(s.Width(s.Fill)).Children(func() {
 				ui.Row().Style(s.Align(s.Center), s.Gap(10), s.Width(s.Fill), s.Padding(0, 0, 14)).Children(func() {
+					defer wrote(inSkills)
 					mono(ui.Text(e.Name).Style(s.FontSize(textWindow), s.FontWeight(700), s.Shrink(1), s.MinWidth(0), s.SingleLine(true)))
 					ui.Text("有两份不一样的").Style(s.FontSize(textSmall), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.NoWrap(true))
 					modalClose(&a.skills.diffOn)
@@ -510,16 +522,19 @@ func (a *app) skillDiffView(e *skills.Entry, d *skillDiff) {
 			})
 			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill), s.Margin(18, 0, 0), s.Padding(14, 0, 0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(hairline(t))).Children(func() {
 				textKey("先不管", "先不管", "").OnClick(func() {
+					defer wrote(inSkills)
 					a.skills.diffOn = false
 				})
 				ui.Spacer()
 				softButton("丢掉这份，换回链接", "放进 MyMind 的回收").Label("丢掉 " + tl.Name + " 的这份").OnClick(func() {
+					defer wrote(inSkills)
 					a.skills.diffOn = false
 					a.later(func() {
 						a.skillDo("已换回链接，那份复制放进了回收", func() (skills.Undo, error) { return skills.Resolve(env, e, d.tool, false) })
 					})
 				})
 				accentButton("用这份，换回链接", "用 "+tl.Name+" 的这份").OnClick(func() {
+					defer wrote(inSkills)
 					a.skills.diffOn = false
 					a.later(func() {
 						a.skillDo("已用这份，换回了链接，其他工具也更新了", func() (skills.Undo, error) { return skills.Resolve(env, e, d.tool, true) })

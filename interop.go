@@ -20,6 +20,7 @@ import (
 
 // askImportOutline asks for a Markdown or OPML file and makes a map of it.
 func (a *app) askImportOutline() {
+	defer wrote(inServices)
 	a.plat.OpenFile("导入 Markdown 或 OPML", []string{"md", "markdown", "txt", "opml"}, func(path string) {
 		if path != "" {
 			a.importOutline(path)
@@ -28,6 +29,7 @@ func (a *app) askImportOutline() {
 }
 
 func (a *app) importOutline(path string) {
+	defer wrote(inMap)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		a.saveErr = "导入失败: " + err.Error()
@@ -58,6 +60,7 @@ func (a *app) importOutline(path string) {
 // are then one map to turn the pages of, and a noun is looked for on all
 // of them.
 func (a *app) askImportFolder() {
+	defer wrote(inServices)
 	a.plat.PickFolder(func(dir string) {
 		if dir != "" {
 			a.importFolder(dir)
@@ -69,6 +72,7 @@ func (a *app) askImportFolder() {
 const maxImportDocs = 24
 
 func (a *app) importFolder(dir string) {
+	defer wrote(inMap)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		a.saveErr = "导入失败: " + err.Error()

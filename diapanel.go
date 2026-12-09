@@ -62,6 +62,7 @@ func (a *app) diaPanel() {
 		return n
 	}
 	ui.Column().Key(fmt.Sprint("dia-panel", a.dia.kind, a.dia.pick, a.dia.way, a.dia.step, a.dia.cas)).Style(style.Padding(4, 16, 20)).Style(style.Gap(14)).Children(func() {
+		defer wrote(inDia | inLib)
 		switch {
 		case a.diaBusy == f.Node:
 			head("", cmpOr(f.Title, "图解"))
@@ -281,6 +282,7 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 					Style(rowMotion)
 				row.Style(style.Hover(style.Background(style.Palette.Text.Alpha(0.035))))
 				row.OnClick(func() {
+					defer wrote(inDia)
 					if g.Row > 0 && f.Table != nil {
 						a.dia.kind, a.dia.pick, a.dia.way = "table", "row:"+strconv.Itoa(g.Row), diaRead
 					} else {
@@ -303,6 +305,7 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 					sub = "走不通"
 				}
 				diaRow(fmt.Sprint("case:", i), cs.Title, sub, false).Label("例子 " + cs.Title).OnClick(func() {
+					defer wrote(inDia)
 					a.setDiaWay(diaCase)
 					a.dia.cas = i
 					a.revealCase(f)
@@ -335,7 +338,9 @@ func (a *app) diaSetPanel(f *diaFile, head func(over, title string)) {
 		box := captureBox("dia-told").Style(style.MinHeight(38), style.Padding(2, 8, 2, 10))
 		var in ui.Element
 		box.Children(func() {
+			defer wrote(inDia)
 			in = textInputBase(&a.dia.told).Placeholder("比如：把验收拆成两步").OnSubmit(func() {
+				defer wrote(inDia)
 				if strings.TrimSpace(a.dia.told) == "" {
 					return
 				}
@@ -424,6 +429,7 @@ func (a *app) diaSourceRow(id string, changed bool) {
 // diaObjectPanel says of a noun: what it is, its other names, and every
 // place the map speaks of it, by canvas.
 func (a *app) diaObjectPanel(o diagram.Object, head func(over, title string), say func(string)) {
+	defer wrote(inDia | inLib)
 	c := ui.Current()
 	t := themeNow(c)
 	head(cmpOr(o.Kind, "名词"), o.Name)
@@ -455,6 +461,7 @@ func (a *app) diaObjectPanel(o diagram.Object, head func(over, title string), sa
 						unit = "格"
 					}
 					diaRow("on:"+p.kind, "在"+diaKinds[p.kind]+"里看", fmt.Sprintf("%d %s", p.n, unit), false).OnClick(func() {
+						defer wrote(inDia)
 						a.dia.kind, a.dia.pick, a.dia.noun = p.kind, "", idx
 					})
 				}
@@ -512,6 +519,7 @@ func (a *app) diaSection(n *model.Node) {
 		sub = whenLabel(f.Drawn, a.now()) + " 画的"
 	}
 	ui.Column().Key("dia-section").Style(style.Width(style.Fill)).Children(func() {
+		defer wrote(inDia | inLib)
 		trayHead("dia-section-head", "图解", sub, nil)
 		switch {
 		case busy:

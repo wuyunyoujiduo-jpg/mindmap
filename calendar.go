@@ -47,6 +47,7 @@ func systemCalendars() syscal.Calendars {
 // those days were not read or were read a while ago; nil while they are
 // off.
 func (a *app) calendarEvents(from, to time.Time) []syscal.Event {
+	defer wrote(inLib | inTasks)
 	cal := &a.cal
 	if !a.cfg.ShowCalendar || cal.cals == nil {
 		return nil
@@ -57,8 +58,10 @@ func (a *app) calendarEvents(from, to time.Time) []syscal.Event {
 		lo, hi := from.AddDate(0, 0, -7), to.AddDate(0, 0, 7) // the weeks beside, turned to next
 		cals := cal.cals
 		a.async(func() (any, error) {
+			defer wrote(inLib | inTasks)
 			return cals.Events(lo, hi)
 		}, func(v any, err error) {
+			defer wrote(inLib | inTasks)
 			cal.loading = false
 			cal.at = a.now()
 			if err != nil {
@@ -82,6 +85,7 @@ func (a *app) calendarEvents(from, to time.Time) []syscal.Event {
 // setShowCalendar turns the calendars' events on, asking the system's
 // leave first, or off.
 func (a *app) setShowCalendar(on bool) {
+	defer wrote(inCfg | inTasks)
 	if !on {
 		a.cfg.ShowCalendar = false
 		a.cfg.save()
@@ -90,8 +94,10 @@ func (a *app) setShowCalendar(on bool) {
 	}
 	cals := a.cal.cals
 	a.async(func() (any, error) {
+		defer wrote(inTasks)
 		return cals.Access(true)
 	}, func(v any, err error) {
+		defer wrote(inCfg | inTasks)
 		if ok, _ := v.(bool); !ok || err != nil {
 			where := "系统设置 › 隐私与安全性 › 日历"
 			if onPhone {
@@ -189,6 +195,7 @@ func (a *app) eventChip(e *syscal.Event, d time.Time) {
 // calendarSettings is the switch of the calendars' events, in the
 // settings' 日历.
 func (a *app) calendarSettings() {
+	defer wrote(inCfg)
 	if a.cal.cals == nil {
 		return
 	}

@@ -30,6 +30,7 @@ type wrapState struct {
 
 // startWrapUp opens 收工 on what is left of today.
 func (a *app) startWrapUp() {
+	defer wrote(inMap)
 	a.saveTaskDrafts()
 	now := a.now()
 	var left []taskItem
@@ -47,6 +48,7 @@ func (a *app) startWrapUp() {
 
 // wrapStep does with the task shown what was chosen, and goes on.
 func (a *app) wrapStep(choice string) {
+	defer wrote(inMap | inLib | inTasks)
 	w := &a.wrap
 	if w.at >= len(w.items) {
 		return
@@ -108,12 +110,14 @@ func (a *app) wrapStep(choice string) {
 
 // wrapEnd closes 收工, saying what was done with one 撤销.
 func (a *app) wrapEnd() {
+	defer wrote(inMap)
 	w := a.wrap
 	a.wrap = wrapState{}
 	if len(w.kept)+len(w.backs) == 0 {
 		return
 	}
 	a.tellUndo(wrapSaid(w), func() {
+		defer wrote(inTasks)
 		for _, back := range slices.Backward(w.backs) {
 			back()
 		}
@@ -143,6 +147,7 @@ func wrapSaid(w wrapState) string {
 // of what became of it, the task a hairline's card, the choices tiles that
 // say what each does (the days they give in the mono), a tally at the foot.
 func (a *app) wrapView() {
+	defer wrote(inMap)
 	c := ui.Current()
 	if !a.wrap.open {
 		return
@@ -150,7 +155,8 @@ func (a *app) wrapView() {
 	t := themeNow(c)
 	w := &a.wrap
 	open := windowFlag("wrap-up")
-	if !*open { // closed midway: what was done stays, said with its 撤销
+	defer wroteAt(open) // a window's flag: the views' own
+	if !*open {         // closed midway: what was done stays, said with its 撤销
 		*open = true
 		a.later(a.wrapEnd)
 		return
@@ -193,6 +199,7 @@ func (a *app) wrapView() {
 				style.Background(cardColor(t)), style.BorderWidth(1), style.BorderColor(hairline(t))).Children(func() {
 				ui.Text(it.node.Title).Style(style.FontSize(textTitle), style.FontWeight(600))
 				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					defer wrote(inMap | inLib)
 					mapDot(a.mapColor(it.path), 6)
 					sub := it.mapName
 					if wh := it.placeIn(); wh != "" {

@@ -14,6 +14,7 @@ import (
 // selectTask shows a task's details, saving what was typed in those of
 // the one before.
 func (a *app) showTask(it taskItem) {
+	defer wrote(inTasks)
 	a.saveTaskDrafts()
 	a.tasks.sel = it.key()
 	a.tasks.title, a.tasks.note, a.tasks.draftOf, a.tasks.subtask = it.node.Title, it.node.Note, it.key(), ""
@@ -22,6 +23,7 @@ func (a *app) showTask(it taskItem) {
 
 // saveTaskDrafts saves the title and the note typed in the details.
 func (a *app) saveTaskDrafts() {
+	defer wrote(inTasks)
 	if a.tasks.draftOf == "" {
 		return
 	}
@@ -67,6 +69,7 @@ func (a *app) saveTaskDrafts() {
 // taskDetail is a task's details beside the list, as TickTick's: its
 // title, status, priority, day, note and subtasks, and where it is.
 func (a *app) taskDetail(it taskItem) {
+	defer wrote(inTasks)
 	c := ui.Current()
 	task := it.node.Task
 	if a.tasks.draftOf != it.key() {
@@ -77,6 +80,7 @@ func (a *app) taskDetail(it taskItem) {
 	// something is written in it, it first leaves the field (escRest).
 	if !a.barOpen {
 		ui.Shortcut(0, ui.KeyEscape, func() {
+			defer wrote(inTasks | inPlace)
 			defer touch()
 			if c.FocusTakesText() {
 				a.escLeave = true
@@ -91,6 +95,7 @@ func (a *app) taskDetail(it taskItem) {
 		// Its name heads the pane, in the title bar's band: the circle that
 		// ticks it off, the name to change, and the way out.
 		ui.Row().Key("task-detail-head").Style(style.Height(pageHeadHeight), style.Padding(16, 12, 0, 20), style.Gap(10), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+			defer wrote(inTasks)
 			a.taskCircle(it, 20)
 			in := inlineInput(&a.tasks.title, textTitle, true, "任务名", "任务名").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0))
 			fieldEnds(in, nil, a.saveTaskDrafts, nil)
@@ -102,6 +107,7 @@ func (a *app) taskDetail(it taskItem) {
 			// was keys in its sections stood there for one task in a hundred.
 			withMenu(iconButton(iconMore, "任务菜单", "改日期、优先级、移到导图、存为随记…", 26, true), "task-menu:"+it.key(), func(m *ui.Menu) { a.taskMenu(m, it) })
 			iconButton(iconClose, "关闭详情", "关闭", 26, true).OnClick(func() {
+				defer wrote(inTasks)
 				a.saveTaskDrafts()
 				a.tasks.sel, a.tasks.draftOf = "", ""
 			})
@@ -132,6 +138,7 @@ func (a *app) taskDetail(it taskItem) {
 					a.remindProp(it)
 				})
 				section(iconPencil, "备注", nil, func() {
+					defer wrote(inTasks)
 					note := areaFace(textAreaBase(&a.tasks.note).Lines(3, 14).Placeholder("写点细节、链接、想法…").Element).Style(style.FontSize(textBody), style.Width(style.Fill)).Label("任务备注")
 					a.leftSaves(note, a.saveTaskDrafts)
 					if !fieldFocused(&a.tasks.note) && (a.tasks.note != a.tasks.noteWas || it.node.Note != a.tasks.noteWas) {
@@ -148,7 +155,7 @@ func (a *app) taskDetail(it taskItem) {
 					ui.Text(where).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))
 					ghostButton("在导图中打开", "跳到这个任务在导图里的位置").Style(style.Margin(0, 0, 0, -8)).OnClick(func() {
 						a.saveTaskDrafts()
-						a.later(func() { a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
+						a.later(func() { defer wrote(inPlace); a.libOpen = false; a.goToNode(it.path, it.sheet, it.node.ID) })
 					})
 				})
 			})
@@ -170,6 +177,7 @@ func (a *app) subtasks(it taskItem) {
 		title = fmt.Sprintf("子任务 %d/%d", done, n)
 	}
 	section(iconCheck, title, nil, func() {
+		defer wrote(inTasks)
 		for _, ch := range it.node.Children {
 			ch := ch
 			isDone := ch.Task != nil && ch.Task.Status == model.StatusDone
@@ -208,6 +216,7 @@ func (a *app) subtasks(it taskItem) {
 			})
 		}
 		textInputBase(&a.tasks.subtask).Placeholder("+ 添加子任务").OnSubmit(func() {
+			defer wrote(inTasks)
 			if strings.TrimSpace(a.tasks.subtask) == "" {
 				return
 			}
@@ -263,6 +272,7 @@ func (a *app) remindProp(it taskItem) {
 			}
 			m.Separator()
 			m.Item("自定义…").OnClick(func() {
+				defer wrote(inTasks)
 				defer touch()
 				a.tasks.remindOwn, a.tasks.remindText = it.key(), strings.TrimPrefix(task.Remind, "0")
 			})
@@ -271,11 +281,13 @@ func (a *app) remindProp(it taskItem) {
 	// A time of one's own, written: 15:30, 下午3点半.
 	if a.tasks.remindOwn == it.key() && task.Due != nil {
 		ui.Row().Key("remind-own").Style(style.Padding(0, 0, 0, 52), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+			defer wrote(inTasks)
 			field := textInputBase(&a.tasks.remindText).Placeholder("如 15:30")
 			in := field.Key("remind-text").Label("自定义提醒时间").AutoFocus().
 				Style(style.FontSize(textSmall), style.Width(96), style.Padding(5, 8), style.Radius(radiusSmall))
 			fieldFace(in, t)
 			field.OnSubmit(func() {
+				defer wrote(inTasks)
 				defer touch()
 				if _, r := parseRemind(strings.TrimSpace(a.tasks.remindText)); r != "" {
 					set(r)
@@ -285,6 +297,7 @@ func (a *app) remindProp(it taskItem) {
 				}
 			})
 			in.OnChange(func() {
+				defer wrote(inTasks)
 				defer touch()
 				a.tasks.remindBad = false
 			})
@@ -358,6 +371,7 @@ func (a *app) timeProp(it taskItem) {
 		}
 		allDay := task.Time == "" && a.tasks.spanOwn != it.key()
 		propChip("chip:时间 全天", "全天", "时间 全天", allDay).Tooltip("不定几点，这一天做").OnClick(func() {
+			defer wrote(inTasks)
 			if !allDay {
 				a.tasks.spanOwn = ""
 				set("", "")
@@ -392,6 +406,7 @@ func (a *app) timeProp(it taskItem) {
 			}
 			m.Separator()
 			m.Item("自定义…").OnClick(func() {
+				defer wrote(inMap | inLib | inTasks)
 				defer touch()
 				a.tasks.spanOwn, a.tasks.spanText, a.tasks.spanBad = it.key(), task.Span(), false
 			})
@@ -426,11 +441,13 @@ func (a *app) timeProp(it taskItem) {
 	// A time of one's own, written: 9:00-10:30, 下午3点到5点.
 	if a.tasks.spanOwn == it.key() && task.Due != nil {
 		ui.Row().Key("span-own").Style(style.Padding(0, 0, 0, 52), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+			defer wrote(inTasks)
 			field := textInputBase(&a.tasks.spanText).Placeholder("如 9:00-10:30")
 			in := field.Key("span-text").Label("自定义时间").AutoFocus().
 				Style(style.FontSize(textSmall), style.Width(132), style.Padding(5, 8), style.Radius(radiusSmall))
 			fieldFace(in, t)
 			field.OnSubmit(func() {
+				defer wrote(inTasks)
 				defer touch()
 				if _, from, until := parseClock(strings.TrimSpace(a.tasks.spanText)); from != "" {
 					set(from, until)
@@ -440,6 +457,7 @@ func (a *app) timeProp(it taskItem) {
 				}
 			})
 			in.OnChange(func() {
+				defer wrote(inTasks)
 				defer touch()
 				a.tasks.spanBad = false
 			})
@@ -523,6 +541,7 @@ func propChoice(key, label string, names []string, at int, pick func(int)) {
 // first to the last of a weekday. Whatever it is, it may end on a day or
 // after so many times, and be counted from the day it was done.
 func (a *app) repeatProp(it taskItem) {
+	defer wrote(inLib)
 	task := it.node.Task
 	rep := task.Repeat
 	set := func(r *model.Repeat) {
@@ -538,6 +557,7 @@ func (a *app) repeatProp(it taskItem) {
 	}
 	// change sets a copy of the repeat, changed by fn.
 	change := func(fn func(r *model.Repeat)) {
+		defer wrote(inLib)
 		r := rep.Clone()
 		fn(r)
 		set(r)
@@ -623,9 +643,11 @@ func (a *app) repeatProp(it taskItem) {
 		})
 	})
 	apply = func(chosen int) {
+		defer wrote(inTasks)
 		a.tasks.repeatOwn = ""
 		// What it ends by and counts from stays as the kind changes.
 		keep := func(r *model.Repeat) *model.Repeat {
+			defer wrote(inLib)
 			if rep != nil {
 				r.Until, r.Count, r.FromDone = rep.Clone().Until, rep.Count, rep.FromDone
 			}
@@ -830,6 +852,7 @@ func (a *app) repeatProp(it taskItem) {
 		}
 	}
 	sub("repeat-says", func() {
+		defer wrote(inLib)
 		says := rep.Label()
 		if task.Due != nil {
 			if next := rep.Next(task.Due, a.now()); rep.Ended(next, task.Times+1) {

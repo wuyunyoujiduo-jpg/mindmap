@@ -52,6 +52,7 @@ var linkInTitle = regexp.MustCompile(`https?://\S+`)
 
 // saveHomeLine keeps what was typed in the one bar.
 func (a *app) saveHomeLine() {
+	defer wrote(inLib | inTasks | inAI)
 	text := strings.TrimSpace(a.homeDraft)
 	if text == "" {
 		return
@@ -115,6 +116,7 @@ type dayKey struct {
 // todays works out today's tasks once for the tasks as gathered and the
 // day, not at each asking: the page's head asked four times a frame.
 func (a *app) todays(now time.Time) {
+	defer wrote(inMemo)
 	items := a.taskItems()
 	day := today(now)
 	if key := (dayKey{a.tasks.serial, day}); key != a.memo.dayFor {
@@ -173,6 +175,7 @@ type waitingItem struct {
 // 今天 asked four or five times, each a look through every map's links.
 // What is given is not to be changed in place.
 func (a *app) waiting() []waitingItem {
+	defer wrote(inMemo)
 	items := a.taskItems()
 	key := waitKey{a.tasks.serial, a.memo.scans, a.lib, a.lib.Version}
 	if key == a.memo.waitFor {
@@ -258,6 +261,7 @@ func (a *app) homeWaiting() {
 					a.later(a.askAllPlaces)
 				})
 				addButton("知道了", "").OnClick(func() {
+					defer wrote(inLib | inTasks)
 					a.tasks.placeErr, a.clipPlaceErr = "", ""
 				})
 			})
@@ -278,6 +282,7 @@ func (a *app) homeWaiting() {
 			}
 			if rest := len(items) - shown; rest > 0 {
 				textKey(fmt.Sprintf("再显示 %d 条", min(rest, homeWaitingCount)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").OnClick(func() {
+					defer wrote(inTasks)
 					a.waitingShown = shown + homeWaitingCount
 				})
 			}
@@ -303,6 +308,7 @@ func (a *app) askAllPlaces() {
 // keptLastRow says what was just left in 收集, and gives the way back: it
 // stays said until another is left, or the page is.
 func (a *app) keptLastRow() {
+	defer wrote(inLib | inMemo)
 	c := ui.Current()
 	t := themeNow(c)
 	cl := a.lib.Find(a.keptLast)
@@ -356,7 +362,7 @@ func (a *app) todayRoom() float32 {
 // waitingHead is the heading of what waits on today's page, with the
 // AI's key and the way to the list where each is placed.
 func (a *app) waitingHead(n int) {
-	all := func() { a.tasks.view, a.tasks.onMap = tasksWaiting, "" }
+	all := func() { defer wrote(inTasks); a.tasks.view, a.tasks.onMap = tasksWaiting, "" }
 	trayHead("head:等着归位", "等着归位", fmt.Sprintf("%d 条", n), func() {
 		// The AI's key is here too: it asks, and shows the list, where
 		// each of its places is agreed to on its card.
@@ -386,7 +392,7 @@ func (a *app) waitingMore(more int) {
 	}
 	ui.Box().Style(s.Padding(6, 4, 0)).Children(func() {
 		textLink(fmt.Sprintf("还有 %d 条 ›", more), "还有更多").OnClick(func() {
-			a.later(func() { a.tasks.view, a.tasks.onMap = tasksWaiting, "" })
+			a.later(func() { defer wrote(inTasks); a.tasks.view, a.tasks.onMap = tasksWaiting, "" })
 		})
 	})
 }
@@ -398,6 +404,7 @@ func (a *app) waitingMore(more int) {
 // cards with all that can be done are that list's: here they crowded the
 // tasks. In a wide window it stands beside the tasks (waitingRail).
 func (a *app) waitingBand(shown []taskItem) {
+	defer wrote(inLib | inMemo)
 	c := ui.Current()
 	t := themeNow(c)
 	items := a.waitingOnToday(shown)
@@ -456,6 +463,7 @@ func (a *app) waitingRail(shown []taskItem) {
 // waitingLine is one waiting thing as a line of the band; in the rail,
 // which is narrower, where it would go is under its words.
 func (a *app) waitingLine(w waitingItem, rail bool) {
+	defer wrote(inLib | inMemo)
 	c := ui.Current()
 	t := themeNow(c)
 	key, text, when := "", "", ""
@@ -486,6 +494,7 @@ func (a *app) waitingLine(w waitingItem, rail bool) {
 	row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.05))))
 	row.OnClick(func() {
 		a.later(func() {
+			defer wrote(inTasks)
 			a.openWaiting(w)
 			if rail && w.task != nil {
 				a.tasks.selRail = w.task.key() // chosen from the column: it stays (tasksView)
@@ -525,6 +534,7 @@ func (a *app) waitingLine(w waitingItem, rail bool) {
 // waitingCard is one thing written down, the i-th row of its card: what
 // it is, and under it where it may go.
 func (a *app) waitingCard(w waitingItem, i int) {
+	defer wrote(inLib | inMemo)
 	c := ui.Current()
 	t := themeNow(c)
 	key, text, kind := "", "", ""
@@ -631,6 +641,7 @@ func (a *app) waitingCard(w waitingItem, i int) {
 				jewel(go_, t, true)
 				go_.OnClick(func() {
 					a.later(func() {
+						defer wrote(inLib | inTasks)
 						if near { // taken as the AI's would be
 							if w.task != nil {
 								if a.tasks.places == nil {
@@ -695,6 +706,7 @@ func (a *app) waitingMenu(m *ui.Menu, w waitingItem, has bool) {
 	m.Item("不用归位了，留在收集").OnClick(func() {
 		defer touch()
 		a.later(func() {
+			defer wrote(inLib)
 			cl.ToPlace = false
 			a.saveClip(cl)
 			a.keptLast = cl.ID
@@ -718,6 +730,7 @@ func (a *app) waitingMenu(m *ui.Menu, w waitingItem, has bool) {
 	m.Item("删除").OnClick(func() {
 		defer touch()
 		a.later(func() {
+			defer wrote(inLib)
 			a.openWaiting(w)
 			a.libConfirm = true
 		})
@@ -727,6 +740,7 @@ func (a *app) waitingMenu(m *ui.Menu, w waitingItem, has bool) {
 // openWaiting opens something written down: a task's details beside the
 // list, a thought in 收集.
 func (a *app) openWaiting(w waitingItem) {
+	defer wrote(inLib | inTasks)
 	if w.task != nil {
 		a.tasks.sel, a.tasks.draftOf = w.task.key(), ""
 		return
@@ -737,6 +751,7 @@ func (a *app) openWaiting(w waitingItem) {
 
 // unkeep has a clip left in 收集 wait for a place again.
 func (a *app) unkeep(cl *library.Clip) {
+	defer wrote(inLib)
 	cl.ToPlace = true
 	a.saveClip(cl)
 	if a.keptLast == cl.ID {
@@ -746,6 +761,7 @@ func (a *app) unkeep(cl *library.Clip) {
 
 // placeWaiting asks where something written down goes: a topic of a map.
 func (a *app) placeWaiting(w waitingItem) {
+	defer wrote(inMap)
 	if w.task != nil {
 		a.moveTaskTo(*w.task)
 		return
@@ -811,6 +827,7 @@ func sparkKeyBusy(text, tip string, busy bool) ui.Element {
 // with no AI: the topic of the maps most about it, not of the inbox. It
 // is looked for once, and again when a map changes.
 func (a *app) nearPlace(key string, cl *library.Clip) (taskPlace, bool) {
+	defer wrote(inLib)
 	// Of the maps as they stand, the open one and those read (a place taken
 	// in a map not open was offered still); of the words as they are.
 	of := tasksOf{a.memo.maps, a.memo.scans, a.edits, a.path}
@@ -856,6 +873,7 @@ func (a *app) markToPlace(cl *library.Clip) {
 	a.saveClip(cl)
 	id := cl.ID
 	a.tellUndo("已放进「等着归位」", func() {
+		defer wrote(inLib | inMemo)
 		if cl := a.lib.Find(id); cl != nil {
 			cl.ToPlace = false
 			a.saveClip(cl)

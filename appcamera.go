@@ -38,6 +38,7 @@ func (a *app) cam() *camera {
 // setZoom zooms around the point (x, y) of the canvas, its center when
 // negative.
 func (a *app) setZoomAt(z, x, y float32) {
+	defer wrote(inMap | inLib)
 	c := a.cam()
 	z = min(max(z, 0.3), 3)
 	if x < 0 {
@@ -78,6 +79,7 @@ func (a *app) zoomStep(in bool) {
 // steps), goes on once the gesture has gone some way further; a mouse's
 // wheel, by notches, goes on with the next.
 func (a *app) zoomBy(f, x, y float32, hold bool) {
+	defer wrote(inMap)
 	z := a.cam().Zoom
 	if z == 1 && hold {
 		if a.zoomHold == 0 {
@@ -107,6 +109,7 @@ func (a *app) pinch(magnification float32) {
 
 // recenter puts the map back at the left middle of the canvas, at zoom 1.
 func (a *app) recenter() {
+	defer wrote(inMap | inLib)
 	c := a.cam()
 	c.Zoom, c.placed = 1, false
 	a.reveal = false

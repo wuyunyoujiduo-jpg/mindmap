@@ -27,6 +27,7 @@ type listening struct {
 
 // phoneListener is the recognizer of speech where there is one: Android.
 func phoneListener() voice.Listener {
+
 	if !onPhone {
 		return nil
 	}
@@ -39,6 +40,7 @@ func phoneListener() voice.Listener {
 
 // listen starts hearing, or stops it.
 func (a *app) listen() {
+	defer wrote(inLib | inAI)
 	if a.voice.on {
 		a.voice.stop()
 		return
@@ -48,6 +50,7 @@ func (a *app) listen() {
 	a.barOpen = true
 	l := a.listener
 	go func() {
+		defer wrote(inServices)
 		var fail error
 		for h, err := range l.Listen(ctx) {
 			if err != nil {
@@ -57,6 +60,7 @@ func (a *app) listen() {
 			a.post(func() { a.heard(h) })
 		}
 		a.post(func() {
+			defer wrote(inAI)
 			if !a.voice.on {
 				return
 			}
@@ -70,6 +74,7 @@ func (a *app) listen() {
 
 // heard writes what was heard after the words there were.
 func (a *app) heard(h voice.Heard) {
+	defer wrote(inLib | inTasks | inAI)
 	if !a.voice.on {
 		return
 	}

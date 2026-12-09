@@ -25,6 +25,7 @@ import (
 // or on the player's way where none came. Asked for the AI meanwhile, the
 // poster's reading is read again. One that hangs is left to end alone.
 func (a *app) readGrab(g *frameGrab) {
+	defer wrote(inLib | inMemo)
 	if !g.readAt.IsZero() {
 		if time.Since(g.readAt) > 30*time.Second {
 			g.readAt, g.played, g.spent = time.Time{}, true, 0
@@ -42,6 +43,7 @@ func (a *app) readGrab(g *frameGrab) {
 	g.readAt = time.Now()
 	ui.Current().After(31*time.Second, a.grabsGo) // one that hangs is left then
 	a.async(func() (any, error) { return readShots(path, forAI), nil }, func(v any, _ error) {
+		defer wrote(inLib)
 		if n != g.reads || g.readAt.IsZero() {
 			return // left, or asked again
 		}

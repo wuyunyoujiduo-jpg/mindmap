@@ -35,12 +35,15 @@ func (a *app) wantsWords(c *library.Clip) bool {
 // readWords reads a picture's words away from the window, keeps them as
 // its text, and goes on with its job: the AI, if it was to be asked.
 func (a *app) readWords(c *library.Clip, job clipJob) {
+	defer wrote(inLib | inMemo)
 	a.libWorking = c.ID
 	a.libStatus[c.ID] = "正在识别图中文字…"
 	path, id, r := a.lib.FilePath(c), c.ID, a.reader
 	a.async(func() (any, error) {
+		defer wrote(inServices)
 		return r.Read(path)
 	}, func(v any, err error) {
+		defer wrote(inLib | inMemo)
 		a.libWorking = ""
 		delete(a.libStatus, id)
 		if c := a.lib.Find(id); c != nil {

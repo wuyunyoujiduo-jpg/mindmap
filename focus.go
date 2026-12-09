@@ -32,6 +32,7 @@ func (a *app) focusNode() *model.Node {
 // shownDoc is the canvas as the canvas shows it: the branch focused on as
 // its root, or the whole canvas.
 func (a *app) shownDoc() *model.Document {
+	defer wrote(inMap)
 	f := a.focusNode()
 	if f == nil {
 		return a.doc
@@ -47,6 +48,7 @@ func (a *app) shownRoot() *model.Node { return a.shownDoc().Root }
 // focusOn shows only the branch of the node, as the middle of the canvas;
 // "" or the root shows the whole map again.
 func (a *app) focusOn(id string) {
+	defer wrote(inMap | inLib)
 	if a.doc == nil {
 		return
 	}
@@ -80,6 +82,7 @@ func (a *app) focusOn(id string) {
 // toMap shows the open map where another place's page is over it, and
 // tells whether it was showing already.
 func (a *app) toMap() bool {
+	defer wrote(inPlace)
 	if a.doc == nil {
 		return false
 	}
@@ -331,6 +334,7 @@ func (a *app) multiPanel() {
 // paste as nodes here or in another map, and the system's, as a Markdown
 // outline for other apps. cut deletes them then.
 func (a *app) copyNodes(cut bool) {
+	defer wrote(inServices | inMap)
 	nodes := a.topSelection()
 	if len(nodes) == 0 {
 		if n, _ := a.selectedNode(); n != nil {
@@ -366,6 +370,7 @@ func (a *app) copyNodes(cut bool) {
 // copied in this app, a picture, or text, a node a line, nested by its
 // indentation as an outline is.
 func (a *app) paste() bool {
+	defer wrote(inServices)
 	parent, _ := a.selectedNode()
 	if parent == nil {
 		return false
@@ -412,6 +417,7 @@ func (a *app) paste() bool {
 // run once they are in the map, has what was drawn of them follow them
 // (carryDias).
 func (a *app) clipNodes() (nodes []*model.Node, carry func()) {
+	defer wrote(inMap)
 	cut := a.clipCut
 	a.clipCut = nil // moved once
 	same := cut != nil && a.clipFrom == a.path
@@ -501,6 +507,7 @@ var notePictureFile = regexp.MustCompile(`!\[[^\]]*\]\(` + assetScheme + `([^)\s
 
 // expandTo opens the canvas down to the depth (0: all) below the middle.
 func (a *app) expandTo(depth int) {
+	defer wrote(inMap | inLib)
 	if a.doc == nil {
 		return
 	}
@@ -539,6 +546,7 @@ func (a *app) levelMenu(m *ui.Menu) {
 
 // foldAll folds the map to its center topic.
 func (a *app) foldAll() {
+	defer wrote(inMap | inLib)
 	if a.doc == nil {
 		return
 	}

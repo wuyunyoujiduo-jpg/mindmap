@@ -41,6 +41,7 @@ var agentRanges = []struct {
 // the folder scanned or the open map changed, and when what took an entry
 // back asks for it (agentsRead set to no time), not every second.
 func (a *app) agentItems() []agentItem {
+	defer wrote(inMap | inTasks)
 	a.taskItems() // looks at every map's file, once a tick
 	of := tasksOf{a.memo.maps, a.memo.scans, a.edits, a.path}
 	if of == a.tasks.agentsOf && !a.tasks.agentsRead.IsZero() {
@@ -85,6 +86,7 @@ func (a *app) agentsUnseen() (entries, projects int) {
 // showAgents shows the list, of all projects or of one, and takes what
 // is there as seen: what was new stays marked while the list shows.
 func (a *app) showAgents(onMap string) {
+	defer wrote(inCfg | inTasks)
 	if a.tasks.view != tasksAgents {
 		a.tasks.agentsSeenWas = a.cfg.AgentsSeen
 	}
@@ -142,6 +144,7 @@ func (a *app) agentsView() {
 		projects[it.path] = true
 	}
 	ui.Row().Key("agents-top").Style(style.Gap(12), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+		defer wrote(inTasks)
 		if one == "" {
 			var names []string
 			for _, r := range agentRanges {
@@ -157,6 +160,7 @@ func (a *app) agentsView() {
 		ui.Spacer()
 		if len(items) > 0 {
 			textLink("复制成记录", "把这些复制成一段 Markdown").OnClick(func() {
+				defer wrote(inServices)
 				defer touch()
 				a.plat.CopyText(agentsReport(items, day))
 				a.tell("已复制，可以粘贴到别处")
@@ -170,6 +174,7 @@ func (a *app) agentsView() {
 		}
 		emptyState("agents", "sparkles", title, sub, func() {
 			textKey("连接 AI 编程工具…", "连接 AI 编程工具", "怎样让 AI 把做了什么记到这里").OnClick(func() {
+				defer wrote(inWindows)
 				a.mcpOpen = true
 			})
 		})
@@ -386,6 +391,7 @@ func agentName(agent string) string {
 
 // openAgentItem goes to what an entry is of: the clip, the node, the map.
 func (a *app) openAgentItem(it agentItem) {
+	defer wrote(inLib | inMemo)
 	e := it.e
 	if e.Clip != "" && a.lib.Find(e.Clip) != nil {
 		a.showClip(e.Clip)
@@ -442,6 +448,7 @@ func (a *app) agentMenu(m *ui.Menu, it agentItem) {
 // node linked to it; a session or a change only leaves the record (the
 // map's versions take a change back). All of it can be put back at once.
 func (a *app) takeBack(it agentItem) {
+	defer wrote(inLib | inTasks | inMemo)
 	e := it.e
 	type removed struct {
 		node   *model.Node
@@ -509,6 +516,7 @@ func (a *app) takeBack(it agentItem) {
 		said = "已删除"
 	}
 	a.tellUndo(said, func() {
+		defer wrote(inLib | inTasks | inMemo)
 		if taken != nil && a.lib.PutBack(taken) == nil {
 			a.noteLibraryWrite()
 		}

@@ -98,6 +98,7 @@ func (a *app) growClips() (clips []*library.Clip, left int) {
 
 // growLook is what the head says of the tag chosen.
 func (a *app) growLook() *growSeen {
+	defer wrote(inLib)
 	s := &a.collect.grow.seen
 	a.libHits() // which brings the key of what is found up to date
 	built := a.refIndex().built
@@ -146,6 +147,7 @@ func (a *app) growLook() *growSeen {
 // key's place, and the key again, 再长一次, only when the tag has clips
 // that branch does not link to.
 func (a *app) growKey() {
+	defer wrote(inLib)
 	c := ui.Current()
 	if a.libTag == "" || a.libReview != reviewOff {
 		return
@@ -200,6 +202,7 @@ func (a *app) growKey() {
 // growShown tells whether the sheet of 长成分支 shows: a clip chosen has
 // the column while it is, and the sheet after it, as it was.
 func (a *app) growShown() bool {
+	defer wrote(inLib | inMemo)
 	g := &a.collect.grow
 	if g.tag != "" && (g.tag != a.libTag || a.libReview != reviewOff) {
 		g.seq++ // an answer on its way is of a sheet put away
@@ -211,6 +214,7 @@ func (a *app) growShown() bool {
 
 // closeGrow puts the sheet away.
 func (a *app) closeGrow() {
+	defer wrote(inLib)
 	g := &a.collect.grow
 	*g = growState{seq: g.seq + 1, seen: g.seen}
 	stageOver("grow")
@@ -219,6 +223,7 @@ func (a *app) closeGrow() {
 // openGrow opens the sheet on the tag chosen and asks the AI. With no AI
 // set up it leads to the settings, as the AI's other keys.
 func (a *app) openGrow() {
+	defer wrote(inLib)
 	g := &a.collect.grow
 	if a.libTag == "" {
 		return
@@ -286,6 +291,7 @@ func (a *app) growPlaceLabel(path, node string) (string, bool) {
 
 // growUnder is the place chosen in the palette (paletteGrow).
 func (a *app) growUnder(path, _, id string) {
+	defer wrote(inLib)
 	if g := &a.collect.grow; g.tag != "" {
 		g.path, g.node = path, id
 	}
@@ -316,6 +322,7 @@ func growPrompt(tag string, clips []*library.Clip) string {
 
 // askGrow asks the AI for the outline of the sheet's tag.
 func (a *app) askGrow() {
+	defer wrote(inLib)
 	g := &a.collect.grow
 	clips, left := a.growClips()
 	slices.SortStableFunc(clips, func(x, y *library.Clip) int { return y.Created.Compare(x.Created) })
@@ -345,6 +352,7 @@ func (a *app) askGrow() {
 		}
 		return parseGrow(text, known)
 	}, func(v any, err error) {
+		defer wrote(inLib)
 		g := &a.collect.grow
 		if g.seq != seq || a.dir != dir { // put away meanwhile, or another folder's
 			return
@@ -369,6 +377,7 @@ func (a *app) askGrow() {
 // a title too long keeps its beginning, the whole of it going to the note.
 // Nothing is added: what the AI did not say is not said.
 func parseGrow(text string, known map[string]bool) (*growOutline, error) {
+	defer wrote(inLib)
 	bad := plainError("AI 没有按格式回答，请重试")
 	i, j := strings.Index(text, "{"), strings.LastIndex(text, "}")
 	if i < 0 || j < i {
@@ -418,6 +427,7 @@ func parseGrow(text string, known map[string]bool) (*growOutline, error) {
 	// read adds the topics of a level, and gives the sources of those kept.
 	var read func(v any, deep int) []string
 	read = func(v any, deep int) (all []string) {
+		defer wrote(inLib)
 		list, _ := v.([]any)
 		for _, x := range list {
 			m, _ := x.(map[string]any)
@@ -471,6 +481,7 @@ func parseGrow(text string, known map[string]bool) (*growOutline, error) {
 // clips they came from, so that a topic shows its clips and a clip's
 // details say the topic. The clips stay in 收集.
 func (a *app) plantGrow() {
+	defer wrote(inLib | inMemo)
 	g := &a.collect.grow
 	if g.out == nil || g.done != nil {
 		return
@@ -525,6 +536,7 @@ func (a *app) plantGrow() {
 	// The way back takes that branch out, by its first topic: not the last
 	// step of whatever map shows by then.
 	a.tellUndo("已把 #"+tag+" 长成分支", func() {
+		defer wrote(inLib)
 		err := a.editMapAt(path, "撤销长成的分支", func(f *model.File) error {
 			d := f.SheetOf(id)
 			if d == nil {
@@ -563,6 +575,7 @@ func (a *app) goToGrown(path, sheet, id string) {
 // details are: from what, to where, and the outline the AI proposes, read
 // before anything is written.
 func (a *app) growSheet() {
+	defer wrote(inLib)
 	c := ui.Current()
 	t := themeNow(c)
 	g := &a.collect.grow
@@ -664,6 +677,7 @@ func (a *app) growSheet() {
 // one (with live) opens the names of its sources under it, each going to
 // its clip.
 func (a *app) growLines(live bool) {
+	defer wrote(inLib)
 	c := ui.Current()
 	t := themeNow(c)
 	g := &a.collect.grow
@@ -678,6 +692,7 @@ func (a *app) growLines(live bool) {
 			if can {
 				row.Style(style.Cursor(style.CursorPointer)).Label("来源 " + tp.Title)
 				row.OnClick(func() {
+					defer wrote(inLib)
 					if g.open == i {
 						g.open = -1
 					} else {
@@ -706,6 +721,7 @@ func (a *app) growLines(live bool) {
 				continue
 			}
 			ui.Column().Key(fmt.Sprint("from", i)).Style(style.Padding(4, 0, 8, in+16), style.Gap(2), style.Width(style.Fill), style.BorderColor(hairline(t)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				defer wrote(inLib | inMemo)
 				for _, id := range tp.Src {
 					cl := a.lib.Find(id)
 					if cl == nil {
@@ -720,6 +736,7 @@ func (a *app) growLines(live bool) {
 						ui.Text(name).Style(style.FontSize(textCaption), style.TextColor(style.Palette.TextMuted), style.GroupHover(style.TextColor(style.Palette.Text)), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0)).PassThrough(true)
 					})
 					src.OnClick(func() {
+						defer wrote(inLib)
 						a.libSel, a.libTagText = id, ""
 					})
 				}

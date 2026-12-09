@@ -84,6 +84,7 @@ func focusAs(el ui.Element, v *string, value string) ui.Element {
 	el.Focusable()
 	stale := madeAnew()
 	onFocus(el, func(in bool) {
+		defer wroteAt(v)
 		if stale() {
 			return // it left as the views were made anew
 		}

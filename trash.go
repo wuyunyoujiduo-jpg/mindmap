@@ -44,6 +44,7 @@ func (a *app) keepAside(paths []string) map[string][]byte {
 // with its pictures' folder (assets, "" for none) and its own files kept
 // aside, and opens it again when it was open.
 func (a *app) untrashMap(path, at, assets string, kept map[string][]byte, open bool) {
+	defer wrote(inMaps | inDia)
 	if _, err := os.Stat(path); err == nil { // a map made there since: not over it
 		a.tell("没能放回「" + mapName(path) + "」：那里已经有同名的导图了，它还在" + trashWord() + "里")
 		return

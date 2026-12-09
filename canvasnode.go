@@ -183,6 +183,7 @@ func (a *app) nodeView(n *model.Node, depth int, box layout.Rect, accent style.C
 		linkCol = muted // a lens has one hue: the links' accent would be a second
 	}
 	el.Children(func() {
+		defer wrote(inMap | inLib)
 		for _, side := range []int{-1, 1} { // a bar on the edge the node dragged would go by
 			bar := ui.Box().Key(fmt.Sprint("drop-bar", side)).Style(style.Position(style.Absolute), style.Background(style.Palette.Accent), style.Radius(2*z)).PassThrough(true).
 				Hidden(func() bool { return drop.Get() != side })
@@ -613,6 +614,7 @@ func (a *app) nodeMenu(m *ui.Menu, n *model.Node, depth int) {
 	if n.Image != nil {
 		m.Submenu("图片", func(m *ui.Menu) {
 			m.Item("查看大图").OnClick(func() {
+				defer wrote(inMap)
 				defer touch()
 				a.lightbox = n.ID
 			})
@@ -652,6 +654,7 @@ func progressOf(roots ...*model.Node) map[string][2]int {
 	out := map[string][2]int{}
 	var walk func(n *model.Node) [2]int
 	walk = func(n *model.Node) [2]int {
+		defer wrote(inMap | inLib)
 		var sum [2]int
 		for _, c := range n.Children {
 			below := walk(c)
@@ -720,6 +723,7 @@ func (a *app) nodeEvents(el ui.Element, n *model.Node, depth int, box layout.Rec
 	var from ui.Point // where a press began, in the window
 	dragging := false
 	onPointer(el, func(ev ui.PointerEvent) {
+		defer wrote(inMap | inLib)
 		if ev.Button != 0 {
 			return
 		}
@@ -780,7 +784,7 @@ func (a *app) nodeEvents(el ui.Element, n *model.Node, depth int, box layout.Rec
 			default:
 				f := floatLive.Peek()
 				z := a.cam().Zoom
-				a.mutate("float:"+id, func() { n.Pos.X += f.dx / z; n.Pos.Y += f.dy / z })
+				a.mutate("float:"+id, func() { defer wrote(inMap); n.Pos.X += f.dx / z; n.Pos.Y += f.dy / z })
 				floatLive.Set(floatShift{})
 				if f.over != "" && ev.Kind == ui.PointerRelease {
 					a.joinFloating(id, f.over)

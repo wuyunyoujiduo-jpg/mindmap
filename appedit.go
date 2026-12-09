@@ -14,6 +14,7 @@ import (
 // pressed again or the field is left (stepEnds), so that two drags of a
 // thing, or a title written, left and written again, are two.
 func (a *app) mutate(key string, fn func()) {
+
 	if a.doc == nil {
 		return
 	}
@@ -83,6 +84,7 @@ func (a *app) restoreStep(s model.State) {
 
 // restore shows a state of the history, or a file read again.
 func (a *app) restore(s model.State) {
+	defer wrote(inMap)
 	a.edits++
 	a.file, a.doc = s.File, nil
 	a.healSummaries(true) // of a file read again, or a merge's

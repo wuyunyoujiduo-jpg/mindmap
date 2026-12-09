@@ -34,6 +34,7 @@ func (a *app) keepVersion(reason string) {
 }
 
 func (a *app) keepVersionOf(f *model.File, reason string) {
+	defer wrote(inMaps)
 	if f == nil || a.path == "" {
 		return
 	}
@@ -89,11 +90,13 @@ func (a *app) brokenBar() {
 		})
 		if !onPhone {
 			button(revealWord()).OnClick(func() {
+				defer wrote(inServices)
 				defer touch()
 				a.plat.ShowInFolder(path)
 			})
 		}
 		button("忽略").OnClick(func() {
+			defer wrote(inMap)
 			a.broken = ""
 		})
 	})
@@ -102,6 +105,7 @@ func (a *app) brokenBar() {
 // restoreBroken puts the last version of a map that opens in place of
 // its file, which is kept beside it as name.broken-time.
 func (a *app) restoreBroken(path string) {
+	defer wrote(inMap)
 	for _, v := range a.versions.List(path) {
 		f, err := a.versions.Load(v)
 		if err != nil {
@@ -127,6 +131,7 @@ func (a *app) restoreBroken(path string) {
 // resolveConflict keeps the app's version (mine) or the file's, keeping the
 // other as a version.
 func (a *app) resolveConflict(mine bool) {
+	defer wrote(inMap)
 	a.conflict = false
 	if mine {
 		if f, err := model.Load(a.path); err == nil {
@@ -144,6 +149,7 @@ func (a *app) resolveConflict(mine bool) {
 
 // openHistory shows the versions of the open map.
 func (a *app) openHistory() {
+	defer wrote(inMap | inWindows)
 	if a.file == nil {
 		return
 	}
@@ -160,6 +166,7 @@ func (a *app) openHistory() {
 
 // historyPick shows what a version changed from the one before it.
 func (a *app) historyPick(i int) {
+	defer wrote(inMap)
 	a.historySel = i
 	a.historyFile, a.historyDiff = nil, nil
 	if i < 0 || i >= len(a.historyList) {
@@ -181,6 +188,7 @@ func (a *app) historyPick(i int) {
 // restoreVersion brings back a version, as a step that undo takes back,
 // keeping the map as it was as a version too.
 func (a *app) restoreVersion(f *model.File) {
+	defer wrote(inWindows)
 	a.keepVersion(versions.BeforeRestore)
 	a.hist.Record(a.state())
 	sheet := a.doc.ID
@@ -214,6 +222,7 @@ func whenLabel(t, now time.Time) string {
 // a row of its time and why it was kept; at the right the one chosen, what
 // it changed in figures, then each change; its key at the foot.
 func (a *app) historyView() {
+	defer wrote(inWindows)
 	c := ui.Current()
 	modal("history", &a.historyOpen, func() {
 		t := themeNow(c)
@@ -252,6 +261,7 @@ func (a *app) historyView() {
 func (a *app) historyHead(t *ui.Theme) {
 	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true)).Children(func() {
 		ui.Row().Style(s.Align(s.Center), s.Gap(10), s.Width(s.Fill), s.Padding(0, 0, 14)).Children(func() {
+			defer wrote(inWindows)
 			ui.Text("历史版本").Style(s.FontSize(textWindow), s.FontWeight(700), s.NoShrink(true))
 			ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Grow(1), s.Shrink(1), s.MinWidth(0)).Children(func() {
 				mapDot(a.mapColor(a.path), 8)
@@ -428,6 +438,7 @@ func (a *app) changeRow(key string, ch model.Change, t *ui.Theme) {
 		row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.04))))
 		hov = hovered(row)
 		row.OnClick(func() {
+			defer wrote(inWindows)
 			id := ch.ID
 			sheet := a.file.SheetOf(id).ID
 			a.historyOpen = false

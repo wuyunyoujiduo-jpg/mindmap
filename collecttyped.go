@@ -36,6 +36,7 @@ type typed struct {
 // clipTyped takes a clip as changed by a letter typed in a field of its
 // details.
 func (a *app) clipTyped(clip *library.Clip, field string) {
+	defer wrote(inServices | inLib | inMemo)
 	if a.vault != nil && a.vault.On() && clip.Unsealed() {
 		a.saveClip(clip)
 		return
@@ -66,6 +67,7 @@ func (a *app) waitsTyped(id string) bool { return a.clipTyping.ids[id] }
 
 // keepTyped keeps now what was typed and is not kept yet.
 func (a *app) keepTyped() {
+	defer wrote(inLib | inMemo)
 	t := &a.clipTyping
 	if len(t.ids) == 0 || a.lib == nil {
 		return

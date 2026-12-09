@@ -19,6 +19,7 @@ import (
 // folders of their code, and what the sync remembers of the folder. The
 // config is saved.
 func followPaths(c *config, from, to string) {
+	defer wrote(inCfg | inLib)
 	moved := func(p string) string {
 		if rel, err := filepath.Rel(from, p); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
 			return filepath.Join(to, rel)
@@ -83,6 +84,7 @@ func followPaths(c *config, from, to string) {
 // by its identity among its parent's folders, and goes on in it under its
 // new name. It reports whether it did.
 func (a *app) followDir() bool {
+	defer wrote(inCfg | inMaps | inMap)
 	if a.dir == "" || a.dirID == (fileID{}) {
 		return false
 	}

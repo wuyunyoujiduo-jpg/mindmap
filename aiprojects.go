@@ -74,6 +74,7 @@ func (a *app) week(now time.Time) (from, to time.Time) {
 // projectLines are the maps as projects, those with something late
 // first, then by what is to do, then by when they changed.
 func (a *app) projectLines(now time.Time) []projectLine {
+	defer wrote(inMap | inLib)
 	day := today(now)
 	from, to := a.week(now)
 	lines := map[string]*projectLine{}

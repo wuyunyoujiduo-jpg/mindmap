@@ -121,6 +121,7 @@ func toolQuery(call aiCall) string {
 // runLibraryTool answers a call of a library tool, and says what it did
 // for the conversation shown.
 func (a *app) runLibraryTool(call aiCall) (result, shown string) {
+	defer wrote(inLib | inMemo)
 	var in struct {
 		Query    string `json:"query"`
 		Category string `json:"category"`
@@ -166,6 +167,7 @@ func (a *app) runLibraryTool(call aiCall) (result, shown string) {
 // librarySnapshot is what the AI is given of the library, when it is what
 // the conversation is about: what it holds, and the clip shown.
 func (a *app) librarySnapshot() string {
+	defer wrote(inLib | inMemo)
 	var b strings.Builder
 	fmt.Fprintf(&b, "今天是 %s。\n用户正在看收集：共 %d 条资料。", a.now().Format("2006-01-02"), len(a.lib.Clips))
 	if cats := a.lib.Categories(); len(cats) > 0 {

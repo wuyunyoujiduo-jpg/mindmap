@@ -196,6 +196,7 @@ type taskDrag struct{ path, id string }
 
 // openTasks shows the tasks in the main area: 今天, gathered anew.
 func (a *app) openTasks() {
+	defer wrote(inTasks)
 	a.goToday()
 	if a.tasks.day.IsZero() {
 		a.tasks.day = today(a.now())
@@ -210,6 +211,7 @@ func (a *app) openTasks() {
 // (tasks.read set to another time); else they stand, frame after frame.
 // What is given is not to be changed in place.
 func (a *app) taskItems() []taskItem {
+	defer wrote(inMap | inTasks)
 	if at := a.looked(); at != a.tasksLooked || at.tick.IsZero() {
 		a.tasksLooked = at
 		for _, fi := range a.files {
@@ -288,6 +290,7 @@ func itemsPrint(items []taskItem) uint64 {
 // editTask changes a task in its map, saved as an edit of it, and tells
 // whether it did: what says the change is not to say it of one not made.
 func (a *app) editTask(it taskItem, note string, fn func(n *model.Node)) bool {
+	defer wrote(inTasks)
 	err := a.editMapAt(it.path, note, func(f *model.File) error {
 		n := f.Node(it.node.ID)
 		if n == nil {
@@ -310,6 +313,7 @@ func (a *app) editTask(it taskItem, note string, fn func(n *model.Node)) bool {
 // day: all that the tick changed is as it was, its days, its state, when
 // and how many times it was done.
 func (a *app) setTaskDone(it taskItem, done bool) {
+	defer wrote(inLib)
 	st := model.StatusTodo
 	if done {
 		st = model.StatusDone

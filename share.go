@@ -46,6 +46,7 @@ func shareInbox() sharein.Inbox {
 // takeShared keeps what was shared since the app last looked: as it opens
 // and whenever it is come back to, which the share sheet brings it to.
 func (a *app) takeShared() {
+	defer wrote(inServices)
 	if a.inbox == nil {
 		return
 	}
@@ -97,6 +98,7 @@ func (a *app) openFile(path string) {
 // note), words as a 随记, files as clips of their own; then shows 收集 with
 // the last of them chosen and says so, with 撤销.
 func (a *app) receive(in incoming) {
+	defer wrote(inLib | inMemo)
 	var kept []*library.Clip
 	fail := ""
 	// What was there before: one shared again is said as kept already,
@@ -163,6 +165,7 @@ func (a *app) receive(in incoming) {
 
 // received shows what was kept, and says it, with 撤销, or why nothing was.
 func (a *app) received(kept []*library.Clip, fail string) {
+	defer wrote(inLib | inMemo)
 	if len(kept) == 0 {
 		if fail != "" {
 			a.tell("没能收进来：" + fail)
@@ -183,6 +186,7 @@ func (a *app) received(kept []*library.Clip, fail string) {
 		ids[i] = c.ID
 	}
 	a.tellUndo(msg, func() {
+		defer wrote(inLib | inMemo)
 		for _, id := range ids {
 			if _, err := a.lib.Trash(id, a.now()); err == nil {
 				a.clipGone(id)
@@ -209,6 +213,7 @@ func (a *app) shareSettings() {
 		}
 		setRow("浏览器书签", "复制后在浏览器里新建一个书签，把网址换成它；在网页上点这个书签，就把网页和选中的文字收进来", func() {
 			button("复制书签").OnClick(func() {
+				defer wrote(inServices)
 				a.plat.CopyText(shareMark)
 				a.tell("已复制，去浏览器里新建书签粘贴进网址")
 			})

@@ -159,6 +159,7 @@ func restDay(d time.Time) bool { return !workday(d) }
 // holidaysFetch fetches the notices of the year before, this one and the
 // next, each once a day; a year not out yet is asked again the next day.
 func (a *app) holidaysFetch() {
+	defer wrote(inTasks | inMemo)
 	dir := holidaysDir()
 	if dir == "" || a.cfg.NoHolidays {
 		return

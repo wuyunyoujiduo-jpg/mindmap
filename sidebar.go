@@ -21,6 +21,7 @@ type fileDrag struct {
 }
 
 func (a *app) pickWorkspace() {
+	defer wrote(inServices)
 	a.plat.PickFolder(func(dir string) {
 		if dir != "" {
 			a.flush()
@@ -75,17 +76,20 @@ func (a *app) folderMenu(m *ui.Menu, path string) {
 	})
 	m.Separator()
 	m.Item("重命名").OnClick(func() {
+		defer wrote(inPlace)
 		defer touch()
 		a.renaming, a.renameText = path, filepath.Base(path)
 	})
 	if !onPhone {
 		m.Item(revealWord()).OnClick(func() {
+			defer wrote(inServices)
 			defer touch()
 			a.plat.ShowInFolder(path)
 		})
 	}
 	m.Separator()
 	m.Item("移到" + trashWord() + "…").OnClick(func() {
+		defer wrote(inWindows)
 		defer touch()
 		a.deletePath, a.confirmDelete = path, true
 	})
@@ -104,6 +108,7 @@ func (a *app) mapsIn(dir string) []model.FileInfo {
 
 // deleteFolder moves a folder, with the maps in it, to the trash.
 func (a *app) deleteFolder(dir string) {
+	defer wrote(inServices | inCfg | inMap)
 	if dir == "" || dir == a.dir || !inside(dir, a.dir) {
 		return
 	}
@@ -144,6 +149,7 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 		m.Separator()
 		if !onPhone {
 			m.Item(revealWord()).OnClick(func() {
+				defer wrote(inServices)
 				defer touch()
 				a.plat.ShowInFolder(path)
 			})
@@ -153,7 +159,7 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 	if !onPhone && path != a.path {
 		m.Item("在新窗口打开").OnClick(func() {
 			defer touch()
-			a.later(func() { a.plat.OpenMapWindow(path) })
+			a.later(func() { defer wrote(inServices); a.plat.OpenMapWindow(path) })
 		})
 	}
 	label := "加星标（排在前面）"
@@ -165,6 +171,7 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 		a.toggleFavorite(path)
 	})
 	m.Item("重命名").OnClick(func() {
+		defer wrote(inPlace)
 		defer touch()
 		a.renaming, a.renameText = path, mapName(path)
 	})
@@ -185,6 +192,7 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 	m.Separator()
 	if !onPhone {
 		m.Item(revealWord()).OnClick(func() {
+			defer wrote(inServices)
 			defer touch()
 			a.plat.ShowInFolder(path)
 		})
@@ -197,8 +205,10 @@ func (a *app) mapMenu(m *ui.Menu, path string) {
 
 // renameInput edits the name of the map or folder being renamed.
 func (a *app) renameInput() {
+	defer wrote(inPlace)
 	in := textInputBase(&a.renameText).Key("rename").Style(s.FontSize(13), s.Grow(1)).AutoFocus()
 	done := func() {
+		defer wrote(inPlace)
 		if a.renaming == "" {
 			return // ended already
 		}
@@ -206,11 +216,12 @@ func (a *app) renameInput() {
 		a.renaming = ""
 		a.rename(path, name)
 	}
-	fieldEnds(in, func() { a.renaming = "" }, done, done)
+	fieldEnds(in, func() { defer wrote(inPlace); a.renaming = "" }, done, done)
 }
 
 // rename renames a map file, or a folder, keeping what refers to it.
 func (a *app) rename(path, name string) {
+	defer wrote(inMap)
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return
@@ -243,6 +254,7 @@ func (a *app) rename(path, name string) {
 
 // moveMap moves a map file into the folder dir.
 func (a *app) moveMap(path, dir string) {
+	defer wrote(inMap)
 	if filepath.Dir(path) == dir {
 		return
 	}
@@ -265,6 +277,7 @@ func (a *app) moveMap(path, dir string) {
 // moved follows a file or folder from one path to another: the open map,
 // the favorites and the config.
 func (a *app) moved(from, to string) {
+	defer wrote(inMaps)
 	follow := func(p string) string {
 		if p == from {
 			return to
@@ -316,6 +329,7 @@ var pathFollowers []func(a *app, follow func(string) string)
 // favorites, the maps opened last, the folders shown open, the folders
 // of the maps' code, and what else keeps a path (pathFollowers).
 func (a *app) followed(follow func(string) string) {
+	defer wrote(inCfg | inMap | inLib | inSync)
 	was := a.path
 	a.path = follow(a.path)
 	a.renameViews(follow)
@@ -352,6 +366,7 @@ func (a *app) followed(follow func(string) string) {
 
 // newFolder creates a folder in dir and starts renaming it.
 func (a *app) newFolder(dir string) {
+	defer wrote(inPlace)
 	name := "新建文件夹"
 	for i := 2; ; i++ {
 		if _, err := os.Stat(filepath.Join(dir, name)); errors.Is(err, os.ErrNotExist) {
@@ -373,6 +388,7 @@ func (a *app) newFolder(dir string) {
 // toggleFavorite stars a map, or takes its star off: those starred come
 // first, in their folder and where maps are switched.
 func (a *app) toggleFavorite(path string) {
+	defer wrote(inCfg)
 	if i := slices.Index(a.cfg.Favorites, path); i >= 0 {
 		a.cfg.Favorites = slices.Delete(a.cfg.Favorites, i, i+1)
 	} else {
@@ -408,11 +424,13 @@ func (a *app) tagList() {
 		title = fmt.Sprintf("本导图标签 %d", len(tags))
 	}
 	section(iconTag, title, nil, func() {
+		defer wrote(inPlace)
 		if len(tags) > 8 {
 			textInput(&a.tagQuery).Placeholder("筛选标签").Key("tag-query").Style(s.Margin(2, 6, 4))
 		}
 		if a.tagFilter != "" {
 			ui.Link("清除筛选：#"+a.tagFilter, "").Style(s.FontSize(12)).Style(s.Margin(0, 12, 4)).OnClick(func() {
+				defer wrote(inPlace)
 				defer touch()
 				a.tagFilter = ""
 			})
@@ -422,10 +440,12 @@ func (a *app) tagList() {
 		}
 		if a.tagAdding {
 			in := textInput(&a.tagNew).Placeholder("标签名").Key("tag-new").AutoFocus().Style(s.Margin(2, 6, 4))
-			fieldEnds(in, func() { a.tagAdding, a.tagNew = false, "" }, func() {
+			fieldEnds(in, func() { defer wrote(inPlace); a.tagAdding, a.tagNew = false, "" }, func() {
+				defer wrote(inPlace)
 				a.addTag(a.tagNew)
 				a.tagNew = "" // stays open for the next
 			}, func() {
+				defer wrote(inPlace)
 				if a.tagAdding {
 					a.addTag(a.tagNew)
 					a.tagAdding, a.tagNew = false, ""
@@ -433,6 +453,7 @@ func (a *app) tagList() {
 			})
 		} else {
 			ui.Link("＋ 新建标签", "").Style(s.FontSize(12)).Style(s.Margin(2, 12, 4)).OnClick(func() {
+				defer wrote(inPlace)
 				defer touch()
 				a.tagAdding = true
 			})
@@ -445,9 +466,11 @@ func (a *app) tagList() {
 }
 
 func (a *app) tagRow(tag string, count int) {
+	defer wrote(inPlace)
 	if a.tagRenaming == tag {
 		in := textInput(&a.tagRenameText).Key("tag-rename").AutoFocus().Style(s.Margin(2, 6))
 		done := func() {
+			defer wrote(inPlace)
 			if a.tagRenaming != tag {
 				return // ended already
 			}
@@ -455,7 +478,7 @@ func (a *app) tagRow(tag string, count int) {
 			a.tagRenaming = ""
 			a.renameTag(tag, to)
 		}
-		fieldEnds(in, func() { a.tagRenaming = "" }, done, done)
+		fieldEnds(in, func() { defer wrote(inPlace); a.tagRenaming = "" }, done, done)
 		return
 	}
 	active := a.tagFilter == tag
@@ -466,6 +489,7 @@ func (a *app) tagRow(tag string, count int) {
 		row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(0.06))))
 	}
 	row.OnClick(func() {
+		defer wrote(inPlace)
 		defer touch()
 		if active {
 			a.tagFilter = ""
@@ -478,6 +502,7 @@ func (a *app) tagRow(tag string, count int) {
 	// alone was the way to it, and a tip said so.
 	menu := func(m *ui.Menu) {
 		m.Item("重命名").OnClick(func() {
+			defer wrote(inPlace)
 			defer touch()
 			a.tagRenaming, a.tagRenameText = tag, tag
 		})
@@ -561,6 +586,7 @@ func (a *app) folderOpen(path string) bool { return slices.Contains(a.cfg.OpenFo
 
 // setFolderOpen opens or closes a folder of the sidebar, as kept.
 func (a *app) setFolderOpen(path string, open bool) {
+	defer wrote(inCfg)
 	if a.folderOpen(path) == open {
 		return
 	}

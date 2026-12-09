@@ -37,6 +37,8 @@ const (
 // the month to choose another in. It reports whether one was chosen, and
 // then *d is that day, with the time of day it had.
 func (a *app) dateField(key, label string, d *time.Time) bool {
+	defer wrote(inLib | inViews)
+	defer wroteAt(d)
 	c := ui.Current()
 	t := themeNow(c)
 	text := fmt.Sprintf("%d月%d日 %s", d.Month(), d.Day(), weekdays[d.Weekday()])
@@ -63,6 +65,7 @@ func (a *app) dateField(key, label string, d *time.Time) bool {
 	}
 	cur := *d
 	toggle := func() {
+		defer wrote(inLib | inViews)
 		st.open = !st.open
 		st.cursor = cur
 		touch()
@@ -84,7 +87,9 @@ func (a *app) dateField(key, label string, d *time.Time) bool {
 	})
 	ui.PopoverBase(b, bind(&st.open), func(panel ui.Element) {
 		lifted(panel.Key(key+":calendar").Style(style.Padding(10)).Style(style.Radius(radiusCard)).Style(style.Background(cardColor(t))), t).Children(func() {
+			defer wrote(inLib | inViews)
 			a.monthPick(cur, &st.cursor, func(day time.Time) {
+				defer wrote(inLib | inViews)
 				st.picked, st.open = &day, false
 			})
 		})
@@ -102,12 +107,14 @@ func (a *app) monthPick(chosen time.Time, cursor *time.Time, pick func(time.Time
 	now := a.now()
 	month := time.Date(cur.Year(), cur.Month(), 1, 0, 0, 0, 0, cur.Location())
 	turn := func(by int) {
+		defer wroteAt(cursor)
 		// The same day of the month turned to, or its last.
 		last := time.Date(cur.Year(), cur.Month()+time.Month(by)+1, 0, 0, 0, 0, 0, cur.Location())
 		*cursor = time.Date(last.Year(), last.Month(), min(cur.Day(), last.Day()), 0, 0, 0, 0, cur.Location())
 	}
 	grid := ui.Column().Key("month-pick").Style(style.Gap(2), style.NoShrink(true)).Focusable().AutoFocus().Label(fmt.Sprintf("%d年%d月", month.Year(), month.Month()))
 	grid.OnKey(func(ev ui.KeyEvent) bool {
+		defer wroteAt(cursor)
 		if ev.Mods != 0 {
 			return false
 		}
@@ -141,6 +148,7 @@ func (a *app) monthPick(chosen time.Time, cursor *time.Time, pick func(time.Time
 				hoverLook(back)
 				back.Style(style.Hover(style.Background(style.Palette.Accent.Alpha(0.09))))
 				back.OnClick(func() {
+					defer wroteAt(cursor)
 					*cursor = today(now)
 					touch()
 				})
