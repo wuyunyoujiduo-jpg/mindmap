@@ -74,18 +74,13 @@ func (a *app) frameKey() any {
 }
 
 // afterBuild is what follows a region made: what was asked while it was
-// made (later), and a video's pictures being taken, a step each time.
+// made (later). A video's pictures were taken here too, a step at each
+// region made, and each step remade all; they have a loop of the frames
+// of their own now (grabsGo).
 func (a *app) afterBuild() {
 	if len(a.pending) > 0 {
 		a.runPending()
 		touch()
-	}
-	if len(a.grabs) > 0 {
-		a.stepGrab()
-		// Not while they are read: the reading's end draws again.
-		if len(a.grabs) > 0 && a.grabs[0].readAt.IsZero() {
-			touch()
-		}
 	}
 }
 

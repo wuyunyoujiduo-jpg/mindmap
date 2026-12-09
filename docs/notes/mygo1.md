@@ -510,3 +510,23 @@ The user asked, after the menus of 0.119.2, what else did not keep to
 - A key given twice under one parent is what MyGo warns of in the log
   ("given twice under one parent"): `rowsField` with no name gave
   "field:" to each card of the sync's switch; it gives no key now.
+
+## Long lists and work at each frame (0.120)
+
+- A long list is a `ui.List` with `MadeWhileShown` where it is as tall
+  as its rows in a page that scrolls as a whole: 收集's wall (a list a
+  column), 今天's done list, the AI's record (`agentLines`: the heads
+  and entries one list). The 再显示 under them went: each was a cap on
+  rows built at every frame, and kept every row once shown. A row is
+  made after the region that made the list is done (`rowSites`, which
+  names the regions in it by their window too). What a list's rows add
+  to as they are made is listed with the list (`rowsNow` for ⇧), not by
+  the rows, made or not. A row cuts what is drawn outside its edge (a
+  card's ring): give the rows room (`RowStyle`) and draw the list out by
+  as much (`wallRing`).
+- What is done a step a frame has a loop of its own, `ui.OnFrame`, made
+  with the window and started as there is work (`grabsGo`): the video's
+  pictures were stepped after each region made, and asked the next step
+  by remaking all (the net saw `grabs` change), a frame of the whole
+  window each. Building a card in a list's row came after that step, and
+  the grab it asked for waited for the next input (`TestVideoSeenByTheAI`).

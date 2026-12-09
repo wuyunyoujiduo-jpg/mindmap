@@ -120,16 +120,6 @@ func agentDay(day, today time.Time) string {
 	return s
 }
 
-// agentsStep is how many entries the page shows at first, and more at a
-// time.
-const agentsStep = 150
-
-// agentsOf is what the page's entries are of: a project, or a range.
-type agentsOf struct {
-	path string
-	rng  int
-}
-
 // agentsView is the list's page.
 func (a *app) agentsView() {
 	now := a.now()
@@ -185,24 +175,81 @@ func (a *app) agentsView() {
 		})
 		return
 	}
-	// The first agentsStep, and more at a key: a project's whole record,
-	// or a month of every project's, was a row each at every frame.
-	if of := (agentsOf{one, a.tasks.agentRange}); a.tasks.agentsFor != of {
-		a.tasks.agentsFor, a.tasks.agentsShown = of, 0
-	}
-	all := items
-	items = items[:min(len(items), max(a.tasks.agentsShown, agentsStep))]
-	defer func() {
-		if rest := len(all) - len(items); rest > 0 {
-			ui.Column().Key("agents-more").Style(style.Padding(12, 0, 4)).Style(style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-				textKey(fmt.Sprintf("再显示 %d 条", min(rest, agentsStep)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").OnClick(func() {
-					a.tasks.agentsShown = len(items) + agentsStep
+	// By day, and in a day by project: a project's name once over what
+	// was reported on it. One list of the heads and the entries, each made
+	// only while it shows or is within a screen of it (MadeWhileShown,
+	// MyGo 1.0's way for a long list): a project's whole record, or a
+	// month of every project's, was a row each at every frame, then the
+	// first 150 and more at 再显示 (till 0.120).
+	lines := agentLines(items, one == "")
+	sites := listSites()
+	ui.List(lines, agentLine.key, func(l agentLine, _ ui.ListRow) {
+		defer rowSites(sites, l.key())()
+		switch l.kind {
+		case lineDay:
+			top := float32(14)
+			if !l.first { // and the page's gap, which stood between the days
+				top += 6
+			}
+			ui.Column().Style(style.Padding(top, 0, 0), style.Width(style.Fill)).Children(func() {
+				trayHead("head", agentDay(l.day, day), fmt.Sprint(l.n), nil)
+			})
+		case lineProject:
+			path := l.path
+			ui.Row().Key("project").Style(style.Height(30), style.Padding(0, 6), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+				mapDot(a.mapColor(path), 8)
+				ui.Text(mapName(path)).Style(style.FontSize(textBody), style.FontWeight(700), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				ui.Spacer()
+				textLink("只看它 ›", "只看 "+mapName(path)+" 的记录").OnClick(func() {
+					a.later(func() { a.showAgents(path) })
 				})
 			})
+		default:
+			ui.Column().Style(style.Width(style.Fill)).Children(func() {
+				a.agentRow(l.it, now)
+			})
+			if l.last { // the room under a project's entries
+				ui.Box().Style(style.Height(8))
+			}
 		}
-	}()
-	// By day, and in a day by project: a project's name once over what
-	// was reported on it.
+	}).MadeWhileShown(func(agentLine) bool { return true }).EstimatedRowHeight(42).Style(style.Width(style.Fill)).Label("AI 的记录")
+}
+
+// The kinds of the lines of the agents' page.
+const (
+	lineEntry = iota
+	lineDay
+	lineProject
+)
+
+// agentLine is a line of the agents' page: a day's head, a project's
+// name in a day, or an entry, the last of its project's in its day
+// with room under it.
+type agentLine struct {
+	kind  int
+	day   time.Time
+	n     int  // a day's entries
+	first bool // the first day's
+	path  string
+	it    agentItem
+	last  bool
+}
+
+func (l agentLine) key() string {
+	switch l.kind {
+	case lineDay:
+		return "day:" + l.day.Format("2006-01-02")
+	case lineProject:
+		return "of:" + l.day.Format("2006-01-02") + ":" + l.path
+	}
+	return "log:" + l.it.e.ID
+}
+
+// agentLines are the lines of entries, by day, and in a day by project,
+// in the order a project is first reported that day; with each
+// project's name over its entries when all projects' are shown.
+func agentLines(items []agentItem, names bool) []agentLine {
+	var lines []agentLine
 	for i := 0; i < len(items); {
 		d := today(items[i].e.At)
 		j := i
@@ -211,37 +258,25 @@ func (a *app) agentsView() {
 		}
 		dayItems := items[i:j]
 		i = j
-		ui.Column().Key("day:" + d.Format("2006-01-02")).Style(style.Margin(14, 0, 0)).Style(style.Width(style.Fill)).Children(func() {
-			trayHead("head", agentDay(d, day), fmt.Sprint(len(dayItems)), nil)
-			var order []string
-			by := map[string][]agentItem{}
-			for _, it := range dayItems {
-				if _, ok := by[it.path]; !ok {
-					order = append(order, it.path)
-				}
-				by[it.path] = append(by[it.path], it)
+		lines = append(lines, agentLine{kind: lineDay, day: d, n: len(dayItems), first: len(lines) == 0})
+		var order []string
+		by := map[string][]agentItem{}
+		for _, it := range dayItems {
+			if _, ok := by[it.path]; !ok {
+				order = append(order, it.path)
 			}
-			for _, path := range order {
-				ui.Column().Key("of:" + path).Style(style.Width(style.Fill)).Style(style.Margin(0, 0, 8)).Children(func() {
-					if one == "" {
-						ui.Row().Key("project").Style(style.Height(30), style.Padding(0, 6), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-							mapDot(a.mapColor(path), 8)
-							ui.Text(mapName(path)).Style(style.FontSize(textBody), style.FontWeight(700), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-							ui.Spacer()
-							textLink("只看它 ›", "只看 "+mapName(path)+" 的记录").OnClick(func() {
-								a.later(func() { a.showAgents(path) })
-							})
-						})
-					}
-					listCard("rows").Children(func() {
-						for _, it := range by[path] {
-							a.agentRow(it, now)
-						}
-					})
-				})
+			by[it.path] = append(by[it.path], it)
+		}
+		for _, path := range order {
+			if names {
+				lines = append(lines, agentLine{kind: lineProject, day: d, path: path})
 			}
-		})
+			for k, it := range by[path] {
+				lines = append(lines, agentLine{kind: lineEntry, day: d, path: path, it: it, last: k == len(by[path])-1})
+			}
+		}
 	}
+	return lines
 }
 
 // agentRow is an entry: its kind, what it says, and when.

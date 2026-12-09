@@ -810,7 +810,7 @@ func (a *app) taskList(items []taskItem) {
 					})
 					if len(g.items) > 0 && !folded {
 						if view == tasksDone {
-							a.doneRows("rows", view, g.items)
+							a.doneRows("rows", g.items)
 						} else {
 							listCard("rows").Children(func() {
 								for _, it := range g.items {
@@ -841,7 +841,7 @@ func (a *app) taskList(items []taskItem) {
 						ui.Text(word).Style(style.FontSize(textSmall), style.TextColor(style.Palette.TextMuted))
 					})
 					if a.tasks.showDone {
-						a.doneRows("done-rows", view, done)
+						a.doneRows("done-rows", done)
 					}
 				})
 			}

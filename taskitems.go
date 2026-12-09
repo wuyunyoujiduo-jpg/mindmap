@@ -21,9 +21,6 @@ type tasksState struct {
 	todayWas time.Time
 	add      string // the task being written
 	showDone bool
-	// doneShown is how many done tasks a list shows, when more than
-	// doneStep, and doneView the list it is of (doneRows).
-	doneShown, doneView int
 	// repeatOwn is the task whose repeat is being made up in its details.
 	repeatOwn string
 	items     []taskItem
@@ -62,8 +59,6 @@ type tasksState struct {
 	agentsRead    time.Time
 	agentsOf      tasksOf
 	agentRange    int
-	agentsFor     agentsOf // what agentsShown is of
-	agentsShown   int      // how many entries the page shows, when more than agentsStep
 	agentsSeenWas time.Time
 	// allMaps has the left column show every project with tasks, not the
 	// few starred and opened last.

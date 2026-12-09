@@ -458,6 +458,28 @@ func (a *app) queueGrab(id string, forAI bool) {
 		at = a.aiGrabAt()
 	}
 	a.grabs = slices.Insert(a.grabs, at, g)
+	a.grabsGo()
+}
+
+// grabsGo starts the loop that steps the grabs, a step a frame of the
+// window (MyGo 1.0's ui.OnFrame, made with the window: grabLoop), while
+// there are some and the first is not being read; it stops by itself.
+// Asked as a grab is queued, a reading ends, or one may have hung. Till
+// 0.120 a step was taken after each region made, and asked the next by
+// making them all anew: a frame of all the window's parts for each.
+func (a *app) grabsGo() {
+	if a.grabLoop != nil && len(a.grabs) > 0 && !a.grabLoop.Running() {
+		a.grabLoop.Start()
+	}
+}
+
+// grabLoopMade makes the loop of the grabs, with the window.
+func (a *app) grabLoopMade() {
+	a.grabLoop = ui.OnFrame(func(ui.Frame) bool {
+		a.stepGrab()
+		// Not while it is read: the reading's end starts it again.
+		return len(a.grabs) > 0 && a.grabs[0].readAt.IsZero()
+	})
 }
 
 // aiGrabAt is where a grab for the AI goes in the queue: after those for
@@ -493,6 +515,7 @@ func (a *app) grabbingForAI() bool {
 // grabDone ends a grab: its poster kept, and the organizing that waited
 // for its pictures goes on.
 func (a *app) grabDone(g *frameGrab) {
+	defer touch() // its poster, and the clip's organizing going on, shown
 	if g.p != nil {
 		g.p.Close()
 	}

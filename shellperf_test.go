@@ -520,16 +520,20 @@ func BenchmarkLunarOf(b *testing.B) {
 
 var doneTitle = regexp.MustCompile(`^完成 \d{3}$`)
 
-// The list of what was done shows its first doneStep rows, and more at a
-// key: what is done only grows, and was a row each at every frame.
-func TestDoneListShownInSteps(t *testing.T) {
+// The list of what was done makes only the rows in view, and those near
+// it (MadeWhileShown): what is done only grows, and was a row each at
+// every frame, then its first hundred and more at 再显示 (till 0.120).
+// Scrolled to its end, its last rows are made; ⇧ chooses a run of rows
+// made or not.
+func TestDoneListMadeAsShown(t *testing.T) {
 	a, tt := newTestApp(t)
+	const n = 400
 	f := model.NewFile("做完的")
 	root := f.Sheets[0].Root
-	for k := range doneStep + 50 {
-		n := model.NewNode(fmt.Sprintf("完成 %03d", k))
-		n.SetStatus(model.StatusDone, testNow)
-		root.Children = append(root.Children, n)
+	for k := range n {
+		nd := model.NewNode(fmt.Sprintf("完成 %03d", k))
+		nd.SetStatus(model.StatusDone, testNow)
+		root.Children = append(root.Children, nd)
 	}
 	if err := f.Save(filepath.Join(a.dir, model.FileName("做完的"))); err != nil {
 		t.Fatal(err)
@@ -548,22 +552,21 @@ func TestDoneListShownInSteps(t *testing.T) {
 		}
 		return len(seen)
 	}
-	if n := rows(); n != doneStep {
-		t.Fatalf("%d rows shown at first", n)
+	if k := rows(); k == 0 || k > 60 {
+		t.Fatalf("%d rows made of %d at first", k, n)
 	}
-	for range 40 { // down to the key, at the list's foot
-		if r, ok := tt.Find("再显示"); ok && r.Y < 700 {
-			break
-		}
-		tt.Scroll(ui.Point{X: 640, Y: 400}, 0, 600)
+	if tt.HasText("再显示") {
+		t.Fatal("a key to show more under a list that scrolls on")
+	}
+	for range 40 {
+		tt.Scroll(ui.Point{X: 640, Y: 400}, 0, 2000)
 		tt.Frame()
 	}
-	if err := tt.Click("再显示"); err != nil {
-		t.Fatalf("%v: %q", err, tt.Texts())
+	if k := rows(); k == 0 || k > 60 {
+		t.Fatalf("%d rows made at the list's end", k)
 	}
-	tt.Frame()
-	if n := rows(); n != doneStep+50 || tt.HasText("再显示") {
-		t.Fatalf("%d rows shown after 再显示", n)
+	if len(a.tasks.rowsNow) < n {
+		t.Fatalf("%d rows listed for ⇧ of %d", len(a.tasks.rowsNow), n)
 	}
 }
 

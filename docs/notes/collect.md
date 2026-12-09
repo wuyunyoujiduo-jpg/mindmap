@@ -20,7 +20,8 @@ Code: `libview.go`, `clipdetail.go` (one clip's page, moved out at 0.119.3), `cl
   playing without sound under the pointer, a player in its details and
   larger over the window, a kind of its own in the left column while
   there is one; the players are the system's (MyGo's `ui/video`),
-  opened as shown and closed a frame after (`sweepVideos`). The user
+  opened as shown and held while the part showing them lasts
+  (`sweepVideos`, `held`). The user
   dropped one in and saw a random name and nothing of it. The AI sees
   it by a few of its pictures (`queueGrab`, `stepGrab`: a player in a
   Tester, which draws on the CPU, stepped a little at each of the
@@ -28,7 +29,13 @@ Code: `libview.go`, `clipdetail.go` (one clip's page, moved out at 0.119.3), `cl
   the clip queue going on meanwhile, the time counted while the window
   shows, and a failure not kept). A card shows its poster, taken so
   and kept in the cache (`posterPath`), and a player only under the
-  pointer: the wall builds all its cards.
+  pointer. The wall makes only the cards in view and near it (0.120:
+  each column a `ui.List` with `MadeWhileShown`, `wallColumn`; the card
+  chosen kept made, `Keep`, for the keyboard to scroll to it; the rows
+  given `wallRing` of room for the chosen card's ring, which a row cut):
+  no 再显示 under it any more. A video's pictures are taken on a loop of
+  the window's frames (`grabsGo`, `ui.OnFrame`), not after each region
+  made.
   What the AI writes of a clip is as long as what it was made of
   (`applyOrganized`, `summaryLen`, `analysisLen`), and never what it
   does not know (`dropFiller`: a sentence of the AI's answer at a time,

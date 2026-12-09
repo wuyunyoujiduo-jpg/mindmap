@@ -45,7 +45,7 @@ var hotFields = map[string]bool{
 	"summaryTopics": true, "canvas": true, "canvasBar": true,
 	"layerS": true, "layerO": true, "boxNow": true, "drawnCam": true, "pending": true,
 	"frameN": true, "winW": true, "winH": true, "lastTheme": true,
-	"vidFrame": true, "diaIDsKey": true, "diaIDsOf": true, "measured": true,
+	"vidFrame": true, "grabLoop": true, "diaIDsKey": true, "diaIDsOf": true, "measured": true,
 	"sideItems": true, "sideDrawn": true, "editW": true, "refs": true,
 	// What is typed in a clip: its details follow it by themselves, the
 	// wall by its count (libColumnKey), the left column by its look

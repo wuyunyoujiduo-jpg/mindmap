@@ -78,30 +78,28 @@ func (a *app) taskRow(it taskItem, overdue bool) { a.taskRowAs(it, overdue, fals
 // that repeats, done a time and to do again, as done that time: ticked,
 // its words struck, and after them when it comes next, with its ↻. The
 // task itself is in its list, on that day, to tick.
-// doneStep is how many done tasks a list shows at first, and more at a
-// time: what is done only grows, and every row of it was built at every
-// frame (68 ms a frame for 2000).
-const doneStep = 100
-
-// doneRows are the rows of done tasks, the first of them, and the key to
-// show more.
-func (a *app) doneRows(key string, view int, items []taskItem) {
-	if a.tasks.doneView != view {
-		a.tasks.doneView, a.tasks.doneShown = view, 0
-	}
-	shown := min(len(items), max(a.tasks.doneShown, doneStep))
-	listCard(key).Children(func() {
-		for _, it := range items[:shown] {
-			a.doneRow(it)
+// doneRows are the rows of done tasks: all of them in a list, each row
+// made only while it shows or is within a screen of it (MadeWhileShown,
+// MyGo 1.0's way for a long list). What is done only grows, and every row
+// of it was built at every frame (68 ms a frame for 2000), then the first
+// hundred and more at 再显示 (till 0.120). The rows are listed in their
+// order as the list is made (rowsNow, for ⇧ to choose a run of them),
+// made or not.
+func (a *app) doneRows(key string, items []taskItem) {
+	for _, it := range items {
+		if it.done() {
+			a.tasks.rowsNow = append(a.tasks.rowsNow, it.key())
 		}
-	})
-	if rest := len(items) - shown; rest > 0 {
-		ui.Column().Key(key+":more").Style(style.Padding(10, 0, 4)).Style(style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-			textKey(fmt.Sprintf("再显示 %d 条", min(rest, doneStep)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").OnClick(func() {
-				a.tasks.doneShown = shown + doneStep
-			})
-		})
 	}
+	sites := listSites()
+	listCard(key).Children(func() {
+		ui.List(items, taskItem.key, func(it taskItem, _ ui.ListRow) {
+			defer rowSites(sites, it.key())()
+			n := len(a.tasks.rowsNow)
+			a.doneRow(it)
+			a.tasks.rowsNow = a.tasks.rowsNow[:n] // listed above, in order
+		}).MadeWhileShown(func(taskItem) bool { return true }).EstimatedRowHeight(50).Style(style.Width(style.Fill)).Label("已完成")
+	})
 }
 
 func (a *app) doneRow(it taskItem) { a.taskRowAs(it, false, !it.done()) }

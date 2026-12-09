@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/ghsync"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/library"
 	"github.com/wuyunyoujiduo-jpg/mindmap/internal/mcp"
@@ -716,25 +717,66 @@ func TestNoteHasMarks(t *testing.T) {
 	}
 }
 
-// More of a wall shown is of the wall as it was narrowed then.
-func TestWallBeginsAgainWhenNarrowed(t *testing.T) {
+// A wall of many clips makes only the cards in view, and those near it
+// (MadeWhileShown): before 0.120 its first sixty, and the rest sixty at a
+// time by 再显示, each kept made. Scrolled, the cards further down are
+// made as they come; a card gone to by the keyboard is made wherever it
+// is, and scrolled to.
+func TestWallMakesCardsInView(t *testing.T) {
 	a, tt := newTestApp(t)
 	a.cfg.LibraryManual = true
-	for i := range wallStep + 30 {
-		if err := a.lib.Add(&library.Clip{Kind: library.KindText, Text: fmt.Sprintf("第 %d 条", i)}, testNow.Add(time.Duration(i)*time.Second)); err != nil {
+	const n = 600
+	for i := range n {
+		if err := a.lib.Add(&library.Clip{Kind: library.KindText, Text: fmt.Sprintf("第 %03d 条", i)}, testNow.Add(time.Duration(i)*time.Second)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	showWall(a, tt)
-	a.wallShown = wallStep * 2
-	tt.Frame()
-	if a.wallShown != wallStep*2 {
-		t.Fatal("more of the wall is not kept from a frame to the next")
+	made := func() int {
+		k := 0
+		for i := range n {
+			if tt.HasText(fmt.Sprintf("第 %03d 条", i)) {
+				k++
+			}
+		}
+		return k
 	}
-	a.libQuery = "条"
+	first := made()
+	if first == 0 || first > 80 {
+		t.Fatalf("%d cards of %d made at first", first, n)
+	}
+	if tt.HasText("再显示") {
+		t.Fatal("a key to show more under a wall that scrolls on")
+	}
+	if !tt.HasText("第 599 条") { // the newest, at the top
+		t.Fatal("the newest card not made")
+	}
+	for range 30 {
+		tt.Scroll(ui.Point{X: 600, Y: 500}, 0, 2000)
+		tt.Frame()
+	}
+	if !tt.HasText("第 000 条") {
+		t.Fatal("the oldest card not made at the wall's end")
+	}
+	if tt.HasText("第 599 条") {
+		t.Fatal("the newest card kept made, scrolled far away")
+	}
+	if k := made(); k > 80 {
+		t.Fatalf("%d cards made at the wall's end", k)
+	}
+	// Gone to by the keyboard: the card chosen far up is made and shown.
+	var far *library.Clip
+	for _, c := range a.lib.Clips {
+		if c.Text == "第 590 条" {
+			far = c
+		}
+	}
+	a.libSel, a.libReveal = far.ID, far.ID
+	nudge()
 	tt.Frame()
-	if a.wallShown != 0 {
-		t.Fatal("narrowed anew, the wall does not begin at its first cards")
+	tt.Frame()
+	if r, ok := tt.Find("第 590 条"); !ok || r.Y < 0 || r.Y > 800 {
+		t.Fatalf("the card chosen is not in view: %v %v", r, ok)
 	}
 }
 

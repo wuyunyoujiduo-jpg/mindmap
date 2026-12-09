@@ -40,6 +40,7 @@ func (a *app) readGrab(g *frameGrab) {
 	g.reads++
 	n, path, forAI := g.reads, a.lib.FilePath(cl), g.forAI
 	g.readAt = time.Now()
+	ui.Current().After(31*time.Second, a.grabsGo) // one that hangs is left then
 	a.async(func() (any, error) { return readShots(path, forAI), nil }, func(v any, _ error) {
 		if n != g.reads || g.readAt.IsZero() {
 			return // left, or asked again
@@ -54,6 +55,7 @@ func (a *app) readGrab(g *frameGrab) {
 		default:
 			g.played, g.spent = true, 0
 		}
+		a.grabsGo()
 	})
 }
 

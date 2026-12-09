@@ -343,6 +343,7 @@ func bridgedApp(a *app) func() {
 		pre := func() { ui.Untrack(func() struct{} { a.pre(c); return struct{}{} }) }
 		pre()
 		ui.Watch(func() int { return redraw.Get() }, func(int, int) { pre() })
+		a.grabLoopMade()
 		marked[a] = nil // its fields printed after each making (statemark.go)
 		ui.OnCleanup(func() { delete(marked, a) })
 		defer markAll()
@@ -391,12 +392,15 @@ func inRegion(name string, view func()) {
 // base is siteWin as the list was made (listSites); what it returns puts
 // back what was: defer rowSites(base, key)().
 func rowSites(base, key string) func() {
-	was, wasBuilding := siteWin, building
+	was, wasBuilding, wasWin := siteWin, building, regionWin
 	siteWin, building = base+"/row:"+key, true
+	// A region in the row (a card of 收集's wall) is named in its window,
+	// as it would be made with the list.
+	regionWin, _, _ = strings.Cut(base, "/")
 	siteCount[siteWin] = map[uintptr]int{}
 	wordsAnew(siteWin)
 	builds[siteWin]++
-	return func() { siteWin, building = was, wasBuilding }
+	return func() { siteWin, building, regionWin = was, wasBuilding, wasWin }
 }
 
 // builds counts the makings of each region and row (by siteWin).

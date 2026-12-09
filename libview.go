@@ -200,9 +200,6 @@ func (a *app) libraryColumn() {
 	}()
 }
 
-// wallStep is how many clips the wall shows at first, and more at a time.
-const wallStep = 60
-
 // clipWall is the wall of cards: three columns, one beside a clip chosen,
 // each card as tall as what it says and put in the column that is
 // shortest, as notes pinned to a wall are, so that a short note leaves no
@@ -225,17 +222,10 @@ func (a *app) clipWall(hits []library.Hit) {
 	if narrowLayout { // two narrow columns on a phone, as flomo's and the draft's
 		cols, gap = 2, 10
 	}
-	// More of them shown is of the wall as it was narrowed then: narrowed
-	// anew, it begins at its first cards again (it never did, and a wall
-	// once read to its end built every card of each one after it).
-	if of := (wallOf{a.lib, a.libQuery, a.libKind, a.libCat, a.libTag, a.libDay, a.libReview, a.libWalk}); a.collect.wallOf != of {
-		a.collect.wallOf, a.wallShown = of, 0
-	}
-	shown := min(len(hits), max(a.wallShown, wallStep))
 	tall := make([]float32, cols)
 	in := make([][]*library.Clip, cols)
 	tops := make([][]float32, cols) // where each card of a column begins, as guessed
-	for _, h := range hits[:shown] {
+	for _, h := range hits {
 		k := 0
 		for j := range tall {
 			if tall[j] < tall[k] {
@@ -289,7 +279,7 @@ func (a *app) clipWall(hits []library.Hit) {
 			}
 		}
 	}
-	if !a.barOpen && shown > 0 {
+	if !a.barOpen && len(hits) > 0 {
 		ui.Shortcut(0, ui.KeyDown, func() { move(0, 1) })
 		ui.Shortcut(0, ui.KeyUp, func() { move(0, -1) })
 		ui.Shortcut(0, ui.KeyRight, func() { move(1, 0) })
@@ -300,28 +290,47 @@ func (a *app) clipWall(hits []library.Hit) {
 		// columns of uneven ends one gray ground under them all showed as
 		// holes, and the user asked for them apart.
 		ui.Row().Key("ground").Style(style.Padding(2, 1), style.Gap(gap), style.Align(style.Start), style.Width(style.Fill)).Children(func() {
+			sites := listSites()
 			for k := range cols {
-				ui.Column().Key(k).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(gap)).Children(func() {
-					for _, clip := range in[k] {
-						if clip.Kind == kindMap {
-							ui.Box().Key(clip.ID).Style(style.Width(style.Fill)).Children(func() { a.mapRow(clip) })
-						} else {
-							region("card:"+clip.ID, func() any { return a.cardKey(clip) }, func() { a.clipRow(clip) })
-						}
-					}
-				})
+				a.wallColumn(k, in[k], gap, sites)
 			}
 		})
-		if rest := len(hits) - shown; rest > 0 {
-			ui.Column().Style(style.Padding(12, 0, 4)).Style(style.Align(style.Center), style.Width(style.Fill)).Children(func() {
-				textKey(fmt.Sprintf("再显示 %d 条", min(rest, wallStep)), "再显示", "还有 "+fmt.Sprint(rest)+" 条").OnClick(func() {
-					a.wallShown = shown + wallStep
-				})
-			})
-		}
 		ui.Box().Style(style.Height(24))
 	})
 }
+
+// wallColumn is a column of the wall: all its cards in a list as tall as
+// they are, in the page that scrolls as a whole, each card made only
+// while it shows, or is within a screen of it (MadeWhileShown, MyGo
+// 1.0's way for a long list): a wall of thousands makes some twenty
+// cards, where before 0.120 it made the first sixty, and more at 再显示,
+// each one made kept made. The card chosen is kept made wherever it is,
+// for the keyboard to scroll to it (Keep).
+func (a *app) wallColumn(k int, clips []*library.Clip, gap float32, sites string) {
+	list := ui.List(clips, func(clip *library.Clip) string { return clip.ID }, func(clip *library.Clip, _ ui.ListRow) {
+		defer rowSites(sites, clip.ID)()
+		if clip.Kind == kindMap {
+			ui.Box().Key(clip.ID).Style(style.Width(style.Fill)).Children(func() { a.mapRow(clip) })
+		} else {
+			region("card:"+clip.ID, func() any { return a.cardKey(clip) }, func() { a.clipRow(clip) })
+		}
+	}).MadeWhileShown(func(*library.Clip) bool { return true }).EstimatedRowHeight(150).
+		// Room in each row for the ring of the card chosen (chosenCard), drawn
+		// outside its edge, which a row would cut: the list drawn out by as
+		// much, and its gap less, the cards are where they were.
+		RowStyle(style.Padding(wallRing))
+	chosen := slices.IndexFunc(clips, func(c *library.Clip) bool { return c.ID == a.libSel })
+	list.Keep(func() []int {
+		if chosen >= 0 {
+			return []int{chosen}
+		}
+		return nil
+	})
+	list.Key(k).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(gap-2*wallRing), style.Margin(-wallRing)).Label("卡片")
+}
+
+// wallRing is the room around a card of the wall for its ring.
+const wallRing = 2
 
 // clipTall is about how tall a clip's card is on a wall of cols columns:
 // enough to tell which column is shortest.
@@ -431,8 +440,6 @@ type collectState struct {
 	catFor, catText string
 	// The pictures read (thumbs.go).
 	pics pictures
-	// What the wall was narrowed to when more of it was asked for.
-	wallOf wallOf
 	// What was worked out of a text the details show, by what it is of,
 	// kept while the text is the same (same).
 	sames map[string]sameAs
@@ -458,16 +465,6 @@ type collectState struct {
 	grow growState
 	// The clip written in the wide column (clipWide), by its ID.
 	wide string
-}
-
-// wallOf is what the wall is narrowed to.
-type wallOf struct {
-	lib          *library.Library
-	query        string
-	kind         int
-	cat, tag     string
-	day          time.Time
-	review, walk int
 }
 
 // A sameAs is what was worked out of a text, with the text.

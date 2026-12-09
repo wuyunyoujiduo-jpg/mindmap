@@ -627,7 +627,6 @@ type app struct {
 	marking     mark // the part of a field chosen, to be made a secret
 	copied      string
 	copiedUntil time.Time
-	wallShown   int // how many clips 收集's wall shows, when more than wallStep
 	// Long work, told in cards (wait.go): how many clips the index is made
 	// of and how many are left, since when, and what to say once done.
 	embedTotal, embedLeft int
@@ -668,6 +667,7 @@ type app struct {
 	videoMuted     bool                     // the videos play without their sound
 	videoBig       string                   // the clip whose video plays larger, over the window
 	grabs          []*frameGrab             // the videos whose pictures are being taken, the first being stepped
+	grabLoop       *ui.FrameLoop            // steps them, a step a frame (grabsGo)
 	vidLens        map[string]time.Duration // the videos' lengths, as kept with their posters
 	vidPosterAsked map[string]bool          // the videos whose poster was asked for in this run
 	vidPosterHas   map[string]bool          // the videos whose poster is in the cache
