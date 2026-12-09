@@ -96,10 +96,10 @@ func focusAs(el ui.Element, v *string, value string) ui.Element {
 		switch {
 		case in && *v != value:
 			*v = value
-			touch()
+			nudge() // a field of the app's: the net makes all anew if no key follows it
 		case !in && *v == value:
 			*v = ""
-			touch()
+			nudge()
 		}
 	})
 	switch {

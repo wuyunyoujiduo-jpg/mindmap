@@ -75,22 +75,17 @@ func (a *app) outlineView() {
 		defer rowSites(sites, it.id)()
 		ui.Untrack(func() struct{} { a.outlineItemView(st.Peek(), it); return struct{}{} })
 	})
-	// The line written in stays built scrolled away, as the list made
-	// anew would lose it, and the focus with it, at the next key; and the
-	// line the focus is sent to is built wherever it is, its focus
-	// scrolling the list to it (focusAs).
-	f := a.outlineFocus
-	if f != a.outlineFocusWas && focusHad[&a.outlineFocus] == f || f == outlineBlockFocus {
-		a.outlineFocusWas = f // it is on it
-	}
-	if _, ok := now.at[f]; ok && (f != a.outlineFocusWas || was[f].Valid()) {
-		list.Keep(func() []int {
-			if i, ok := st.Peek().at[f]; ok {
-				return []int{i}
-			}
-			return nil
-		})
-	}
+	// The line with the focus stays built scrolled away, as the list
+	// would lose it, and the focus with it, at the next key; and the line
+	// the focus is sent to is built wherever it is, its focus scrolling
+	// the list to it (focusAs). Asked as the list lays out: the focus
+	// moves by a nudge, the list kept (outlineItem's focus).
+	list.Keep(func() []int {
+		if i, ok := st.Peek().at[a.outlineFocus]; ok {
+			return []int{i}
+		}
+		return nil
+	})
 	list.TrackScroll(a.outlineList(a.doc.ID))
 	list.Key("outline:"+a.doc.ID).Style(s.Grow(1), s.Padding(32, 0), s.Gap(4)).ObserveInput(a.stepEnds).Label("大纲")
 	keepBox("outline-list", list.Element)
@@ -98,7 +93,8 @@ func (a *app) outlineView() {
 	a.outlineBlockKeys(list.Element, now.rows)
 	a.outlineDrag()
 	if narrowLayout {
-		a.outlineKeys()
+		// Its own part: the focus moves by a nudge, the outline kept.
+		region("outline-keys", func() any { return [2]any{a.outlineFocus, a.edits} }, a.outlineKeys)
 	}
 }
 

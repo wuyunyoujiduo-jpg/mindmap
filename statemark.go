@@ -37,6 +37,8 @@ var hotFields = map[string]bool{
 	// The pointer and the keys, read as events come, not shown.
 	"pointer": true, "pressAt": true, "overCanvas": true, "mods": true,
 	"relTo": true, "wheelLeft": true, "wheelAt": true, "outlineLetGo": true,
+	// The outline's line with the focus: its items follow it (outlineItem).
+	"outlineFocus": true, "outlineFocusWas": true,
 	// Worked out as the views are made.
 	"boxes": true, "progress": true, "vp": true, "drawn": true,
 	"layered": true, "origin": true, "topicSites": true, "notice": true, "noticeAt": true, "noticeAct": true, "noticeUndo": true, "noticeToasted": true, "outlineSites": true, "lensShown": true, "lensQuiet": true,
