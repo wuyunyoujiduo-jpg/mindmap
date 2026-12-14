@@ -215,6 +215,12 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   window, toggle groups' members, the wheel's ease, a touch's
   `takesVerticalDrag`, Linux's choice of GPU: nothing the app needed;
   all its checks and the real app held as they were.
+- beta.13 (tried at 0.120.1, not taken): a long press on what drags a
+  value (`Element.Drag`, `g.lifts`) now lifts it, and a finger let go
+  after is a `PointerCancel` (touch.go's `was.lifted`): a topic carried
+  by a finger (`carryTopic`) is no longer put under the one it is let
+  go over (`TestPhoneMapFingers`). The carry is to be moved onto MyGo's
+  lift, or its drag left off a phone's topics, before the upgrade.
 
 ## Driving the real app (mygo-automation, 0.117.9)
 
@@ -610,3 +616,16 @@ The user asked, after the menus of 0.119.2, what else did not keep to
   (`passThroughAt`). Where a write is not known, a copy of MyGo with
   `debug.Stack()` in `reportOwnedWrite` and `go mod edit -replace` shows
   its stack (put `go.mod` back after).
+
+## A click lost to the focus going (0.120.1)
+
+A press that takes the focus from an editor whose focus is in a part's
+key (`keepFocus`: `noteIn`, a rich editor's `touch()` as it changes)
+makes the part anew between the press and the release: the release is
+on a new button, and the click is lost. 完成 of a note's popover on the
+canvas did nothing so, while Escape and ⌘↩ closed it. What is pressed
+by an editor to act on it, or to close it, is `KeepFocus()` (the
+popover's head and 完成, 发送, the offers of [[): the focus stays and
+nothing is made anew. A test of such a key presses and lets go frames
+apart (`tt.PressButton`, `tt.Frame`, `tt.ReleaseButton`): `tt.Click`
+does both in one, and found nothing (`TestTaskCheckAndNotePopover`).

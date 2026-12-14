@@ -541,7 +541,11 @@ func (a *app) notePopover(anchor ui.Element, n *model.Node) {
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
 		lifted(panel.Key("note-edit").Style(style.Padding(14)).Style(style.Radius(14)).Style(style.Background(cardColor(t))), t).
 			Style(style.Width(380), style.Gap(8)).Children(func() {
-			ui.Row().Style(style.Align(style.Center)).Children(func() {
+			// The head and 完成 leave the focus in the editor as they are
+			// pressed: its going would make the topic, and this popover,
+			// anew between the press and the release, and the click be
+			// lost (0.120.1, the user's: 完成 did nothing).
+			ui.Row().Style(style.Align(style.Center)).KeepFocus().Children(func() {
 				ui.Text("备注 · "+n.Title).Style(style.FontSize(12), style.FontWeight(style.Bold), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 				ui.Text("# 标题  - 列表  **粗体**").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Margin(0, 6, 0, 0))
 				a.notePictureButton("popover", n)
@@ -551,7 +555,7 @@ func (a *app) notePopover(anchor ui.Element, n *model.Node) {
 			in.OnShortcut(ui.Cmd, ui.KeyEnter, func() { open.Set(false) })
 			ui.Row().Children(func() {
 				ui.Spacer()
-				inkButton("完成", true).OnClick(func() {
+				inkButton("完成", true).KeepFocus().OnClick(func() {
 					open.Set(false)
 				})
 			})

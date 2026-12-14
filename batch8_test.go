@@ -414,6 +414,29 @@ func TestTaskCheckAndNotePopover(t *testing.T) {
 	if a.noteEditing != "" {
 		t.Fatal("popover still open")
 	}
+	// 完成 closes it, pressed and let go frames apart as a hand does: the
+	// editor's focus going at the press made the popover anew under it,
+	// and the click was lost (0.120.1).
+	a.noteEditing = slow.ID
+	tt.Frame()
+	tt.Frame()
+	tt.Type("，再加缓存")
+	tt.Frame()
+	r, ok := tt.Find("完成")
+	if !ok {
+		t.Fatalf("no 完成: %q", tt.Texts())
+	}
+	at := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	tt.MoveTo(at)
+	tt.Frame()
+	tt.PressButton(at, 0, 1)
+	tt.Frame()
+	tt.Frame()
+	tt.ReleaseButton(at, 0)
+	tt.Frame()
+	if a.noteEditing != "" || tt.HasText("备注 · 列表加载慢") {
+		t.Fatal("完成 did not close the note")
+	}
 	snapshot(t, tt, "task-checks")
 }
 
