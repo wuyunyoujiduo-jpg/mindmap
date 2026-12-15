@@ -813,16 +813,21 @@ func (a *app) nodeEvents(el ui.Element, n *model.Node, depth int, box layout.Rec
 		// the bare canvas to stand there, out of the tree. On a phone
 		// a finger held still takes one up (MyGo's long press), and one
 		// that moves at once pans the canvas, as on its blank.
+		//
+		// The drop missed is the drag's alone: it makes the element a
+		// source of a drag (MyGo's dragSource), which a finger's long
+		// press lifts since beta.13, letting go of it as a cancel, and
+		// the topic a finger carried went nowhere (TestPhoneMapFingers).
 		if narrowLayout {
 			a.carryTopic(el, n, box, a.cam())
 		} else {
 			el.Drag(nodeDrag{id}).Style(style.Cursor(style.CursorPointer))
-		}
-		if !summary {
-			el.OnDragMissed(func(at ui.Point) {
-				a.floatDropped(id, at.X, at.Y)
-				nudge()
-			})
+			if !summary {
+				el.OnDragMissed(func(at ui.Point) {
+					a.floatDropped(id, at.X, at.Y)
+					nudge()
+				})
+			}
 		}
 	}
 	if a.relFrom != "" {

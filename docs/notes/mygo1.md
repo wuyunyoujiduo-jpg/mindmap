@@ -215,12 +215,20 @@ What the bridge gives (`bridge.go`), to write 0.11's ways in 1.0:
   window, toggle groups' members, the wheel's ease, a touch's
   `takesVerticalDrag`, Linux's choice of GPU: nothing the app needed;
   all its checks and the real app held as they were.
-- beta.13 (tried at 0.120.1, not taken): a long press on what drags a
-  value (`Element.Drag`, `g.lifts`) now lifts it, and a finger let go
-  after is a `PointerCancel` (touch.go's `was.lifted`): a topic carried
-  by a finger (`carryTopic`) is no longer put under the one it is let
-  go over (`TestPhoneMapFingers`). The carry is to be moved onto MyGo's
-  lift, or its drag left off a phone's topics, before the upgrade.
+- beta.13 (0.120.1): a finger's long press on a source of a drag
+  lifts it, as Android's and Flutter's lists do, and its let-go where it
+  was is a `PointerCancel` (touch.go's `was.lifted`). `OnDragMissed`
+  makes an element a source as `Drag` does (`dragSource`): a phone's
+  topic had it with no `Drag`, and the topic a finger carried
+  (`carryTopic`) went nowhere (`TestPhoneMapFingers`). It is the
+  desktop's alone now. New, of use: `tt.Remakes()`, each `Dynamic`'s
+  making with its cause (`RemakeSameKey`: a key changed that prints the
+  same; none in `TestActionBudgets`), and the log's "made its elements
+  anew 3 times in a row": the outline was made whole twice as it opened,
+  its rows given the list's width once measured (`boxOf`), which MyGo's
+  list lays them out at already; gone. The log's line still comes when
+  mygo-automation switches views faster than a hand (each within
+  250 ms): a step a second apart gives none.
 
 ## Driving the real app (mygo-automation, 0.117.9)
 

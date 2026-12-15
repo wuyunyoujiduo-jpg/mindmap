@@ -88,7 +88,6 @@ func (a *app) outlineView() {
 	})
 	list.TrackScroll(a.outlineList(a.doc.ID))
 	list.Key("outline:"+a.doc.ID).Style(s.Grow(1), s.Padding(32, 0), s.Gap(4)).ObserveInput(a.stepEnds).Label("大纲")
-	keepBox("outline-list", list.Element)
 	focusAs(list.Element, &a.outlineFocus, outlineBlockFocus)
 	a.outlineBlockKeys(list.Element, now.rows)
 	a.outlineDrag()
@@ -280,7 +279,6 @@ func (a *app) outlineLineDrag(rows []outlineRow, from string, y float32) {
 type outlineState struct {
 	rows  []outlineRow
 	at    map[string]int // the row of each line, the heading's 0
-	rowW  float32        // the list's width, each row's
 	epoch int
 }
 
@@ -300,11 +298,11 @@ func (a *app) outlinePrep() *outlineState {
 	for i, r := range rows {
 		at[r.node.ID] = i + 1
 	}
-	// A row is as wide as the list, a width it is given: the list
-	// measures a row at the width its content asks, and a text area asks
-	// for none, its words measured a few a line and its line too high
-	// (MyGo 1.0's List).
-	st := &outlineState{rows: rows, at: at, rowW: boxOf("outline-list").W, epoch: epoch}
+	// A row is as wide as the list, which measures and lays it out at
+	// its own width: given the width measured, the outline was made
+	// anew whole once laid out (MyGo beta.13's check of a part made anew
+	// time after time, 0.120.1).
+	st := &outlineState{rows: rows, at: at, epoch: epoch}
 	outlineNow = st
 	return st
 }
@@ -322,7 +320,6 @@ type outlineItem struct {
 	prev, next    string
 	focus, chosen bool
 	block, empty  bool
-	rowW          float32
 	epoch         int
 	hover         string
 	narrow        bool
@@ -332,7 +329,7 @@ type outlineItem struct {
 func (a *app) outlineItems(st *outlineState) []outlineItem {
 	style := a.doc.Style
 	item := func(n *model.Node, i int) outlineItem {
-		return outlineItem{id: n.ID, node: n, look: n.Look(), style: style, i: i, rowW: st.rowW, epoch: st.epoch,
+		return outlineItem{id: n.ID, node: n, look: n.Look(), style: style, i: i, epoch: st.epoch,
 			focus: a.outlineFocus == n.ID, block: a.outlineBlock, chosen: a.outlineBlock && a.isSelected(n.ID),
 			hover: hoversOf(a.outlineSites + "/row:" + n.ID), narrow: narrowLayout}
 	}
@@ -360,9 +357,6 @@ func (a *app) outlineItems(st *outlineState) []outlineItem {
 // wide as reads well.
 func (a *app) outlineItemView(st *outlineState, it outlineItem) {
 	row := ui.Box().Style(s.Width(s.Fill))
-	if it.rowW > 0 {
-		row.Style(s.Width(it.rowW))
-	}
 	row.Children(func() {
 		side := float32(40)
 		if narrowLayout {
